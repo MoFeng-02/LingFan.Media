@@ -7,3 +7,5 @@ global using Microsoft.Extensions.Logging;
 global using Microsoft.Extensions.DependencyInjection;
 // Extensions 命名空间（MediaBuilder）
 global using LingFan.Media.Extensions;
+// 共享渲染层（中性窗口句柄传输类型 X11WindowHandle 等，非契约层）
+global using LingFan.Media.Renderers.Shared;
