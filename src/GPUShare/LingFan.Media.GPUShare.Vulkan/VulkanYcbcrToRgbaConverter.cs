@@ -304,8 +304,9 @@ public sealed unsafe class VulkanYcbcrToRgbaConverter : IDisposable
     private void EnsureDescriptorSetLayout()
     {
         if (_descriptorSetLayout.Handle != 0) return;
-        // 规范：Y′CBCR 转换须在管线创建期固定——combined image sampler 绑定使用 immutable sampler。
-        var immutableSampler = _sampler;
+        // 可变采样器：DescriptorImageInfo.Sampler 由 UpdateDescriptorSet 显式写入（规避 Adreno 读空 immutable 字段）。
+        // YCbCr 转换所需的 VkSamplerYcbcrConversion 经由 _sampler 创建时的 PNext 链携带，运行时在描述符里绑定，
+        // 不依赖 immutable 布局固定——Android/Adreno 上 immutable YCbCr sampler 布局存在驱动兼容性空指针风险。
         var bindings = stackalloc DescriptorSetLayoutBinding[1];
         bindings[0] = new DescriptorSetLayoutBinding
         {
@@ -313,7 +314,7 @@ public sealed unsafe class VulkanYcbcrToRgbaConverter : IDisposable
             DescriptorType = DescriptorType.CombinedImageSampler,
             DescriptorCount = 1,
             StageFlags = ShaderStageFlags.FragmentBit,
-            PImmutableSamplers = &immutableSampler,
+            PImmutableSamplers = null,
         };
         DescriptorSetLayoutCreateInfo layoutInfo = new()
         {
@@ -352,10 +353,10 @@ public sealed unsafe class VulkanYcbcrToRgbaConverter : IDisposable
 
     private void UpdateDescriptorSet(ImageView ahbView)
     {
-        // immutable sampler 场景：DescriptorImageInfo.Sampler 被忽略（布局已固定采样器），仅写视图与布局。
+        // 可变采样器：显式写入带 YCbCr 转换（创建时经 PNext 链携带）的 _sampler；Adreno 不能依赖 immutable 布局固定。
         var info = new DescriptorImageInfo
         {
-            Sampler = default,
+            Sampler = _sampler,
             ImageView = ahbView,
             ImageLayout = ImageLayout.ShaderReadOnlyOptimal,
         };
