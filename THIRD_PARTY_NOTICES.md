@@ -186,3 +186,35 @@ NativeAOT 由 ILC 将**全部托管程序集**（含所有 NuGet 依赖）提前
 所有第三方后端的**原生共享库**均仅以**动态链接**方式使用，用户可在不重编译本项目的前提下替换/升级对应共享库。
 托管绑定层在常规（非 AOT）部署下同样是独立可替换的程序集；**NativeAOT 发布下的差异见第 6 节**。
 macOS / iOS / Android 平台的后端支持在路线图内，尚未验证；待启用时再补充对应平台的原生库分发与合规说明。
+
+---
+
+## 8. 参考实现与数据类型依赖（无源码拷贝）
+
+本节声明两类与 copyleft 无关、但需如实披露的第三方关联，供下游与审计核对。
+
+### 8.1 Silk.NET.Vulkan / Silk.NET.Core（MIT，NuGet 依赖）
+
+- **组件**：`Silk.NET.Vulkan` 2.23.0（传递依赖 `Silk.NET.Core` 2.23.0），.NET Foundation and Contributors，MIT 许可证。
+- **使用方**：`LingFan.Media.GPUShare.Vulkan`、`LingFan.Media.Renderers.Vulkan`。
+- **使用方式**：**仅复用 Vulkan API 的纯数据类型定义**（struct / enum / handle，即 Vulkan C 头文件的
+  1:1 托管镜像）。函数绑定与加载为本项目**自写零反射层**（`VulkanNative`，`[LibraryImport]` /
+  函数指针，Apache-2.0 自有代码），不调用 Silk.NET 的运行时绑定（`Vk` / `Khr*` 包装、`SilkMarshal`、
+  其原生库加载器）。
+- **义务**：MIT 为宽松许可证，无 copyleft；随产品分发时保留其版权与许可声明即可
+  （NuGet 包内附许可证；本文件即署名披露）。不改变本项目 Apache-2.0 授权。
+
+### 8.2 Khronos Vulkan-Video-Samples（Apache-2.0，仅本地参考，不分发）
+
+- **组件**：Khronos Group `Vulkan-Video-Samples`（含 NVIDIA `NvVideoParser`），Apache-2.0，
+  NVIDIA Corporation 等版权。
+- **使用方式**：**仅作公开规范实现口径的参考阅读**（码流起始码组织、DPB 布局屏障、
+  格式能力查询等 Vulkan 规范要求的用法对照）。本项目 VulkanVideo 后端的 H.264 解析、
+  参考标记、POC 推导与重排均为**依据 ITU-T H.264 与 Vulkan 规范独立实现**（有逐位对账
+  取证记录），**未复制、翻译或改写该样例或 FFmpeg 的任何源码**。
+- **分发形态**：该样例仓仅存在于本地开发目录 `ThirdParty/`（已被 `.gitignore` 忽略），
+  不随本仓库源码或任何 NuGet 包分发；不构成衍生作品，无 Apache-2.0 NOTICE 传递义务。
+- **同理适用于 FFmpeg 源码**：FFmpeg 源码/文档仅作行为对账真值与公开 API 用法参考；
+  受 LGPL 约束的使用形态仅为第 1 节所述的原生共享库动态链接。
+
+> 本节为工程层面的事实披露，不构成法律意见。
