@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 源文件链接共享：自研 MP4 解封装为纯托管零原生代码，链接进探针程序集后
+         internal 可见性天然成立；唯一真源仍在 Formats.MP4 工程，本探针不复制文件。
+         离线判据（合成 box/真实文件解析）不依赖任何原生库。 -->
+    <Compile Include="../../Infrastructure/LingFan.Media.Formats.MP4/GlobalUsings.cs" Link="Shared/GlobalUsings.cs" />
+    <Compile Include="../../Infrastructure/LingFan.Media.Formats.MP4/Container/**/*.cs" LinkBase="Shared/Container" />
+    <Compile Include="../../Infrastructure/LingFan.Media.Formats.MP4/SampleTable/**/*.cs" LinkBase="Shared/SampleTable" />
+    <Compile Include="../../Infrastructure/LingFan.Media.Formats.MP4/Tracks/**/*.cs" LinkBase="Shared/Tracks" />
+    <Compile Include="../../Infrastructure/LingFan.Media.Formats.MP4/Demuxer/**/*.cs" LinkBase="Shared/Demuxer" />
+    <!-- 逐包对账（reconcile 开关）需要真实 FFmpegDemuxer 作真值：后端工程引用（非源链接），
+         对账路径显式调用才加载原生库，离线判据与纯度断言不受影响。 -->
+    <ProjectReference Include="../../Backends/LingFan.Media.Backends.FFmpeg/LingFan.Media.Backends.FFmpeg.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../Infrastructure/LingFan.Media.Abstractions/LingFan.Media.Abstractions.csproj" />
+  </ItemGroup>
+
+  <!-- 对账真值所需的 FFmpeg 原生 DLL（LGPL 合规共享构建，动态链接，不入库）：
+       与 VVHD 探针同一部署口径——带版本名 + 无版本别名兜底，仅 reconcile 路径实际加载。 -->
+  <Target Name="CopyFFmpegNative" AfterTargets="Build;Publish">
+    <ItemGroup>
+      <FFmpegDll Include="$(MSBuildProjectDirectory)\..\..\..\ThirdParty\ffmpeg\*\bin\*.dll" />
+      <FFmpegDll>
+        <Alias>$([System.Text.RegularExpressions.Regex]::Replace('%(Filename)', '-[0-9]+', ''))</Alias>
+      </FFmpegDll>
+    </ItemGroup>
+    <Copy SourceFiles="@(FFmpegDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="'@(FFmpegDll)' != ''" />
+    <Copy SourceFiles="@(FFmpegDll)" DestinationFiles="@(FFmpegDll->'$(OutDir)%(Alias)%(Extension)')" SkipUnchangedFiles="true" Condition="'@(FFmpegDll)' != ''" />
+    <Copy SourceFiles="@(FFmpegDll)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="'@(FFmpegDll)' != '' AND '$(PublishDir)' != ''" />
+    <Copy SourceFiles="@(FFmpegDll)" DestinationFiles="@(FFmpegDll->'$(PublishDir)%(Alias)%(Extension)')" SkipUnchangedFiles="true" Condition="'@(FFmpegDll)' != '' AND '$(PublishDir)' != ''" />
+  </Target>
+
+</Project>
