@@ -1,0 +1,73 @@
+using LingFan.Media.Abstractions;
+
+namespace LingFan.Media.Playback;
+
+/// <summary>
+/// 后端组配对：把 DI 集合注册的 demuxer / video / audio / subtitle 工厂按「后端名」聚合成组。
+/// </summary>
+/// <remarks>
+/// <para><b>为什么按名而不按索引</b>：各集合的注册项数可以不同——解封装器可与解码后端
+/// 独立注册（如纯托管 MP4 demux 只注册 demuxer），按索引对齐会把不相关的工厂错配成组，
+/// 且组数被最短集合截断时多余后端被静默丢弃。</para>
+/// <para><b>分组规则</b>：以 demuxer 集合的注册顺序为主序（回退顺位）；video/audio/subtitle
+/// 按后端名匹配（同名多注册取首个）；demuxer 无同名解码器时与首个视频/音频解码后端组合
+/// （容器层与解码层正交：解封装只产压缩 packet，任何解码器都可消费）。</para>
+/// <para>纯内存操作，无 I/O；不触碰任何工厂的原生初始化（只读类型名）。</para>
+/// </remarks>
+internal static class BackendGrouping
+{
+    /// <summary>按后端名聚合工厂组，保持 demuxer 注册顺序为回退顺位。</summary>
+    /// <param name="demuxers">解封装工厂集合（DI 注册序）。</param>
+    /// <param name="videos">视频解码工厂集合。</param>
+    /// <param name="audios">音频解码工厂集合。</param>
+    /// <param name="subs">字幕解码工厂集合（可为空）。</param>
+    /// <returns>后端组列表（与 demuxers 等长）。</returns>
+    public static IReadOnlyList<BackendDescriptor> Group(
+        IMediaDemuxerFactory[] demuxers, IVideoDecoderFactory[] videos,
+        IAudioDecoderFactory[] audios, ISubtitleDecoderFactory[] subs)
+    {
+        var videoByName = IndexByName(videos);
+        var audioByName = IndexByName(audios);
+        var subByName = IndexByName(subs);
+
+        var list = new List<BackendDescriptor>(demuxers.Length);
+        foreach (var demuxer in demuxers)
+        {
+            string name = NameOf(demuxer);
+            // 同名优先（整套后端）；无同名解码器时取首个注册解码后端（容器层与解码层正交组合）
+            var video = videoByName.GetValueOrDefault(name) ?? videos.FirstOrDefault();
+            var audio = audioByName.GetValueOrDefault(name) ?? audios.FirstOrDefault();
+            if (video == null || audio == null) continue; // 无任何解码后端：该组不可用
+            list.Add(new BackendDescriptor(name, demuxer, video, audio, subByName.GetValueOrDefault(name)));
+        }
+        return list;
+    }
+
+    /// <summary>按后端名建索引（同名多注册取首个，保持注册序语义）。</summary>
+    private static Dictionary<string, T> IndexByName<T>(T[] factories) where T : class
+    {
+        var map = new Dictionary<string, T>(StringComparer.Ordinal);
+        foreach (var f in factories) map.TryAdd(NameOf(f), f);
+        return map;
+    }
+
+    /// <summary>从工厂运行时类型名推导友好后端名（去除 Factory / DemuxerFactory / DecoderFactory / SubtitleDecoderFactory 后缀）。</summary>
+    /// <remarks>关键：subtitle 工厂名含 SubtitleDecoderFactory，须最先剥离，否则与同后端 demuxer 名不一致（导致 subtitle 错配）。</remarks>
+    internal static string NameOf(object factory)
+    {
+        var name = factory.GetType().Name;
+        const string subSuffix = "SubtitleDecoderFactory";
+        if (name.EndsWith(subSuffix, StringComparison.Ordinal))
+            return name.Substring(0, name.Length - subSuffix.Length);
+        const string demuxerSuffix = "DemuxerFactory";
+        if (name.EndsWith(demuxerSuffix, StringComparison.Ordinal))
+            return name.Substring(0, name.Length - demuxerSuffix.Length);
+        const string decoderSuffix = "DecoderFactory";
+        if (name.EndsWith(decoderSuffix, StringComparison.Ordinal))
+            return name.Substring(0, name.Length - decoderSuffix.Length);
+        const string factorySuffix = "Factory";
+        return name.EndsWith(factorySuffix, StringComparison.Ordinal)
+            ? name.Substring(0, name.Length - factorySuffix.Length)
+            : name;
+    }
+}

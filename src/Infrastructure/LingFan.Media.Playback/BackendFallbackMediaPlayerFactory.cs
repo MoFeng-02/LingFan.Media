@@ -75,61 +75,22 @@ public sealed class BackendFallbackMediaPlayerFactory : IMediaPlayerFactory, IBa
         => _composer.Create(demuxerFactory, videoDecoderFactory, audioDecoderFactory, subtitleDecoderFactory);
 
     /// <inheritdoc />
-    /// <remarks>懒构建：首次访问时按 DI 注册顺序聚合后端组。同一后端须按相同顺序注册 demuxer+video+audio；
-    /// subtitle 仅部分后端注册，用 <see cref="Enumerable.ElementAtOrDefault{TSource}(IEnumerable{TSource}, int)"/> 取 null。</remarks>
+    /// <remarks>懒构建：首次访问时按「后端名」聚合后端组（见 <see cref="BackendGrouping"/>）——
+    /// demuxer 注册顺序即回退顺位；解封装器可独立注册（无同名解码器时与首个解码后端正交组合），
+    /// 各集合项数不同不再截断或错配。</remarks>
     public IReadOnlyList<BackendDescriptor> Backends
     {
         get
         {
             if (_backends is null)
             {
-                var demuxers = _sp.GetServices<IMediaDemuxerFactory>().ToArray();
-                var videos = _sp.GetServices<IVideoDecoderFactory>().ToArray();
-                var audios = _sp.GetServices<IAudioDecoderFactory>().ToArray();
-                var subs = _sp.GetServices<ISubtitleDecoderFactory>().ToArray();
-
-                // 按索引对齐 demuxer+video+audio（三者各后端都注册且数量一致=对齐正确）。
-                // subtitle 仅部分后端注册，【不能】按索引对齐——否则会把 FFmpeg 的 subtitle 错配给 MF 组
-                // （subs 数组只有 1 项却处于索引 0，而它实际属于索引 1 的 FFmpeg 组）。
-                // 改为按「后端名」字典匹配：先建 subByBackend[后端名]=subtitleFactory，再按 demuxer 的后端名取。
-                var subByBackend = new Dictionary<string, ISubtitleDecoderFactory>(StringComparer.Ordinal);
-                foreach (var s in subs)
-                    subByBackend.TryAdd(NameOf(s), s);
-
-                int n = Math.Min(Math.Min(demuxers.Length, videos.Length), audios.Length);
-                var list = new List<BackendDescriptor>(n);
-                for (int i = 0; i < n; i++)
-                {
-                    var backendName = NameOf(demuxers[i]);
-                    list.Add(new BackendDescriptor(
-                        backendName,
-                        demuxers[i], videos[i], audios[i],
-                        subByBackend.TryGetValue(backendName, out var sub) ? sub : null));
-                }
-
-                _backends = list;
+                _backends = BackendGrouping.Group(
+                    _sp.GetServices<IMediaDemuxerFactory>().ToArray(),
+                    _sp.GetServices<IVideoDecoderFactory>().ToArray(),
+                    _sp.GetServices<IAudioDecoderFactory>().ToArray(),
+                    _sp.GetServices<ISubtitleDecoderFactory>().ToArray());
             }
             return _backends;
         }
-    }
-
-    /// <summary>从工厂运行时类型名推导友好后端名（去除 Factory / DemuxerFactory / DecoderFactory / SubtitleDecoderFactory 后缀）。</summary>
-    /// <remarks>关键：subtitle 工厂名含 SubtitleDecoderFactory，须最先剥离，否则与同后端 demuxer 名不一致（导致 subtitle 错配）。</remarks>
-    private static string NameOf(object factory)
-    {
-        var name = factory.GetType().Name;
-        const string subSuffix = "SubtitleDecoderFactory";
-        if (name.EndsWith(subSuffix, StringComparison.Ordinal))
-            return name.Substring(0, name.Length - subSuffix.Length);
-        const string demuxerSuffix = "DemuxerFactory";
-        if (name.EndsWith(demuxerSuffix, StringComparison.Ordinal))
-            return name.Substring(0, name.Length - demuxerSuffix.Length);
-        const string decoderSuffix = "DecoderFactory";
-        if (name.EndsWith(decoderSuffix, StringComparison.Ordinal))
-            return name.Substring(0, name.Length - decoderSuffix.Length);
-        const string factorySuffix = "Factory";
-        return name.EndsWith(factorySuffix, StringComparison.Ordinal)
-            ? name.Substring(0, name.Length - factorySuffix.Length)
-            : name;
     }
 }
