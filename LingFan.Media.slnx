@@ -69,6 +69,7 @@
     <Project Path="src/Tools/GpuPresenterProbe/GpuPresenterProbe.csproj" />
     <Project Path="src/Tools/DecodeGuardProbe/DecodeGuardProbe.csproj" />
     <Project Path="src/Tools/WglWatchProbe/WglWatchProbe.csproj" />
+    <Project Path="src/Tools/H264ReferenceStateProbe/H264ReferenceStateProbe.csproj" />
   </Folder>
   <Folder Name="/Tools/AvaloniaTools/">
     <Project Path="src/Tools/AvaloniaTools/LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools.Android/LingFan.Media.AvaloniaTools.Android.csproj">

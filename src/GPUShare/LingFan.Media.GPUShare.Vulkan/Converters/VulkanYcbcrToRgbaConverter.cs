@@ -266,6 +266,14 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
             AccessFlags.ColorAttachmentWriteBit, AccessFlags.TransferReadBit,
             PipelineStageFlags.ColorAttachmentOutputBit, PipelineStageFlags.TransferBit,
             ImageAspectFlags.ColorBit);
+
+        // DPB 槽的下一次解码仍以 VideoDecodeDpbKhr 为交付布局；采样结束后恢复源布局。
+        // AHB 以 Undefined 交付，不使用 DPB 布局恢复路径。
+        if (srcLayout == ImageLayout.VideoDecodeDpbKhr)
+            TransitionImageLayout(cmd, source, ImageLayout.ShaderReadOnlyOptimal, srcLayout,
+                AccessFlags.ShaderReadBit, AccessFlags.MemoryReadBit | AccessFlags.MemoryWriteBit,
+                PipelineStageFlags.FragmentShaderBit, PipelineStageFlags.AllCommandsBit,
+                ImageAspectFlags.ColorBit, baseArrayLayer);
     }
 
     /// <summary>

@@ -143,6 +143,8 @@ internal sealed unsafe partial class VulkanRenderer
         ThrowIfDeviceLost(result, "vkQueueSubmit"); // QueueSubmit 是 TDR 设备丢失最常见的浮现点
         if (result != Result.Success)
             throw new InvalidOperationException($"vkQueueSubmit 失败: {result}");
+        if (decodeDoneSem.Handle != 0 && frame.Resource is VulkanVideoFrameResource decodedFrame)
+            decodedFrame.MarkDecodeWaitSubmitted();
 
         // 已知性能限制——QueueWaitIdle 每帧同步 GPU 以确保 Command Buffer 可安全复用。
         // 「提交成功、GPU 执行中 TDR」的设备丢失恰从 WaitIdle 浮现——必须检测。
