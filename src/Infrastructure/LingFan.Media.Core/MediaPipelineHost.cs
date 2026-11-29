@@ -23,6 +23,9 @@ public sealed class MediaPipelineHost
     /// <summary>播放自然完成事件：所有存在的 A/V 管线均耗尽流末后触发。MediaPlayer 据此转 <see cref="MediaState.Ended"/>。</summary>
     public event EventHandler? PlaybackCompleted;
 
+    /// <summary>播放故障事件：任一管线因异常（非取消）退出时转发其原始异常。MediaPlayer 据此上报错误并转 Error 状态。</summary>
+    public event EventHandler<Exception>? PlaybackFaulted;
+
     /// <summary>累计视频丢帧数（诊断/可观测性，只读转发到视频管线）。</summary>
     public long VideoDroppedFrames => _videoPipeline?.DroppedFrames ?? 0;
 
@@ -59,7 +62,22 @@ public sealed class MediaPipelineHost
 
         if (video != null) video.Completed += OnPipelineCompleted;
         if (audio != null) audio.Completed += OnPipelineCompleted;
+        if (video != null) video.Faulted += OnPipelineFaulted;
         // 字幕无 Completed 事件且不参与完成门控，故不订阅。
+    }
+
+    /// <summary>
+    /// 管线故障转发：故障与自然完成互斥，故障管线不会再触发 Completed，
+    /// 完成聚合（PlaybackCompleted）因此不会发出——由 MediaPlayer 按错误路径收敛状态。
+    /// </summary>
+    private void OnPipelineFaulted(object? sender, Exception ex)
+    {
+        // 故障后压制时长收尾门控：避免宽限到期把故障管线强制按「自然完成」收尾。
+        lock (_completionLock)
+        {
+            _completionRaised = true;
+        }
+        PlaybackFaulted?.Invoke(this, ex);
     }
 
     /// <summary>

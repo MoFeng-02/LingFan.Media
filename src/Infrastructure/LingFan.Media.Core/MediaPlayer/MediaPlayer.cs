@@ -361,7 +361,15 @@ public sealed partial class MediaPlayer : IMediaPlayer
 
             // 4. 时钟跳转（仅在定位成功后推进，避免失败路径上主时钟跑到数据前面）
             if (_clock != null)
+            {
                 _synchronizer?.OnSeek(position);
+                // 无音频轨场景：主时钟回退到 _clock.Position（墙钟自走）。SeekTo 只设基准，
+                // 若时钟此前被 Pause/Stop（_isRunning=false），Position 将恒停在定位点不推进，
+                // 呈现侧 WaitUntilDue 永远等不到主时钟追近 PTS → 画面冻结后提前 EOS。
+                // 定位后显式 Start 使墙钟从定位点继续自走（有音频轨时音频游标接管，Start 幂等无害）。
+                if (_controller.CurrentState == MediaState.Playing)
+                    _clock.Start();
+            }
 
             // 5. 管线刷新（异步等待管线暂停确认后再清空+重置，无 Thread.Sleep 阻塞。
             //    内部先暂停管线线程防止 DecodeAsync 与 Reset 竞争，清空帧队列+重置解码器，然后恢复）
@@ -445,6 +453,30 @@ public sealed partial class MediaPlayer : IMediaPlayer
         try { _clock?.Pause(); } catch { }
         ReleaseHighPrecisionTimer();
         TransitionState(MediaState.Ended);
+    }
+
+    /// <summary>
+    /// 播放故障回调（由 <see cref="MediaPipelineHost.PlaybackFaulted"/> 在任一管线因异常退出时触发）。
+    /// 冻结主时钟、归还高精度定时器，上报 <see cref="MediaErrorCode.DecoderError"/> 错误并转
+    /// <see cref="MediaState.Error"/>——解码失败绝不伪装成自然播放完毕（Ended）。
+    /// 处理器整体防抛：运行于管线线程，订阅者异常不得逃逸回管线收尾路径。
+    /// </summary>
+    private void OnPlaybackFaulted(object? sender, Exception ex)
+    {
+        try
+        {
+            try { _clock?.Pause(); } catch { }
+            ReleaseHighPrecisionTimer();
+            var errorArgs = new MediaErrorEventArgs(
+                MediaErrorCode.DecoderError, "解码失败，播放中止", ex, isFatal: true);
+            _controller.OnError(errorArgs);
+            ErrorOccurred?.Invoke(this, errorArgs);
+            TransitionState(MediaState.Error);
+        }
+        catch (Exception handlerEx)
+        {
+            _logger.LogError(handlerEx, "播放故障上报处理异常（已吞除，不影响管线收场）");
+        }
     }
 
     private void OnSubtitleReceived(object? sender, SubtitleFrame? frame)

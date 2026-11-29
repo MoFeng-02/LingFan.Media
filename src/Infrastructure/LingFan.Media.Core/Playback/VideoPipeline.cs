@@ -39,6 +39,9 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     // 自然完成标志：仅当管线因"流末耗尽"正常退出（非 Stop/Dispose 取消）时才置位，
     // 用于区分 Ended（自然结束）与取消退出，避免停止/释放时误触发 Completed 事件。
     private bool _completedNaturally;
+    // 故障标志：解码/呈现循环因异常退出时置位（运行代号保护，仅当轮生效）。
+    // 置位后本轮不得再走「自然完成」收尾；定位复位/重新启动时清零。
+    private volatile bool _faulted;
     // 运行代号：每次启动消费循环自增。循环线程在收尾时用它判断自己是否仍属于「当前这一轮」，
     // 从而让定位复位重启后的新循环不被上一轮的迟到收尾改写状态（否则新循环会立刻判为已结束）。
     private int _runId;
@@ -331,6 +334,13 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     public event EventHandler? Completed;
 
     /// <summary>
+    /// 管线故障事件：解码/呈现循环因异常（非取消）退出时触发，参数为原始异常。
+    /// 故障退出与流末自然耗尽严格区分——故障不置自然完成标志、不触发 <see cref="Completed"/>，
+    /// 由消费方（MediaPipelineHost → MediaPlayer）上报错误并收敛状态，不得伪装成播放完毕。
+    /// </summary>
+    public event EventHandler<Exception>? Faulted;
+
+    /// <summary>
     /// 启动或恢复管线。
     /// 首次播放时启动管线线程，恢复播放时解除暂停阻塞。
     /// </summary>
@@ -376,6 +386,8 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
         _decodeDone = false;
         _eosReached = false;
         _finalePending = false;
+        // 故障标志随每轮启动复位：上一轮的故障不得让新一轮直接拒绝消费。
+        _faulted = false;
         // 重播正确性：若本次 Start 是从自然排干(Ended)态重启，必须清零自然完成标志，
         // 否则残留 true 会在后续 Stop/Dispose 的 finally 中误触发 Completed → 错误发出 Ended。
         _completedNaturally = false;

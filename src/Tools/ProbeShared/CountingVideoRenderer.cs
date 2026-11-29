@@ -16,6 +16,7 @@ public sealed class CountingVideoRendererFactory : IVideoRendererFactory
     private readonly string _saveDir;
     private readonly int _maxDumpFrames;
     private readonly bool _printPixelStats;
+    private readonly bool _printTimestamp;
 
     /// <summary>最近一次 Create 产出的计数渲染器（供判据段读 PresentCount）。</summary>
     public CountingVideoRenderer? Last { get; private set; }
@@ -26,20 +27,23 @@ public sealed class CountingVideoRendererFactory : IVideoRendererFactory
     /// <param name="saveDir">落盘目录。</param>
     /// <param name="maxDumpFrames">落盘上限（0=不限）。</param>
     /// <param name="printPixelStats">落盘时是否打印像素统计（DPB 空帧/绿屏归因）。</param>
+    /// <param name="printTimestamp">落盘时是否打印帧时间戳。</param>
     public CountingVideoRendererFactory(IVideoRendererFactory inner, int saveFrames, string saveDir,
-        int maxDumpFrames = 0, bool printPixelStats = false)
+        int maxDumpFrames = 0, bool printPixelStats = false, bool printTimestamp = false)
     {
         _inner = inner;
         _saveFrames = saveFrames;
         _saveDir = saveDir;
         _maxDumpFrames = maxDumpFrames;
         _printPixelStats = printPixelStats;
+        _printTimestamp = printTimestamp;
     }
 
     /// <inheritdoc/>
     public IVideoRenderer Create()
     {
-        var wrapped = new CountingVideoRenderer(_inner.Create(), _saveFrames, _saveDir, _maxDumpFrames, _printPixelStats);
+        var wrapped = new CountingVideoRenderer(_inner.Create(), _saveFrames, _saveDir, _maxDumpFrames,
+            _printPixelStats, _printTimestamp);
         Last = wrapped;
         return wrapped;
     }
@@ -55,6 +59,7 @@ public sealed class CountingVideoRenderer : IVideoRenderer
     private readonly string _saveDir;
     private readonly int _maxDumpFrames;
     private readonly bool _printPixelStats;
+    private readonly bool _printTimestamp;
 
     /// <summary>Present 累计调用次数（Interlocked 递增）。</summary>
     public int PresentCount;
@@ -65,14 +70,16 @@ public sealed class CountingVideoRenderer : IVideoRenderer
     /// <param name="saveDir">落盘目录。</param>
     /// <param name="maxDumpFrames">落盘上限（0=不限）。</param>
     /// <param name="printPixelStats">落盘时是否打印像素统计（DPB 空帧/绿屏归因）。</param>
+    /// <param name="printTimestamp">落盘时是否打印帧时间戳。</param>
     public CountingVideoRenderer(IVideoRenderer inner, int saveFrames, string saveDir,
-        int maxDumpFrames = 0, bool printPixelStats = false)
+        int maxDumpFrames = 0, bool printPixelStats = false, bool printTimestamp = false)
     {
         _inner = inner;
         _saveFrames = saveFrames;
         _saveDir = saveDir;
         _maxDumpFrames = maxDumpFrames;
         _printPixelStats = printPixelStats;
+        _printTimestamp = printTimestamp;
     }
 
     /// <inheritdoc/>
@@ -86,7 +93,11 @@ public sealed class CountingVideoRenderer : IVideoRenderer
     {
         int n = Interlocked.Increment(ref PresentCount);
         if (_saveFrames > 0 && n % _saveFrames == 0)
+        {
+            if (_printTimestamp && (_maxDumpFrames == 0 || FrameDumper.DumpedCount < _maxDumpFrames))
+                Console.WriteLine($"[FRAME-PTS] index={n} pts={frame.Timestamp.TotalSeconds:F6}");
             FrameDumper.DumpFrame(frame, n, _saveDir, _maxDumpFrames, _printPixelStats);
+        }
         _inner.Present(frame);
     }
 

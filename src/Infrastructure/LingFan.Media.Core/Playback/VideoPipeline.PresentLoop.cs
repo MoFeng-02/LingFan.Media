@@ -148,6 +148,13 @@ public sealed partial class VideoPipeline
                     // 队列空：若生产者已结束（流尾）则收尾；否则短暂让出，等待生产者补帧。
                     if (_frameQueue.IsCompleted || _decodeDone)
                     {
+                        // 故障收尾：解码侧已异常退出（_faulted），残留帧呈现完毕后直接退场——
+                        // 不置自然完成标志、不触发 Completed（错误已由 Faulted 事件上报）。
+                        if (_faulted)
+                        {
+                            _logger.LogWarning("[VIDEO-EOS] 解码故障收尾：残留帧已排空，按错误结束（非自然完成）");
+                            break;
+                        }
                         // 流末自然耗尽（非取消）：标记后退出，finally 中触发 Completed 事件。
                         if (EosDiagEnabled)
                             _logger.LogInformation(
@@ -182,6 +189,10 @@ public sealed partial class VideoPipeline
                 // （末段 GOP 已入队），此处不依赖强制呈现；末帧常驻屏直到音频结束。
                 bool eos = _eosReached || _frameQueue.IsCompleted || _decodeDone;
                 if (eos && action == SyncAction.Drop)
+                    action = SyncAction.Present;
+                // 故障收尾：解码已死、主时钟已冻结，残留帧不再等同步窗口（等不到推进），
+                // 一律按 Present 排空后走故障退场——错误呈现优于永久冻结。
+                if (_faulted && action == SyncAction.Wait)
                     action = SyncAction.Present;
 
                 if (action == SyncAction.Wait)
@@ -258,14 +269,20 @@ public sealed partial class VideoPipeline
         catch (Exception ex)
         {
             _logger.LogError(ex, "视频管线异常");
+            // 呈现侧故障与自然完成互斥：上报 Faulted，finally 不触发 Completed。
+            if (Volatile.Read(ref _runId) == runId)
+            {
+                _faulted = true;
+                Faulted?.Invoke(this, ex);
+            }
         }
         finally
         {
             // 已复位到新一轮：旧循环直接退场，既不报完成也不改动新一轮的运行状态。
             if (Volatile.Read(ref _runId) == runId)
             {
-                // 仅当流末自然耗尽时触发 Completed（取消退出不触发，避免 Stop/Dispose 误报 Ended）。
-                if (_completedNaturally)
+                // 仅当流末自然耗尽时触发 Completed（取消退出/故障退出不触发，避免误报 Ended）。
+                if (_completedNaturally && !_faulted)
                     Completed?.Invoke(this, EventArgs.Empty);
                 _isRunning = false;
             }

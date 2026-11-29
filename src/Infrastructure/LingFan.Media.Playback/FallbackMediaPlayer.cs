@@ -16,6 +16,9 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
     private readonly BackendFallbackMediaPlayerFactory _owner;
     private readonly ILogger? _logger;
     private IMediaPlayer? _active;
+    // 全后端打开失败后的终态错误（State/ErrorOccurred 对外口径）：
+    // 失败不静默——State 报 Error、ErrorOccurred 补发，直到下次 OpenAsync 才清除。
+    private MediaErrorEventArgs? _openFailure;
 
     // Open 前可设置的本地偏好，Open 后透传到 _active。
     private float _volume = 1f;
@@ -38,6 +41,7 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
     public async Task OpenAsync(IMediaSource source, CancellationToken ct = default)
     {
         var key = source.Identifier;
+        _openFailure = null;   // 新一次打开意图：清除上次失败终态
 
         // 换源重新打开：先彻底释放上一次选定的后端，避免原生资源泄漏（违反 NativeCallGate 协议）与事件双发。
         if (_active is not null)
@@ -139,11 +143,22 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
             }
         }
 
+        // 全部后端失败：显式失败不静默。登记终态错误（State 报 Error），补发 ErrorOccurred
+        // 后抛出——调用方无论走事件还是异常路径都能感知打开失败，不会误认为已就绪。
+        var failure = new MediaErrorEventArgs(
+            MediaErrorCode.SourceOpenFailed, "没有已注册的后端能够打开该媒体源",
+            new MediaBackendUnsupportedException(key), isFatal: true);
+        _openFailure = failure;
+        try { ErrorOccurred(this, failure); }
+        catch (Exception handlerEx)
+        {
+            _logger?.LogError(handlerEx, "[Playback] 打开失败事件处理异常（已吞除，不影响失败上抛）");
+        }
         throw new MediaBackendUnsupportedException(key);
     }
 
     /// <inheritdoc />
-    public MediaState State => _active?.State ?? MediaState.Stopped;
+    public MediaState State => _openFailure is not null ? MediaState.Error : _active?.State ?? MediaState.Stopped;
 
     /// <inheritdoc />
     public TimeSpan Position => _active?.Position ?? TimeSpan.Zero;
