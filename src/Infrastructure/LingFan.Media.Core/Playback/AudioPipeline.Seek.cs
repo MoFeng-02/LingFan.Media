@@ -47,6 +47,7 @@ public sealed partial class AudioPipeline
         Interlocked.Increment(ref _runId);
         _loopSuperseded = true;
         _completedNaturally = false;
+        _faulted = false;
         _isPaused = true;
         _isRunning = false;
         _cts.Cancel();
@@ -98,8 +99,10 @@ public sealed partial class AudioPipeline
         }
 
         // 复位后一律保持暂停且不处于运行态，由 ResumeAfterSeekAsync 在缓冲重填后重新拉起循环。
+        // 完成/故障标志统一在复位动作之后清除：先清会被仍在收尾的上一轮循环重新置位。
         _isPaused = true;
         _completedNaturally = false;
+        _faulted = false;
         _isRunning = false;
     }
 

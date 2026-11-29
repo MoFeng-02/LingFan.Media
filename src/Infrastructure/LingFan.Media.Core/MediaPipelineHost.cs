@@ -63,6 +63,7 @@ public sealed class MediaPipelineHost
         if (video != null) video.Completed += OnPipelineCompleted;
         if (audio != null) audio.Completed += OnPipelineCompleted;
         if (video != null) video.Faulted += OnPipelineFaulted;
+        if (audio != null) audio.Faulted += OnPipelineFaulted;
         // 字幕无 Completed 事件且不参与完成门控，故不订阅。
     }
 

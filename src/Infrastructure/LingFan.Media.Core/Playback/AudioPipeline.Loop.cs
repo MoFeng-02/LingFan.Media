@@ -219,15 +219,20 @@ public sealed partial class AudioPipeline
         }
         catch (Exception ex)
         {
+            // 故障 ≠ 流末：标记故障并上报（与视频链同口径），不置自然完成标志。
+            // 已提交给设备的尾段音频由设备自然放完；主时钟供血自此停止，由上层按错误路径收敛。
             _logger.LogError(ex, "音频管线异常");
+            _faulted = true;
+            Faulted?.Invoke(this, ex);
         }
         finally
         {
             // 已复位到新一轮：旧循环直接退场，既不报完成也不改动新一轮的运行状态。
             if (Volatile.Read(ref _runId) == runId)
             {
-                // 仅当流末自然耗尽时触发 Completed（取消退出不触发，避免 Stop/Dispose 误报 Ended）。
-                if (_completedNaturally)
+                // 仅当流末自然耗尽时触发 Completed（取消退出不触发，避免 Stop/Dispose 误报 Ended；
+                // 故障退出走 Faulted，两者互斥）。
+                if (_completedNaturally && !_faulted)
                     Completed?.Invoke(this, EventArgs.Empty);
                 _isRunning = false;
             }

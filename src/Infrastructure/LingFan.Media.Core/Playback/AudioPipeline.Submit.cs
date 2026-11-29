@@ -133,8 +133,11 @@ public sealed partial class AudioPipeline
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // 取消（Stop/Dispose）时 WasapiRenderLoop 已静默中断提交，正常路径不记错误（回归双保险）。
+            // 提交失败是设备/后端故障，必须上抛给消费循环按故障路径收敛（Faulted → Error 态），
+            // 不得吞错后继续空转：主时钟已停走而循环仍在读包，会表现为无限假播放。
+            // 取消（Stop/Dispose）时 WasapiRenderLoop 已静默中断提交，被 when 过滤属正常路径。
             _logger.LogError(ex, "音频批提交失败");
+            throw;
         }
         finally
         {

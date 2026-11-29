@@ -44,6 +44,10 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     // 否则复位方可能读到旧值，或旧循环的置位对复位方不可见而留下假完成。
     private volatile bool _completedNaturally;
 
+    // 故障标志：消费循环因异常（非取消、非流末）退出时置位，与 _completedNaturally 互斥——
+    // 故障绝不伪装成自然播放完毕。由消费循环线程写、定位复位/重新启动清，跨线程故 volatile。
+    private volatile bool _faulted;
+
     // 运行代号：每次拉起消费循环自增。定位复位后旧循环可能仍在收尾，其收尾动作与完成上报
     // 都必须只对当轮生效，否则会把新一轮的运行状态改坏。
     // 音频只有一条消费循环（提交与解码都在同一个循环里），循环是否存活由 _isRunning 单一表达，
@@ -156,6 +160,13 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     public event EventHandler? Completed;
 
     /// <summary>
+    /// 管线故障事件：消费循环因异常（非取消）退出时转发原始异常，与 <see cref="Completed"/> 互斥。
+    /// <see cref="MediaPipelineHost"/> 据此转发 <c>PlaybackFaulted</c>，最终驱动播放器上报错误并转
+    /// <see cref="MediaState.Error"/>——解码/输出失败绝不伪装成自然播放完毕。
+    /// </summary>
+    public event EventHandler<Exception>? Faulted;
+
+    /// <summary>
     /// 启动或恢复管线（异步）。
     /// StartAsync() 同时处理首次启动和恢复：首启走 BeginStreamingAsync preroll（写满设备缓冲后自动出声）；
     /// 恢复（Pause 后再启动）立即调用 audioOutput.Resume()。
@@ -174,6 +185,7 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
         // 重播正确性：若本次 Start 是从自然排干(Ended)态重启，必须清零自然完成标志，
         // 否则残留 true 会在后续 Stop/Dispose 的 finally 中误触发 Completed → 错误发出 Ended。
         _completedNaturally = false;
+        _faulted = false;
 
         if (_cts.IsCancellationRequested)
         {
