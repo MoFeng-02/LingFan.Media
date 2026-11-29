@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 自研 MP4（ISO BMFF）解封装器：纯托管、零原生依赖、零第三方库。
+       归属容器格式层 Formats（与解码后端 Backends 职责不同）；
+       未来其他容器（WebM/TS 等）在本工程内按容器子目录并列扩展。
+       实现唯一依据 ISO/IEC 14496-12 公开标准条文。 -->
+  <ItemGroup>
+    <ProjectReference Include="..\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
+    <ProjectReference Include="..\LingFan.Media.Composition\LingFan.Media.Composition.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+</Project>
