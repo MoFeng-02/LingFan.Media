@@ -19,6 +19,11 @@ on:
         required: false
         default: ""
         type: string
+      runner:
+        description: "runner 标签（macos-26=VirtualMac VM 无 Metal；macos-26-xlarge=真实 M4 裸金属，larger runner 计费）"
+        required: false
+        default: "macos-26"
+        type: string
 
 permissions:
   contents: read
@@ -29,7 +34,7 @@ concurrency:
 
 jobs:
   macos-probe:
-    runs-on: macos-26   # Apple Silicon (M4)；真机 Metal 可用性由下方硬件取证确认
+    runs-on: ${{ inputs.runner || 'macos-26' }}   # 默认 VirtualMac VM；xlarge 为真实 Apple Silicon（硬件取证步骤实证）
     timeout-minutes: 30
     env:
       EVIDENCE_DIR: ${{ github.workspace }}/apple-evidence/macos
@@ -71,6 +76,10 @@ jobs:
             export "LINGFAN_APPLE_VT_${mode}=1"
             echo "[CI] 诊断档 LINGFAN_APPLE_VT_${mode}=1"
           done
+          # .NET 崩溃时打印原生栈（SIGABRT 定位到具体原生帧；仅 CI 诊断期设置）
+          export DOTNET_DbgEnableMiniDump=1
+          export DOTNET_DbgMiniDumpType=1
+          export DOTNET_DbgMiniDumpName="$EVIDENCE_DIR/coredump.%d"
           dotnet run --project src/Tools/AppleHeadlessProbe -c Release --no-build -- \
             --file "临时资源存放位/m1.mp4" \
             --evidence-dir "$EVIDENCE_DIR" \
