@@ -188,6 +188,16 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSend(nint receiver, nint selector, double a, double b);
 
+    /// <summary>2 个 id 参数（initWithURL:options: / setObject:forKey: / initWithTrack:outputSettings: 等）。</summary>
+    /// <remarks>
+    /// <b>arm64 ABI 关键</b>：Apple arm64 的 objc_msgSend 对「全整数/指针参数」按标准寄存器约定传参，
+    /// 但此前本层缺少 (id,id,id) 重载——initWithURL:options: 被迫落入 (nint,nint,double,double) HFA 重载
+    /// （nint→double 隐式转换），指针位模式被当作浮点送入 SIMD 寄存器，原生侧读到垃圾指针 → SIGSEGV。
+    /// 本重载补齐纯 id 签名，消除隐式转换歧义（CI 第四跑逐步取证实证崩溃点在 initWithURL:options:）。
+    /// </remarks>
+    [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
+    public static partial nint objc_msgSend(nint receiver, nint selector, nint arg0, nint arg1);
+
     /// <summary>C 字符串参数（stringWithUTF8String:）。</summary>
     /// <param name="receiver">objc 对象（id）。</param>
     /// <param name="selector">objc 选择器（SEL）。</param>
