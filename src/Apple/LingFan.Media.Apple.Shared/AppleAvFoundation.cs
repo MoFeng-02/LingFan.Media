@@ -256,16 +256,24 @@ public static unsafe class AppleAvFoundation
 
     /// <summary>
     /// 提取音频轨道的 magic cookie（AAC=AudioSpecificConfig / MP3 通常为空），供解码器设置
-    /// kAudioConverterDecompressionMagicCookie。经 CMAudioFormatDescriptionGetMagicCookie（官方入口）。
+    /// kAudioConverterDecompressionMagicCookie。
+    /// 路径A：CMAudioFormatDescriptionGetMagicCookie（官方入口，部分容器返回封装态 cookie）。
+    /// 路径B（AAC 兜底）：SampleDescriptionExtensionAtoms 的 esds 原子 → 解析 DecoderSpecificInfo。
     /// </summary>
     /// <param name="track">AVAssetTrack*（音频轨）。</param>
-    /// <returns>cookie 字节；无则空数组。</returns>
+    /// <returns>cookie 字节（AAC 为裸 AudioSpecificConfig）；无则空数组。</returns>
     public static byte[] GetAudioMagicCookie(nint track)
     {
         nint fmtDesc = GetFirstTrackFormatDescription(track);
         if (fmtDesc == nint.Zero) return Array.Empty<byte>();
         try
         {
+            // 主路径：esds 原子解析裸 AudioSpecificConfig（MP4 容器内最可靠；
+            // CMAudioFormatDescriptionGetMagicCookie 在 AVAssetReader 场景返回封装态字节，不可直接作 ASC）。
+            byte[] fromEsds = TryExtractAscFromEsds(fmtDesc);
+            if (fromEsds.Length > 0) return fromEsds;
+
+            // 兜底：官方 cookie 入口（非 MP4 容器或 esds 缺失时）
             nint ptr = AppleRuntime.CMAudioFormatDescriptionGetMagicCookie(fmtDesc, out nuint len);
             if (ptr == nint.Zero || len == 0) return Array.Empty<byte>();
             var data = new byte[(int)len];
@@ -276,6 +284,79 @@ public static unsafe class AppleAvFoundation
         {
             AppleRuntime.CFRelease(fmtDesc);
         }
+    }
+
+    /// <summary>从格式描述扩展字典的 esds 原子解析 AAC DecoderSpecificInfo（裸 AudioSpecificConfig）。</summary>
+    private static byte[] TryExtractAscFromEsds(nint fmtDesc)
+    {
+        nint atomKey = GetCoreMediaStringConstant("kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms");
+        if (atomKey == nint.Zero) return Array.Empty<byte>();
+        int status = AppleRuntime.CMFormatDescriptionGetExtension(fmtDesc, atomKey, out nint extDict);
+        if (status != 0 || extDict == nint.Zero) return Array.Empty<byte>();
+
+        nint cfKey = AppleRuntime.MakeNSString("esds");
+        nint cfData = AppleRuntime.CFDictionaryGetValue(extDict, cfKey);
+        if (cfData == nint.Zero) return Array.Empty<byte>();
+        nint ptr = AppleRuntime.CFDataGetBytePtr(cfData);
+        nint len = AppleRuntime.CFDataGetLength(cfData);
+        if (ptr == nint.Zero || len <= 0) return Array.Empty<byte>();
+        var esds = new byte[(int)len];
+        Marshal.Copy(ptr, esds, 0, (int)len);
+        return ParseEsdsForAsc(esds);
+    }
+
+    /// <summary>
+    /// 解析 ES_Descriptor（ISO 14496-1）→ DecoderConfigDescriptor → DecoderSpecificInfo（tag 0x05）。
+    /// esds 原子 = FullBox 头（version/flags 4 字节）+ ES_Descriptor。
+    /// </summary>
+    private static byte[] ParseEsdsForAsc(byte[] esds)
+    {
+        // 定位 ES_Descriptor（tag 0x03）：跳过 FullBox 头后逐 descriptor 走读
+        int off = 4; // version/flags
+        if (off >= esds.Length || esds[off] != 0x03) return Array.Empty<byte>();
+        off++;
+        if (!SkipDescLength(esds, ref off)) return Array.Empty<byte>();
+        off += 3; // ES_ID(2) + flags(1)（本实现不处理依赖流标志，常见素材无）
+        // 子 descriptor 序列：找 DecoderConfigDescriptor（tag 0x04）
+        while (off < esds.Length)
+        {
+            byte tag = esds[off++];
+            int start = off;
+            if (!SkipDescLength(esds, ref off)) return Array.Empty<byte>();
+            int bodyLen = off - start;
+            if (tag == 0x04)
+            {
+                // DecoderConfigDescriptor：objectType(1)+streamType(1)+bufferSize(3)+maxBitrate(4)+avgBitrate(4) = 13 字节
+                int p = start + 13;
+                while (p < off)
+                {
+                    byte subTag = esds[p++];
+                    int subStart = p;
+                    if (!SkipDescLength(esds, ref p)) return Array.Empty<byte>();
+                    if (subTag == 0x05)
+                    {
+                        int ascLen = p - subStart;
+                        var asc = new byte[ascLen];
+                        Array.Copy(esds, subStart, asc, 0, ascLen);
+                        return asc;
+                    }
+                }
+                return Array.Empty<byte>();
+            }
+            // 其他 tag（SLConfig 等）跳过
+        }
+        return Array.Empty<byte>();
+    }
+
+    /// <summary>读 descriptor 的扩展长度编码（每字节低 7 位累积，0x80 续位，最多 4 字节），off 推进到 body 起点。</summary>
+    private static bool SkipDescLength(byte[] d, ref int off)
+    {
+        for (int i = 0; i < 4 && off < d.Length; i++)
+        {
+            byte b = d[off++];
+            if ((b & 0x80) == 0) return true;
+        }
+        return false;
     }
 
     /// <summary>
