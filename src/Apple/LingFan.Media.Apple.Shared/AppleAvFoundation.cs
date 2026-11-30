@@ -46,9 +46,13 @@ public static unsafe class AppleAvFoundation
         nint pool = AppleRuntime.objc_autoreleasePoolPush();
         try
         {
+            Console.WriteLine($"[APPLE-DIAG] step=framework-loaded");
             nint nsUrlClass = AppleRuntime.Class("NSURL");
+            Console.WriteLine($"[APPLE-DIAG] step=class-NSURL handle=0x{nsUrlClass:X}");
             nint nsAssetClass = AppleRuntime.Class("AVURLAsset");
+            Console.WriteLine($"[APPLE-DIAG] step=class-AVURLAsset handle=0x{nsAssetClass:X}");
             nint nsPath = AppleRuntime.MakeNSString(path);
+            Console.WriteLine($"[APPLE-DIAG] step=nsstring handle=0x{nsPath:X}");
             if (nsUrlClass == nint.Zero || nsAssetClass == nint.Zero || nsPath == nint.Zero)
             {
                 diag = $"类/字符串解析失败: NSURL=0x{nsUrlClass:X} AVURLAsset=0x{nsAssetClass:X} NSString(path)=0x{nsPath:X}";
@@ -67,6 +71,7 @@ public static unsafe class AppleAvFoundation
                 // 本地文件：fileURLWithPath:
                 url = AppleRuntime.objc_msgSend(nsUrlClass, AppleRuntime.Sel("fileURLWithPath:"), nsPath);
             }
+            Console.WriteLine($"[APPLE-DIAG] step=nsurl handle=0x{url:X}");
             if (url == nint.Zero)
             {
                 diag = $"NSURL 创建失败（fileURLWithPath/URLWithString 返回 nil）: path={path}";
@@ -74,6 +79,7 @@ public static unsafe class AppleAvFoundation
             }
 
             nint asset = AppleRuntime.objc_msgSend(nsAssetClass, AppleRuntime.Sel("alloc"));
+            Console.WriteLine($"[APPLE-DIAG] step=alloc handle=0x{asset:X}");
             if (asset == nint.Zero)
             {
                 diag = "AVURLAsset alloc 返回 nil";
@@ -81,6 +87,7 @@ public static unsafe class AppleAvFoundation
             }
             // initWithURL:options: —— options=nil（不强制精确时长，避免额外字典所有权负担）
             asset = AppleRuntime.objc_msgSend(asset, AppleRuntime.Sel("initWithURL:options:"), url, nint.Zero);
+            Console.WriteLine($"[APPLE-DIAG] step=init handle=0x{asset:X}");
             if (asset == nint.Zero)
                 diag = $"AVURLAsset initWithURL:options: 返回 nil（URL 被拒绝）: path={path}";
             return asset; // +1 自有（失败为 Zero）

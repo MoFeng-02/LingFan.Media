@@ -376,14 +376,34 @@ public static unsafe partial class AppleRuntime
     }
 
     /// <summary>由 C# 字符串创建 NSString（<c>[NSString stringWithUTF8String:]</c>，自动释放，须处于 autorelease 池内）。</summary>
+    /// <remarks>返回 autoreleased 对象（与历史语义一致，全部既有调用方均在 autorelease 池内使用）；
+    /// 内部经 <see cref="CFStringCreateWithCString"/>（C API）创建后 autorelease，
+    /// 避开 objc_msgSend 带指针参数在 arm64 变参 ABI 下的调用风险。</remarks>
+    /// <param name="s">托管字符串。</param>
+    /// <returns>NSString*（autoreleased）；创建失败返回 <see cref="nint.Zero"/>。</returns>
     public static nint MakeNSString(string s)
     {
         byte[] utf8 = Encoding.UTF8.GetBytes(s);
         byte[] withNull = new byte[utf8.Length + 1];
         Buffer.BlockCopy(utf8, 0, withNull, 0, utf8.Length);
+        nint cf;
         fixed (byte* p = withNull)
-            return objc_msgSend(Class("NSString"), Sel("stringWithUTF8String:"), p);
+            cf = CFStringCreateWithCString(nint.Zero, p, kCFStringEncodingUTF8);
+        if (cf == nint.Zero) return nint.Zero;
+        // +1 → autoreleased（保持既有调用方所有权语义不变）
+        return objc_msgSend(cf, Sel("autorelease"));
     }
+
+    /// <summary>CFStringCreateWithCString——由 UTF-8 C 字符串创建 CFString（+1 自有，toll-free bridge 到 NSString）。</summary>
+    /// <param name="allocator">CFAllocator（Zero = 默认）。</param>
+    /// <param name="cStr">NUL 结尾 UTF-8 字符串。</param>
+    /// <param name="encoding">字符串编码（0x08000100 = kCFStringEncodingUTF8）。</param>
+    /// <returns>CFStringRef（+1）。</returns>
+    [LibraryImport("CoreFoundation", EntryPoint = "CFStringCreateWithCString")]
+    public static partial nint CFStringCreateWithCString(nint allocator, byte* cStr, uint encoding);
+
+    /// <summary>kCFStringEncodingUTF8 常量值。</summary>
+    public const uint kCFStringEncodingUTF8 = 0x08000100;
 
     /// <summary>[[Cls alloc] init]——创建并持有（+1）一个 Objective-C 对象。</summary>
     public static nint AllocInit(nint cls)
