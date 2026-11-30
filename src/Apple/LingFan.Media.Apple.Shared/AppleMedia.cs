@@ -11,7 +11,7 @@ namespace LingFan.Media.Apple.Shared;
 /// <see cref="AppleRuntime.ResolveAppleFramework"/> 重定向到 Apple framework 全路径；非 Apple 运行时返回 <see cref="nint.Zero"/>，fail-fast。</para>
 /// <para>ABI 注意：返回 <c>CMTime</c>（24 字节结构）的 C 函数由本层以 <c>CMTime</c> 值返回声明——.NET marshaller 自动处理
 /// sret（隐藏指针）约定。经 <c>objc_msgSend</c> 返回的 <c>CMTime</c>（如 <c>[asset duration]</c>）则改用
-/// <see cref="AppleRuntime.objc_msgSend_CMTime"/>（隐藏指针作为首参），避免 64 位 Apple ABI 下结构按值返回的歧义。</para>
+/// <see cref="AppleRuntime.objc_msgSend_CMTime"/>（结果指针作为末参，Apple arm64 stret 约定），避免结构按值返回的 ABI 歧义。</para>
 /// <para>返回值约定：返回 <c>int</c> 的函数均为 OSStatus（<see cref="noErr"/>=0 成功）；返回 <c>nint</c> 的
 /// CF/VT 对象引用按 Cocoa 命名规则持有所有权——Create/Copy 返回 +1（调用方负责 CFRelease），Get 返回借入引用（不得释放）。</para>
 /// </remarks>
@@ -430,10 +430,16 @@ public static unsafe partial class AppleRuntime
 {
     /// <summary>
     /// 经 objc_msgSend 取得 CMTime 按值返回的属性（如 <c>[asset duration]</c>）。
-    /// 64 位 Apple ABI（AAPCS64 / System V AMD64）下 ≥16 字节结构按隐藏指针（首参）返回，与此签名一致。
     /// </summary>
+    /// <remarks>
+    /// <b>arm64 ABI 关键</b>：Apple arm64 对 &gt;16 字节非 HFA 结构返回<b>不使用</b>标准 AAPCS64 的 x8 间接结果寄存器，
+    /// 而是把结果指针作为<b>最后一个参数</b>经普通寄存器传递（objc_msgSend_stret 语义并入统一入口）。
+    /// 此前按标准 ABI 声明 out 首参（x8 传址），原生侧读垃圾指针写入 → SIGSEGV（CI 第六跑取证实证崩溃于 duration）。
+    /// x86_64 macOS 同样走 stret 末参约定（System V 的内存返回类经首参，但 Apple 变体统一为末参——
+    /// 本仓 Apple 目标仅 arm64 runner 与 Apple Silicon 真机，按 arm64 约定声明）。
+    /// </remarks>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
-    public static partial void objc_msgSend_CMTime(out CMTime result, nint receiver, nint selector);
+    public static partial void objc_msgSend_CMTime(nint receiver, nint selector, out CMTime result);
 
     /// <summary>setTimeRange: —— CMTimeRange（48 字节，按隐藏指针传参）经 <c>ref</c> 传递。</summary>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]

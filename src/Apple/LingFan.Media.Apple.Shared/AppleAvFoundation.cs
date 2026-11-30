@@ -101,7 +101,7 @@ public static unsafe class AppleAvFoundation
     /// <summary>取得资产时长（[asset duration]，CMTime 经 sret 取回）。</summary>
     public static AppleRuntime.CMTime GetAssetDuration(nint asset)
     {
-        AppleRuntime.objc_msgSend_CMTime(out var t, asset, AppleRuntime.Sel("duration"));
+        AppleRuntime.objc_msgSend_CMTime(asset, AppleRuntime.Sel("duration"), out var t);
         return t;
     }
 
