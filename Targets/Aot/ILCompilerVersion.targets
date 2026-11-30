@@ -7,4 +7,8 @@
   <ItemGroup Condition="'$(PublishAot)' == 'true'">
     <KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="10.0.15" />
   </ItemGroup>
+
+  <!-- 链式注入共享质量门禁（CustomAfterMicrosoftCommonTargets 全仓仅一个入口，
+       新增门禁经此 Import 串接，不另占注入点）。 -->
+  <Import Project="$(MSBuildThisFileDirectory)..\Quality\CommentSymbolGate.targets" />
 </Project>

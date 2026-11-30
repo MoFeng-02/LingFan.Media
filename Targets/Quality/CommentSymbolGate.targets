@@ -1,0 +1,131 @@
+<Project>
+
+  <!-- ============================================================
+       注释符号门禁（共享 · 跨平台）
+       由 Directory.Build.props 经 CustomAfterMicrosoftCommonTargets 链式注入，
+       全部工程常规构建即执行；发现违规符号时任务失败阻断构建。
+
+       口径（2026-11-30 用户裁定）：注释面向人类读者，非常规特殊符号一律违规
+       （表情、箭头、数学符号、圈码、装饰线、零宽字符等），须替换普通写法。
+       豁免：字符串/字符字面量内容（含诊断输出与 UI 图标字符串）、
+       正常中文与中文标点、ASCII、全角字母数字。
+
+       实现：RoslynCodeTaskFactory 内联任务在 MSBuild 进程内执行，
+       Windows / Linux / macOS 零宿主专属依赖；逐字符状态机区分注释与字面量，
+       仅对注释文本（// 行注释、/* */ 块注释、/// 文档注释）扫描。
+
+       关闭开关：-p:CommentSymbolGate=false（仅用于存量治理过渡期，收口后移除）。
+       ============================================================ -->
+
+  <PropertyGroup>
+    <CommentSymbolGate Condition="'$(CommentSymbolGate)' == ''">true</CommentSymbolGate>
+  </PropertyGroup>
+
+  <UsingTask TaskName="CheckCommentSymbols" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.Collections.Generic" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+// 合法字符判定：ASCII 可打印/制表、CJK 汉字、中文标点、全角 ASCII。其余在注释内即违规。
+Func<char, bool> ok = c =>
+{
+    int o = c;
+    if (o >= 32 && o < 127) return true;
+    if (c == '\t' || c == '\r' || c == '\n') return true;
+    if (o >= 0x4E00 && o <= 0x9FFF) return true;   // CJK 基本
+    if (o >= 0x3400 && o <= 0x4DBF) return true;   // CJK 扩展 A
+    if (o >= 0xFF01 && o <= 0xFF5E) return true;   // 全角 ASCII
+    if (o >= 0x3000 && o <= 0x303F) return true;   // CJK 标点（。、《》等）
+    if ("，。、；：？！“”‘’（）【】〈〉—…·".IndexOf(c) >= 0) return true;
+    return false;
+};
+var violations = new List<string>();
+foreach (var item in Files)
+{
+    string path = item.GetMetadata("FullPath");
+    if (!File.Exists(path)) continue;
+    string src = File.ReadAllText(path);
+    int line = 1, col = 0;
+    int i = 0, n = src.Length;
+    // 状态：0 代码 / 1 行注释 / 2 块注释 / 3 普通字符串 / 4 verbatim 字符串 / 5 字符 / 6 原始字符串
+    int state = 0;
+    var bad = new StringBuilder();
+    int badLine = 0, badCol = 0;
+    Action flush = () =>
+    {
+        if (bad.Length > 0)
+        {
+            var sb2 = new StringBuilder();
+            foreach (char c in bad.ToString()) sb2.Append("U+").Append(((int)c).ToString("X4")).Append(" ");
+            violations.Add(path + "(" + badLine + "," + badCol + "): 注释含违规符号 " + sb2.ToString().Trim());
+            bad.Clear();
+        }
+    };
+    while (i < n)
+    {
+        char c = src[i];
+        char nx = i + 1 < n ? src[i + 1] : '\0';
+        if (c == '\n') { line++; col = 0; } else col++;
+        switch (state)
+        {
+            case 0: // 代码
+                if (c == '/' && nx == '/') { state = 1; i += 2; col++; continue; }
+                if (c == '/' && nx == '*') { state = 2; i += 2; col++; continue; }
+                if (c == '"')
+                {
+                    // 原始字符串 """ 起
+                    if (nx == '"' && i + 2 < n && src[i + 2] == '"') { state = 6; i += 3; col += 2; continue; }
+                    state = (i > 0 && src[i - 1] == '@') ? 4 : 3;
+                    i++; continue;
+                }
+                if (c == '\'') { state = 5; i++; continue; }
+                i++; continue;
+            case 1: // 行注释
+                if (c == '\n') { flush(); state = 0; i++; continue; }
+                if (!ok(c)) { if (bad.Length == 0) { badLine = line; badCol = col; } bad.Append(c); }
+                i++; continue;
+            case 2: // 块注释
+                if (c == '*' && nx == '/') { flush(); state = 0; i += 2; col++; continue; }
+                if (!ok(c)) { if (bad.Length == 0) { badLine = line; badCol = col; } bad.Append(c); }
+                i++; continue;
+            case 3: // 普通字符串
+                if (c == '\\') { i += 2; col++; continue; }
+                if (c == '"') state = 0;
+                i++; continue;
+            case 4: // verbatim 字符串
+                if (c == '"' && nx == '"') { i += 2; col++; continue; }
+                if (c == '"') state = 0;
+                i++; continue;
+            case 5: // 字符字面量
+                if (c == '\\') { i += 2; col++; continue; }
+                if (c == '\'') state = 0;
+                i++; continue;
+            case 6: // 原始字符串（""" 闭合）
+                if (c == '"' && nx == '"' && i + 2 < n && src[i + 2] == '"') { state = 0; i += 3; col += 2; continue; }
+                i++; continue;
+        }
+    }
+    flush();
+}
+if (violations.Count > 0)
+{
+    foreach (var v in violations) Log.LogError("LFM0001: " + v);
+    Log.LogError("LFM0001: 注释符号门禁失败，共 " + violations.Count + " 处。注释面向人类读者，特殊符号须替换普通写法（字符串字面量豁免）。");
+    return false;
+}
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="CommentSymbolGateCheck"
+          BeforeTargets="CoreCompile"
+          Condition="'$(CommentSymbolGate)' == 'true' AND '@(Compile)' != ''">
+    <CheckCommentSymbols Files="@(Compile)" />
+  </Target>
+
+</Project>
