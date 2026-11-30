@@ -126,11 +126,14 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
             // 'fmt?'（FormatNotSupported）诊断：VM 内 AudioToolbox 编解码器组件可能缺 AAC 解码器。
             // 枚举系统编解码器清单取证（AudioCodecComponent 查询），如实区分「参数错」与「组件缺」。
             string codecs = AppleAvFoundation.ListAudioCodecs();
+            // ASBD 原始字节取证（40 字节 hex，小端内存序）：核对结构布局与字段值是否与原生约定一致
+            string inHex = AsbdHex(inAsbd);
+            string outHex = AsbdHex(outAsbd);
             throw new NotSupportedException(
                 $"[APPLE-AUD] AudioConverter 创建失败 (status={st}, inFmt=0x{inFmt:X}, " +
                 $"rate={_outputSampleRate}, ch={_outputChannels}, cookie={settings.CodecConfiguration.Length}bytes, " +
                 $"cookieHead={(settings.CodecConfiguration.Length > 0 ? settings.CodecConfiguration.Span[0] : -1)})。" +
-                $"系统音频编解码器: {codecs}");
+                $"inASBD={inHex} outASBD={outHex} 系统音频编解码器: {codecs}");
         }
         _converter = conv;
 
@@ -159,6 +162,14 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
         _initialized = true;
         _logger.LogInformation("[APPLE-AUD] 初始化完成: {Codec}, {Rate}Hz/{Ch}ch",
             codec, _outputSampleRate, _outputChannels);
+    }
+
+    private static string AsbdHex(AppleRuntime.AudioStreamBasicDescription a)
+    {
+        unsafe
+        {
+            return Convert.ToHexString(new ReadOnlySpan<byte>(&a, sizeof(AppleRuntime.AudioStreamBasicDescription)));
+        }
     }
 
     private void DetermineOutputFormat(AudioCodec codec, AudioSettings settings)
