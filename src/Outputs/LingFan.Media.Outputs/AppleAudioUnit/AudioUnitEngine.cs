@@ -104,6 +104,7 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
         try
         {
             // 1. 查找输出组件
+            Console.WriteLine($"[AU-DIAG] {_displayName} Initialize begin {sampleRate}Hz/{channels}ch");
             var desc = new AudioComponentDescription
             {
                 ComponentType = TypeOutput,
@@ -111,11 +112,13 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
                 ComponentManufacturer = ManufacturerApple
             };
             IntPtr component = AudioComponentFindNext(IntPtr.Zero, ref desc);
+            Console.WriteLine($"[AU-DIAG] component=0x{component:X}");
             if (component == IntPtr.Zero)
                 throw new InvalidOperationException($"AudioComponentFindNext 未找到 {_displayName} 输出组件。");
 
             // 2. 实例化 AudioUnit
             int status = AudioComponentInstanceNew(component, out _audioUnit);
+            Console.WriteLine($"[AU-DIAG] instance status={status} unit=0x{_audioUnit:X}");
             if (status != NoErr || _audioUnit == IntPtr.Zero)
                 throw new InvalidOperationException($"AudioComponentInstanceNew 失败，OSStatus={status}。");
 
@@ -133,6 +136,7 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
             };
             status = AudioUnitSetPropertyFormat(_audioUnit, PropertyStreamFormat, ScopeInput, 0,
                 ref asbd, (uint)sizeof(AudioStreamBasicDescription));
+            Console.WriteLine($"[AU-DIAG] streamFormat status={status}");
             if (status != NoErr)
                 throw new InvalidOperationException($"AudioUnitSetProperty(StreamFormat) 失败，OSStatus={status}。");
 
@@ -145,15 +149,18 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
             };
             status = AudioUnitSetPropertyCallback(_audioUnit, PropertySetRenderCallback, ScopeInput, 0,
                 ref cb, (uint)sizeof(AURenderCallbackStruct));
+            Console.WriteLine($"[AU-DIAG] renderCallback status={status}");
             if (status != NoErr)
                 throw new InvalidOperationException($"AudioUnitSetProperty(SetRenderCallback) 失败，OSStatus={status}。");
 
             // 5. 初始化并启动
             status = AudioUnitInitialize(_audioUnit);
+            Console.WriteLine($"[AU-DIAG] unitInitialize status={status}");
             if (status != NoErr)
                 throw new InvalidOperationException($"AudioUnitInitialize 失败，OSStatus={status}。");
 
             status = AudioOutputUnitStart(_audioUnit);
+            Console.WriteLine($"[AU-DIAG] unitStart status={status}");
             if (status != NoErr)
                 throw new InvalidOperationException($"AudioOutputUnitStart 失败，OSStatus={status}。");
 
