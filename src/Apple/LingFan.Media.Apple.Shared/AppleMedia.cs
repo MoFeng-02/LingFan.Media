@@ -497,6 +497,13 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial void objc_msgSend_CMTime(nint receiver, nint selector, out CMTime result);
 
+    /// <summary>经 objc_msgSend 取得 CMTimeRange 按值返回的属性（如 [track timeRange]，48 字节，末参指针取回）。</summary>
+    /// <param name="receiver">objc 对象。</param>
+    /// <param name="selector">选择器。</param>
+    /// <param name="result">输出时间区间。</param>
+    [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
+    public static partial void objc_msgSend_CMTimeRange(nint receiver, nint selector, out CMTimeRange result);
+
     /// <summary>setTimeRange: —— CMTimeRange（48 字节，按隐藏指针传参）经 <c>ref</c> 传递。</summary>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSend(nint receiver, nint selector, ref CMTimeRange range);

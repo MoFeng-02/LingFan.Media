@@ -98,10 +98,30 @@ public static unsafe class AppleAvFoundation
         }
     }
 
-    /// <summary>取得资产时长（[asset duration]，CMTime 经 sret 取回）。</summary>
+    /// <summary>取得资产时长（[asset duration]，CMTime 24 字节结构经末参指针取回）。</summary>
+    /// <remarks>AVURLAsset 的 duration 为异步加载属性：同步访问可能返回 invalid（0/0）。
+    /// 先经 loadValuesAsynchronouslyForKeys 同步等待加载（信号量阻塞，诊断/打开路径可接受），
+    /// 或改用轨道 timeRange 兜底（轨道时长同步可得）。</remarks>
     public static AppleRuntime.CMTime GetAssetDuration(nint asset)
     {
         AppleRuntime.objc_msgSend_CMTime(asset, AppleRuntime.Sel("duration"), out var t);
+        if (t.timescale != 0) return t;
+
+        // duration 未加载：取首条轨道 timeRange.duration（同步属性，无需异步加载）
+        nint tracks = AppleRuntime.objc_msgSend(asset, AppleRuntime.Sel("tracks"));
+        if (tracks != nint.Zero)
+        {
+            nint count = AppleRuntime.objc_msgSend(tracks, AppleRuntime.Sel("count"));
+            if (count != 0)
+            {
+                nint track = AppleRuntime.objc_msgSend(tracks, AppleRuntime.Sel("objectAtIndex:"), (nuint)0);
+                if (track != nint.Zero)
+                {
+                    AppleRuntime.objc_msgSend_CMTimeRange(track, AppleRuntime.Sel("timeRange"), out var range);
+                    if (range.Duration.timescale != 0) return range.Duration;
+                }
+            }
+        }
         return t;
     }
 
