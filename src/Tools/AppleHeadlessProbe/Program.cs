@@ -68,7 +68,7 @@ internal static class Program
         // AddMetalRenderer 在 Apple 运行时注册 MetalGpuFrameProducer——解码器默认走零拷贝，
         // 生产者预检/导入失败自动回落 CPU 软拷贝（零拷贝是默认选择，CPU 是兜底）。
         services.AddLingFanMedia()
-            .AddApple()
+            .AddApple(o => o.EnableVideoToolboxZeroCopy = false) // 诊断档：先软拷贝打通全链，零拷贝另档验证
             .AddMetalRenderer()
             .AddHeadlessRenderer()
             .AddCoreAudioOutput();
