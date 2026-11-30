@@ -22,31 +22,68 @@ public static unsafe class AppleAvFoundation
     /// <summary>Release（Cocoa -1）。</summary>
     public static void Release(nint obj) => AppleRuntime.objc_release(obj);
 
-    /// <summary>由地址（本地文件路径或 http(s) URL）创建 AVURLAsset（返回 +1 自有对象）。</summary>
-    public static nint CreateUrlAsset(string path)
+    /// <summary>由地址（本地文件路径或 http(s) URL）创建 AVURLAsset（返回 +1 自有对象；失败返回 Zero）。</summary>
+    /// <remarks>
+    /// <para>AVFoundation 类惰性注册：纯 .NET 进程可能尚未加载 AVFoundation.framework，
+    /// objc_getClass 查不到类——创建前先确保框架已加载（NativeLibrary.TryLoad 幂等）。</para>
+    /// <para>失败诊断经 <paramref name="diag"/> 输出各步句柄（类/字符串/URL/alloc/init），
+    /// 供区分「类缺失 / 字符串失败 / URL 失败 / init 拒绝」四类成因，不猜根因。</para>
+    /// </remarks>
+    /// <param name="path">本地文件路径或 http(s) URL。</param>
+    /// <param name="diag">失败时的分步诊断（成功时为 null）。</param>
+    /// <returns>AVURLAsset*（+1 自有）；任一步失败返回 <see cref="nint.Zero"/>。</returns>
+    public static nint CreateUrlAsset(string path, out string? diag)
     {
+        diag = null;
+        // AVFoundation 惰性注册兜底：确保框架镜像已加载（Foundation 已由 AppleRuntime 静态构造预载）。
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS())
+        {
+            NativeLibrary.TryLoad(
+                "/System/Library/Frameworks/AVFoundation.framework/AVFoundation",
+                typeof(AppleRuntime).Assembly, null, out _);
+        }
+
         nint pool = AppleRuntime.objc_autoreleasePoolPush();
         try
         {
+            nint nsUrlClass = AppleRuntime.Class("NSURL");
+            nint nsAssetClass = AppleRuntime.Class("AVURLAsset");
+            nint nsPath = AppleRuntime.MakeNSString(path);
+            if (nsUrlClass == nint.Zero || nsAssetClass == nint.Zero || nsPath == nint.Zero)
+            {
+                diag = $"类/字符串解析失败: NSURL=0x{nsUrlClass:X} AVURLAsset=0x{nsAssetClass:X} NSString(path)=0x{nsPath:X}";
+                return nint.Zero;
+            }
+
             nint url;
             if (path.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
                 || path.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             {
                 // 网络流：URLWithString:
-                url = AppleRuntime.objc_msgSend(
-                    AppleRuntime.Class("NSURL"), AppleRuntime.Sel("URLWithString:"), AppleRuntime.MakeNSString(path));
+                url = AppleRuntime.objc_msgSend(nsUrlClass, AppleRuntime.Sel("URLWithString:"), nsPath);
             }
             else
             {
                 // 本地文件：fileURLWithPath:
-                url = AppleRuntime.objc_msgSend(
-                    AppleRuntime.Class("NSURL"), AppleRuntime.Sel("fileURLWithPath:"), AppleRuntime.MakeNSString(path));
+                url = AppleRuntime.objc_msgSend(nsUrlClass, AppleRuntime.Sel("fileURLWithPath:"), nsPath);
+            }
+            if (url == nint.Zero)
+            {
+                diag = $"NSURL 创建失败（fileURLWithPath/URLWithString 返回 nil）: path={path}";
+                return nint.Zero;
             }
 
-            nint asset = AppleRuntime.objc_msgSend(AppleRuntime.Class("AVURLAsset"), AppleRuntime.Sel("alloc"));
+            nint asset = AppleRuntime.objc_msgSend(nsAssetClass, AppleRuntime.Sel("alloc"));
+            if (asset == nint.Zero)
+            {
+                diag = "AVURLAsset alloc 返回 nil";
+                return nint.Zero;
+            }
             // initWithURL:options: —— options=nil（不强制精确时长，避免额外字典所有权负担）
             asset = AppleRuntime.objc_msgSend(asset, AppleRuntime.Sel("initWithURL:options:"), url, nint.Zero);
-            return asset; // +1 自有
+            if (asset == nint.Zero)
+                diag = $"AVURLAsset initWithURL:options: 返回 nil（URL 被拒绝）: path={path}";
+            return asset; // +1 自有（失败为 Zero）
         }
         finally
         {

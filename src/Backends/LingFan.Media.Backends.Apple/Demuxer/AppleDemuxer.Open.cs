@@ -10,10 +10,10 @@ internal sealed partial class AppleDemuxer
 {
     private void OpenCore(string location)
     {
-        _asset = AppleAvFoundation.CreateUrlAsset(location);
+        _asset = AppleAvFoundation.CreateUrlAsset(location, out string? assetDiag);
         if (_asset == nint.Zero)
             throw new InvalidOperationException(
-                $"[APPLE-DEMUX] 无法创建 AVURLAsset（路径无效或不可访问）: {location}");
+                $"[APPLE-DEMUX] 无法创建 AVURLAsset: {location}（{assetDiag ?? "未知步骤"}）");
 
         _tracksArray = AppleAvFoundation.GetTracks(_asset);
         if (_tracksArray == nint.Zero)
