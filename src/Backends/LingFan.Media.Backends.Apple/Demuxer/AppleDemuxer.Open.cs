@@ -15,11 +15,14 @@ internal sealed partial class AppleDemuxer
             throw new InvalidOperationException(
                 $"[APPLE-DEMUX] 无法创建 AVURLAsset: {location}（{assetDiag ?? "未知步骤"}）");
 
+        Console.WriteLine("[APPLE-DIAG] step=asset-created");
         _tracksArray = AppleAvFoundation.GetTracks(_asset);
+        Console.WriteLine($"[APPLE-DIAG] step=tracks handle=0x{_tracksArray:X}");
         if (_tracksArray == nint.Zero)
             throw new InvalidOperationException("[APPLE-DEMUX] 无法取得资产轨道数组");
 
         int count = AppleAvFoundation.GetArrayCount(_tracksArray);
+        Console.WriteLine($"[APPLE-DIAG] step=track-count n={count}");
         var source = new List<SourceTrack>(count);
         var mediaTracks = new List<MediaTrack>(count);
 
@@ -28,8 +31,10 @@ internal sealed partial class AppleDemuxer
             nint track = AppleAvFoundation.GetArrayObject(_tracksArray, i);
             if (track == nint.Zero) continue;
             nint retained = AppleRuntime.CFRetain(track);
+            Console.WriteLine($"[APPLE-DIAG] step=track[{i}] handle=0x{retained:X}");
 
             string? mt = AppleAvFoundation.GetTrackMediaType(track);
+            Console.WriteLine($"[APPLE-DIAG] step=track[{i}].mediaType={mt}");
             TrackType type;
             if (mt == "vide") type = TrackType.Video;
             else if (mt == "soun") type = TrackType.Audio;
@@ -46,10 +51,14 @@ internal sealed partial class AppleDemuxer
             if (type == TrackType.Video)
             {
                 uint sub = AppleAvFoundation.GetTrackCodecSubType(track);
+                Console.WriteLine($"[APPLE-DIAG] step=track[{i}].subtype=0x{sub:X}");
                 st.VideoCodec = AppleCodecMaps.FourCharToVideoCodec(sub);
                 int w = AppleAvFoundation.GetTrackWidth(track);
+                Console.WriteLine($"[APPLE-DIAG] step=track[{i}].width={w}");
                 int h = AppleAvFoundation.GetTrackHeight(track);
+                Console.WriteLine($"[APPLE-DIAG] step=track[{i}].height={h}");
                 st.Extra = AppleAvFoundation.GetTrackExtraData(track);
+                Console.WriteLine($"[APPLE-DIAG] step=track[{i}].extra={st.Extra.Length}bytes");
                 var vinfo = new VideoTrackInfo
                 {
                     Width = w,
@@ -102,14 +111,18 @@ internal sealed partial class AppleDemuxer
         _tracks = mediaTracks;
 
         // 元数据：时长 + 容器格式
+        Console.WriteLine("[APPLE-DIAG] step=duration-begin");
         AppleRuntime.CMTime dur = AppleAvFoundation.GetAssetDuration(_asset);
+        Console.WriteLine($"[APPLE-DIAG] step=duration value={dur.value}/{dur.timescale}");
         _metadata = new MediaMetadata
         {
             Duration = TimeSpan.FromSeconds(dur.ToSeconds()),
             ContainerFormat = AppleCodecMaps.ContainerFromLocation(location),
         };
 
+        Console.WriteLine("[APPLE-DIAG] step=reader-begin");
         CreateReader(TimeSpan.Zero);
+        Console.WriteLine("[APPLE-DIAG] step=reader-done");
     }
 
     /// <summary>创建 AVAssetReader 并为每个视频/音频轨绑定 passthrough 输出。start &gt; 0 时设定 timeRange 实现定位。</summary>
