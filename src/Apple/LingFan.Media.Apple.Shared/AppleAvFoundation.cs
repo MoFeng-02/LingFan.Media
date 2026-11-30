@@ -268,21 +268,16 @@ public static unsafe class AppleAvFoundation
         if (fmtDesc == nint.Zero) return Array.Empty<byte>();
         try
         {
-            // 路径A：官方 cookie 入口——AVAssetReader 场景返回完整 esds（ES_Descriptor 封装态，首字节 0x03）。
-            // 封装态即解析取 ASC；裸 ASC（首字节高 5 位为 AudioObjectType 1..30）直接用。
+            // 路径A：官方 cookie 入口——AVAssetReader 场景返回完整 esds（首字节 0x03=ES_Descriptor tag，
+            // 第十三跑 cookieHead=3 实证；无 FullBox 前缀）。封装态即解析取 ASC。
             nint ptr = AppleRuntime.CMAudioFormatDescriptionGetMagicCookie(fmtDesc, out nuint len);
             if (ptr != nint.Zero && len > 0)
             {
                 var data = new byte[(int)len];
                 Marshal.Copy(ptr, data, 0, (int)len);
-                if (data.Length >= 4 && data[4] == 0x03)
-                {
-                    // 前 4 字节为 FullBox version/flags（esds box 头），其后为 ES_Descriptor
-                    byte[] asc = ParseEsdsForAsc(data);
-                    if (asc.Length > 0) return asc;
-                }
-                uint ot = (uint)(data[0] >> 3);
-                if (ot is > 0 and < 31 && data.Length <= 8) return data;
+                Console.WriteLine($"[APPLE-DIAG] cookie raw={len}bytes head={Convert.ToHexString(data.AsSpan(0, Math.Min(8, data.Length)))}");
+                byte[] asc = TryParseCookieAsAsc(data);
+                if (asc.Length > 0) return asc;
             }
 
             // 路径B：扩展字典直取 esds
@@ -296,6 +291,18 @@ public static unsafe class AppleAvFoundation
         {
             AppleRuntime.CFRelease(fmtDesc);
         }
+    }
+
+    /// <summary>把 cookie 字节按形态解析为裸 ASC：esds 封装（0x03 起或 FullBox+0x03）→ 解析；裸 ASC → 直用。</summary>
+    private static byte[] TryParseCookieAsAsc(byte[] data)
+    {
+        if (data.Length == 0) return Array.Empty<byte>();
+        if (data[0] == 0x03)
+            return ParseEsDescriptor(data, 0);
+        if (data.Length >= 5 && data[4] == 0x03)
+            return ParseEsDescriptor(data, 4);
+        uint ot = (uint)(data[0] >> 3);
+        return ot is > 0 and < 31 && data.Length <= 8 ? data : Array.Empty<byte>();
     }
 
     /// <summary>经格式描述扩展属性字典直取 esds CFData 并解析 ASC（避开 CMFormatDescriptionGetExtension 的版本差异）。</summary>
@@ -341,12 +348,18 @@ public static unsafe class AppleAvFoundation
 
     /// <summary>
     /// 解析 ES_Descriptor（ISO 14496-1）→ DecoderConfigDescriptor → DecoderSpecificInfo（tag 0x05）。
-    /// esds 原子 = FullBox 头（version/flags 4 字节）+ ES_Descriptor。
+    /// esds 原子 = FullBox 头（version/flags 4 字节）+ ES_Descriptor；cookie 可能无 FullBox 前缀。
     /// </summary>
     private static byte[] ParseEsdsForAsc(byte[] esds)
     {
-        // 定位 ES_Descriptor（tag 0x03）：跳过 FullBox 头后逐 descriptor 走读
         int off = 4; // version/flags
+        if (off >= esds.Length || esds[off] != 0x03) return Array.Empty<byte>();
+        return ParseEsDescriptor(esds, off);
+    }
+
+    /// <summary>从 ES_Descriptor（tag 0x03）起点解析至 DecoderSpecificInfo。</summary>
+    private static byte[] ParseEsDescriptor(byte[] esds, int off)
+    {
         if (off >= esds.Length || esds[off] != 0x03) return Array.Empty<byte>();
         off++;
         if (!SkipDescLength(esds, ref off)) return Array.Empty<byte>();
