@@ -48,6 +48,7 @@
     <Project Path="src/Apple/LingFan.Media.Apple.Shared/LingFan.Media.Apple.Shared.csproj" />
   </Folder>
   <Folder Name="/Tools/">
+    <Project Path="src/Tools/AppleHeadlessProbe/AppleHeadlessProbe.csproj" />
     <Project Path="src/Tools/FfmpegHeadfulPlaybackProbe/FfmpegHeadfulPlaybackProbe.csproj" />
     <Project Path="src/Tools/FfmpegPlaybackProbe/FfmpegPlaybackProbe.csproj" />
     <Project Path="src/Tools/HeadfulPlaybackProbe/HeadfulPlaybackProbe.csproj" />

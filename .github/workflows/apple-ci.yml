@@ -1,0 +1,98 @@
+name: Apple CI (macOS)
+
+# Apple 平台真机验证（macOS 档）：在 GitHub 托管 Apple Silicon runner 上跑
+# AppleHeadlessProbe（Apple 后端 + VideoToolbox + CoreAudio），产出结构化证据包：
+#   manifest.json / logs(states.jsonl+metrics.csv+frames.csv) / frames(抽帧PNG) /
+#   record(原始RGBA→ffmpeg合成 playback.mp4) / verdict.json(PASS/FAIL 门禁)。
+#
+# 成本纪律：macOS runner 分钟费率高于 Linux——仅 workflow_dispatch 手动触发，
+# job 设 timeout-minutes。素材用仓内小文件（临时资源存放位/m1.mp4，约3.8MB）。
+#
+# OS 级录屏（screencapture）仅做权限取证不门禁：macOS 15+ TCC 授权在托管 runner
+# 上不保证可用，未授权时截图只有壁纸（假绿陷阱）；播放录像以探针进程内录制为准。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apple-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-probe:
+    runs-on: macos-26   # Apple Silicon (M4)；真机 Metal 可用性由下方硬件取证确认
+    timeout-minutes: 30
+    env:
+      EVIDENCE_DIR: ${{ github.workspace }}/apple-evidence/macos
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 硬件/GPU 取证先行：runner 是否真实 Apple Silicon、Metal 设备是否可枚举，
+      # 结论只认这里的一手输出，不凭镜像标签推断。
+      - name: Hardware / GPU evidence
+        run: |
+          mkdir -p "$EVIDENCE_DIR/env"
+          sw_vers | tee "$EVIDENCE_DIR/env/sw_vers.txt"
+          uname -m | tee "$EVIDENCE_DIR/env/arch.txt"
+          sysctl hw.model machdep.cpu.brand_string 2>/dev/null | tee "$EVIDENCE_DIR/env/hw.txt" || true
+          system_profiler SPHardwareDataType SPDisplaysDataType 2>/dev/null | tee "$EVIDENCE_DIR/env/profiler.txt" || true
+          dotnet --info > "$EVIDENCE_DIR/env/dotnet-info.txt" 2>&1 || true
+          git rev-parse HEAD > "$EVIDENCE_DIR/env/commit.txt"
+
+      # TCC 屏幕捕获权限取证（best-effort，不门禁）：为后续有头/上屏档探路。
+      - name: Screen capture permission probe (best-effort)
+        continue-on-error: true
+        run: |
+          mkdir -p "$EVIDENCE_DIR/env"
+          screencapture -x "$EVIDENCE_DIR/env/screen-test.png" 2> "$EVIDENCE_DIR/env/screencapture-stderr.txt" \
+            && echo "screencapture exit=0 (画面内容是否有效需人工/像素判读)" \
+            || echo "screencapture failed (见 stderr)"
+
+      - name: Build probe
+        run: dotnet build src/Tools/AppleHeadlessProbe/AppleHeadlessProbe.csproj -c Release --nologo
+
+      # 探针即门禁：退出码非 0 即 job 失败；verdict.json 随证据包上传供下载判读。
+      - name: Run AppleHeadlessProbe (m1.mp4, full recording)
+        run: |
+          dotnet run --project src/Tools/AppleHeadlessProbe -c Release --no-build -- \
+            --file "临时资源存放位/m1.mp4" \
+            --evidence-dir "$EVIDENCE_DIR" \
+            --record-raw --save-every 25 --max-frames 60 --timeout 180 \
+            2>&1 | tee "$EVIDENCE_DIR/probe-console.log"
+        # tee 会吃掉 dotnet 退出码，用 pipefail 保住门禁语义
+        shell: bash -eo pipefail {0}
+
+      # 完整播放录像合成：探针逐帧录制的 RGBA 裸流 → ffmpeg 合成 mp4。
+      # 帧率取素材实际帧率（frames.csv 的 PTS 推算），此处用 25fps 固定重采样仅为人眼观看，
+      # 节奏正确性以 frames.csv/metrics.csv 数据为准。ffmpeg 缺失时安装兜底；合成失败不门禁
+      # （录像属增强证据，判定已由探针完成），但会在包内留下失败说明。
+      - name: Compose playback video (best-effort)
+        if: always()
+        continue-on-error: true
+        run: |
+          RAW="$EVIDENCE_DIR/record/playback.rgba"
+          if [ ! -f "$RAW" ]; then
+            echo "no raw recording (probe failed before frames?)" > "$EVIDENCE_DIR/record-video-skipped.txt"
+            exit 0
+          fi
+          command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
+          W=$(python3 -c "import json;print(json.load(open('$EVIDENCE_DIR/verdict.json'))['record_width'])")
+          H=$(python3 -c "import json;print(json.load(open('$EVIDENCE_DIR/verdict.json'))['record_height'])")
+          ffmpeg -y -f rawvideo -pixel_format rgba -video_size "${W}x${H}" -framerate 25 \
+            -i "$RAW" -c:v libx264 -pix_fmt yuv420p -movflags +faststart \
+            "$EVIDENCE_DIR/playback.mp4" \
+            && rm "$RAW" \
+            || echo "ffmpeg compose failed; raw kept" > "$EVIDENCE_DIR/record-video-failed.txt"
+
+      - name: Upload evidence bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apple-evidence-macos-${{ github.run_number }}
+          path: apple-evidence/macos
+          if-no-files-found: error
+          retention-days: 14

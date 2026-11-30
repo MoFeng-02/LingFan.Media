@@ -1,0 +1,133 @@
+using AppleHeadlessProbe.Args;
+using AppleHeadlessProbe.Evidence;
+using AppleHeadlessProbe.Verdict;
+using LingFan.Media.Abstractions;
+using LingFan.Media.Backends.Apple;
+using LingFan.Media.Consumers;
+using LingFan.Media.Extensions;
+using LingFan.Media.Outputs.CoreAudio;
+using LingFan.Media.Sources;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace AppleHeadlessProbe;
+
+/// <summary>
+/// Apple（macOS）无头探针：Apple 后端（AVAssetReader 解封装 + VideoToolbox 解码 + Apple 音频解码）
+/// + 无头帧消费 + CoreAudio(AudioUnit) 输出，产出结构化证据包（日志/状态流/指标/抽帧/判定，
+/// 可选全片原始录制供 CI 内 ffmpeg 合成完整播放录像）。
+/// </summary>
+/// <remarks>
+/// <para>用法：<c>dotnet run --project src/Tools/AppleHeadlessProbe -- --file /abs/m1.mp4 --evidence-dir /abs/out [--record-raw] [--timeout 120] [--save-every 25] [-v]</c></para>
+/// <para>退出码：0=判定 PASS；1=判定 FAIL；2=素材缺失/参数缺失；3=平台不支持或打开失败。</para>
+/// <para>判据（像素级，不假绿）：视频帧出餐 + 首帧含真实像素 + 自然 Ended + 无致命错误 + 时钟推进；
+/// 音频回调仅记录不门禁（素材可能无音轨）。渲染上屏（CAMetalLayer）不在本探针范围——
+/// CI 无显示器，上屏验证由有头路径另行覆盖。</para>
+/// </remarks>
+internal static class Program
+{
+    private static async Task<int> Main(string[] args)
+    {
+        var options = ProbeOptions.Parse(args);
+        if (options is null)
+        {
+            Console.WriteLine("用法: --file <媒体文件> --evidence-dir <证据目录> [--record-raw] [--timeout 秒] [--save-every N] [--max-frames N] [-v]");
+            return 2;
+        }
+        if (!OperatingSystem.IsMacOS())
+        {
+            Console.WriteLine("本探针仅适用于 macOS（Apple 后端 + CoreAudio 输出）。iOS 档另行覆盖。");
+            return 3;
+        }
+        if (!File.Exists(options.File))
+        {
+            Console.WriteLine($"找不到媒体文件：{options.File}");
+            return 2;
+        }
+
+        Directory.CreateDirectory(options.EvidenceDir);
+        var manifest = ProbeManifest.Create(options.File, options.RecordRaw, options.SaveEvery);
+        manifest.WriteTo(Path.Combine(options.EvidenceDir, "manifest.json"));
+
+        Console.WriteLine("=== LingFan.Media Apple 无头探针（Apple 后端 + 无头帧消费 + CoreAudio）===");
+        Console.WriteLine($"素材          : {manifest.File} ({manifest.FileBytes} bytes, sha256={manifest.FileSha256})");
+        Console.WriteLine($"证据目录      : {Path.GetFullPath(options.EvidenceDir)}");
+        Console.WriteLine($"观察上限      : {options.TimeoutSeconds}s（自然 Ended 优先）");
+        Console.WriteLine($"抽帧          : 每 {options.SaveEvery} 帧一张，上限 {options.MaxSavedFrames}");
+        Console.WriteLine($"原始录制      : {(options.RecordRaw ? "开（record/playback.rgba，CI 内 ffmpeg 合成）" : "关")}");
+        Console.WriteLine();
+
+        var services = new ServiceCollection();
+        services.AddLogging(b => b
+            .AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "[HH:mm:ss.fff] "; })
+            .SetMinimumLevel(options.Verbose ? LogLevel.Debug : LogLevel.Information));
+
+        // 装配：Apple 后端（解封装+视频+音频解码工厂）+ 无头渲染（帧经事件出餐）+ CoreAudio 真实输出。
+        // CoreAudio 无头可用（AudioUnit 不依赖窗口）；CI 无声卡环境若初始化失败会经 ErrorOccurred 如实上报。
+        services.AddLingFanMedia()
+            .AddApple()
+            .AddHeadlessRenderer()
+            .AddCoreAudioOutput();
+
+        await using var sp = services.BuildServiceProvider();
+        var player = sp.GetRequiredService<IMediaPlayer>();
+
+        using var frames = new FrameEvidence(options.EvidenceDir, options.SaveEvery, options.MaxSavedFrames, options.RecordRaw);
+        using var session = new SessionEvidence(options.EvidenceDir);
+        long audioCallbacks = 0, audioSamples = 0;
+
+        session.Attach(player);
+        player.VideoFrameAvailable += frames.OnFrame;
+        player.AudioDataAvailable += f =>
+        {
+            Interlocked.Increment(ref audioCallbacks);
+            Interlocked.Add(ref audioSamples, f.FrameCount);
+        };
+
+        try
+        {
+            await player.OpenAsync(new FileMediaSource(options.File));
+        }
+        catch (Exception ex) when (ex is MediaBackendUnsupportedException or PlatformNotSupportedException)
+        {
+            Console.WriteLine($"[失败] 打开素材失败：{ex.Message}");
+            return 3;
+        }
+
+        Console.WriteLine($"时长={player.Duration:g} 状态={player.State}");
+        await player.PlayAsync();
+
+        bool timedOut = false;
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(options.TimeoutSeconds));
+        try
+        {
+            while (!cts.IsCancellationRequested && !session.Ended && player.State != MediaState.Error)
+            {
+                await Task.Delay(1000, cts.Token);
+                session.Sample(player, frames.Observed, Interlocked.Read(ref audioCallbacks));
+                Console.WriteLine($"  t={player.Position:g} 帧={frames.Observed} 音频回调={audioCallbacks} 丢帧={player.VideoDroppedFrames}");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            timedOut = !session.Ended;
+        }
+
+        session.Sample(player, frames.Observed, Interlocked.Read(ref audioCallbacks));
+        var verdict = VerdictEvaluator.Evaluate(frames, session, player, Interlocked.Read(ref audioCallbacks), timedOut);
+
+        await player.StopAsync();
+        await player.DisposeAsync();
+
+        verdict.WriteTo(Path.Combine(options.EvidenceDir, "verdict.json"));
+        Console.WriteLine();
+        Console.WriteLine("=== 判定 ===");
+        foreach (var (name, ok) in verdict.Checks)
+            Console.WriteLine($"  {(ok ? "PASS" : "FAIL")}  {name}");
+        foreach (string reason in verdict.Reasons)
+            Console.WriteLine($"  原因: {reason}");
+        Console.WriteLine($"视频帧={verdict.VideoFrames} 音频回调={verdict.AudioCallbacks}(采样 {audioSamples}) 丢帧={verdict.DroppedFrames} 抽帧={verdict.SavedPng} 录制帧={verdict.RecordedFrames}");
+        Console.WriteLine(verdict.Pass ? "总判定: PASS" : "总判定: FAIL");
+        return verdict.Pass ? 0 : 1;
+    }
+}

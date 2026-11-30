@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>AppleHeadlessProbe</RootNamespace>
+    <AssemblyName>AppleHeadlessProbe</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <!-- Apple 后端/CoreAudio 经零反射 [LibraryImport] 调 Apple 原生框架；
+         非 Apple 平台由运行时 OperatingSystem 门控 fail-fast：抑制 CA1416。 -->
+    <NoWarn>CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Apple 链路：AVAssetReader 解封装 + VideoToolbox 视频 + Apple 音频解码 + CoreAudio(AudioUnit) 输出。
+         无头帧消费（NoOp 渲染）经 Consumers；素材路径显式传参，不复制 Resources（CI 用仓内小素材）。 -->
+    <ProjectReference Include="..\..\Backends\LingFan.Media.Backends.Apple\LingFan.Media.Backends.Apple.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Sources\LingFan.Media.Sources.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
+    <ProjectReference Include="..\..\Outputs\LingFan.Media.Outputs\LingFan.Media.Outputs.csproj" />
+    <ProjectReference Include="..\ProbeShared\ProbeShared.csproj" />
+  </ItemGroup>
+
+</Project>
