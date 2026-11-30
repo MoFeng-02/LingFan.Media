@@ -162,7 +162,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter
         _rgbaW = 0; _rgbaH = 0; _rgbaFormat = (Format)0;
     }
 
-    // ── YCbCr 整图采样路径（硬解 DPB 专用，无需 MUTABLE_FORMAT）──────────────────
+    // YCbCr 整图采样路径（硬解 DPB 专用，无需 MUTABLE_FORMAT）
     // 部分驱动视频格式支持集 flags=0（不含 MUTABLE），per-plane R8/R8G8 视图不可建；
     // 改经整图多平面视图 + YCbCr 采样器一次 texture() 取回转换后 RGB（ycbcr.frag）。
     // 复用 VulkanYcbcrToRgbaConverter 的转换/管线机制，本类仅持有其实例与 DPB 视图缓存。

@@ -19,51 +19,8 @@ public sealed unsafe partial class VulkanRendererFactory
         {
             if (_deviceReady) return;
 
-            // 外部 device 分支：宿主注入共享 device 时直接采用
-            // 背景：Android 上宿主（Avalonia）与我们曾各建一套 VkInstance/VkDevice，共享表面源的
-            // dma_buf fd 从 Device B 导入到 Avalonia 的 Device A = **跨实例导入**，Adreno 对此实现
-            // 有缺陷（vkAllocateMemory 报 INITIALIZATION_FAILED，参数全对齐仍失败）。
-            // 统一为同一 device 后 fd 导入变成同 device（驱动内部路径），规避跨实例缺陷。
-            // 方式：仅拿外部句柄重新解析函数表（InitInstance/InitDevice），不自建、不销毁外部资源。
-            if (_externalDevice.Handle != 0 && _externalInstance.Handle != 0)
-            {
-                VulkanNative.InitBootstrap();
-                VulkanNative.InitInstance(_externalInstance);
-                VulkanNative.InitDevice(_externalDevice, samplerYcbcrFeatureEnabled: true);
-                VulkanNative.GetDeviceQueue(_externalDevice, _externalQueueFamilyIndex, 0, out Queue extQueue);
-
-                _instance = _externalInstance;
-                _physicalDevice = _externalPhysicalDevice;
-                _device = _externalDevice;
-                _queue = extQueue;
-                _queueFamilyIndex = _externalQueueFamilyIndex;
-                // 外部 device 由平台模块自建（LingFan.Media.Avalonia.Android.VulkanDeviceFactory），
-                // 设备级已启用
-                // VK_KHR_external_memory_fd / external_semaphore_fd —— 与自建分支同判据置位，
-                // 否则 VulkanSharedSurfaceSourceFactory.Create 会因 ExternalSharingEnabled=false 直接抛
-                // NotSupportedException（外部分支跳过自建流程时最初漏了这一步）。
-                _externalSharingEnabled = !OperatingSystem.IsWindows();
-                _metalObjectsSharingEnabled = OperatingSystem.IsMacOS() || OperatingSystem.IsIOS();
-                // 填充物理设备身份（deviceUUID/deviceLUID），否则 VulkanSharedSurfaceSourceFactory.Create 的
-                // 「同 GPU 对齐」校验会因 PhysicalDeviceUuid 为空而抛「UUID 不匹配」（合成器上报了 UUID、
-                // 我们是空数组 ⇒ 判不匹配）。统一走 VulkanDeviceSelector.GetPhysicalDeviceIdentity。
-                (_physicalDeviceUuid, _physicalDeviceLuid) =
-                    VulkanDeviceSelector.GetPhysicalDeviceIdentity(_externalPhysicalDevice);
-                _renderContext = new RenderContext(
-                    GPUApiType.Vulkan,
-                    new GpuDeviceCapabilities("External(宿主共享 Vulkan device)", 0, 0, 0, true, true, -1),
-                    IntPtr.Zero,
-                    _externalDevice,
-                    IntPtr.Zero,
-                    _externalPhysicalDevice,
-                    _externalQueueFamilyIndex,
-                    graphicsQueueFamilyIndex: _externalQueueFamilyIndex);
-                _deviceReady = true; // 发布哨兵最后写
-                _logger.LogInformation(
-                    "Vulkan 采用宿主注入的共享 device（同 device 零拷贝）：VkDevice=0x{Device:X} VkInstance=0x{Instance:X} 队列族={Family}",
-                    _externalDevice.Handle, _externalInstance.Handle, _externalQueueFamilyIndex);
-                return;
-            }
+            // 外部 device 分支：宿主注入共享 device 时直接采用（详见 ExternalDevice 段）。
+            if (TryAdoptExternalDevice()) return;
 
             VulkanNative.InitBootstrap();
 

@@ -301,9 +301,9 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
                 }
             }
 
-            // 首帧渲染输出统计：验证 YUV→BGRA 转换结果。对比解码侧 Y 均值（本轮=110），
+            // 首帧渲染输出统计：验证 YUV→BGRA 转换结果。与解码侧 Y 均值对照，
             // 中性灰/正常画面下 B/G/R 均值应彼此接近且 ≈Y；若显著偏色（R≫G/B 或整体过暗/过亮）
-            // 即转换 bug（「糊」在渲染侧）；若 RGB 正常则「糊」在解码输出（需 dump 解码 YUV 对比）。
+            // 即转换缺陷在渲染侧；若 RGB 正常则问题在解码输出（需 dump 解码 YUV 对比）。
             if (!_renderDiagLogged)
             {
                 _renderDiagLogged = true;

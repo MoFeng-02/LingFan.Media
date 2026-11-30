@@ -153,7 +153,7 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
             fixed (nuint* ps = sizes)
             {
                 // allocator 传 Zero（kCFAllocatorDefault）：kCFAllocatorNull 是「不分配内存」分配器，
-                // 用于 Create 系 API 会致内部分配失败（-12713，CI 第九跑实证）。
+                // 用于 Create 系 API 会致内部分配失败（kCMBaseObjectError_AllocationFailed）。
                 int st = isHevc
                     ? AppleRuntime.CMVideoFormatDescriptionCreateFromHEVCParameterSets(
                         nint.Zero, (nuint)allSets.Count, (nint)pp, (nint)ps,

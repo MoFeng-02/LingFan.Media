@@ -82,7 +82,7 @@ internal sealed unsafe partial class EglContext : IGlContext
             }
 
             // 设备选择判据（治原生崩溃）：VAAPI 解码 GPU（Intel iHD）与 EGL 显示必须同设备——跨厂商
-            // dma_buf 导入已证不可行，且 NVIDIA 驱动对跨厂商导入直接原生崩溃（复测 3 实证）。
+            // dma_buf 导入不可行，且 NVIDIA 驱动对跨厂商导入直接原生崩溃。
             // GLVND 枚举混排多厂商 EGL 设备（NVIDIA 专有设备可排第一），"首个非软件设备"启发式不可用。
             // 判据链：EGL 设备 → DRM 渲染节点（EGL_EXT_device_drm_render_node）→ sysfs vendor
             // （/sys/class/drm/<node>/device/vendor，0x8086=Intel）；自动模式优先 Intel，

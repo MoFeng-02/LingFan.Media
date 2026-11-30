@@ -43,7 +43,7 @@ public static class AndroidVideoDecodePolicy
     /// <remarks>
     /// <b>用途：单变量对照实验。</b>当怀疑硬件解码器输出坏帧时，只把解码器换成软解，
     /// 帧提取、重排、同步、上屏全部保持原样 —— 若软解下画面干净，即可定位坏帧来自硬解侧；
-    /// 若软解同样坏，则是我们 ByteBuffer→YUV 提取→上屏这一段的问题。
+    /// 若软解同样坏，则问题在 ByteBuffer→YUV 提取→上屏这一段。
     /// 软解高分辨率帧率很低，仅用于定案，不用于性能评估。
     /// 经环境变量 <c>LFM_ANDROID_SW_DECODER=1</c> 启用：
     /// <c>adb shell setprop debug.mono.env "LFM_ANDROID_SW_DECODER=1"</c>。

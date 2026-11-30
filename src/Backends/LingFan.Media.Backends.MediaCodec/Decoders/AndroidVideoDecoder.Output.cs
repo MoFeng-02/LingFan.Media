@@ -19,7 +19,7 @@ internal sealed partial class AndroidVideoDecoder
     private VideoFrame? ReadOutput()
     {
         // 队列非空时也要排空一次：解码器输出缓冲只有经 ReleaseOutputBuffer 归还后
-        // 才会回到解码器的缓冲池；若因为我们手上有积压就一直不 dequeue，解码器可用输出缓冲
+        // 才会回到解码器的缓冲池；若消费侧持有积压就一直不 dequeue，解码器可用输出缓冲
         // 会持续减少（DPB 压力），最终静默丢弃参考帧 —— 后续帧以缺失/错误的参考做运动补偿，
         // 画面即宏块 garbage，且不报任何错误。排空的帧并入队列后再取队首，顺序不变。
         if (_pendingFrames.Count > 0)
