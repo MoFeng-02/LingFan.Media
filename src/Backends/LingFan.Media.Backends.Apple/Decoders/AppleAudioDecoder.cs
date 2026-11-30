@@ -93,20 +93,22 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
         if (_outputSampleRate <= 0) _outputSampleRate = settings.SourceSampleRate ?? 0;
         if (_outputChannels <= 0) _outputChannels = settings.SourceChannels ?? 0;
 
-        // AAC 输入 ASBD：mFormatFlags 保持 0（官方 Audio Format Identifiers 文档：kAudioFormatMPEG4AAC
-        // 「使用无标志」；CAF 规范的 ObjectType 标志仅适用于 CAF 文件描述，不适用 AudioConverter 输入——
-        // 填 ObjectType 会致 kAudioConverterErr_FormatNotSupported 'fmt?'，CI 第十六跑实证）。
-        // 对象类型经 magic cookie（ASC）传达，不在 ASBD 标志里。
+        // 输入 ASBD：压缩格式（AAC）的 mBytesPerPacket/mBytesPerFrame/mBitsPerChannel 恒 0（VBR 压缩流），
+        // mFramesPerPacket=1024。'fmt?' 候选根因排查：补 mReserved=0 显式化 + 输入采样率用源实测。
         var inAsbd = new AppleRuntime.AudioStreamBasicDescription
         {
             mFormatID = inFmt,
-            mSampleRate = _outputSampleRate,
-            mChannelsPerFrame = (uint)_outputChannels,
+            mFormatFlags = 0,
+            mBytesPerPacket = 0,
             mFramesPerPacket = (uint)(codec == AudioCodec.AAC ? 1024 : 0),
+            mBytesPerFrame = 0,
+            mChannelsPerFrame = (uint)_outputChannels,
+            mBitsPerChannel = 0,
+            mReserved = 0,
+            mSampleRate = _outputSampleRate,
         };
-        // PCM 输出标志：S16 交错小端。不用 kAudioFormatFlagNativeEndian——该位语义是「大端」（历史命名误导），
-        // Apple Silicon 小端宿主上置位会被解释为大端样本，与 S16 交错小端消费口径冲突；
-        // 小端 = 不置 Float/BigEndian 位（默认即小端），仅 SignedInteger|Packed。
+        // 'fmt?' 排查（单变量）：输出保持 S16 交错小端（下游 AudioUnit/契约口径），仅输入 ASBD 显式补全零字段。
+        // Float32 输出实验留待本轮无效时再做（避免双变量混淆取证）。
         var outAsbd = new AppleRuntime.AudioStreamBasicDescription
         {
             mFormatID = AppleRuntime.kAudioFormatLinearPCM,
