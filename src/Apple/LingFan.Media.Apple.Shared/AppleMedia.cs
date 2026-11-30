@@ -341,6 +341,36 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("VideoToolbox", EntryPoint = "VTDecompressionSessionInvalidate")]
     public static partial void VTDecompressionSessionInvalidate(nint session);
 
+    /// <summary>AudioToolbox 音频组件描述（AudioComponentDescription：5×u32 = 20 字节）。</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct AudioComponentDescription
+    {
+        /// <summary>组件类型（'adec' 解码 / 'aenc' 编码 / 'aufc' 转换等 FourCC）。</summary>
+        public uint componentType;
+        /// <summary>组件子类型（编解码器格式 FourCC，如 'aac '）。</summary>
+        public uint componentSubType;
+        /// <summary>厂商（0=任意）。</summary>
+        public uint componentManufacturer;
+        /// <summary>组件标志（0）。</summary>
+        public uint componentFlags;
+        /// <summary>标志掩码（0=不过滤）。</summary>
+        public uint componentFlagsMask;
+    }
+
+    /// <summary>AudioToolbox：<c>AudioComponentFindNext</c>——按描述枚举音频组件（prev=Zero 从头；返回 Zero 枚举完）。</summary>
+    /// <param name="prev">上一组件（Zero=首个）。</param>
+    /// <param name="desc">匹配描述（componentType 必填，其余 0=任意）。</param>
+    /// <returns>AudioComponent（借入，不释放）。</returns>
+    [LibraryImport("AudioToolbox", EntryPoint = "AudioComponentFindNext")]
+    public static partial nint AudioComponentFindNext(nint prev, in AudioComponentDescription desc);
+
+    /// <summary>AudioToolbox：<c>AudioComponentGetDescription</c>——取组件描述。</summary>
+    /// <param name="component">AudioComponent。</param>
+    /// <param name="desc">输出描述。</param>
+    /// <returns>OSStatus（0=成功）。</returns>
+    [LibraryImport("AudioToolbox", EntryPoint = "AudioComponentGetDescription")]
+    public static partial int AudioComponentGetDescription(nint component, out AudioComponentDescription desc);
+
     /// <summary>AudioToolbox 音频流基本描述（ASBD）：40 字节（mSampleRate f64 + 5×u32 + mReserved u32）。</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct AudioStreamBasicDescription

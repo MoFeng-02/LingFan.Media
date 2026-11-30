@@ -210,6 +210,52 @@ public static unsafe class AppleAvFoundation
         }
     }
 
+    /// <summary>
+    /// 枚举系统音频编解码器组件（AudioComponentFindNext 'adec'/'aenc'），返回 FourCC 清单（诊断用）。
+    /// VM 环境可能缺 AAC 解码组件——'fmt?' 失败时据此区分参数错与组件缺。
+    /// </summary>
+    /// <returns>形如 "adec:[aac ,alac,...] aenc:[...]" 的清单；查询失败返回错误说明。</returns>
+    public static string ListAudioCodecs()
+    {
+        try
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (string type in new[] { "adec", "aenc" })
+            {
+                sb.Append(type).Append(":[");
+                var desc = new AppleRuntime.AudioComponentDescription
+                {
+                    componentType = FourCc(type),
+                };
+                nint comp = nint.Zero;
+                int guard = 0;
+                while (guard++ < 256)
+                {
+                    comp = AppleRuntime.AudioComponentFindNext(comp, in desc);
+                    if (comp == nint.Zero) break;
+                    if (AppleRuntime.AudioComponentGetDescription(comp, out var d) == 0)
+                        sb.Append(FourCcString(d.componentSubType)).Append(',');
+                }
+                sb.Append("] ");
+            }
+            return sb.ToString();
+        }
+        catch (Exception ex)
+        {
+            return $"枚举失败: {ex.GetType().Name}";
+        }
+    }
+
+    private static uint FourCc(string s)
+        => ((uint)s[0] << 24) | ((uint)s[1] << 16) | ((uint)s[2] << 8) | s[3];
+
+    private static string FourCcString(uint v)
+    {
+        Span<char> c = stackalloc char[4];
+        c[0] = (char)(v >> 24); c[1] = (char)(v >> 16); c[2] = (char)(v >> 8); c[3] = (char)v;
+        return new string(c);
+    }
+
     /// <summary>extern CFString 常量取实际 CFStringRef（二级指针，须 <see cref="Marshal.ReadIntPtr(nint)"/> 解引用）。</summary>
     private static nint GetCoreMediaStringConstant(string symbol)
     {

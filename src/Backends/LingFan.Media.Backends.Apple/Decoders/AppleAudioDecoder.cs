@@ -122,10 +122,16 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
 
         int st = AppleRuntime.AudioConverterNew(in inAsbd, in outAsbd, out nint conv);
         if (st != AppleRuntime.noErr || conv == nint.Zero)
+        {
+            // 'fmt?'（FormatNotSupported）诊断：VM 内 AudioToolbox 编解码器组件可能缺 AAC 解码器。
+            // 枚举系统编解码器清单取证（AudioCodecComponent 查询），如实区分「参数错」与「组件缺」。
+            string codecs = AppleAvFoundation.ListAudioCodecs();
             throw new NotSupportedException(
                 $"[APPLE-AUD] AudioConverter 创建失败 (status={st}, inFmt=0x{inFmt:X}, " +
                 $"rate={_outputSampleRate}, ch={_outputChannels}, cookie={settings.CodecConfiguration.Length}bytes, " +
-                $"cookieHead={(settings.CodecConfiguration.Length > 0 ? settings.CodecConfiguration.Span[0] : -1)})。");
+                $"cookieHead={(settings.CodecConfiguration.Length > 0 ? settings.CodecConfiguration.Span[0] : -1)})。" +
+                $"系统音频编解码器: {codecs}");
+        }
         _converter = conv;
 
         // 设置 magic cookie（AAC 的 AudioSpecificConfig；MP3 通常为空跳过）
