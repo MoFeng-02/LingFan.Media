@@ -362,40 +362,46 @@ public static unsafe class AppleAvFoundation
     {
         if (off >= esds.Length || esds[off] != 0x03) return Array.Empty<byte>();
         off++;
-        if (!SkipDescLength(esds, ref off)) return Array.Empty<byte>();
+        int esLen = ReadDescLength(esds, ref off);
+        if (esLen < 0) return Array.Empty<byte>();
         off += 3; // ES_ID(2) + flags(1)（本实现不处理依赖流标志，常见素材无）
         // 子 descriptor 序列：找 DecoderConfigDescriptor（tag 0x04）
         while (off < esds.Length)
         {
             byte tag = esds[off++];
-            int start = off;
-            if (!SkipDescLength(esds, ref off)) return Array.Empty<byte>();
-            int bodyLen = off - start;
+            int len = ReadDescLength(esds, ref off);
+            if (len < 0) return Array.Empty<byte>();
+            int bodyStart = off;
+            int bodyEnd = off + len;
+            if (bodyEnd > esds.Length) return Array.Empty<byte>();
             if (tag == 0x04)
             {
                 // DecoderConfigDescriptor：objectType(1)+streamType(1)+bufferSize(3)+maxBitrate(4)+avgBitrate(4) = 13 字节
-                int p = start + 13;
-                while (p < off)
+                int p = bodyStart + 13;
+                while (p < bodyEnd)
                 {
                     byte subTag = esds[p++];
-                    int subStart = p;
-                    if (!SkipDescLength(esds, ref p)) return Array.Empty<byte>();
+                    int subLen = ReadDescLength(esds, ref p);
+                    if (subLen < 0 || p + subLen > bodyEnd) return Array.Empty<byte>();
                     if (subTag == 0x05)
                     {
-                        int ascLen = p - subStart;
-                        var asc = new byte[ascLen];
-                        Array.Copy(esds, subStart, asc, 0, ascLen);
+                        var asc = new byte[subLen];
+                        Array.Copy(esds, p, asc, 0, subLen);
                         return asc;
                     }
+                    p += subLen;
                 }
                 return Array.Empty<byte>();
             }
-            // 其他 tag（SLConfig 等）跳过
+            off = bodyEnd; // 其他 tag（SLConfig 等）按长度跳过
         }
         return Array.Empty<byte>();
     }
 
-    /// <summary>读 descriptor 的扩展长度编码（每字节低 7 位累积，0x80 续位，最多 4 字节），off 推进到 body 起点。</summary>
+    /// <summary>
+    /// 读 descriptor 的扩展长度编码（每字节低 7 位累积，0x80 续位，最多 4 字节），off 推进到 body 起点。
+    /// 注意：长度值本身不参与定位（body 终点由下一 descriptor 的 tag 边界决定），仅消费长度字节。
+    /// </summary>
     private static bool SkipDescLength(byte[] d, ref int off)
     {
         for (int i = 0; i < 4 && off < d.Length; i++)
@@ -404,6 +410,19 @@ public static unsafe class AppleAvFoundation
             if ((b & 0x80) == 0) return true;
         }
         return false;
+    }
+
+    /// <summary>读 descriptor 扩展长度并返回长度值（off 推进到 body 起点）；失败返回 -1。</summary>
+    private static int ReadDescLength(byte[] d, ref int off)
+    {
+        int len = 0;
+        for (int i = 0; i < 4 && off < d.Length; i++)
+        {
+            byte b = d[off++];
+            len = (len << 7) | (b & 0x7F);
+            if ((b & 0x80) == 0) return len;
+        }
+        return -1;
     }
 
     /// <summary>
