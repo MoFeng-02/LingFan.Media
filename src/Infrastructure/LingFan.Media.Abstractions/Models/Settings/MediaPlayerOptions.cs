@@ -26,7 +26,7 @@ public sealed class MediaPlayerOptions
     public bool EnableHardwareAcceleration { get; set; } = true;
 
     /// <summary>软件解码能力阈值（解码成本分）。内容超过此值将"优先硬件加速"且实际未走硬解时告警。
-    /// null=使用 <see cref="DecodePreferencePolicy.DefaultSoftwareDecodeThreshold"/>（≈2K60 H265）。</summary>
+    /// null=使用 <see cref="DecodePreferencePolicy.DefaultSoftwareDecodeThreshold"/>（约等于2K60 H265）。</summary>
     /// <remarks>供无头/受限环境按需调高或调低。调低=更早倾向硬解；调高=更宽容忍软件解码。</remarks>
     public long? SoftwareDecodeComplexityThreshold { get; set; }
 

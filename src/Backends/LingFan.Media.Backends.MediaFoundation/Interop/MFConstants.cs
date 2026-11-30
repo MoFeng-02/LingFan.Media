@@ -154,7 +154,7 @@ internal static class MFConstants
     // SourceReader 内部 MFT 链取证（零拷贝失效成因定位）
     // IMFSourceReaderEx（mfreadwrite.h:644 MIDL_INTERFACE 权威值 {7B981CF0-560E-4116-9875-B099895F23D7}）
     // 唯一能看穿 SourceReader「黑盒」的接口：GetTransformForStream 可枚举它为某条流实际插入的 MFT 链。
-    //    S_OK≠被接受：设了 D3D_MANAGER 且全部返回 S_OK，
+    //    S_OK不等于被接受：设了 D3D_MANAGER 且全部返回 S_OK，
     //    但样本仍非 DXGI，必须直接查证 SourceReader 到底建了什么拓扑（是否偷插 Video Processor 把帧拉回内存）。
     internal static readonly Guid IID_IMFSourceReaderEx = new(0x7b981cf0, 0x560e, 0x4116, 0x98, 0x75, 0xb0, 0x99, 0x89, 0x5f, 0x23, 0xd7);
     // MFT_CATEGORY_VIDEO_DECODER 已在上方（第 104 行附近，MFTEnum 用）定义，此处直接复用，勿重复声明。

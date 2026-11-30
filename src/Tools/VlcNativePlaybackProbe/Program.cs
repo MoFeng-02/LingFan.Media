@@ -17,7 +17,7 @@ using Microsoft.Extensions.Logging;
 //   (5) VLCNativeBackend 构造（真实 VLCOptions args 路径 + 单例化生命周期）
 //   (6) VLCNativeDemuxer 播放验证（地址式打开本地 m1.mp4，读帧计数）
 //
-// 要求：六步均成功，且 (6) 须取出视频帧≥1 或音频包≥1。
+// 要求：六步均成功，且 (6) 须取出视频帧大于等于1 或音频包大于等于1。
 
 
 var step = 0;
@@ -135,7 +135,7 @@ try
         Console.WriteLine($"      6s 窗口内：视频帧 {videoFrames}，音频包 {audioPackets}，其它 {other}");
         demuxer.Close();
 
-        // 本地样本 m1.mp4 为「视频+音频」文件，须同时取出视频帧≥1 与音频包≥1。
+        // 本地样本 m1.mp4 为「视频+音频」文件，须同时取出视频帧大于等于1 与音频包大于等于1。
         // 视频帧为 0 须核查播放前 tracks_get 是否漏列视频轨（须播放后重取）与视频回调注册；
         // 音频包为 0 须核查 :amem-format=s16l 与音频回调注册。
         if (videoFrames == 0)

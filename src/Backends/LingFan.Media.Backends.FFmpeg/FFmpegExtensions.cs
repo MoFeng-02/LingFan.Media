@@ -39,7 +39,7 @@ public static class FFmpegExtensions
         // 经 FFmpegBackend.EnsureNativeInitialized 执行（幂等），
         // 以保持 AddFFmpeg() 注册期与工厂解析期是纯 DI、不要求 ffmpeg 原生库在注册期就位。
         // 只有真正使用 FFmpeg 后端（工厂 Create）时才需要原生库在场，
-        // 符合“开箱即用 + 不侵入”：注册一个后端 ≠ 马上要它的 native 库（MF 直接支持的源绝不触碰 ffmpeg）。
+        // 符合“开箱即用 + 不侵入”：注册一个后端 不等于 马上要它的 native 库（MF 直接支持的源绝不触碰 ffmpeg）。
         builder.Services.AddSingleton<FFmpegBackend>();
 
         // 注册工厂（集合注册 TryAddEnumerable：支持多后端并存、按 DI 注册顺序参与运行时回退）

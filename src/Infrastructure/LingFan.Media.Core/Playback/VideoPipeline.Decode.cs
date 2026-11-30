@@ -172,7 +172,7 @@ public sealed partial class VideoPipeline
         catch (Exception ex)
         {
             _logger.LogError(ex, "视频解码生产者异常");
-            // 故障 ≠ 流末：不得让呈现循环把「队空 + decodeDone」误判为自然耗尽而假报播放完毕。
+            // 故障 不等于 流末：不得让呈现循环把「队空 + decodeDone」误判为自然耗尽而假报播放完毕。
             // 标记故障并关闭帧队列（残留帧仍可排空呈现），由呈现循环收尾时上报 Faulted。
             if (Volatile.Read(ref _runId) == runId)
             {

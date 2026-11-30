@@ -169,7 +169,7 @@ internal sealed partial class CompositionVideoRenderer
     }
 
     /// <summary>
-    /// 挂载期导入能力自检：用 1×1 软件探针帧走完整「写入共享纹理 → 合成器导入」路径，
+    /// 挂载期导入能力自检：用 1x1 软件探针帧走完整「写入共享纹理 → 合成器导入」路径，
     /// 验证本共享 D3D11 设备纹理能被 Avalonia 合成器跨设备导入。
     /// </summary>
     /// <returns>自检通过返回 <see langword="true"/>；任一环节失败返回 <see langword="false"/>。</returns>
@@ -184,7 +184,7 @@ internal sealed partial class CompositionVideoRenderer
         ICompositionImportedGpuSemaphore? signalSem = null;
         try
         {
-            // 1×1 BGRA 探针（4 字节）——仅验证导入可达性，尺寸任意。
+            // 1x1 BGRA 探针（4 字节）——仅验证导入可达性，尺寸任意。
             // 完全限定 PixelFormat 以消除与 Avalonia.Platform.PixelFormat 的歧义（CS0104/CS1503）。
             probe = new SoftwareFrameResource(1, 1, LingFan.Media.Abstractions.PixelFormat.BGRA32, new Memory<byte>(new byte[4]));
             frame = new VideoFrame(1, 1, LingFan.Media.Abstractions.PixelFormat.BGRA32, probe, TimeSpan.Zero, TimeSpan.Zero, true);

@@ -81,7 +81,7 @@ internal delegate int IMFSourceReader_GetPresentationAttribute(IntPtr self, uint
 /// GetCurrentMediaType=6, SetCurrentMediaType=7, SetCurrentPosition=8, ReadSample=9, Flush=10,
 /// GetServiceForStream=11, GetPresentationAttribute=12；Ex 自有 SetNativeMediaType=13,
 /// AddTransformForStream=14, RemoveAllTransformsForStream=15, <b>GetTransformForStream=16</b>。
-/// <c>MfVTable.Get</c> 的 slotIndex = 绝对槽 − 3 ⇒ 13。</para>
+/// <c>MfVTable.Get</c> 的 slotIndex = 绝对槽 - 3 ⇒ 13。</para>
 /// <para><b>用途</b>：枚举 SourceReader 为某条流实际建立的 MFT 链（dwTransformIndex 从 0 递增，
 /// 越界返回 <c>MF_E_INVALIDINDEX</c>）。这是唯一能证伪「D3D_MANAGER 设了但没被采纳」的手段。</para>
 /// <para><c>ppTransform</c> 为 out 引用，调用方必须 <see cref="Marshal.Release"/> 配对（COM 配对原则）。</para>
@@ -191,7 +191,7 @@ internal delegate int IMFAttributes_GetAllocatedBlob(IntPtr self, IntPtr guidKey
 internal delegate int IMFAttributes_GetAllocatedString(IntPtr self, ref Guid guidKey, out IntPtr ppwszValue, out uint pcchLength);
 
 // IMFTransform（IUnknown 之后，vtable 顺序见 Windows SDK mftransform.h；下列数字为 MfVTable.Get 的 slotIndex）。
-//    注意含 GetStreamIDs(2) 与 AddInputStreams(9) 两个方法（早期头注漏数其中之一，致从 SetInputType 起全体 −1，已据 mftransform.h 校正）：
+//    注意含 GetStreamIDs(2) 与 AddInputStreams(9) 两个方法（早期头注漏数其中之一，致从 SetInputType 起全体 -1，已据 mftransform.h 校正）：
 //    GetOutputStreamInfo=4, GetOutputAvailableType=11, SetInputType=12, SetOutputType=13, GetInputCurrentType=14,
 //    GetOutputCurrentType=15, GetInputStatus=16, GetOutputStatus=17, SetOutputBounds=18, ProcessEvent=19,
 //    ProcessMessage=20, ProcessInput=21, ProcessOutput=22（GetAttributes=5 不可漏数）

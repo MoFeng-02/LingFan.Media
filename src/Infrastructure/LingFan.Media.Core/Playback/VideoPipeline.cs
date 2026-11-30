@@ -65,13 +65,13 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     /// 此深度，使呈现消费者（<see cref="PipelineLoop"/>）永不被解码延迟阻塞 —— 这是消除
     /// 「卡/回退」残余抖动的关键：解码与呈现彻底解耦到两条线程。
     /// </summary>
-    /// <remarks>可通过 <c>LINGFAN_VIDEO_AHEAD</c> 覆盖（1~30，默认 6 ≈ 250ms@24fps 余量）。</remarks>
+    /// <remarks>可通过 <c>LINGFAN_VIDEO_AHEAD</c> 覆盖（1~30，默认 6 约等于 250ms@24fps 余量）。</remarks>
     private static readonly int TargetDepth = ParseTargetDepth();
     // EOS 时序诊断（LINGFAN_EOS_DIAG=1）：记录自然完成瞬间的「主时钟位置」，定位偶发提前结束成因。
     // 纯诊断：仅 env 置 1 时开启；生产路径恒为 false，不改变任何控制流/时序。
     private static readonly bool EosDiagEnabled =
         string.Equals(Environment.GetEnvironmentVariable("LINGFAN_EOS_DIAG"), "1", StringComparison.Ordinal);
-    // A/V 同步诊断（LINGFAN_SYNC_DIAG=1）：呈现瞬间记录「视频帧 PTS − 音频主时钟」= 用户实际感知的音画偏差。
+    // A/V 同步诊断（LINGFAN_SYNC_DIAG=1）：呈现瞬间记录「视频帧 PTS - 音频主时钟」= 用户实际感知的音画偏差。
     // delta>0 ⇒ 视频领先音频；delta<0 ⇒ 视频落后；全程单调增长 ⇒ 时钟速率漂移。纯诊断。
     private static readonly bool SyncDiagEnabled =
         string.Equals(Environment.GetEnvironmentVariable("LINGFAN_SYNC_DIAG"), "1", StringComparison.Ordinal);
@@ -82,7 +82,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     // 重播路径下 SeekAsync 会先 Stop 再重启 demuxer 读取线程、并 Reset 解码器，视频首帧要较长时间才产出；
     // 若音频设备（= 主时钟源 GetPlaybackPositionDirect）先从 0ms 起跑，
     // 起始空窗内的帧会被 Synchronizer 全判 Drop，屏幕停在上一次播放的末帧后突跳。
-    // 因此 MediaPipelineHost.StartAsync 的编排为「视频先起 → 等预滚动 → 放行视频呈现（主时钟≈0 瞬态）
+    // 因此 MediaPipelineHost.StartAsync 的编排为「视频先起 → 等预滚动 → 放行视频呈现（主时钟约等于0 瞬态）
     // → 再启动音频设备」，把首帧预热**吸收在 PlayAsync 内部**（主时钟尚未起跑，不计入播放时间线），
     // 音频就绪后首帧与音频同刻出现。首播时包队列已在 OpenAsync 阶段暖好，预滚动瞬时满足。
     private volatile bool _audioReadySignaled;   // 由 MediaPipelineHost 在音频设备启动后置位（跨线程写）
@@ -94,7 +94,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     // 预滚动深度与前向缓冲目标对齐（= TargetDepth）：起播瞬间队列即满，
     // 具备抵抗启动期解码产出波动（启动期解码偏慢）的余量。深度过浅（如固定 2 帧）时
     // 呈现一开跑即吃光预滚动帧、解码来不及补，队列见底 → 呈现线程空等 + 帧 PTS 落后被判 Drop，
-    // 启动期掉帧。代价为约 (TargetDepth−2)×帧间隔 的起播延迟，换来启动期不掉帧。
+    // 启动期掉帧。代价为约 (TargetDepth-2)x帧间隔 的起播延迟，换来启动期不掉帧。
     private static readonly int VideoPrerollFrames = TargetDepth;
     // 预滚动等待上限：超时即放行启动音频，宁可轻微不同步也绝不卡住播放（解码异常/无视频帧时兜底）。
     private const int VideoPrerollTimeoutMs = 2000;
@@ -111,17 +111,17 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     // 保持预算：音频启动失败且时钟无任何回退源时的兜底（超限进入停摆降级保底出帧）。
     // 须大于最慢的音频设备冷启动（含设备激活/格式协商，可达数秒）。
     private const int StartupClockHoldTimeoutMs = 8000;
-    // 停摆看门狗跨调用锚点（仅呈现线程读写）：master 推进 ≥ 墙钟 50% 即重锚；长期停滞时
+    // 停摆看门狗跨调用锚点（仅呈现线程读写）：master 推进 大于等于 墙钟 50% 即重锚；长期停滞时
     // 跨调用累计等待，超过宽限期触发降级出帧。
     private long _stallWatchQpc;
     private TimeSpan _stallWatchMaster;
     private bool _stallWatchAnchored;
 
-    // 主时钟可见性（快照日志）：让「主时钟是否 1× 推进」一眼可见，
+    // 主时钟可见性（快照日志）：让「主时钟是否 1x 推进」一眼可见，
     // 为同步类问题（含设备 GetPosition 半冻结类异常）提供第一现场证据，取代间接推断。
     private long _pacingSnapshotQpc;
     // 每帧 Present 耗时实测（快照上报均值）：定位呈现侧瓶颈（GC 抢占/渲染慢）的直接证据，
-    // 取代间接推断。正常应 <10ms；若 ≈1000ms 级则是呈现线程被抢占（GC 风暴/优先级）。
+    // 取代间接推断。正常应 <10ms；若 约等于1000ms 级则是呈现线程被抢占（GC 风暴/优先级）。
     private double _lastPresentMs;
     private double _presentMsAccum;
     private int _presentedCount;
@@ -143,7 +143,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     private double _lateMaxMs;
     // 迟到判定阈值：超过即计入迟到（自旋收口精度 + 调度抖动的合理余量）。
     private const double LatePresentThresholdMs = 4.0;
-    // 呈现段尖峰告警阈值：sink 链单帧超过即限频告警（正常 ≈2ms，告警即定位线索）。
+    // 呈现段尖峰告警阈值：sink 链单帧超过即限频告警（正常 约等于2ms，告警即定位线索）。
     private const double SinkSpikeLogThresholdMs = 15.0;
     // 等待过调告警阈值：醒点越过墙钟年线超过即限频告警（抢占/睡眠过冲的直接观测）。
     private const double WaitOvershootLogThresholdMs = 15.0;
@@ -165,12 +165,12 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     private long _lastSpikeLogQpc;         // 呈现段尖峰告警节流（呈现线程）
     private int _lastGcGen0, _lastGcGen1, _lastGcGen2; // GC 代际计数基线（呈现线程，窗口差值）
     // 主时钟速率对表：窗口内 master 增量 / 墙钟增量（两者都用精确 Stopwatch 测量）。
-    // 比值 ≈1.0 = 音频时钟健康；持续 <1 = 音频记账时钟慢（卡顿出在音频侧）。
+    // 比值 约等于1.0 = 音频时钟健康；持续 <1 = 音频记账时钟慢（卡顿出在音频侧）。
     private double _lastPublishMaster;
     private long _lastPublishWallQpc;
     private bool _hasLastPublish;
     // 视频 PTS 间距（呈现线程逐帧统计）：区分「内容帧率/PTS 抖动」与「管线 pacing 问题」——
-    // 若 PTS 间距本身 ≈ 间隔均值，则呈现完全跟随内容，卡顿源于素材而非管线。
+    // 若 PTS 间距本身 约等于 间隔均值，则呈现完全跟随内容，卡顿源于素材而非管线。
     private TimeSpan _lastPresentPts;
     private bool _hasLastPresentPts;
     private double _ptsSpacingAccum;
@@ -262,7 +262,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
         _synchronizer = synchronizer;
         _clock = clock;
         // 音画同步：呈现提前量 = 渲染后端真实「Present→上屏」端到端延迟
-        // （IVideoRenderer.PresentationLatency，D3D11≈40ms@60Hz 含 vsync 相位+Present/消费者管线，无头=0），
+        // （IVideoRenderer.PresentationLatency，D3D11约等于40ms@60Hz 含 vsync 相位+Present/消费者管线，无头=0），
         // 不再用 SyncThreshold(50ms) 作呈现偏移。LINGFAN_SYNC_LEAD_MS 仅作为叠加微调（默认 0，
         // 作用于正确的「呈现延迟」变量，而非音频时钟）。
         double manualLeadMs = 0.0;
@@ -425,7 +425,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
         _decodeRestarting = false;
 
         // 双线程解耦：解码生产者 + 呈现消费者。两者经 FrameQueue 通信，解码延迟不阻塞呈现节拍。
-        // 呈现消费者用 LongRunning 专用实时线程：避免 async 续体被线程池调度延迟（±50ms 抖动脉冲），
+        // 呈现消费者用 LongRunning 专用实时线程：避免 async 续体被线程池调度延迟（正负 50ms 抖动脉冲），
         // 且线程全程保持 Highest 优先级（不被 OS 抢占）。解码生产者保持 Task.Run（缓冲生产者，延迟不影响呈现节拍）。
         _pipelineTask = Task.Factory.StartNew(PipelineLoop, CancellationToken.None,
             TaskCreationOptions.LongRunning, TaskScheduler.Default);
@@ -436,7 +436,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
 
     /// <summary>
     /// 放行呈现循环的首帧门控。由 <see cref="MediaPipelineHost.StartAsync"/> 在视频预滚动后、
-    /// **音频管线启动前**调用（首帧在主时钟 ≈0 的起跑瞬态同刻呈现，与音频无缝对齐）；
+    /// **音频管线启动前**调用（首帧在主时钟 约等于0 的起跑瞬态同刻呈现，与音频无缝对齐）；
     /// 放行后主时钟仍冻结的窗口由 <see cref="WaitUntilDue"/> 的起播保持兜住。
     /// </summary>
     /// <remarks>

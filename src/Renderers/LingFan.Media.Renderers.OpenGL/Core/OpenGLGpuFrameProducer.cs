@@ -18,7 +18,7 @@ namespace LingFan.Media.Renderers.OpenGL;
 /// <item><b>Linux</b>：EGL_EXT_image_dma_buf_import——经 <c>eglCreateImageKHR</c> 把 VAAPI dma_buf 绑为 EGLImage，
 /// 再 <c>glEGLImageTargetTexture2DOES</c> 绑为 GL 纹理（零拷贝）。</item>
 /// </list></para>
-/// <para><b>能力自报 + 行为副作用双判据（S_OK≠被接受）</b>：扩展不可用 / 句柄无效 / 注册失败 →
+/// <para><b>能力自报 + 行为副作用双判据（S_OK不等于被接受）</b>：扩展不可用 / 句柄无效 / 注册失败 →
 /// <see cref="TryImport"/> 返回 <see langword="false"/>，调用方回落软解并计入 CPU 拷贝统计，绝不报"已就绪"假绿。</para>
 /// <para><b>共享组</b>：导入在工厂级离屏 GL 上下文（共享组所有者，on-screen 上下文以 shareContext 接入）下执行，
 /// 注册的 GL 纹理对渲染器可见——零拷贝链路与 D3D11/Vulkan 完全同源。跨上下文 D3D 绑定共享依赖 GL share-list，

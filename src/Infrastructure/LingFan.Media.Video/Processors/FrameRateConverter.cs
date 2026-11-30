@@ -8,7 +8,7 @@ namespace LingFan.Media.Video.Processors;
 /// <remarks>
 /// <para>升帧率：每隔一帧插入一个上一帧副本，输出约为输入的 1.5 倍；
 /// 降帧率：每两帧丢弃一帧（返回 null，由管线丢弃已 Dispose 的帧），输出约为输入的一半。</para>
-/// <para><see cref="TargetFrameRate"/> 仅用于判定升/降方向；与输入帧率匹配（±0.01fps）时透传。
+/// <para><see cref="TargetFrameRate"/> 仅用于判定升/降方向；与输入帧率匹配（正负 0.01fps）时透传。
 /// 不做任意比例换算（如 24→60 需其他实现）。</para>
 /// <para>仅处理打包软件帧；其余格式透传。同步热路径。</para>
 /// </remarks>

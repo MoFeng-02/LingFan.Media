@@ -219,7 +219,7 @@ internal sealed class FFmpegSubtitleDecoder : ISubtitleDecoder
             return null;
 
         // 时间信息：start/end_display_time 是相对包 PTS 的毫秒偏移（libavcodec 契约），
-        // 须加包时间戳换算为绝对时间轴；否则所有字幕 Start≈0，播放位置越过窗口后永不匹配。
+        // 须加包时间戳换算为绝对时间轴；否则所有字幕 Start约等于0，播放位置越过窗口后永不匹配。
         // 文本字幕（SRT/ASS）解码器常把 end_display_time 置 0（时长由容器包 duration 承载），
         // 此时回落包时长；两者皆无则给默认显示时长，避免零宽窗口永不命中。
         TimeSpan start = packetTimestamp + TimeSpan.FromMilliseconds(avSub->start_display_time);

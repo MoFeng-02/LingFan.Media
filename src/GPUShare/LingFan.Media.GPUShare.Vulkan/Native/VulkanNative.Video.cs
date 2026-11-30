@@ -11,7 +11,7 @@ namespace LingFan.Media.GPUShare.Vulkan;
 /// 须由 <see cref="VulkanNative.InitInstance(Instance)"/> 用 <c>vkGetInstanceProcAddr</c> 解析（且实例须启用 <c>VK_KHR_video_queue</c> 实例扩展）；
 /// 经 <c>vkGetDeviceProcAddr</c> 解析必返回 NULL——此坑曾导致硬解初始化崩溃。</para>
 /// <para>解析为 null 时（设备未启用 VK_KHR_video_decode_* 扩展）对应包装方法抛 <see cref="InvalidOperationException"/>，
-/// 调用方须回落软件解码——原生调用返回成功不等于解码能力可用（S_OK≠被接受），按能力探测降级。</para>
+/// 调用方须回落软件解码——原生调用返回成功不等于解码能力可用（S_OK不等于被接受），按能力探测降级。</para>
 /// <para>视频解码函数指针独立于渲染函数指针存储（独立 <c>_videoReady</c> 标志），
 /// 同一 VkDevice 上渲染与视频解码可各自按需解析，互不阻塞。</para>
 /// </remarks>

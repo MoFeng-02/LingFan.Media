@@ -47,7 +47,7 @@ internal sealed partial class FFmpegDemuxer : IMediaDemuxer
     private MediaMetadata _metadata = new();
 
     // 重播归零诊断：SeekAsync 设 _logFirstPacketAfterSeek=true，
-    // ReadPacketCore 在 seek 后首包打印其时间戳，用于确证「回到起点」seek 落点是否已回到 ≈0
+    // ReadPacketCore 在 seek 后首包打印其时间戳，用于确证「回到起点」seek 落点是否已回到 约等于0
     // （matroska/webm 在 EOF 后 AVSEEK_FLAG_BACKWARD 到 ts=0 可能回绕到末关键帧
     // → 重播视频冻结较长时间）。一次性诊断，不影响控制流。
     private bool _logFirstPacketAfterSeek;
@@ -320,7 +320,7 @@ internal sealed partial class FFmpegDemuxer : IMediaDemuxer
             bool keyFrame = (pkt->flags & FF.AV_PKT_FLAG_KEY) != 0;
 
             // 重播归零诊断：SeekAsync 设 _logFirstPacketAfterSeek=true 后，
-            // 这里打印 seek 后首包的时间戳，确证「回到起点」落点已回到 ≈0（而非回绕到末关键帧）。
+            // 这里打印 seek 后首包的时间戳，确证「回到起点」落点已回到 约等于0（而非回绕到末关键帧）。
             // 一次性消费：打印后即刻复位，不影响后续读取性能。
             if (_logFirstPacketAfterSeek)
             {

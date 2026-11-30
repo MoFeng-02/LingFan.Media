@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using LingFan.Media.Abstractions;
 
 /// <summary>
-/// PCM 字节 ↔ float[-1,1] 采样互转（Audio 程序集内共享，AOT 友好、无反射）。
+/// PCM 字节与 float[-1,1] 采样互转（Audio 程序集内共享，AOT 友好、无反射）。
 /// 供效果器（Equalizer/Reverb/Compressor）与 MixerChannel 复用，避免重复实现。
 /// </summary>
 internal static class PcmConversions

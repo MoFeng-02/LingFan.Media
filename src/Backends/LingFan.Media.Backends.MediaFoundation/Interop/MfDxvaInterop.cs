@@ -34,7 +34,7 @@ internal static partial class MfDxvaInterop
     internal static void CreateD3D11Device(out IntPtr device, out IntPtr context)
         => D3D11Interop.D3D11CreateDeviceForVideo(out device, out context);
 
-    // IMFDXGIDeviceManager（IUnknown 之后 vtable 绝对槽，MfVTable.Get 的 slotIndex = 绝对槽 − 3）：
+    // IMFDXGIDeviceManager（IUnknown 之后 vtable 绝对槽，MfVTable.Get 的 slotIndex = 绝对槽 - 3）：
     //    CloseDeviceHandle=3(→0), GetVideoService=4(→1), LockDevice=5(→2), OpenDeviceHandle=6(→3),
     //    ResetDevice=7(→4), TestDevice=8(→5), UnlockDevice=9(→6)
     //  顺序以 SDK 头文件（IMFDXGIDeviceManagerVtbl）为权威：
@@ -71,7 +71,7 @@ internal static partial class MfDxvaInterop
 
     // ID3D10Multithread（d3d10.h ID3D10MultithreadVtbl 实物顺序）：
     //    QueryInterface=0, AddRef=1, Release=2, Enter=3, Leave=4, SetMultithreadProtected=5, GetMultithreadProtected=6。
-    //    MfVTable.Get 的 slotIndex = 绝对槽 − 3 ⇒ SetMultithreadProtected = slotIndex 2。
+    //    MfVTable.Get 的 slotIndex = 绝对槽 - 3 ⇒ SetMultithreadProtected = slotIndex 2。
     //    返回类型是 **BOOL（返回旧状态）而非 HRESULT**，绝不能按 HRESULT 判失败（旧状态 FALSE=0 会被误读成 S_OK，
     //    旧状态 TRUE=1 会被误读成 S_FALSE）——此处只取返回值作诊断，不做成败判定。
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
@@ -104,7 +104,7 @@ internal static partial class MfDxvaInterop
     //    CreateVideoProcessorEnumerator=10, GetVideoDecoderProfileCount=11, GetVideoDecoderProfile=12,
     //    CheckVideoDecoderFormat=13(→slotIndex 10), GetVideoDecoderConfigCount=14, …
     //  签名：HRESULT CheckVideoDecoderFormat(REFGUID pDecoderProfile, DXGI_FORMAT Format, BOOL* pSupported)。
-    //  slotIndex = 13 − 3 = 10。返回 HRESULT，pSupported 为 BOOL*（out int，非 0 = 支持）。
+    //  slotIndex = 13 - 3 = 10。返回 HRESULT，pSupported 为 BOOL*（out int，非 0 = 支持）。
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     internal delegate int ID3D11VideoDevice_CheckVideoDecoderFormat(IntPtr self, ref Guid pDecoderProfile, int Format, out int pSupported);
 

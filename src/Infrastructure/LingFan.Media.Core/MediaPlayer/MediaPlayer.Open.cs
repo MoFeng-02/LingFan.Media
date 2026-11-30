@@ -76,7 +76,7 @@ public sealed partial class MediaPlayer
             {
                 // 透传解封装器提取的编解码器私有配置（H264/H265 的 SPS+PPS）→ 解码器输入类型
                 // 同时透传公开开关 EnableHardwareAcceleration：用户显式关闭硬解时须真实生效，
-                // 否则两级与（会话级 VideoSettings × 后端级 FFmpegOptions）的会话级恒为 true 而失效。
+                // 否则两级与（会话级 VideoSettings x 后端级 FFmpegOptions）的会话级恒为 true 而失效。
                 var videoInfo = videoTrack.VideoInfo;
                 _videoDecoder = await _videoDecoderFactory.CreateAsync(videoTrack.VideoCodec.Value, new VideoSettings
                 {

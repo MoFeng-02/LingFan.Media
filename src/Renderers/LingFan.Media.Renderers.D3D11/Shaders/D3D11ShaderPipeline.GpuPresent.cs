@@ -124,8 +124,8 @@ internal sealed partial class D3D11ShaderPipeline
     /// 路径：</para>
     /// <para>1. <c>CopySubresourceRegion</c> 从源 GPU 纹理拷贝到缓存的中间 BGRA/RGBA 纹理（GPU→GPU，零 CPU 往返）</para>
     /// <para>2. 复用 <c>PSRgb</c> + 平面0 SRV 采样呈现（双线性缩放 + 任意尺寸）</para>
-    /// <para>用于 D3D11Renderer 在 <c>case IGpuTextureResource</c> 中 BGRA/RGBA 且尺寸 ≠ 渲染目标时，
-    /// 替代原先抛 <see cref="NotSupportedException"/> 的行为——帧尺寸本应逐帧可变（源分辨率 ≠ 窗口尺寸属正常缩放场景）。</para>
+    /// <para>用于 D3D11Renderer 在 <c>case IGpuTextureResource</c> 中 BGRA/RGBA 且尺寸 不等于 渲染目标时，
+    /// 替代原先抛 <see cref="NotSupportedException"/> 的行为——帧尺寸本应逐帧可变（源分辨率 不等于 窗口尺寸属正常缩放场景）。</para>
     /// <para>调用方持锁；本方法同步 GPU 提交，无 I/O。</para>
     /// </remarks>
     /// <param name="srcTexture">源 GPU 纹理（硬解输出，须持锁访问）。</param>

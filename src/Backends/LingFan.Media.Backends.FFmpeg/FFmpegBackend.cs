@@ -9,7 +9,7 @@ namespace LingFan.Media.Backends.FFmpeg;
 /// <para>构造函数和 Dispose 均为同步——avformat_network_init/deinit 是快速原生调用，无 I/O 阻塞。</para>
 /// <para>原生初始化唯一入口是 <see cref="EnsureNativeInitialized"/>：FFmpeg 各工厂在首次 Create 前调用它
 /// （幂等），本类构造函数也调用它。这样 AddFFmpeg() 注册期与工厂 DI 解析期保持纯 DI、绝不触碰原生库；
-/// 只有真正使用 FFmpeg 后端（工厂 Create）时才需要 ffmpeg 原生库在场。注册一个后端 ≠ 马上要它的
+/// 只有真正使用 FFmpeg 后端（工厂 Create）时才需要 ffmpeg 原生库在场。注册一个后端 不等于 马上要它的
 /// native 库——这是“开箱即用 + 不侵入”的硬约束（注册了 FFmpeg 但未部署原生库时，其他后端回退不受影响）。</para>
 /// <para>AOT 兼容：无反射，sealed 类。</para>
 /// </remarks>

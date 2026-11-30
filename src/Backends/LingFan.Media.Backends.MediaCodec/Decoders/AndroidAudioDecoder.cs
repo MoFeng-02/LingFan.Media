@@ -327,7 +327,7 @@ internal sealed class AndroidAudioDecoder : IAudioDecoder
 
     /// <summary>
     /// 从 AAC AudioSpecificConfig（csd-0）前 13 位推断 HE-AAC（SBR/PS）的真实输出采样率/声道数。
-    /// 仅处理 audioObjectType=5（SBR，采样率×2）与 29（SBR+PS，采样率×2 且上混立体声）；
+    /// 仅处理 audioObjectType=5（SBR，采样率x2）与 29（SBR+PS，采样率x2 且上混立体声）；
     /// 逃逸对象类型（31）、显式/逃逸采样率、PCE 声道配置（0）等罕见情况保守返回 false（不纠正）。
     /// </summary>
     private static bool TryParseAacOutputFormat(ReadOnlyMemory<byte> csd, out int sampleRate, out int channels)

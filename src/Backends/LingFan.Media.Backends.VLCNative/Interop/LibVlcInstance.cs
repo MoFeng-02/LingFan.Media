@@ -13,7 +13,7 @@ namespace LingFan.Media.Backends.VLCNative.Interop;
 /// <para>原生库定位采用<b>规则驱动 + 递归查找</b>，不硬编码任何单一 RID 路径：
 /// 从 <c>AppContext.BaseDirectory</c>（及 <c>libvlc/</c> 子目录）出发，按当前 OS 的原生库命名规则
 /// （Windows <c>libvlc.dll</c> / macOS·iOS <c>libvlc.dylib</c> / Linux·Android <c>libvlc.so*</c>）
-/// 有界递归（深度 ≤ 6）搜索；命中后按「是否含 libvlccore + plugins 同级目录」与「是否与当前进程架构匹配」
+/// 有界递归（深度 小于等于 6）搜索；命中后按「是否含 libvlccore + plugins 同级目录」与「是否与当前进程架构匹配」
 /// 综合评分，优先选用<b>架构匹配且完整</b>的运行时。Windows / macOS / Linux / Android / iOS 走同一套规则。</para>
 /// <para>关键：VideoLAN 包在 <c>libvlc/</c> 下平铺 <c>win-x64 / win-arm64 / win-x86</c> 三套镜像，
 /// 递归发现必须按<b>当前进程架构</b>过滤——否则 x64 进程会误加载 arm64/x86 镜像触发

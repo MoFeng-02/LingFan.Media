@@ -7,7 +7,7 @@ namespace LingFan.Media.Backends.Apple;
 /// <para>与 MFBackend / AndroidBackend 对称：持有后端全局状态（当前主要是选项与平台能力标记）。</para>
 /// <para><b>开箱即用</b>：构造函数不触碰任何 Apple 原生 API（不调用 AVAssetReader/VT），
 /// 原生可用性探测延迟到 <see cref="IsSupportedAsync"/> 或实际 Open/Initialize 时执行——
-/// 注册一个后端 ≠ 马上要它的 native 库（与 FFmpeg/VLC/MF/Android 后端同一延迟语义）。</para>
+/// 注册一个后端 不等于 马上要它的 native 库（与 FFmpeg/VLC/MF/Android 后端同一延迟语义）。</para>
 /// <para><b>仅 Apple 可用</b>：实际平台检查在 demuxer.OpenAsync / decoder.Initialize 内执行
 /// （<see cref="OperatingSystem.IsMacOS"/> / <see cref="OperatingSystem.IsIOS"/>），非 Apple 直接抛
 /// <see cref="PlatformNotSupportedException"/>。</para>

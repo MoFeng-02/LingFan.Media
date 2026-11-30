@@ -62,7 +62,7 @@ internal sealed partial class MFDemuxer
         /// <remarks>
         /// <para>样本时间戳由 ReadSample 的 <c>pllTimestamp</c> 直接给出（100ns，可靠），故排空法推算的时长精确。</para>
         /// <para>COM 配对（失败路径不释放）：ReadSample 失败时 <c>*ppSample</c> 语义不可判定，依「泄漏优于误释放」一律不 Release；
-        /// 仅成功路径（hr≥0 且 samplePtr≠0）释放样本，与 <see cref="ExtractPacket"/> 同构。</para>
+        /// 仅成功路径（hr大于等于0 且 samplePtr不等于0）释放样本，与 <see cref="ExtractPacket"/> 同构。</para>
         /// </remarks>
         private TimeSpan ProbeDurationByDraining(IntPtr readerPtr)
         {
@@ -114,7 +114,7 @@ internal sealed partial class MFDemuxer
         /// <remarks>
         /// <para>样本时间戳由 ReadSample 的 <c>pllTimestamp</c> 直接给出（100ns，可靠），与旧排空法一致。</para>
         /// <para>COM 配对（失败路径不释放）：ReadSample 失败时 <c>*ppSample</c> 语义不可判定，依「泄漏优于误释放」一律不 Release；
-        /// 仅成功路径（hr≥0 且 samplePtr≠0）释放样本，与 <see cref="ProbeDurationByDraining"/> 同构。</para>
+        /// 仅成功路径（hr大于等于0 且 samplePtr不等于0）释放样本，与 <see cref="ProbeDurationByDraining"/> 同构。</para>
         /// <para>读上限 16 帧覆盖 B 帧重排导致的末段 PTS 非单调，取最大 PTS（与旧排空法语义一致）。</para>
         /// </remarks>
         private TimeSpan ProbeDurationByEndSeek(IntPtr readerPtr)

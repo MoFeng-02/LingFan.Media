@@ -91,7 +91,7 @@ internal sealed partial class MFDemuxer
     /// <remarks>
     /// <para><b>为什么必须做</b>：已把 <c>MF_SOURCE_READER_D3D_MANAGER</c> +
     /// <c>ENABLE_HARDWARE_TRANSFORMS</c> 挂上且全部返回 <c>S_OK</c>，但 ReadSample 出来的样本
-    /// QI <c>IMFDXGIBuffer</c> 仍返 <c>E_NOINTERFACE</c>。设计原则「S_OK≠被接受：能力自报+行为副作用双判据」
+    /// QI <c>IMFDXGIBuffer</c> 仍返 <c>E_NOINTERFACE</c>。设计原则「S_OK不等于被接受：能力自报+行为副作用双判据」
     /// 要求此时<b>直接查证拓扑</b>而非继续猜。<c>IMFSourceReaderEx::GetTransformForStream</c>
     /// 是唯一能看穿 SourceReader 黑盒的官方接口。</para>
     /// <para><b>三种判决</b>：

@@ -37,7 +37,7 @@ namespace LingFan.Media.Avalonia;
 /// </remarks>
 internal sealed partial class SkiaGpuVideoRenderer : IVideoRenderer, IAvaloniaRenderAware, IRendererHealth
 {
-    // ≈ 1 个 60Hz 帧刷新周期；VideoPipeline 据其做音画对齐提前量。
+    // 约等于 1 个 60Hz 帧刷新周期；VideoPipeline 据其做音画对齐提前量。
     private static readonly TimeSpan PresentLatency = TimeSpan.FromMilliseconds(16);
 
     private readonly IEnumerable<ISharedGpuSurfaceSourceFactory> _surfaceFactories;
@@ -60,7 +60,7 @@ internal sealed partial class SkiaGpuVideoRenderer : IVideoRenderer, IAvaloniaRe
     // 自适应重绘调度（带运行时自愈探测）
     // Present 存入待呈现帧后预约一次重绘：优先经 TopLevel 动画时钟（RequestAnimationFrame，
     // UI 线程专属 API，回调在 MediaContext 渲染 pass 内执行并同 pass commit——呈现线程调用
-    // 须经 Dispatcher 编组）。动画时钟回调未在探测超时（100ms ≫ 任意常见刷新周期）内执行
+    // 须经 Dispatcher 编组）。动画时钟回调未在探测超时（100ms 远大于 任意常见刷新周期）内执行
     // 时，永久切换为逐帧 Post（既有已验证路径），自愈期间至多黑屏一个探测窗。
     private TopLevel? _topLevel;
     // 仅经 Interlocked.Exchange（预约去重）与 Volatile.Write（回调内复位）访问，无需 volatile。
@@ -300,7 +300,7 @@ internal sealed partial class SkiaGpuVideoRenderer : IVideoRenderer, IAvaloniaRe
         if (_compositionVisual is not null)
             return;
 
-        // 渲染回调心跳（Trace 级，每 300 次 ≈ 10s@30fps）：统计本方法（scene 重建路径）
+        // 渲染回调心跳（Trace 级，每 300 次 约等于 10s@30fps）：统计本方法（scene 重建路径）
         // 的调度频率。Trace 级理由同交付心跳——Information 日志经双 provider 写 logcat，
         // 单次可达数十 ms，不应周期性落在 UI/渲染线程。
         _renderCallbacks++;

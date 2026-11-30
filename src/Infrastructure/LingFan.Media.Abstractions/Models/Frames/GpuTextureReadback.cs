@@ -5,12 +5,12 @@ namespace LingFan.Media.Abstractions;
 /// </summary>
 /// <remarks>
 /// <para>由 <see cref="IGpuTextureResource.ReadbackToCpu"/> 返回，承载紧凑 BGRA32 像素数据
-/// （stride = 宽 × 4，无行内填充），供 SkiaVideoPresenter 直接写入 WriteableBitmap。</para>
+/// （stride = 宽 x 4，无行内填充），供 SkiaVideoPresenter 直接写入 WriteableBitmap。</para>
 /// <para><b>生命周期</b>：回读数据为托管 <see cref="byte"/>[] 快照，与原生 GPU 纹理解耦；
 /// 调用方以 <c>using</c> 释放即可。设计上不持有原生句柄，避免与 GPU 帧资源双重释放——
 /// 帧所有权始终由 VideoPipeline 的 ReturnFrame 闭环。</para>
 /// <para><b>池化支持</b>：生产者可经池化构造传入 <see cref="System.Buffers.ArrayPool{T}"/> 租借数组，
-/// <see cref="Dispose"/> 时自动归还——消除每帧回读的大数组分配（1080p ≈ 8MB/帧 → LOH 压力）。
+/// <see cref="Dispose"/> 时自动归还——消除每帧回读的大数组分配（1080p 约等于 8MB/帧 → LOH 压力）。
 /// <see cref="System.Buffers.ArrayPool{T}"/> 为 BCL 中立类型，契约层零外部引用约束不受影响。
 /// 消费方必须在 <c>using</c> 作用域内完成对 <see cref="Data"/> 的读取（归还后数据失效）。</para>
 /// </remarks>
@@ -26,10 +26,10 @@ public sealed class GpuTextureReadback : IDisposable
     /// <summary>回读像素格式（始终 BGRA32）。</summary>
     public PixelFormat Format { get; }
 
-    /// <summary>BGRA32 像素数据（紧凑，stride = Width × 4）。</summary>
+    /// <summary>BGRA32 像素数据（紧凑，stride = Width x 4）。</summary>
     public Memory<byte> Data { get; }
 
-    /// <summary>每行字节数（= Width × 4）。</summary>
+    /// <summary>每行字节数（= Width x 4）。</summary>
     public int Stride { get; }
 
     /// <summary>初始化回读结果。</summary>

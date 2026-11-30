@@ -36,7 +36,7 @@ namespace LingFan.Media.Apple.Shared;
 /// <para><b>结构传参 ABI 约定</b>：AAPCS64（Apple Silicon）与 System V AMD64（Intel Mac）均规定
 /// 聚合 &gt;16 字节时按指针传递。故 <see cref="MTLRegion"/>（48 字节）、<see cref="MTLClearColor"/>（32 字节）以 <c>ref</c> 传递；
 /// <c>CGSize</c>（16 字节，setDrawableSize:）以两个 <c>double</c> 按值传递（ARM64 HFA / x86_64 SSE 寄存器一致）。
-/// 本层刻意避开一切 ≤16 字节但非 HFA 的结构按值传参（如 CGRect），以降低架构相关风险。</para>
+/// 本层刻意避开一切 小于等于16 字节但非 HFA 的结构按值传参（如 CGRect），以降低架构相关风险。</para>
 /// <para><b>AOT 兼容</b>：static partial 类，无反射、无 <c>[ComImport]</c>；全部 <c>[LibraryImport]</c> 静态解析。</para>
 /// </remarks>
 public static unsafe partial class AppleRuntime
@@ -209,11 +209,11 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSend(nint receiver, nint selector, nint arg0, nuint arg1);
 
-    /// <summary>id + 2×NSUInteger（setVertexBuffer:offset:atIndex: / setFragmentBytes:length:atIndex: / newBufferWithBytes:length:options: 等）。</summary>
+    /// <summary>id + 2xNSUInteger（setVertexBuffer:offset:atIndex: / setFragmentBytes:length:atIndex: / newBufferWithBytes:length:options: 等）。</summary>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSend(nint receiver, nint selector, nint arg0, nuint arg1, nuint arg2);
 
-    /// <summary>3×NSUInteger + byte（texture2DDescriptorWithPixelFormat:width:height:mipmapped:，末参 BOOL）。</summary>
+    /// <summary>3xNSUInteger + byte（texture2DDescriptorWithPixelFormat:width:height:mipmapped:，末参 BOOL）。</summary>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSend(nint receiver, nint selector, nuint arg0, nuint arg1, nuint arg2, byte arg3);
 
@@ -225,12 +225,12 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSend(nint receiver, nint selector, nint arg0, nint arg1, nint* arg2);
 
-    /// <summary>3×NSUInteger（drawPrimitives:vertexStart:vertexCount:）。</summary>
+    /// <summary>3xNSUInteger（drawPrimitives:vertexStart:vertexCount:）。</summary>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSend(nint receiver, nint selector, nuint arg0, nuint arg1, nuint arg2);
 
     /// <summary>
-    /// replaceRegion:mipmapLevel:withBytes:bytesPerRow:——MTLRegion（&gt;16 字节）按 ref/指针传递 + 3×NSUInteger。
+    /// replaceRegion:mipmapLevel:withBytes:bytesPerRow:——MTLRegion（&gt;16 字节）按 ref/指针传递 + 3xNSUInteger。
     /// </summary>
     /// <remarks>独立方法名（非 objc_msgSend 重载）：避免与 texture2DDescriptor 的 6 参数值重载（nuint,nuint,nuint,byte）在
     /// 重载解析时因 nint/nuint/byte 互隐式转换而产生歧义（CS1615/CS1503）。EntryPoint 仍为原生 objc_msgSend。</remarks>
@@ -267,7 +267,7 @@ public static unsafe partial class AppleRuntime
     public static partial nint objc_msgSendTexture2DDescriptor(nint receiver, nint selector,
         nuint pixelFormat, nuint width, nuint height, byte mipmapped);
 
-    // CoreVideo ↔ Metal 零拷贝桥（CVMetalTextureCache）
+    // CoreVideo 与 Metal 之间零拷贝桥（CVMetalTextureCache）
 
     /// <summary>CVMetalTextureCacheCreate——创建 IOSurface→MTLTexture 映射缓存（返回 +1 cache）。</summary>
     /// <param name="allocator">CFAllocator（kCFAllocatorDefault 传 Zero）。</param>
@@ -310,7 +310,7 @@ public static unsafe partial class AppleRuntime
 
     // 结构类型（AOT 兼容：LayoutKind.Sequential，按 ABI 逐字段映射）
 
-    /// <summary>MTLOrigin——三维原点（3 × NSUInteger = 24 字节，&gt;16 字节按指针传递）。</summary>
+    /// <summary>MTLOrigin——三维原点（3 x NSUInteger = 24 字节，&gt;16 字节按指针传递）。</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct MTLOrigin
     {
@@ -322,7 +322,7 @@ public static unsafe partial class AppleRuntime
         public nuint Z;
     }
 
-    /// <summary>MTLSize——三维尺寸（3 × NSUInteger = 24 字节，&gt;16 字节按指针传递）。</summary>
+    /// <summary>MTLSize——三维尺寸（3 x NSUInteger = 24 字节，&gt;16 字节按指针传递）。</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct MTLSize
     {
@@ -336,7 +336,7 @@ public static unsafe partial class AppleRuntime
 
     // 结构类型（AOT 兼容：LayoutKind.Sequential，按 ABI 逐字段映射）
 
-    /// <summary>MTLRegion——纹理替换区域（origin + size，6 × NSUInteger = 48 字节，&gt;16 字节按指针传递）。</summary>
+    /// <summary>MTLRegion——纹理替换区域（origin + size，6 x NSUInteger = 48 字节，&gt;16 字节按指针传递）。</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct MTLRegion
     {
@@ -346,7 +346,7 @@ public static unsafe partial class AppleRuntime
         public nuint Width, Height, Depth;
     }
 
-    /// <summary>MTLClearColor——渲染Pass清屏色（4 × double = 32 字节，&gt;16 字节按指针传递）。</summary>
+    /// <summary>MTLClearColor——渲染Pass清屏色（4 x double = 32 字节，&gt;16 字节按指针传递）。</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct MTLClearColor
     {

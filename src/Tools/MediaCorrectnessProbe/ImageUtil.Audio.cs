@@ -8,7 +8,7 @@ namespace MediaCorrectnessProbe;
 // ImageUtil 的音频/PNG 编码段（部分类，由 ImageUtil.cs 按职责拆分，编译期等价）。
 internal static partial class ImageUtil
 {
-    /// <summary>把任意格式 PCM 混成单声道浮点（±1.0）追加到累加缓冲。</summary>
+    /// <summary>把任意格式 PCM 混成单声道浮点（正负 1.0）追加到累加缓冲。</summary>
     internal static void AppendMono(ReadOnlySpan<byte> pcm, SampleFormat fmt, int channels,
         float[] acc, ref int accLen, int maxLen)
     {

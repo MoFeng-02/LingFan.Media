@@ -116,7 +116,7 @@ public sealed class Synchronizer
 
         if (delta > _presentationLatency)
         {
-            // 视频超前时钟超过「真实上屏延迟」→ 等待（帧留队头，待时钟追近到 PTS−上屏延迟再呈现）
+            // 视频超前时钟超过「真实上屏延迟」→ 等待（帧留队头，待时钟追近到 PTS-上屏延迟再呈现）
             return SyncAction.Wait;
         }
 

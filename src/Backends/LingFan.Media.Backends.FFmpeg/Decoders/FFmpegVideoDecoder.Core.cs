@@ -157,7 +157,7 @@ internal sealed partial class FFmpegVideoDecoder
                 VideoFrame? f = MakeFrame(avFrame);
                 if (f != null)
                 {
-                    // 复位后输出帧诊断：前 4 帧打印 pts，确证重播首帧已回到 ≈0。
+                    // 复位后输出帧诊断：前 4 帧打印 pts，确证重播首帧已回到 约等于0。
                     if (_decodeDiagCount > 0)
                     {
                         --_decodeDiagCount;

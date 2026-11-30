@@ -99,7 +99,7 @@ public sealed class MFBackend : IDisposable
         }
         finally
         {
-            // 归还预热持有的平台引用（计数 −1），兑现 MFPlatform「引用与原生对象同进退」不变量。
+            // 归还预热持有的平台引用（计数 -1），兑现 MFPlatform「引用与原生对象同进退」不变量。
             MFPlatform.Shutdown();
         }
     }

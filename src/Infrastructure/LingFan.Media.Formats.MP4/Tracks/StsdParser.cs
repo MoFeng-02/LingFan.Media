@@ -3,7 +3,7 @@ using LingFan.Media.Formats.MP4.Container;
 namespace LingFan.Media.Formats.MP4.Tracks;
 
 /// <summary>
-/// stsd（采样描述表）解析（ISO/IEC 14496-12 §8.5.2）：提取首条目的编码类型、
+/// stsd（采样描述表）解析（ISO/IEC 14496-12 第 8.5.2 节）：提取首条目的编码类型、
 /// 视频编码尺寸与解码器私有配置（avcC/hvcC 原始载荷，原样透传解码器）。
 /// </summary>
 /// <remarks>
@@ -38,7 +38,7 @@ internal static class StsdParser
         // 非视频条目：首期不解析内部布局（音频轨解封装不在范围内，构建期会显式拒绝）
     }
 
-    /// <summary>VisualSampleEntry 布局（§12.1.3）：78 字节固定头后跟子 box（avcC/hvcC 等）。</summary>
+    /// <summary>VisualSampleEntry 布局（第 12.1.3 节）：78 字节固定头后跟子 box（avcC/hvcC 等）。</summary>
     /// <param name="body">条目体（自 reserved[6] 起）。</param>
     /// <param name="track">目标轨道。</param>
     private static void ParseVisualSampleEntry(ReadOnlySpan<byte> body, TrackModel track)

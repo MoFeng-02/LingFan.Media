@@ -27,7 +27,7 @@ internal sealed partial class AndroidVideoDecoder
     /// ⇒ 宏块 garbage。取 12：仍远低于帧池每桶 16 的上限（GC 风险可控），但排空吞吐翻三倍。</summary>
     private const int MaxFramesPerDrain = 12;
 
-    /// <summary>Surface 桥接（AHB/GL 路径）常规排空的 dequeue 阻塞超时（μs）。
+    /// <summary>Surface 桥接（AHB/GL 路径）常规排空的 dequeue 阻塞超时（us）。
     /// Surface 输出模式下 MediaCodec 的帧渲染与 dequeue 等待强耦合：非阻塞（timeout=0）轮询会令
     /// 解码器持续吞入输入却不渲染输出（画面冻结在首帧后）。10ms 与 FlushAsync 常规排空超时一致：
     /// 30fps 帧距 33ms，等得起。</summary>

@@ -42,7 +42,7 @@ internal sealed partial class MFVideoDecoder
         // 整个原生建立段必须处于 gate 内，与 MFDemuxer.OpenCore 对称。
         // 上面的 _closed 检查只是 TOCTOU 快速失败，**不构成互斥**。缺闸时的竞态：
         // 本线程通过检查后，并发的 Dispose/DisposeAsync 会因 _inFlight==0 立即判定「已排空」→ 执行
-        // ReleaseComObjects（含 MFPlatform.Shutdown 使引用计数 −1），而本线程随后仍在
+        // ReleaseComObjects（含 MFPlatform.Shutdown 使引用计数 -1），而本线程随后仍在
         // CoCreateInstance / SetInputType / SetOutputType / ProcessMessage 上跑原生 COM。后果三重：
         //   (1) 本解码器若是最后一个 MF 消费者，平台被真正 MFShutdown 拆除 ⇒ 原生访问违规 ⇒ 原生堆损坏；
         //   (2) _closed 已置 1，此后任何 Close 都在 Interlocked 处直接返回 ⇒ 本方法建立的 _transform /
@@ -77,7 +77,7 @@ internal sealed partial class MFVideoDecoder
                     $"未找到 {codec} 解码 MFT（系统可能未注册对应解码器）。");
             _logger.LogInformation("[DECODER-ENUM] 已获得 {Codec} 解码 MFT transform={Transform:X}（输入 subtype={Subtype:B}）", codec, _transform, _inputSubtype);
 
-            // 缓存 vtable 委托（slotIndex = 绝对槽 − 3；经 Windows SDK mftransform.h 声明顺序推得，
+            // 缓存 vtable 委托（slotIndex = 绝对槽 - 3；经 Windows SDK mftransform.h 声明顺序推得，
             // 并已于运行时逐槽验证）。必须在任何 _processMessage 等调用之前缓存。
             // IMFTransform 顺序：GetStreamLimits=0 … GetAttributes=5 … SetInputType=12/SetOutputType=13/
             // ProcessMessage=20/ProcessInput=21/ProcessOutput=22

@@ -60,7 +60,7 @@ internal sealed partial class WasapiRenderLoop
             // 捕获启动锚点。Start 后立刻读一次设备游标作为本流
             // 「已播放量」的零点，主时钟后续用 (devicePosition - 锚点) 得到本流真实播放秒数，
             // 消除共享模式 devicePosition 启动即带的任意累计偏移。重播时 Stop→Reset→Start
-            // 会重新调用本方法，锚点随之刷新（Reset 后游标归零，新锚点≈旧锚点，差值连续）。
+            // 会重新调用本方法，锚点随之刷新（Reset 后游标归零，新锚点约等于旧锚点，差值连续）。
             CaptureStartAnchor();
         });
     }

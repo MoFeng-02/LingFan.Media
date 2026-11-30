@@ -94,12 +94,12 @@ internal static partial class Program
         // 纯无头(NoOp)不可开（会恒返回 0 反而搞坏调度），故仅 doAudio 时开。
         if (doAudio)
             Environment.SetEnvironmentVariable("LINGFAN_CLOCK_AUDIO_POS", "1");
-        // 同步诊断（仅 full 开）：每次呈现打印 videoPTS − audioClock，定量判断音画偏差。
+        // 同步诊断（仅 full 开）：每次呈现打印 videoPTS - audioClock，定量判断音画偏差。
         if (fullPlayback)
             Environment.SetEnvironmentVariable("LINGFAN_SYNC_DIAG", "1");
 
         double syncLeadMs = ParseDouble(args, "--sync-lead", 0);
-        // --full 兜底窗口倍率：cap = Duration × capScale + 8s；默认 1 保持既有口径。
+        // --full 兜底窗口倍率：cap = Duration x capScale + 8s；默认 1 保持既有口径。
         double capScale = Math.Max(1, ParseDouble(args, "--cap-scale", 1));
         if (syncLeadMs != 0)
             Environment.SetEnvironmentVariable("LINGFAN_SYNC_LEAD_MS", syncLeadMs.ToString(System.Globalization.CultureInfo.InvariantCulture));

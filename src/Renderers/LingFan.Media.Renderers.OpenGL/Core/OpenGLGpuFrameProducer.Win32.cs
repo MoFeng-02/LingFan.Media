@@ -135,7 +135,7 @@ public sealed partial class OpenGLGpuFrameProducer
             }
 
             // 把解码侧 DXGI 共享 NT 句柄打开为本桥接 D3D11 设备的纹理（OpenSharedResource1 仅接受 NT 句柄）。
-            // Vortice OpenSharedResource1 返回 Result 并 out 纹理；按本仓库 D3D11Interop 既有模式以 out 纹理判空为准（S_OK≠被接受）。
+            // Vortice OpenSharedResource1 返回 Result 并 out 纹理；按本仓库 D3D11Interop 既有模式以 out 纹理判空为准（S_OK不等于被接受）。
             device1 = _bridgeDevice!.QueryInterface<ID3D11Device1>();
             device1.OpenSharedResource1<ID3D11Texture2D>(source.Handle, out d3dTex);
             if (d3dTex is null)

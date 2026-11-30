@@ -58,7 +58,7 @@ internal static partial class ImageUtil
         Png.EncodeRgba(path, sheetW, sheetH, sheet);
     }
 
-    /// <summary>绘制音频波形 PNG（峰值包络），返回整体 RMS 与峰值（归一化 ±1.0）。</summary>
+    /// <summary>绘制音频波形 PNG（峰值包络），返回整体 RMS 与峰值（归一化 正负 1.0）。</summary>
     internal static (double Rms, double Peak) BuildWaveform(
         List<(byte[] Pcm, int Rate, int Ch, SampleFormat Fmt, TimeSpan Ts)> audios, string path)
     {

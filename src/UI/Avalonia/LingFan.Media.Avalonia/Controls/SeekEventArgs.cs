@@ -12,7 +12,7 @@ public sealed class SeekEventArgs : EventArgs
     /// <summary>进度 (0.0~1.0)。</summary>
     public double Progress { get; }
 
-    /// <summary>计算后的时间位置（Progress × Duration）。</summary>
+    /// <summary>计算后的时间位置（Progress x Duration）。</summary>
     public TimeSpan Position { get; }
 
     /// <summary>

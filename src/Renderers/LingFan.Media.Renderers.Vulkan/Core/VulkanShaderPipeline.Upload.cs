@@ -84,7 +84,7 @@ internal sealed unsafe partial class VulkanShaderPipeline
             throw new InvalidOperationException($"vkMapMemory（离屏 staging 持久映射）失败: {mapResult}");
         _stagingMapped = mapped;
 
-        // 记录 buffer 创建大小（requiredSize），不能记 memReq.Size（≥ requiredSize，含对齐填充）。
+        // 记录 buffer 创建大小（requiredSize），不能记 memReq.Size（大于等于 requiredSize，含对齐填充）。
         _stagingBufferSize = requiredSize;
     }
 

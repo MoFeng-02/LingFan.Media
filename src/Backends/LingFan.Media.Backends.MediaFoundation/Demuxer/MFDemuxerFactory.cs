@@ -20,13 +20,13 @@ public sealed class MFDemuxerFactory : IMediaDemuxerFactory
     // （仅自动支持 IEnumerable/IList/数组等集合类型），须由 AddLingFanMedia→AddLazySupport 注册通用 Lazy<> 解析；
     // 注册后 Lazy 仅在 .Value 首次访问时才从容器解析 MFBackend（=> MFStartup 原生延迟到真正 Open 用到 MF 时）。
     // 若在此 Singleton 工厂构造期解析，则访问 IBackendRegistry.Backends 或注册 MF 即触发原生加载/抛异常——
-    // 违背“注册一个后端 ≠ 马上要它的 native 库”。与 FFmpeg/VLC 工厂保持同一延迟语义；平台检查顺延到实际使用时。
+    // 违背“注册一个后端 不等于 马上要它的 native 库”。与 FFmpeg/VLC 工厂保持同一延迟语义；平台检查顺延到实际使用时。
     private readonly Lazy<MFBackend> _backendFactory;
     private readonly ILoggerFactory _loggerFactory;
 
     // SourceReader 自带硬解 + DXGI 出样所需的共享设备管理器（Singleton）。
     // 同样用 Lazy 包裹：provider 本身构造期不碰原生（开箱即用原则），但解析它会连带解析
-    // IGpuDeviceContext（其实现可能在有头场景绑定渲染器设备）。用 Lazy 保持「注册 ≠ 立刻要 native」语义一致。
+    // IGpuDeviceContext（其实现可能在有头场景绑定渲染器设备）。用 Lazy 保持「注册 不等于 立刻要 native」语义一致。
     private readonly Lazy<MfDxgiDeviceManagerProvider> _dxgiManagerProvider;
 
     // 纯 POCO 选项（AddMediaFoundation 时以 Singleton 注册），解析它不触碰任何原生 —— 不违背「开箱即用原则」。

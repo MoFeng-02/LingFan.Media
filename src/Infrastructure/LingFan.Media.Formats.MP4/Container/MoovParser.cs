@@ -8,7 +8,7 @@ namespace LingFan.Media.Formats.MP4.Container;
 internal sealed record MoovModel(MovieHeader Header, IReadOnlyList<TrackModel> Tracks);
 
 /// <summary>
-/// 顶层结构走读（ISO/IEC 14496-12 §4.3）：ftyp 校验 → 顶层 box 扫描 → moov 内 mvhd/trak。
+/// 顶层结构走读（ISO/IEC 14496-12 第 4.3 节）：ftyp 校验 → 顶层 box 扫描 → moov 内 mvhd/trak。
 /// </summary>
 /// <remarks>
 /// <para><b>首期范围</b>：非分片 MP4/M4V/MOV（ftyp/moov/mdat 平铺）。检出 moof/sidx

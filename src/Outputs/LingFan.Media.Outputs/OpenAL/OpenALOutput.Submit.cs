@@ -133,7 +133,7 @@ internal sealed unsafe partial class OpenALOutput
 
     /// <summary>
     /// 出队指定数量已消费缓冲，计入 _consumedFrames 并删除。FIFO 与 _pending 顺序一致。
-    /// 消费步进落锚（QPC）供 GetPlaybackPosition 做步进间 1× 实时插值。
+    /// 消费步进落锚（QPC）供 GetPlaybackPosition 做步进间 1x 实时插值。
     /// </summary>
     private void DrainProcessedBuffers(int count)
     {

@@ -40,7 +40,7 @@ internal static class OfflineCases
                 && track.VideoInfo.CodecConfiguration.Length > 0,
                 $"tracks={demux.Tracks.Count} dur={demux.Metadata.Duration}");
 
-            // 3) 顺序读取：逐包字节/PTS/DTS 语义（ctts ±50ms 交替；size=4+i）
+            // 3) 顺序读取：逐包字节/PTS/DTS 语义（ctts 正负 50ms 交替；size=4+i）
             bool readOk = true;
             string readDetail = "";
             for (int i = 0; i < 6; i++)

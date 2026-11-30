@@ -1,7 +1,7 @@
 namespace LingFan.Media.Formats.MP4.SampleTable;
 
 /// <summary>
-/// 布局类采样表解析（ISO/IEC 14496-12 §8.7.3 stsz、§8.7.5 stco/co64、§8.6.2 stss）。
+/// 布局类采样表解析（ISO/IEC 14496-12 第 8.7.3 节 stsz、第 8.7.5 节 stco/co64、第 8.6.2 节 stss）。
 /// </summary>
 internal static class LayoutTableParsers
 {

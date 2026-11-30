@@ -10,7 +10,7 @@ namespace LingFan.Media.Renderers.Metal;
 /// Metal Shader 渲染管线：GPU 缩放（信箱/裁剪）+ YUV→RGB（BT.601 全范围）转换。
 /// </summary>
 /// <remarks>
-/// <para><b>职责</b>：与 D3D11/Vulkan/桌面 OpenGL/GLES 同源 Shader 管线一致——帧尺寸 ≠ 渲染目标（GPU 缩放）或 YUV 像素格式
+/// <para><b>职责</b>：与 D3D11/Vulkan/桌面 OpenGL/GLES 同源 Shader 管线一致——帧尺寸 不等于 渲染目标（GPU 缩放）或 YUV 像素格式
 /// （YUV420P/YUV422P/YUV444P/NV12/NV21）时，走全屏 quad + 片元着色器采样呈现。</para>
 /// <para><b>与 OpenGL ES（<c>LingFan.Media.Renderers.OpenGLES.Core.GlesShaderPipeline</c>）的差异</b>：</para>
 /// <list type="bullet">

@@ -118,7 +118,7 @@ public static unsafe partial class D3D11Interop
 
     private static void SmokeTestCopySubresourceRegion(IntPtr devicePtr, IntPtr contextPtr)
     {
-        // 1×1 单平面纹理：把 src 拷到 dst，验证槽位 46 解析正确（错槽位会调用无关方法 → AV/异常）。
+        // 1x1 单平面纹理：把 src 拷到 dst，验证槽位 46 解析正确（错槽位会调用无关方法 → AV/异常）。
         // 目的仅校验 vtable 槽位，不关心像素内容。
         var desc = new D3D11Texture2DDesc
         {
@@ -333,7 +333,7 @@ public struct D3D11VideoProcessorOutputViewDesc
 /// VideoProcessorBlt 返回 E_INVALIDARG（调试层报 <c>VIDEOPROCESSORBLT_RIGHTNOTEXPECTED</c>）。
 /// 修复：加 pInputSurfaceRight（真实字段）+ ppPastFramesRight/ppFutureFramesRight（保留字段）全部恒 Zero。
 /// Win8.1 头文件未公开扩展字段，但 DDI (D3D11_1DDI_VIDEO_PROCESSOR_STREAM) 含 pInputSurfaceRight，
-/// 运行时按 ≥56 字节读取。结构体扩至 72 字节确保任意读法都是零（多传无害，少传读垃圾致命）。
+/// 运行时按 大于等于56 字节读取。结构体扩至 72 字节确保任意读法都是零（多传无害，少传读垃圾致命）。
 /// </remarks>
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
 public struct D3D11VideoProcessorStream

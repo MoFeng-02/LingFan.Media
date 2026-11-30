@@ -7,7 +7,7 @@ namespace LingFan.Media.Avalonia;
 /// <summary>
 /// 宿主表面呈现适配器（渲染器骨架与包装方式之间的原子插拔单元）：把
 /// <see cref="SharedGpuSurfaceDescriptor"/> 描述的共享 GPU 表面包装为当前宿主 Skia 上下文
-/// 可采样的图像。每个实现对应「宿主渲染后端 × 表面句柄类型」的一种组合。
+/// 可采样的图像。每个实现对应「宿主渲染后端 x 表面句柄类型」的一种组合。
 /// </summary>
 /// <remarks>
 /// <para><b>原子化边界</b>：渲染器骨架（帧写入 / 快照交接 / 健康计数 / 几何拉伸）与

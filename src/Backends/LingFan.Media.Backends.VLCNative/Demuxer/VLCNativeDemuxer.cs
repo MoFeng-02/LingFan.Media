@@ -21,7 +21,7 @@ namespace LingFan.Media.Backends.VLCNative.Demuxer;
 /// <item>B 视频 <c>pitches</c>/<c>lines</c> 原生是数组（每平面一项）→ 声明 <c>IntPtr</c>，自行 <c>Marshal</c> 读写。</item>
 /// <item>C 视频 cleanup 的 <c>opaque</c> 原生是 <c>void*</c>（按值）→ 声明 <c>IntPtr</c>。</item>
 /// </list>
-/// <para><b>帧戳策略</b>：音频 play 回调形参 pts 是 libvlc 绝对时钟域(µs)，弃用之，改按
+/// <para><b>帧戳策略</b>：音频 play 回调形参 pts 是 libvlc 绝对时钟域(us)，弃用之，改按
 /// 「累计样本数 / 采样率」合成流内相对 PTS（与视频共用 _ptsBaseTicks 基准）。</para>
 /// <para>视频帧 PTS：VLC 内存回调不向回调传递帧 PTS、mediaPlayer.Time 在 unlock 取值失真，
 /// 故以播放起始墙钟为锚、按真实投递时刻合成并对齐帧最小间距（CFR 抖动/突发下跟随主时钟，消除落后丢帧）。</para>

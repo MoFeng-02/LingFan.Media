@@ -22,7 +22,7 @@ public sealed partial class VideoPipeline
         {
             _lastPresentMs = System.Diagnostics.Stopwatch.GetElapsedTime(presentStart).TotalMilliseconds;
             _presentMsAccum += _lastPresentMs;
-            // 呈现节拍：本次 Present 与上次 Present 的间隔（理想 ≈ 内容帧间隔）。
+            // 呈现节拍：本次 Present 与上次 Present 的间隔（理想 约等于 内容帧间隔）。
             // 峰值显著偏大 = 存在迟到呈现/短暂停顿，画面节拍不匀的直接证据。
             if (_lastPresentQpc != 0)
             {
@@ -45,8 +45,8 @@ public sealed partial class VideoPipeline
         // 自适应），每帧取最新值保证 CheckVideoFrame / WaitUntilDue / 呈现误差三者判据一致。
         _synchronizer.PresentationLatency = _renderer.PresentationLatency + _manualLeadOffset;
 
-        // 呈现误差：相对"最早可呈现时刻"(frame.Timestamp − 真实上屏延迟)的偏移。
-        // Peek 方案下理想值 ≈ 0~2ms（WaitUntilDue 自旋收口精度）；若该值显著 >0
+        // 呈现误差：相对"最早可呈现时刻"(frame.Timestamp - 真实上屏延迟)的偏移。
+        // Peek 方案下理想值 约等于 0~2ms（WaitUntilDue 自旋收口精度）；若该值显著 >0
         // 说明帧在队头等到了过期后才被取走呈现（仍被某处阻塞）。
         // 常开统计（成本=两次无锁时钟读）：超阈值计入迟到帧数/峰值，进 [SYNC] 快照——
         // 迟到呈现使画面重复一拍但不进丢帧计数，是"肉眼卡顿而其他指标全绿"时的关键信号。
@@ -86,9 +86,9 @@ public sealed partial class VideoPipeline
         }
 
         // A/V 同步诊断（LINGFAN_SYNC_DIAG=1）：**独立于 PacingDiagnostics**，呈现瞬间记录
-        // 「视频帧 PTS − 音频主时钟」= 用户实际感知到的音画偏差。delta>0 ⇒ 视频领先音频（画面先到）；
+        // 「视频帧 PTS - 音频主时钟」= 用户实际感知到的音画偏差。delta>0 ⇒ 视频领先音频（画面先到）；
         // delta<0 ⇒ 视频落后音频（声音先到）。前 8 帧全采以暴露起始偏移；之后每 500ms 采样一次，
-        // 观察是否单调增长（时钟速率漂移）或长期恒定≈某值（固定偏移 = 视频/音频时间线起点不齐，
+        // 观察是否单调增长（时钟速率漂移）或长期恒定约等于某值（固定偏移 = 视频/音频时间线起点不齐，
         // 典型为 MF/MP4 edit list 使视频流 PTS 起点与音频时钟原点错开）。
         // 纯观测：SyncDiagEnabled 恒 false 时整块跳过，且不依赖 PacingDiagnostics.Enabled。
         if (SyncDiagEnabled)
@@ -159,15 +159,15 @@ public sealed partial class VideoPipeline
     }
 
     /// <summary>
-    /// 同步精确等待直到视频帧到达呈现时刻（<c>frameTimestamp − PresentationLatency</c>）。
+    /// 同步精确等待直到视频帧到达呈现时刻（<c>frameTimestamp - PresentationLatency</c>）。
     /// 仅在 LongRunning 专用实时线程上调用（热路径零 await，无续体调度延迟）。
     /// </summary>
     /// <remarks>
-    /// <para>进入时把「due 点」一次性换算为<b>绝对墙钟年线</b>（音频主时钟 ≈ 1× 实时），睡眠
-    /// 分段（单片 ≤16ms，逐轮减半收细醒点）与尾部自旋都以该年线收口——主时钟的窗内摆动、
+    /// <para>进入时把「due 点」一次性换算为<b>绝对墙钟年线</b>（音频主时钟 约等于 1x 实时），睡眠
+    /// 分段（单片 小于等于16ms，逐轮减半收细醒点）与尾部自旋都以该年线收口——主时钟的窗内摆动、
     /// 记账步进回跳不再扰动醒点（master 读数仅保留给停摆看门狗）。每次调用以进入时刻的
     /// master 重新换算年线，master 的长期速率仍主导呈现节拍（音画同步不变）。</para>
-    /// <para>停摆看门狗为<b>跨调用锚点</b>：master 推进 ≥ 墙钟 50% 视为健康（重锚；从停摆恢复
+    /// <para>停摆看门狗为<b>跨调用锚点</b>：master 推进 大于等于 墙钟 50% 视为健康（重锚；从停摆恢复
     /// 时复位降级标志），推进 &lt; 墙钟 10% 且跨调用累计等待超过宽限期（首判 500ms，确认后
     /// 50ms）判定停摆，立即返回交由 Wait 分支限速出帧——宁可轻微不同步也绝不冻结。</para>
     /// <para>与 <see cref="Synchronizer.CheckVideoFrame"/> 使用同一主时钟源与同一阈值，判据一致。</para>
@@ -175,12 +175,12 @@ public sealed partial class VideoPipeline
     private void WaitUntilDue(TimeSpan frameTimestamp, CancellationToken ct = default)
     {
         const double tailMs = 1.5;
-        // 呈现目标 = frameTimestamp − 真实上屏延迟：帧在 audioClock 到达 PTS 前「本延迟」时刻调用 Present，
+        // 呈现目标 = frameTimestamp - 真实上屏延迟：帧在 audioClock 到达 PTS 前「本延迟」时刻调用 Present，
         // 像素恰在 PTS 时可见（vsync）。此前错误用 SyncThreshold(50ms) → 视频系统性提前。
         var threshold = _synchronizer.PresentationLatency;
         long targetQpc = 0;
 
-        // 绝对墙钟年线：进入时一次性换算（100ns ticks）。remaining ≤ 0（帧已过期，如停摆降级、
+        // 绝对墙钟年线：进入时一次性换算（100ns ticks）。remaining 小于等于 0（帧已过期，如停摆降级、
         // 追帧）→ 年线取当前时刻，自旋立即退出，本帧即时呈现。
         long nowQpc = System.Diagnostics.Stopwatch.GetTimestamp();
         double remainingAtEntry = (frameTimestamp - threshold - _synchronizer.GetCurrentMasterTime()).TotalMilliseconds;
@@ -194,7 +194,7 @@ public sealed partial class VideoPipeline
             _stallWatchMaster = _synchronizer.GetCurrentMasterTime();
         }
 
-        // 分段睡眠：醒点误差 = 末段睡眠的调度抖动（单片 ≤16ms），远小于整段长睡的抖动。
+        // 分段睡眠：醒点误差 = 末段睡眠的调度抖动（单片 小于等于16ms），远小于整段长睡的抖动。
         int segmentMs = 16;
         while (true)
         {
@@ -230,7 +230,7 @@ public sealed partial class VideoPipeline
 
                 if (_firstFramePresented && !_masterClockStalled)
                 {
-                    // 起播保持：门控放行后音频设备仍在启动（设计内时序，master 冻结 ≠ 停摆）。
+                    // 起播保持：门控放行后音频设备仍在启动（设计内时序，master 冻结 不等于 停摆）。
                     // 首帧海报【不】参与保持（其 Wait 时 _firstFramePresented 尚未置位，直接走
                     // 正常等待立即上屏）——WaitForFirstFramePresentedAsync 才能及时返回，窗口不黑屏。
                     // 音频启动失败且时钟无任何推进时由保持预算兜底降级，保底出帧。
@@ -267,7 +267,7 @@ public sealed partial class VideoPipeline
             }
             else
             {
-                // 健康/恢复判定：master 以接近实时的速率推进（≥墙钟 50%）→ 重锚；从停摆恢复时
+                // 健康/恢复判定：master 以接近实时的速率推进（大于等于墙钟 50%）→ 重锚；从停摆恢复时
                 // 复位降级标志，回到正常同步等待。
                 if (advancedMs * 2 >= waitedMs)
                 {
@@ -281,7 +281,7 @@ public sealed partial class VideoPipeline
                 }
                 else if (waitedMs > (_masterClockStalled ? 50.0 : 500.0) && advancedMs * 10 < waitedMs)
                 {
-                    // 停摆判定（速率）：master 推进 < 墙钟 × 10%（对冻结/半冻结/极慢一律触发）。
+                    // 停摆判定（速率）：master 推进 < 墙钟 x 10%（对冻结/半冻结/极慢一律触发）。
                     if (!_masterClockStalled)
                     {
                         _masterClockStalled = true;

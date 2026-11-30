@@ -125,7 +125,7 @@ internal static partial class Program
             if (byteLen <= 0 || f.Data.Length < byteLen) return;
             var span = f.Data.Span[..byteLen];
 
-            // 电平统计（归一化到 ±1.0，与格式无关）
+            // 电平统计（归一化到 正负 1.0，与格式无关）
             double sumSq = 0, peak = 0;
             int n;
             switch (f.SampleFormat)

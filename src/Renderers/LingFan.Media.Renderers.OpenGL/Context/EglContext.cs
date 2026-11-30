@@ -187,7 +187,7 @@ internal sealed unsafe partial class EglContext : IGlContext
         if (_surface == nint.Zero)
         {
             // 设备显示（EGL_EXT_platform_device）无窗口系统：X11 原生窗口在其上非法（EGL_BAD_NATIVE_WINDOW）。
-            // 回落 1×1 pbuffer 维持呈现闭环——零拷贝的验证值在帧导入/采样，不在像素出窗；桌面 X11 会话不受影响。
+            // 回落 1x1 pbuffer 维持呈现闭环——零拷贝的验证值在帧导入/采样，不在像素出窗；桌面 X11 会话不受影响。
             int surfErr = EglNative.eglGetError();
             int[] pbAttribs = { (int)EglWidth, 1, (int)EglHeight, 1, (int)EglNone };
             fixed (int* p = pbAttribs)
@@ -257,7 +257,7 @@ internal sealed unsafe partial class EglContext : IGlContext
             throw new InvalidOperationException($"EGL：eglInitialize 失败（0x{EglNative.eglGetError():X8}）。");
 
         // 显示级扩展自报：dma_buf 导入能力（EGL_EXT_image_dma_buf_import[_modifiers]）是零拷贝导入前置。
-        // 函数指针可解析 ≠ 本显示支持——Mesa 对不支持导入的显示直接以 EGL_BAD_PARAMETER 拒绝 eglCreateImageKHR。
+        // 函数指针可解析 不等于 本显示支持——Mesa 对不支持导入的显示直接以 EGL_BAD_PARAMETER 拒绝 eglCreateImageKHR。
         nint dispExtsPtr = EglNative.eglQueryString(display, EglDeviceExtensions);
         string dispExts = dispExtsPtr != nint.Zero
             ? System.Runtime.InteropServices.Marshal.PtrToStringUTF8(dispExtsPtr) ?? string.Empty
@@ -290,7 +290,7 @@ internal sealed unsafe partial class EglContext : IGlContext
         if (context == nint.Zero)
             throw new InvalidOperationException($"EGL：离屏 eglCreateContext 失败（0x{EglNative.eglGetError():X8}）。");
 
-        // pbuffer 表面（1×1）：离屏上下文经此 MakeCurrent，无需可见窗口。
+        // pbuffer 表面（1x1）：离屏上下文经此 MakeCurrent，无需可见窗口。
         int[] pbAttribs =
         {
             (int)EglWidth, 1,

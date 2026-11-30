@@ -5,7 +5,7 @@ namespace LingFan.Media.Formats.MP4.Demuxer;
 /// </summary>
 /// <remarks>
 /// <para>DI 生命周期：Singleton 工厂，无状态；每次 Create 返回新实例（Session 级）。</para>
-/// <para>纯托管零原生依赖：构造与创建均不触碰任何原生库（「注册 ≠ 加载」天然成立）。</para>
+/// <para>纯托管零原生依赖：构造与创建均不触碰任何原生库（「注册 不等于 加载」天然成立）。</para>
 /// <para>Create 同步无 I/O；CreateAsync 为接口契约，返回已完成任务（非伪异步）。</para>
 /// </remarks>
 internal sealed class MP4DemuxerFactory : IMediaDemuxerFactory

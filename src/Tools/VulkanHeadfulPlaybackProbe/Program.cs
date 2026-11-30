@@ -135,7 +135,7 @@ internal static partial class Program
             // EOS 时序诊断：让 Video/AudioPipeline 在自然完成瞬间打印主时钟位置。
             // 完成由管线驱动而非时钟驱动；若 masterTime 明显小于 Duration，说明包队列/帧队列提前耗尽。
             Environment.SetEnvironmentVariable("LINGFAN_EOS_DIAG", "1");
-            // A/V 同步诊断：让 VideoPipeline 在每次呈现瞬间打印 videoPTS − audioClock，
+            // A/V 同步诊断：让 VideoPipeline 在每次呈现瞬间打印 videoPTS - audioClock，
             // 用于定量观察音画偏差量级及其随播放时间的变化。
             Environment.SetEnvironmentVariable("LINGFAN_SYNC_DIAG", "1");
             // 音频播放时钟：不打开则 SetMasterClockProvider 不执行，主时钟回落到按提交帧时间戳同步，

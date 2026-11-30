@@ -17,7 +17,7 @@ namespace LingFan.Media.Backends.MediaFoundation.Interop;
 /// 若解码器释放即直接拆平台，解封装器读取线程可能仍有 in-flight 原生 <c>ReadSample</c>，
 /// 会触发原生访问违规（非确定性的原生堆损坏）。</para>
 /// <para>本封装把 Startup/Shutdown 做成引用计数：仅当<b>最后一个</b>消费者释放（计数归 0）时才真正 <c>MFShutdown</c>。
-/// 因此解码器释放只让计数 −1、不拆平台，in-flight 的 <c>ReadSample</c> 安全；平台只在解封装器也释放后才拆除。
+/// 因此解码器释放只让计数 -1、不拆平台，in-flight 的 <c>ReadSample</c> 安全；平台只在解封装器也释放后才拆除。
 /// 同时修复真实多播放器场景（两个 MediaPlayer 并存，关闭其一不应拆掉另一个仍在用的 MF）。</para>
 /// <para>线程安全：内部用 <see langword="lock"/> 保护计数（并行测试 / 多播放器共用进程）。</para>
 /// <para>AOT 兼容：纯 BCL + 既有 [LibraryImport] P/Invoke，无反射。</para>

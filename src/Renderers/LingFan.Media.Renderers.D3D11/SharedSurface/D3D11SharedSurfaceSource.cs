@@ -22,7 +22,7 @@ namespace LingFan.Media.Renderers.D3D11;
 /// → <c>AcquireSync(1)</c> 采样 → <c>ReleaseSync(0)</c>。</item>
 /// </list>
 /// <para>故 <see cref="ConsumerAcquireKey"/>=<c>1</c>、<see cref="ConsumerReleaseKey"/>=<c>0</c>；
-/// 生产者固定以 <c>0</c> 取锁、以 <c>1</c> 释放。互斥键恒 ≤ UInt32.MaxValue，适配
+/// 生产者固定以 <c>0</c> 取锁、以 <c>1</c> 释放。互斥键恒 小于等于 UInt32.MaxValue，适配
 /// <c>UpdateWithKeyedMutexAsync</c> 的 <c>UInt32</c> 形参。</para>
 /// <para><b>异步策略</b>：<see cref="TryWriteFrame"/> 同步——GPU 命令提交无真实 I/O await，
 /// 补 async 即伪异步；且用<b>有限超时</b>裸 vtable <c>AcquireSync</c>，超时即丢帧，绝不阻塞管线线程。</para>

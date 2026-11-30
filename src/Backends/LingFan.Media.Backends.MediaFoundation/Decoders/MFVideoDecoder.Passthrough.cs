@@ -28,7 +28,7 @@ internal sealed partial class MFVideoDecoder
     /// <para><b>路径(2)（半 DXVA 回落）</b>：无 GPU 资源但带 <c>Width/Height</c> + NV12 字节 ⇒ 去 stride 紧凑化后
     /// 包成 <see cref="SoftwareFrameResource"/>，省掉 MFT 的二次解码。</para>
     /// <para><b>硬解自报</b>：仅在拿到 <see cref="IGpuTextureResource"/> 时才把 <see cref="IsHardwareAccelerated"/>
-    /// 置真——CPU 直通帧无法证明其是否由硬件解出（驱动可能内部读回），遵守「S_OK≠被接受，须行为副作用双判据」。</para>
+    /// 置真——CPU 直通帧无法证明其是否由硬件解出（驱动可能内部读回），遵守「S_OK不等于被接受，须行为副作用双判据」。</para>
     /// </remarks>
     private VideoFrame? TryBuildPassthroughFrame(MediaPacket packet)
     {
@@ -78,7 +78,7 @@ internal sealed partial class MFVideoDecoder
 
     /// <summary>把直通包中的 NV12 字节去 stride 紧凑化，包成 <see cref="VideoFrame"/>。</summary>
     /// <remarks>
-    /// <para><b>NV12 源布局</b>：Y 平面 <c>stride × codedH</c> 行 + UV 交错平面 <c>stride × (codedH/2)</c> 行。
+    /// <para><b>NV12 源布局</b>：Y 平面 <c>stride x codedH</c> 行 + UV 交错平面 <c>stride x (codedH/2)</c> 行。
     /// 目标为紧凑布局（stride == width），与本类软解路径产出的帧格式完全一致，下游渲染器无需分支。</para>
     /// <para><b>codedH 反推</b>：MF 输出 buffer 的行数按【编码高】（宏块 16 对齐）计，可能 &gt; FRAME_SIZE 的高；
     /// 若按 display 高算 UV 平面偏移会整体错位（画面下半段出现色度错行/绿边）。故用

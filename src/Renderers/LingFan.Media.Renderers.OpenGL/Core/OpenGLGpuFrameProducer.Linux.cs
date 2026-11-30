@@ -36,7 +36,7 @@ public sealed partial class OpenGLGpuFrameProducer
 
                 nint display = _glContext.OffscreenDisplay; // EGLDisplay（离屏共享组所有者）
 
-                // 显示级能力自报（S_OK≠被接受）：函数指针可解析 ≠ 本显示支持 dma_buf 导入；
+                // 显示级能力自报（S_OK不等于被接受）：函数指针可解析 不等于 本显示支持 dma_buf 导入；
                 // Mesa 对不支持导入的显示直接以 EGL_BAD_PARAMETER 拒绝 eglCreateImageKHR。
                 nint dispExtsPtr = EglNative.eglQueryString(display, EglNative.EglDeviceExtensions);
                 string dispExts = dispExtsPtr != nint.Zero

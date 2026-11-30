@@ -364,8 +364,8 @@ internal sealed partial class AndroidVideoDecoder
 
         // 显示旋转（KEY_ROTATION = "rotation-degrees"，由 MediaExtractor 从容器 tkhd 旋转矩阵填入输出格式）。
         // 平台契约：MediaCodec 输出 buffer 的 width/height 永远是「旋转前（编码）」尺寸，真实显示尺寸
-        // 在 90/270° 时需交换宽高。当前 VideoFrame 不携带 rotation，渲染端按编码尺寸呈现——
-        // 若视频带 90/270° 旋转（竖屏拍摄的横屏内容），将出现方向错乱/溢出观感。此处先读取诊断，
+        // 在 90/270 度 时需交换宽高。当前 VideoFrame 不携带 rotation，渲染端按编码尺寸呈现——
+        // 若视频带 90/270 度 旋转（竖屏拍摄的横屏内容），将出现方向错乱/溢出观感。此处先读取诊断，
         // 供设备上确认旋转角度，再决定是否在解码端交换显示宽高 + 透传 rotation 给渲染端旋转。
         // 注：KEY_ROTATION 常量 MS Learn 标注仅 API 23+ 受支持（CA1416），故统一用字符串键读取以覆盖全版本。
         int rotationDeg = fmt.ContainsKey("rotation-degrees") ? fmt.GetInteger("rotation-degrees") : 0;

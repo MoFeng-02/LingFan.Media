@@ -10,9 +10,9 @@ namespace LingFan.Media.Backends.FFmpeg.Interop;
 /// FFmpeg 原生库加载器（自绑定，替代 FFmpeg.AutoGen 的 RootPath + EnsureUnversionedAliases）。
 /// <list type="bullet">
 ///   <item>按平台（Windows/Linux/macOS/iOS/Android）构造带版本号的文件名（如 avutil-61.dll / libavutil.61.dylib / libavutil.so.61）。</item>
-///   <item>按已知发布版本（9.0→4.x）成组探测，保证同一发布内各组件主版本一致（avutil 61 ↔ avcodec 63 …），杜绝混装错配。</item>
+///   <item>按已知发布版本（9.0→4.x）成组探测，保证同一发布内各组件主版本一致（avutil 61 与 avcodec 63 配对 …），杜绝混装错配。</item>
 ///   <item>通过 <see cref="NativeLibrary.SetDllImportResolver"/> 把 [LibraryImport("avutil")] 等解析到已加载句柄，无需文件系统别名 hack。</item>
-///   <item>加载后调用 avutil_version() 做版本门禁（仅支持 4.x–9.0，avutil 56–61），不支持版本快速失败。</item>
+///   <item>加载后调用 avutil_version() 做版本门禁（仅支持 4.x-9.0，avutil 56-61），不支持版本快速失败。</item>
 ///   <item>加载后做<b>结构体镜像运行时自测</b>（VerifyStructLayout）：分配真实原生结构体，用 av_opt 在多个深度写哨兵再经镜像读回，
 ///        整体校验布局一致性。任一已加载版本（含 4.x）只要镜像与真实库不符即 fail-fast 报出具体字段，而非静默内存损坏。
 ///        这是针对结构体偏移跨主版本敏感的布局损坏防护。</item>
@@ -129,8 +129,8 @@ internal static partial class FF
     }
 
     /// <summary>
-    /// Linux libva（VAAPI）解析：①系统库若已提供 vaMapBuffer2（libva ≥2.21）直接复用（不遮蔽发行版）；
-    /// ②应用目录树解析 bin 内副本：平级优先，其次递归扫描任意子目录（同组件取版本最高者）。
+    /// Linux libva（VAAPI）解析：1)系统库若已提供 vaMapBuffer2（libva 大于等于2.21）直接复用（不遮蔽发行版）；
+    /// 2)应用目录树解析 bin 内副本：平级优先，其次递归扫描任意子目录（同组件取版本最高者）。
     /// 绝对路径预载后，同 soname 的后续 dlopen 复用本副本（不依赖 DT_RUNPATH——glibc 的 dlopen
     /// 不消费 ffmpeg 库的 RUNPATH，BtbN 构建的 VAAPI 蹦床会因此命中系统旧版并 assert 崩溃）。
     /// </summary>

@@ -26,7 +26,7 @@ public sealed class SoftwareFrameResource : IFrameResource
     // 大分辨率软解时进程内存随池囤积无界增长（ghost 内存远超 in-flight 帧数）。
     // 私有有界池把每桶囤积数锁死：超出的 buffer 在 Return 时即丢弃、交由 GC 回收——内存有界、可预测。
     // in-flight 帧数由 FrameQueue 容量封顶，本池仅保留少量热 buffer 复用。
-    // maxArrayLength 覆盖最大单帧（8K BGRA32≈132MB，留 256MB 余量）。
+    // maxArrayLength 覆盖最大单帧（8K BGRA32约等于132MB，留 256MB 余量）。
     // maxArraysPerBucket 必须覆盖 in-flight 峰值（帧队列 + 解码器内部缓冲 + 渲染侧持有的并发需求）：
     // 过小则池形同虚设——每次池空都直接分配大数组（LOH），高频分配频繁触发 GC、
     // 抢占呈现线程导致帧率骤降。
@@ -56,7 +56,7 @@ public sealed class SoftwareFrameResource : IFrameResource
     public VideoColorInfo? ColorInfo { get; set; }
 
     /// <summary>
-    /// 平面 0 的行字节数（stride）。<c>0</c> 表示未指定——数据为紧凑布局（宽度 × 每像素字节数），
+    /// 平面 0 的行字节数（stride）。<c>0</c> 表示未指定——数据为紧凑布局（宽度 x 每像素字节数），
     /// 兼容历史构造函数。零拷贝路径传入原生 buffer 的实际 stride，
     /// 可能因对齐填充大于紧凑行宽，渲染方须按行拷贝。
     /// </summary>

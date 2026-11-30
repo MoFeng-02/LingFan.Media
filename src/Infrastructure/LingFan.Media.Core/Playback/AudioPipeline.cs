@@ -247,7 +247,7 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     // （单批灌入全部帧会长时间阻塞提交、令 submittedSamples 冻结，诊断仪会误报"音频间隙/stall"），
     // 并把设备前置缓冲收窄到 ~缓冲时长（更贴近实时）。
     private const int MaxSubmitChunkMs = 40;   // 单批提交上限（毫秒）；远小于诊断仪 100ms stall 阈值，留足余量
-    private const int MinChunkSamples = 1024;  // 单批下限（采样数，≈23ms@44.1k/21ms@48k），避免过小批导致提交开销占比上升
+    private const int MinChunkSamples = 1024;  // 单批下限（采样数，约等于23ms@44.1k/21ms@48k），避免过小批导致提交开销占比上升
     private int _submitChunkSamples;           // 懒初始化：首次提交时按帧采样率换算（采样率跨流可能变化，故每流首帧确定）
 
     /// <summary>

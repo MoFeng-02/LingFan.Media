@@ -77,7 +77,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     private const int SLOT_BQ_RegisterCallback = 3;
     private const int SLOT_Volume_SetVolumeLevel = 0;
 
-    // 在途缓冲深度：设备 BufferQueue 水库 = MaxInFlightBuffers × 单缓冲时长。
+    // 在途缓冲深度：设备 BufferQueue 水库 = MaxInFlightBuffers x 单缓冲时长。
     // 水库须覆盖音频解码阶段的零提交窗口（解码输出轮询等待 + JNI 开销）与 CPU 调度抖动，
     // 消除周期性欠载（音频咔哒 + 主时钟停走 = 帧卡顿成因）。加深水库仅增加等量
     // 常驻内存与呈现延迟，对 A/V 同步无影响（视频按 master 呈现）。
@@ -108,22 +108,22 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
 
     // 主时钟记账（ExoPlayer AudioSink 范式：消费帧数 + 首帧媒体 PTS 锚点）
     // SLPlayItf::GetPosition 在部分厂商设备上返回半冻结值：间歇小幅推进后
-    // 长时间停滞 → 主时钟推进速率 ≪ 墙钟 → 视频帧永远差"临门一脚"无法呈现；且停摆看门狗
+    // 长时间停滞 → 主时钟推进速率 远小于 墙钟 → 视频帧永远差"临门一脚"无法呈现；且停摆看门狗
     // （推进过小判停摆）被间歇推进欺骗 → 全链路冻结（画面停首帧、音频照常播完）。
-    // 改为自身记账（等价 AudioTrack.playbackHeadPosition + 锚点）：设备无关、确定单调 1× 实时，
+    // 改为自身记账（等价 AudioTrack.playbackHeadPosition + 锚点）：设备无关、确定单调 1x 实时，
     // 暂停自然冻结、欠载自然停摆——这正是主时钟需要的全部性质。
     private long _framesConsumed;                    // 已播完的采样数（Interlocked）
     private long _anchorMediaTicks = long.MinValue;  // 首个提交帧的媒体 PTS（哨兵=尚未提交）
     private readonly ConcurrentQueue<int> _inFlightSamples = new(); // 与 _inFlightBuffers 严格同序的每缓冲采样数
 
     // 记账时钟平滑插值：消费步进随缓冲完成回调发生（阶梯信号），视频呈现时刻若直接消费
-    // 该阶梯值，会被量化到回调边界（±一个缓冲时长），呈现节拍随之抖动。插值 = 步进值 +
-    // 距最近一次步进的真实流逝（1× 实时），并封顶一个缓冲时长：欠载/回调停摆时时钟冻结在
+    // 该阶梯值，会被量化到回调边界（正负一个缓冲时长），呈现节拍随之抖动。插值 = 步进值 +
+    // 距最近一次步进的真实流逝（1x 实时），并封顶一个缓冲时长：欠载/回调停摆时时钟冻结在
     // "已播完 + 至多一个在途缓冲"，绝不越过实际可闻位置漂移。暂停期间插值关闭。
     private long _lastStepQpc;      // 最近一次消费步进时刻（Volatile 读写；0=尚未步进）
     private int _lastBufferSamples; // 最近一个完成缓冲的采样数（插值封顶用）
 
-    // 节拍仪表（欠载定位）：完成回调到达间隔 ≈ 单缓冲时长为健康（队列常满，mixer 1× 消费）；
+    // 节拍仪表（欠载定位）：完成回调到达间隔 约等于 单缓冲时长为健康（队列常满，mixer 1x 消费）；
     // 间隔超出 capMs 的部分 = 设备 BufferQueue 排空时间（喂帧跟不上）或回调调度延迟。
     // 窗口欠载占比应与 [SYNC] 快照的「1 - 时钟比」吻合，用于区分「喂帧被饿」与「回调调度延迟」。
     // 全部字段在回调线程 _gate 内读写（步进与状态输出同处持锁），零额外锁开销。
@@ -132,7 +132,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     private int _paceStepCount;         // 窗口内回调步进数
     private double _paceIntervalSumMs;  // 窗口内回调间隔和（均值分母 = 步进数）
     private double _paceIntervalPeakMs; // 窗口内回调间隔峰值
-    private int _underrunCount;         // 窗口内欠载事件数（间隔 > 1.25×capMs）
+    private int _underrunCount;         // 窗口内欠载事件数（间隔 > 1.25xcapMs）
     private double _underrunDebtMs;     // 窗口内欠载累计时长（间隔超出 capMs 的部分）
     private int _paceInFlightMin = int.MaxValue; // 窗口内在途缓冲最小值：=0 即设备完全排空（喂帧被饿实锤）；
                                                  // >0 而间隔仍拉伸 → 回调调度延迟路径
@@ -205,7 +205,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
         var setState = GetVTable<SLResult_UintDelegate>(_playItf, SLOT_Play_SetPlayState);
         setState(_playItf, SL_PLAYSTATE_PLAYING);
         // 重新武装插值：步进锚点重置为当前时刻，避免恢复瞬间读到暂停期累积的陈旧流逝
-        // （封顶虽兜底 ≤ 一个缓冲，重置更精确）。
+        // （封顶虽兜底 小于等于 一个缓冲，重置更精确）。
         _clockRunning = true;
         Volatile.Write(ref _lastStepQpc, System.Diagnostics.Stopwatch.GetTimestamp());
     }
@@ -233,7 +233,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
             // 背压对账：按实际排空数释放（每个在途缓冲恰好对应一次获取），消除超发窗口。
             if (drained > 0)
                 _backpressure.Release(drained);
-            // 步进锚点重置：清空后在途深度归零，旧锚点携带的流逝不再有意义（封顶虽兜底 ≤ 一个缓冲，重置更精确）。
+            // 步进锚点重置：清空后在途深度归零，旧锚点携带的流逝不再有意义（封顶虽兜底 小于等于 一个缓冲，重置更精确）。
             Volatile.Write(ref _lastStepQpc, System.Diagnostics.Stopwatch.GetTimestamp());
         }
     }
@@ -242,9 +242,9 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     /// <remarks>
     /// 主时钟 = 首帧媒体 PTS 锚点 + 已消费采样数/采样率（消费记账，等价 AudioTrack.playbackHeadPosition）。
     /// 不读 SLPlayItf::GetPosition——该 API 在部分厂商设备上返回半冻结值，
-    /// 若读取它，主时钟推进会 ≪ 墙钟 → 视频帧永久 Wait、画面冻结而音频照常（详见字段区注释）。
-    /// 记账时钟的性质：消费严格 1× 实时（单调）、暂停自然冻结、欠载自然停摆——主时钟所需全部性质。
-    /// 步进值经 1× 实时插值平滑（封顶一个缓冲时长，见字段区注释），消除呈现时刻的阶梯量化；
+    /// 若读取它，主时钟推进会 远小于 墙钟 → 视频帧永久 Wait、画面冻结而音频照常（详见字段区注释）。
+    /// 记账时钟的性质：消费严格 1x 实时（单调）、暂停自然冻结、欠载自然停摆——主时钟所需全部性质。
+    /// 步进值经 1x 实时插值平滑（封顶一个缓冲时长，见字段区注释），消除呈现时刻的阶梯量化；
     /// 暂停/欠载时封顶使时钟自然冻结，单调性不受影响。
     /// 线程安全：Interlocked/Volatile 读写，视频管线线程高频轮询无锁。
     /// </remarks>
@@ -299,7 +299,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
         get
         {
             if (!_initialized || _sampleRate <= 0 || _lastBufferSamples <= 0) return TimeSpan.Zero;
-            // 估算：在途缓冲深度 × 单缓冲时长（最近完成缓冲的采样数）。
+            // 估算：在途缓冲深度 x 单缓冲时长（最近完成缓冲的采样数）。
             // 旧实现 MaxInFlightBuffers/_sampleRate 单位错误（缓冲"个数"除以"采样/秒"，差缓冲时长倍数）。
             return TimeSpan.FromSeconds((double)(MaxInFlightBuffers * _lastBufferSamples) / _sampleRate);
         }

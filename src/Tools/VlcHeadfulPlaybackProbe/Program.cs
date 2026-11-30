@@ -121,7 +121,7 @@ internal static partial class Program
         // 故仅在 doAudio 时设置。
         if (doAudio)
             Environment.SetEnvironmentVariable("LINGFAN_CLOCK_AUDIO_POS", "1");
-        // 同步诊断（仅 full 开启）：每次呈现打印 videoPTS − audioClock，定量观察音画偏差。
+        // 同步诊断（仅 full 开启）：每次呈现打印 videoPTS - audioClock，定量观察音画偏差。
         if (fullPlayback)
             Environment.SetEnvironmentVariable("LINGFAN_SYNC_DIAG", "1");
 

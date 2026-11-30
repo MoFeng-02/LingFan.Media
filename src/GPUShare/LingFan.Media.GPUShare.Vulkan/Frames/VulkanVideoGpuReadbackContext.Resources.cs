@@ -62,7 +62,7 @@ public sealed unsafe partial class VulkanVideoGpuReadbackContext
 
     private void EnsureStaging(uint w, uint h, uint yPitch, uint uvPitch)
     {
-        // NV12 = Y(rowPitch×H) + UV(uvPitch×H/2) + 平面间对齐填充；以 LINEAR 布局 plane1 offset+size 为准。
+        // NV12 = Y(rowPitchxH) + UV(uvPitchxH/2) + 平面间对齐填充；以 LINEAR 布局 plane1 offset+size 为准。
         ulong required = _linearUvOffset + (ulong)uvPitch * (h / 2);
         if (required < 4096) required = 4096;
         if (_stagingBuffer.Handle != 0 && _stagingW == w && _stagingH == h && _stagingSize >= required) return;

@@ -32,7 +32,7 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// （plane0=Y、plane1=U、plane2=V），无需按厂商私有 NV12/NV21 布局猜测。</para>
 /// <para><b>为何不走 ImageReader(Surface)+CPU 读</b>：Surface 原生输出是不透明 COLOR_FormatSurface，平台只承诺
 /// 可用于呈现/GL 采样，从不承诺能被 CPU 按 YUV_420_888 正确读出（色度是否落盘取决于 gralloc 用途位与厂商实现）。
-/// CPU 读 Surface 输出即命中该缺口：V 平面恒≈0 → 画面泛绿。GPU 零拷贝的正确形态是 SurfaceTexture→GL 在 GPU 内把
+/// CPU 读 Surface 输出即命中该缺口：V 平面恒约等于0 → 画面泛绿。GPU 零拷贝的正确形态是 SurfaceTexture→GL 在 GPU 内把
 /// YUV→RGB 渲进 RGBA AHardwareBuffer，再交 Vulkan 以普通 RGBA 采样（<see cref="AndroidAhbRgbaBridge"/> 路径），
 /// 已实现为本解码器默认优先的零拷贝路径，不可用时回退本 ByteBuffer CPU 路径。</para>
 /// <para><b>可见区</b>：帧由 <see cref="ExtractI420FromImage"/> 按 <see cref="Image.CropRect"/>（= 输出格式
@@ -176,7 +176,7 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
         // 不采用「输出到 ImageReader(YUV_420_888) 再 CPU 读」：Surface 输出的原生格式是不透明的
         // COLOR_FormatSurface，平台只承诺其可用于呈现/GL 采样，从不承诺该缓冲能被 CPU 按
         // YUV_420_888 语义正确读出（是否可读、色度是否落盘取决于 gralloc 用途位与厂商实现）。
-        // CPU 回读即命中该缺口：Y/U 有效而 V 平面恒 ≈0，而色度平面为 0（非 128）正是画面整体
+        // CPU 回读即命中该缺口：Y/U 有效而 V 平面恒 约等于0，而色度平面为 0（非 128）正是画面整体
         // 泛绿的成因。GPU 零拷贝的正确形态是 SurfaceTexture/AHardwareBuffer→GL/Vulkan 采样，
         // 而非经 ImageReader 回读 CPU；该形态即本解码器的 GLES 桥接零拷贝路径（AndroidAhbRgbaBridge），
         // 经 AndroidVideoDecodePolicy 启用，不可用时回退到本 ByteBuffer CPU 路径。
@@ -295,7 +295,7 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
     /// <summary>重排缓冲深度上限（防失控；超过即强制按序释放）。</summary>
     private const int MaxReorderHold = 8;
     private int _reorderCorrections;
-    /// <summary>交付序列的 pts 空洞判定阈值：60ms ≈ 2 个 30fps 帧距。正常连续帧 33ms 不会触发。</summary>
+    /// <summary>交付序列的 pts 空洞判定阈值：60ms 约等于 2 个 30fps 帧距。正常连续帧 33ms 不会触发。</summary>
     private static readonly TimeSpan ReleaseGapThreshold = TimeSpan.FromMilliseconds(60);
     /// <summary>交付序列检测到的 pts 空洞数（解码器吞帧的直接证据）。</summary>
     private int _releaseGaps;

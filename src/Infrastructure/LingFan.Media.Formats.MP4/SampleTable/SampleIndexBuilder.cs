@@ -1,7 +1,7 @@
 namespace LingFan.Media.Formats.MP4.SampleTable;
 
 /// <summary>
-/// 采样表交叉展开与一致性校验：stts×ctts×stsc×stsz×stco → <see cref="SampleIndex"/>。
+/// 采样表交叉展开与一致性校验：sttsxcttsxstscxstszxstco → <see cref="SampleIndex"/>。
 /// </summary>
 /// <remarks>
 /// <para><b>校验先行（fail-closed）</b>：stts 采样总数 = ctts 覆盖数（存在时）= stsz 条目数

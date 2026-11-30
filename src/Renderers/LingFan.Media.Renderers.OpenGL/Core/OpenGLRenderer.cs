@@ -44,7 +44,7 @@ public sealed class OpenGLRenderer : IVideoRenderer
     private int _presentSeq;
     private AspectRatioMode _scaleMode = AspectRatioMode.Uniform;
 
-    // 有头 GPU vsync 呈现：1 个刷新周期（60Hz ≈ 16.67ms）
+    // 有头 GPU vsync 呈现：1 个刷新周期（60Hz 约等于 16.67ms）
     private static readonly TimeSpan PresentationLatencyValue = TimeSpan.FromMilliseconds(16.67);
 
     /// <summary>初始化 <see cref="OpenGLRenderer"/> 的新实例。</summary>

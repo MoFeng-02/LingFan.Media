@@ -9,7 +9,7 @@ namespace LingFan.Media.Formats.MP4.Tracks;
 internal readonly record struct TrackHeader(uint TrackId, ulong Duration, int Width, int Height, int RotationDegrees);
 
 /// <summary>
-/// tkhd 解析（ISO/IEC 14496-12 §8.3.2）：宽高为 16.16 定点；末尾 3×3 变换矩阵
+/// tkhd 解析（ISO/IEC 14496-12 第 8.3.2 节）：宽高为 16.16 定点；末尾 3x3 变换矩阵
 /// 携带显示旋转（手机竖拍视频常见 90/270）。
 /// </summary>
 internal static class TrackHeaderParser
@@ -40,7 +40,7 @@ internal static class TrackHeaderParser
         return new TrackHeader(trackId, duration, width, height, MatrixRotation(a, b, c, d));
     }
 
-    /// <summary>由 2×2 线性部分判定直角旋转（16.16 定点：0x00010000=1.0）。</summary>
+    /// <summary>由 2x2 线性部分判定直角旋转（16.16 定点：0x00010000=1.0）。</summary>
     /// <param name="a">matrix[0]。</param>
     /// <param name="b">matrix[1]。</param>
     /// <param name="c">matrix[3]。</param>

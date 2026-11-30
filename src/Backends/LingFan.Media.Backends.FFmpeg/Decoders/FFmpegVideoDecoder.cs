@@ -34,7 +34,7 @@ internal sealed partial class FFmpegVideoDecoder : IVideoDecoder, IFramePoolAwar
     /// </summary>
     /// <remarks>
     /// 取值依据：VideoPipeline 有界队列 5 + 渲染中 1 + 呈现完成待回收 1 = 7，向上取整留 1 帧安全裕度。
-    /// 每帧 NV12 1920x1080 ≈ 3MB，8 帧约 24MB 显存，代价可接受；过小会导致解码停摆（画面冻结但音频前进）。
+    /// 每帧 NV12 1920x1080 约等于 3MB，8 帧约 24MB 显存，代价可接受；过小会导致解码停摆（画面冻结但音频前进）。
     /// </remarks>
     private const int D3D11VAExtraHwFrames = 8;
 
@@ -87,7 +87,7 @@ internal sealed partial class FFmpegVideoDecoder : IVideoDecoder, IFramePoolAwar
     private VideoSettings? _lastSettings;
 
     // 复位后输出帧诊断计数：Reset() 置 4，DecodeCore 输出前 4 帧时打印 pts，
-    // 用于确证「重播首帧已回到 ≈0」（而非跳到末关键帧）。仅诊断。
+    // 用于确证「重播首帧已回到 约等于0」（而非跳到末关键帧）。仅诊断。
     private int _decodeDiagCount;
 
     // 解码器内部缓冲：修复 avcodec_send_packet 返回 EAGAIN（解码器输入满）时「放包」导致关键参考帧

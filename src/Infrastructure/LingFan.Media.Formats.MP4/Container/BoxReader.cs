@@ -10,7 +10,7 @@ namespace LingFan.Media.Formats.MP4.Container;
 internal readonly record struct BoxHeader(uint Type, long PayloadOffset, long PayloadLength, long TotalLength);
 
 /// <summary>
-/// ISO BMFF box 头读取器（ISO/IEC 14496-12 §4.2）：size(32) + type(32)，
+/// ISO BMFF box 头读取器（ISO/IEC 14496-12 第 4.2 节）：size(32) + type(32)，
 /// size==1 追加 largesize(64)，size==0 表示延伸到文件末。
 /// </summary>
 /// <remarks>

@@ -45,7 +45,7 @@ public static unsafe partial class VulkanNative
     public static bool HasAndroidHardwareBufferProperties => _getAndroidHardwareBufferPropertiesANDROID != null;
 
     // samplerYcbcrConversion 特性是否在设备创建期启用（由渲染器工厂探测后经 InitDevice 传入）。
-    // 【关键】函数指针可解析 ≠ 特性已启用：vkCreateSamplerYcbcrConversion 经核心名或 KHR 别名可解析（1.1 core），
+    // 【关键】函数指针可解析 不等于 特性已启用：vkCreateSamplerYcbcrConversion 经核心名或 KHR 别名可解析（1.1 core），
     // 但特性未启用时使用 YCbCr 采样器属规范违规 —— 驱动未定义行为可致进程级原生崩溃（对齐错误）。
     private static bool _samplerYcbcrFeatureEnabled;
 

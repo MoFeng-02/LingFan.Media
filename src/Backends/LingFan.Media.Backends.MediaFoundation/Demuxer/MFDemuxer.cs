@@ -55,7 +55,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
     // 缺这份引用时，泄漏路径只护住了 COM 指针、没护住平台：drain 超时后读取线程仍卡在原生
     // ReadSample 内，随后 MFBackend.Dispose() 把引用计数打到 0 ⇒ 真正的 MFShutdown 拆掉整个 MF 平台
     // ⇒ 在途调用的内部状态被抽走 ⇒ 访问违规 ⇒ 原生堆损坏。测试进程里尤其致命：每个用例都新建/释放
-    // 一个 MFBackend（计数 0↔1，反复真启停平台），上一用例泄漏的在途线程会被下一次 MFShutdown 踩死，
+    // 一个 MFBackend（计数在 0 与 1 之间摆动，反复真启停平台），上一用例泄漏的在途线程会被下一次 MFShutdown 踩死，
     // 表现为"冷启动偶发崩溃"。持有自身引用后，泄漏路径永不递减 ⇒ 平台永不拆除 ⇒ 在途调用始终有效，
     // 这正是「宁可泄漏也绝不释放」语义在平台层的自然延伸。
     private bool _mfStartupAcquired;
@@ -385,7 +385,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
                 {
                     // IMFSourceReader::SetCurrentPosition（绝对槽 8 → slotIndex 5，槽位表已核验）。
                     // guidTimeFormat = GUID_NULL → varPosition 为 100ns 单位（VT_I8）；
-                    // SourceReader 会定位到 ≤ 目标位置的最近关键帧起读。
+                    // SourceReader 会定位到 小于等于 目标位置的最近关键帧起读。
                     Guid timeFormat = Guid.Empty;
                     var pos = new MfPropVariant { vt = MfPropVariant.VT_I8, hVal = position.Ticks };
                     var setPosition = MfVTable.Get<IMFSourceReader_SetCurrentPosition>(_sourceReader, 5);

@@ -161,7 +161,7 @@ internal sealed unsafe partial class VulkanRenderer
     /// </summary>
     /// <remarks>
     /// <para>同尺寸且格式一致 → <c>vkCmdCopyImage</c>（零缩放，与软帧 CopyBufferToImage 语义一致）；
-    /// 尺寸不同（缩放）或格式不同（R/B 顺序 / UNORM↔sRGB 转换）→ <c>vkCmdBlitImage</c>（Linear 过滤，
+    /// 尺寸不同（缩放）或格式不同（R/B 顺序 / UNORM 与 sRGB 之间 转换）→ <c>vkCmdBlitImage</c>（Linear 过滤，
     /// 与 D3D11 双线性缩放语义一致）。多平面 / 24 位格式（NV12/NV21/YUV*/RGB24）Vulkan blit 不支持。</para>
     /// <para>异步策略：同步原生调用（无 I/O await），符合 Present 的 sync-only 原则。</para>
     /// <para>AOT 兼容：无反射、无新增 P/Invoke（复用 Vortice 源生成 <c>LibraryImport</c> 绑定）。</para>
@@ -240,7 +240,7 @@ internal sealed unsafe partial class VulkanRenderer
         }
         else
         {
-            // 尺寸不同（缩放）或格式不同（R/B 顺序 / UNORM↔sRGB 转换）→ Blit（Linear 过滤）
+            // 尺寸不同（缩放）或格式不同（R/B 顺序 / UNORM 与 sRGB 之间 转换）→ Blit（Linear 过滤）
             // 修正：此前直接 SrcOffsets=整源 → DstOffsets=整目标（拉伸填满），
             // 未应用 ScaleMode（默认 Uniform 保比例）→ 竖屏视频在横屏窗口被拉变形。
             // 与软帧路径（UploadSoftwareFrame 的 ComputeBlitRects）对齐：按 ScaleMode 计算源/目标矩形，

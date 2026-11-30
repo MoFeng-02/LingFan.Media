@@ -124,8 +124,8 @@ internal sealed unsafe partial class VulkanRenderer
             throw new InvalidOperationException($"vkMapMemory（staging 持久映射）失败: {mapResult}");
         _stagingMapped = mapped;
 
-        // 必须记录 buffer 创建大小（requiredSize），不能记 memReq.Size（≥ requiredSize，含对齐填充）。
-        // 否则帧尺寸中途变大时，第 688 行复用判断会误判「够用」——新 requiredSize ≤ 旧 memReq.Size
+        // 必须记录 buffer 创建大小（requiredSize），不能记 memReq.Size（大于等于 requiredSize，含对齐填充）。
+        // 否则帧尺寸中途变大时，第 688 行复用判断会误判「够用」——新 requiredSize 小于等于 旧 memReq.Size
         // 但 > 旧 buffer 实际 Size，CmdCopyBufferToImage 读取超出 VkBuffer 对象范围（validation error / UB）。
         _stagingBufferSize = requiredSize;
     }

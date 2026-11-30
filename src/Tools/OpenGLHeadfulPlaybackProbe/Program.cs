@@ -128,7 +128,7 @@ internal static partial class Program
             Environment.SetEnvironmentVariable("LINGFAN_AUDIO_DIAG", "1");
             // EOS 时序诊断：让 Video/AudioPipeline 在自然完成瞬间打印主时钟位置。
             Environment.SetEnvironmentVariable("LINGFAN_EOS_DIAG", "1");
-            // A/V 同步诊断：让 VideoPipeline 在每次呈现瞬间打印 videoPTS − audioClock。
+            // A/V 同步诊断：让 VideoPipeline 在每次呈现瞬间打印 videoPTS - audioClock。
             Environment.SetEnvironmentVariable("LINGFAN_SYNC_DIAG", "1");
             // 音频播放时钟：让 WasapiRenderLoop 校准播放位置。建议常开。
             Environment.SetEnvironmentVariable("LINGFAN_CLOCK_AUDIO_POS", "1");

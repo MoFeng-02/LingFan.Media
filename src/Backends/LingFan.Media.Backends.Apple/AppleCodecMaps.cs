@@ -4,7 +4,7 @@ using LingFan.Media.Abstractions;
 namespace LingFan.Media.Backends.Apple;
 
 /// <summary>
-/// Apple 后端专用编解码器 / 容器映射（AVFoundation / VideoToolbox FourCharCode ↔ 契约枚举）。
+/// Apple 后端专用编解码器 / 容器映射（AVFoundation / VideoToolbox FourCharCode 与契约枚举的映射）。
 /// </summary>
 /// <remarks>
 /// <para>仅做静态映射，无原生依赖；与 <c>Backends.MediaCodec.AndroidCodecMaps</c> 对称。</para>

@@ -44,10 +44,10 @@ internal sealed partial class D3D11Renderer
                 int pixelCount = width * height;
                 for (int i = 0; i < pixelCount; i++)
                 {
-                    bgra[i * 4 + 0] = srcSpan[i * 4 + 2]; // B ← R
-                    bgra[i * 4 + 1] = srcSpan[i * 4 + 1]; // G ← G
-                    bgra[i * 4 + 2] = srcSpan[i * 4 + 0]; // R ← B
-                    bgra[i * 4 + 3] = srcSpan[i * 4 + 3]; // A ← A
+                    bgra[i * 4 + 0] = srcSpan[i * 4 + 2]; // B <- R
+                    bgra[i * 4 + 1] = srcSpan[i * 4 + 1]; // G <- G
+                    bgra[i * 4 + 2] = srcSpan[i * 4 + 0]; // R <- B
+                    bgra[i * 4 + 3] = srcSpan[i * 4 + 3]; // A <- A
                 }
 
                 _context.UpdateSubresource<byte>(
@@ -130,12 +130,12 @@ internal sealed partial class D3D11Renderer
     }
 
     /// <summary>
-    /// GPU 纹理渲染路径（BGRA32/RGBA32 且尺寸 ≠ 渲染目标）：经 Shader 采样缩放。
+    /// GPU 纹理渲染路径（BGRA32/RGBA32 且尺寸 不等于 渲染目标）：经 Shader 采样缩放。
     /// </summary>
     /// <remarks>
     /// 源 GPU 纹理可绑定 SRV 直接采样（与 NV12 硬解纹理不同），故 GPU→GPU 拷贝到缓存中间纹理后
     /// 复用 <c>PSRgb</c> Shader 双线性缩放，零 CPU 往返。替代原先抛 <see cref="NotSupportedException"/> 的行为——
-    /// 帧尺寸本应逐帧可变，源分辨率 ≠ 窗口尺寸属正常缩放场景（如 4K 视频缩至窗口）。
+    /// 帧尺寸本应逐帧可变，源分辨率 不等于 窗口尺寸属正常缩放场景（如 4K 视频缩至窗口）。
     /// </remarks>
     private void PresentGpuTextureViaShaderBgra(IGpuTextureResource gpu, int targetWidth, int targetHeight, AspectRatioMode mode)
     {

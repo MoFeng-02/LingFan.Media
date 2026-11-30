@@ -153,8 +153,8 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
     }
 
     /// <summary>创建桥接（不启动 GL 线程；须随后调用 <see cref="Initialize"/>）。</summary>
-    /// <param name="width">AHB 渲染目标宽度（像素）；≤0 回落 1920。</param>
-    /// <param name="height">AHB 渲染目标高度（像素）；≤0 回落 1080。</param>
+    /// <param name="width">AHB 渲染目标宽度（像素）；小于等于0 回落 1920。</param>
+    /// <param name="height">AHB 渲染目标高度（像素）；小于等于0 回落 1080。</param>
     /// <param name="logger">可选日志记录器。</param>
     public AndroidAhbRgbaBridge(int width, int height, ILogger? logger)
     {

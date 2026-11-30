@@ -88,10 +88,10 @@ internal sealed partial class WasapiRenderLoop
     private double _streamLatencySec; // IAudioClient.GetStreamLatency() 返回的「提交→可闻」延迟（秒），用于主时钟校准
     // 音画同步校准（以墙钟为锚，消除设备游标偏移）：
     // 共享模式 IAudioClock::GetPosition 的 devicePosition 含音频引擎「抓取领先」（Start 后瞬间预取
-    // 进系统混音缓冲），该领先对 GetCurrentPadding（仅本 IAudioClient 设备缓冲，≤bufferSize≈100ms）
+    // 进系统混音缓冲），该领先对 GetCurrentPadding（仅本 IAudioClient 设备缓冲，小于等于bufferSize约等于100ms）
     // 与 GetStreamLatency（本地返回 0）均不可见，故直接减锚点/填充/延迟整段无效。
     // 改为以墙钟为锚：起播瞬态过后（Clock 段 CalibMinSec = 300ms）锁定 bias = rawSec - wallElapsed（引擎领先+常偏），
-    // 主时钟减此值即得真实可闻位置（≈墙钟，与视频 PTS 同源）。三者跨线程（渲染线程写、时钟线程读）均用 Volatile 访问。
+    // 主时钟减此值即得真实可闻位置（约等于墙钟，与视频 PTS 同源）。三者跨线程（渲染线程写、时钟线程读）均用 Volatile 访问。
     private System.Diagnostics.Stopwatch? _startStopwatch;
     private double _calibratedBias;
     private bool _biasLatched;

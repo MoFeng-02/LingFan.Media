@@ -11,7 +11,7 @@ namespace LingFan.Media.Renderers.OpenGL;
 /// <para><b>生命周期</b>：Dispose 在当前 EGL/GL 上下文下——先 <c>glDeleteTextures</c>，再 <c>eglDestroyImageKHR</c>；
 /// EGLDisplay 由生产者（离屏共享组所有者）持有，此处不释放。</para>
 /// <para><b>状态</b>：单平面变体（旧路径）；当前 NV12 由 <see cref="GLDmaBufNv12Texture"/> 双平面实现替代。
-/// 解码侧现已产出 <see cref="GpuFrameImportKind.LinuxDmaBufFd"/>，可用性探测失败即回落软解（S_OK≠被接受）。</para>
+/// 解码侧现已产出 <see cref="GpuFrameImportKind.LinuxDmaBufFd"/>，可用性探测失败即回落软解（S_OK不等于被接受）。</para>
 /// <para>AOT 兼容：sealed 类，无反射。</para>
 /// </remarks>
 public sealed unsafe class GLEglDmaBufTexture : IFrameResource, IGpuTextureResource

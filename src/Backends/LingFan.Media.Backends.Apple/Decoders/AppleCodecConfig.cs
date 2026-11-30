@@ -8,8 +8,8 @@ namespace LingFan.Media.Backends.Apple.Decoders;
 /// <see cref="AppleVideoDecoder"/> 经 <c>CMVideoFormatDescriptionCreateFromH264/HEVCParameterSets</c> 构建格式描述。
 /// </summary>
 /// <remarks>
-/// <para>avcC（ISO/IEC 14496-15 §5.3.3.1）：configurationVersion(1) + profile/compat/level(3) + (reserved 6 + lengthSizeMinusOne 2) + (reserved 3 + numSPS 5) + [SPS] + numPPS + [PPS]。</para>
-/// <para>hvcC（ISO/IEC 14496-15 §8.3.3.1）：至 numOfArrays(1) 后跟若干 array，每个 array 含 NAL_unit_type、numNalus 与 NALU（VPS=32/SPS=33/PPS=34）。</para>
+/// <para>avcC（ISO/IEC 14496-15 第 5.3.3.1 节）：configurationVersion(1) + profile/compat/level(3) + (reserved 6 + lengthSizeMinusOne 2) + (reserved 3 + numSPS 5) + [SPS] + numPPS + [PPS]。</para>
+/// <para>hvcC（ISO/IEC 14496-15 第 8.3.3.1 节）：至 numOfArrays(1) 后跟若干 array，每个 array 含 NAL_unit_type、numNalus 与 NALU（VPS=32/SPS=33/PPS=34）。</para>
 /// </remarks>
 [UnconditionalSuppressMessage("Trimming", "IL2050",
     Justification = "无 [ComImport]，使用原始 [LibraryImport] P/Invoke，不会被裁剪器移除。仅 Apple 运行时使用。")]

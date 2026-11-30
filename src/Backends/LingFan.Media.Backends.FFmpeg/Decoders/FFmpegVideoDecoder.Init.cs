@@ -116,7 +116,7 @@ internal sealed partial class FFmpegVideoDecoder
                     _vaDeviceHandle = _gpuContext.DeviceHandle;
                     _vaContextHandle = _gpuContext.ContextHandle;
                 // 配套：硬解帧现在由 D3D11HardwareFrameResource 持引用保活切片（详见该类注释），
-                //    管线在途帧数 = VideoPipeline 有界队列(5) + 渲染中(1) + 呈现完成待回收(1) ≈ 7。
+                //    管线在途帧数 = VideoPipeline 有界队列(5) + 渲染中(1) + 呈现完成待回收(1) 约等于 7。
                 //    若不给 hw frames pool 留余量，解码器会因取不到空闲切片而 av_hwframe_get_buffer 失败
                 //    → 解码停摆（表现为 present 计数卡死、画面冻结而音频照常前进）。
                 //    extra_hw_frames 语义即「在解码器自身 DPB 需求之外，额外分配供调用方长期持有的帧数」。

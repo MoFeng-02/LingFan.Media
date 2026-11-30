@@ -30,7 +30,7 @@ public static unsafe partial class VulkanNative
     /// <summary>销毁 VkImage（vkDestroyImage；调用方须确保无在途 GPU 访问）。</summary>
     public static unsafe void DestroyImage(Device device, Image image, AllocationCallbacks* pAllocator) => _destroyImage(device, image, pAllocator);
 
-    /// <summary>创建图像视图（vkCreateImageView；采样/附件访问图像的入口，Y′CBCR 转换经 pNext 挂接）。</summary>
+    /// <summary>创建图像视图（vkCreateImageView；采样/附件访问图像的入口，Y'CBCR 转换经 pNext 挂接）。</summary>
     public static unsafe Result CreateImageView(Device device, ImageViewCreateInfo* pCreateInfo, AllocationCallbacks* pAllocator, out ImageView pView)
     {
         ImageView tmp;
@@ -43,7 +43,7 @@ public static unsafe partial class VulkanNative
     public static unsafe void DestroyImageView(Device device, ImageView imageView, AllocationCallbacks* pAllocator)
         => _destroyImageView(device, imageView, pAllocator);
 
-    /// <summary>创建采样器 Y′CBCR 转换（须设备已启用 samplerYcbcrConversion 特性）。</summary>
+    /// <summary>创建采样器 Y'CBCR 转换（须设备已启用 samplerYcbcrConversion 特性）。</summary>
     public static unsafe Result CreateSamplerYcbcrConversion(Device device, SamplerYcbcrConversionCreateInfo* pCreateInfo, AllocationCallbacks* pAllocator, out SamplerYcbcrConversion pYcbcrConversion)
     {
         if (_createSamplerYcbcrConversion == null)
@@ -54,7 +54,7 @@ public static unsafe partial class VulkanNative
         return r;
     }
 
-    /// <summary>销毁采样器 Y′CBCR 转换。</summary>
+    /// <summary>销毁采样器 Y'CBCR 转换。</summary>
     public static unsafe void DestroySamplerYcbcrConversion(Device device, SamplerYcbcrConversion ycbcrConversion, AllocationCallbacks* pAllocator)
     {
         if (_destroySamplerYcbcrConversion == null) return;
@@ -76,7 +76,7 @@ public static unsafe partial class VulkanNative
     /// <summary>销毁 VkBuffer（vkDestroyBuffer；调用方须确保无在途 GPU 访问）。</summary>
     public static unsafe void DestroyBuffer(Device device, Buffer buffer, AllocationCallbacks* pAllocator) => _destroyBuffer(device, buffer, pAllocator);
 
-    /// <summary>创建采样器（vkCreateSampler；过滤/寻址模式，Y′CBCR 不可变采样器经 pNext 挂接）。</summary>
+    /// <summary>创建采样器（vkCreateSampler；过滤/寻址模式，Y'CBCR 不可变采样器经 pNext 挂接）。</summary>
     public static unsafe Result CreateSampler(Device device, SamplerCreateInfo* pCreateInfo, AllocationCallbacks* pAllocator, out Sampler pSampler)
     {
         Sampler tmp;

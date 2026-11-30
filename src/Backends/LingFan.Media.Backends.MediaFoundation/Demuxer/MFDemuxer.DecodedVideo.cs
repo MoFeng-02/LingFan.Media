@@ -120,7 +120,7 @@ internal sealed partial class MFDemuxer
 
                                     // Y 平面：height 行，每行 width 字节，按真值 pitch 步进取
                                     //   用 IntPtr.Add 替代 IntPtr+long（.NET 10 IntPtr 无 operator+(IntPtr, long)）
-                                    //   所有偏移对 1080×1920 NV12（pitch≤1088）都在 int 范围内，绝不上溢。
+                                    //   所有偏移对 1080x1920 NV12（pitch小于等于1088）都在 int 范围内，绝不上溢。
                                     for (int y = 0; y < height; y++)
                                         Marshal.Copy(IntPtr.Add(scanline0, y * pitch), data2d, y * width, width);
 

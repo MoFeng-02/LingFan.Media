@@ -37,7 +37,7 @@ namespace LingFan.Media.Avalonia;
 /// </remarks>
 internal sealed partial class CompositionVideoRenderer : IVideoRenderer, IRendererHealth
 {
-    // ≈ 1 个 60Hz 帧刷新周期；VideoPipeline 据其做音画对齐提前量。
+    // 约等于 1 个 60Hz 帧刷新周期；VideoPipeline 据其做音画对齐提前量。
     private static readonly TimeSpan PresentLatency = TimeSpan.FromMilliseconds(16);
 
     private readonly IEnumerable<ISharedGpuSurfaceSourceFactory> _surfaceFactories;

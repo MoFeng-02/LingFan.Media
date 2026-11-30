@@ -25,7 +25,7 @@ namespace LingFan.Media.Renderers.D3D11;
 /// <para><b>AOT 兼容</b>：sealed 类，无反射，pattern matching 匹配 IFrameResource 类型。</para>
 /// <para><b>资源所有权</b>：ID3D11Device/ID3D11DeviceContext 由工厂持有（共享 Singleton，本类不 Dispose），
 /// SwapChain/BackBuffer/RenderTargetView/StagingTexture 由本类持有（Session 级，Detach/Dispose 释放）。</para>
-/// <para>软件帧支持 GPU Shader 缩放（帧尺寸 ≠ 目标尺寸）与
+/// <para>软件帧支持 GPU Shader 缩放（帧尺寸 不等于 目标尺寸）与
 /// YUV 像素格式（YUV420P/YUV422P/YUV444P/NV12/NV21，PS 内 BT.601 全范围转换）——
 /// 经 <see cref="D3D11ShaderPipeline"/>。BGRA32/RGBA32 且尺寸一致仍走 CopyResource 快路径。
 /// GPU 纹理帧（硬解共享纹理）维持 CopyResource 尺寸一致要求（硬解纹理无 SRV 绑定保证）。</para>
@@ -234,7 +234,7 @@ internal sealed partial class D3D11Renderer : IVideoRenderer
 
             // 一次性附加诊断：摊开几何与线程归属。
             // DirectComposition 要求视觉树（CreateTargetForHwnd / SetRoot / Commit）在【拥有该窗口
-            //    且有消息泵】的线程上操作。若 窗口线程 ≠ Attach 线程 且 合成=DComp，属已知误用形态
+            //    且有消息泵】的线程上操作。若 窗口线程 不等于 Attach 线程 且 合成=DComp，属已知误用形态
             //    （表现为帧不更新 / 撕裂 / 延迟累积）。此行日志把该事实直接摆出来，无需推测。
             var bbDesc = _backBuffer!.Description;
             (uint winTid, uint curTid) = D3D11Diagnostics.InspectThreadAffinity(hwnd);
@@ -324,7 +324,7 @@ internal sealed partial class D3D11Renderer : IVideoRenderer
                     // GPU 纹理帧（DXVA 硬解输出）
                     // NV12/NV21：无 SRV 绑定，经中间 SRV 纹理 + Shader 缩放/转换
                     // BGRA32/RGBA32：尺寸一致时 CopySubresourceRegion 快路径（支持纹理数组）；
-                    //   尺寸不符窗口（源分辨率 ≠ 渲染目标，属正常缩放场景）时经 Shader 采样缩放（零 CPU 往返）
+                    //   尺寸不符窗口（源分辨率 不等于 渲染目标，属正常缩放场景）时经 Shader 采样缩放（零 CPU 往返）
                     if (D3D11ShaderPipeline.IsYuvFormat(gpu.Format))
                     {
                         _shaderPipeline ??= new D3D11ShaderPipeline(_device, _context);

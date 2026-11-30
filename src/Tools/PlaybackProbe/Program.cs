@@ -23,7 +23,7 @@ namespace PlaybackProbe;
 /// <para><b>无头 / 有头同一接口</b>：无头 = 订阅 <see cref="IMediaPlayer.VideoFrameAvailable"/> 做数据出餐；
 /// 有头 = 在 UI 框架里把同一事件接到控件级 Present Sink。两者都走同一条无头管线，只是渲染/输出注册不同。</para>
 /// <para><b>帧计算零假设</b>：逐帧转发真实 <see cref="VideoFrame.Timestamp"/> / <see cref="VideoFrame.Duration"/>，
-/// 30/60/120fps 自适应完全由 Core 管线基于时间戳完成，本示例与中间层绝不引入「帧计数×固定间隔」。</para>
+/// 30/60/120fps 自适应完全由 Core 管线基于时间戳完成，本示例与中间层绝不引入「帧计数x固定间隔」。</para>
 /// <para>用法：</para>
 /// <code>
 /// dotnet run --project src\Tools\PlaybackProbe

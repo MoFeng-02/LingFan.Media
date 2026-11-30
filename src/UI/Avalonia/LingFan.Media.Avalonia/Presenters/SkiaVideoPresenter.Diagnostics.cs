@@ -12,7 +12,7 @@ namespace LingFan.Media.Avalonia;
 // 帧水印烧入与全链路指纹采样（FP-SRC/FP-STG 对账）；像素转换在 Conversion 主段。
 public sealed partial class SkiaVideoPresenter
 {
-    /// <summary>在紧凑 BGRA 缓冲上填充矩形（staging 格式恒定 Bgra8888，步长 = 宽×4）。</summary>
+    /// <summary>在紧凑 BGRA 缓冲上填充矩形（staging 格式恒定 Bgra8888，步长 = 宽x4）。</summary>
     private static void FillRect(byte[] buf, int w, int h, int x, int y, int rw, int rh, byte b, byte g, byte r)
     {
         int x1 = Math.Max(0, x), y1 = Math.Max(0, y);

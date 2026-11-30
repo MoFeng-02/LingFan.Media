@@ -75,7 +75,7 @@ internal static partial class FF
             // 在结构体不同深度布点（覆盖 hwaccel/hw_frames_ctx/hw_device_ctx@536-560 关键区前后）。
             // 布点字段须同时满足：是 AVCodecContext 的 AVOption（经 av_opt_set_int 写入原生真实偏移）
             // 且镜像有同名字段（按 Marshal.OffsetOf 读回比对）。
-            // 选用 FFmpeg 4.x–9.0 选项表全程存在的字段：8.0 大版本从选项表移除了
+            // 选用 FFmpeg 4.x-9.0 选项表全程存在的字段：8.0 大版本从选项表移除了
             // strict_std_compliance / err_recognition / workaround_bugs / error_concealment 等
             // （结构体字段仍在，但不可再经 av_opt 写），width/height 则从来不是 AVCodecContext 选项。
             // 哨兵值取各选项 min/max 合法区间内的值（越界会被 av_opt 以 ERANGE 拒绝）。

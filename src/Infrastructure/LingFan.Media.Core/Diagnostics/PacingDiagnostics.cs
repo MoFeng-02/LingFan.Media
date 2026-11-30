@@ -55,7 +55,7 @@ internal static class PacingDiagnostics
 /// 时钟跳变记录器。度量 <c>SyncTo</c> 造成的位置不连续量。
 /// </summary>
 /// <remarks>
-/// <para><b>raw drift</b> = 主时钟位置 − 本地推算位置，即"若硬跳会跳多少"。
+/// <para><b>raw drift</b> = 主时钟位置 - 本地推算位置，即"若硬跳会跳多少"。
 /// 它度量的是**主时钟（音频提交进度）本身的突发程度**，与是否启用软同步无关。</para>
 /// <para><b>applied</b> = 真正施加到时钟的位置变化量。硬跳模式下 applied == raw；
 /// 软同步模式下 applied 被低通 + 钳位后应远小于 raw —— 两者之差就是被滤掉的抖动。</para>
@@ -208,7 +208,7 @@ internal sealed class ClockJumpRecorder
 /// 呈现节奏记录器。度量相邻两次 Present 的真实墙钟间隔与 PTS 间隔之差。
 /// </summary>
 /// <remarks>
-/// <para>理想节奏：墙钟间隔 ≈ PTS 间隔，jitter ≈ 0。</para>
+/// <para>理想节奏：墙钟间隔 约等于 PTS 间隔，jitter 约等于 0。</para>
 /// <para><b>突发</b>（间隔 &lt; 5ms）= 多帧被攒住后批量放行 ⇒ 肉眼「突然向前」。</para>
 /// <para><b>停滞</b>（间隔 &gt; 2 倍标称帧距）= 帧没赶上呈现时刻 ⇒ 肉眼「卡住」。</para>
 /// <para><b>PTS 倒退</b> = 真实乱序（队列/线程竞态），与时钟无关，性质更严重。</para>
@@ -244,7 +244,7 @@ internal sealed class PresentPacingRecorder
     private double _sleepSum;
     private double _sleepMax;
 
-    // 呈现误差（相对"最早可呈现时刻"偏移，毫秒）：解耦后理想 ≈ 0~2ms。
+    // 呈现误差（相对"最早可呈现时刻"偏移，毫秒）：解耦后理想 约等于 0~2ms。
     // 累计量（不随窗口清零）用于观察全局最坏情况。
     private double _sumErr;
     private double _sumErrSq;
@@ -258,7 +258,7 @@ internal sealed class PresentPacingRecorder
     /// <summary>记录一次 Present。返回非 null 时表示应输出滚动报告。</summary>
     /// <param name="pts">帧显示时间戳。</param>
     /// <param name="queueDepth">呈现时刻的帧队列深度（>0 表示有前向缓冲，解码已解耦）。</param>
-    /// <param name="errMs">呈现误差（相对最早可呈现时刻，毫秒）：理想 ≈ 0~2ms。</param>
+    /// <param name="errMs">呈现误差（相对最早可呈现时刻，毫秒）：理想 约等于 0~2ms。</param>
     internal string? OnPresent(TimeSpan pts, int queueDepth, double errMs)
     {
         lock (_lock)

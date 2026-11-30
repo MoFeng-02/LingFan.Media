@@ -2,12 +2,12 @@ namespace LingFan.Media.Abstractions;
 
 /// <summary>
 /// 解码偏好策略：以"解码成本分"替代纯分辨率阈值，判断内容是否超出软件解码的实时能力，
-/// 从而决定应"优先硬件加速"。成本分 = 宽×高×帧率 × 编码复杂度权重 × 位深权重。
+/// 从而决定应"优先硬件加速"。成本分 = 宽x高x帧率 x 编码复杂度权重 x 位深权重。
 /// </summary>
 /// <remarks>
 /// <para>设计动机：纯分辨率阈值会漏掉高帧率（如 1440p@120）与高复杂度编码（AV1/HEVC）场景；
 /// 10-bit 比 8-bit 软件解码更贵约 30%。成本分综合三者，给出更稳的判据。经验值：
-/// 1080p@60 H265≈199M、1440p@60 H265≈354M、4K@60 H264≈498M、4K@60 H265≈796M（单位：加权像素/秒）。</para>
+/// 1080p@60 H265约等于199M、1440p@60 H265约等于354M、4K@60 H264约等于498M、4K@60 H265约等于796M（单位：加权像素/秒）。</para>
 /// <para>语义为"优先硬件加速"（PreferHardware），而非"强制"：本策略只决定硬解是否应被尝试；
 /// 是否真能走硬解取决于运行时是否有可用 GPU 设备上下文，且硬解失败时必须优雅回落软解（既有保证）。
 /// 用户显式关闭硬件加速的意图始终优先——策略不会覆盖 <see cref="MediaPlayerOptions.EnableHardwareAcceleration"/> 的 false。</para>
@@ -16,7 +16,7 @@ namespace LingFan.Media.Abstractions;
 public static class DecodePreferencePolicy
 {
     /// <summary>
-    /// 默认软件解码能力阈值（成本分）。≈ 2K (2560×1440)@60 H265 8-bit 的加权值，
+    /// 默认软件解码能力阈值（成本分）。约等于 2K (2560x1440)@60 H265 8-bit 的加权值，
     /// 作为"建议优先硬解"的默认起点。超过即视为软件解码在典型 CPU 上难以实时。
     /// </summary>
     public const long DefaultSoftwareDecodeThreshold = 300_000_000L;

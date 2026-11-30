@@ -9,14 +9,14 @@ namespace LingFan.Media.Renderers.OpenGLES;
 /// OpenGL ES Shader 渲染管线：GPU 双线性缩放 + YUV→RGB（BT.601 全范围）转换。
 /// </summary>
 /// <remarks>
-/// <para><b>职责</b>：与 D3D11/Vulkan/桌面 OpenGL 同源 Shader 管线一致——帧尺寸 ≠ 渲染目标（GPU 缩放）或 YUV 像素格式
+/// <para><b>职责</b>：与 D3D11/Vulkan/桌面 OpenGL 同源 Shader 管线一致——帧尺寸 不等于 渲染目标（GPU 缩放）或 YUV 像素格式
 /// （YUV420P/YUV422P/YUV444P/NV12/NV21）时，走全屏 quad + 片元着色器采样呈现，替代纯纹理拷贝的路径限制。</para>
 /// <para><b>与桌面 OpenGL（<c>LingFan.Media.Renderers.OpenGL</c> 的 OpenGLShaderPipeline）的差异</b>：
 /// 仅 GLSL 版本（<c>#version 300 es</c> 替代 <c>#version 330 core</c>、片元着色器加 <c>precision highp float;</c>）。
 /// 着色器逻辑（YUV→RGB BT.601 系数、双线性采样、视口缩放）完全同源——GLES 3.0 与桌面 GL 3.3 的
 /// GLSL 核心语法（layout location、in/out、texture()、clamp()）一致，色彩不漂移。</para>
 /// <para><b>平面布局</b>：与 <c>D3D11ShaderPipeline</c>（及桌面 OpenGL）完全同源（FFmpeg 紧凑打包语义）：
-/// Y 平面 w×h，色度平面按子采样推导，顺序 Y→U→V（或 Y→UV）；BGRA32/RGBA32 考虑 <see cref="SoftwareFrameResource.Stride"/>。</para>
+/// Y 平面 wxh，色度平面按子采样推导，顺序 Y→U→V（或 Y→UV）；BGRA32/RGBA32 考虑 <see cref="SoftwareFrameResource.Stride"/>。</para>
 /// <para><b>异步策略</b>：全部同步——Shader 编译与 GPU 提交均为同步原生调用，无 I/O await；
 /// 包 async/Task.Run 即伪异步，禁止。</para>
 /// <para><b>线程安全</b>：所有方法由 <see cref="OpenGLESRenderer"/> 在其 <c>_gate</c> 锁内调用，本类不再加锁。</para>

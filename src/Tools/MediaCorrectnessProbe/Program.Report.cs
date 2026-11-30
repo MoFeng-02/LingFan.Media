@@ -19,7 +19,7 @@ internal static partial class Program
         Console.WriteLine($"  {(ok ? "OK" : "FAIL")} {title,-32} {detail}");
     }
 
-    /// <summary>计算一段 PCM 的平方和 / 峰值 / 样本数（归一化 ±1.0）。</summary>
+    /// <summary>计算一段 PCM 的平方和 / 峰值 / 样本数（归一化 正负 1.0）。</summary>
     private static (double SumSq, double Peak, int N) Level(ReadOnlySpan<byte> span, SampleFormat fmt)
     {
         double sumSq = 0, peak = 0;

@@ -39,7 +39,7 @@ public sealed class VideoFrame : IDisposableFrame
     public VideoColorInfo? ColorInfo { get; set; }
 
     /// <summary>显示旋转（度，0/90/180/270）。由容器元数据（如 MP4 tkhd 旋转矩阵）给出，
-    /// 解码器输出像素本身不旋转——渲染端须按此角度旋转呈现（90/270° 时显示宽高互换）。</summary>
+    /// 解码器输出像素本身不旋转——渲染端须按此角度旋转呈现（90/270 度 时显示宽高互换）。</summary>
     public int RotationDegrees { get; internal set; }
 
     /// <inheritdoc/>

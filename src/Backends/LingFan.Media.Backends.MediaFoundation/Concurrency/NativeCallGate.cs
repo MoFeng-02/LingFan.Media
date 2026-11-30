@@ -133,7 +133,7 @@ internal sealed class NativeCallGate
     /// <remarks>
     /// 语义与 <see cref="WaitDrain"/> 逐条对齐：已排空即刻 true（不分配状态机）；
     /// 非正超时即刻 false（而非让 <c>Task.WaitAsync</c> 对负值抛 <see cref="ArgumentOutOfRangeException"/>）。
-    /// <c>_drained</c> 仅在 <c>_closing==true</c> 时被置位，故"完成"⇔ 同步版的 <c>_inFlight==0 &amp;&amp; _closing</c>。
+    /// <c>_drained</c> 仅在 <c>_closing==true</c> 时被置位，故"完成"等价于 同步版的 <c>_inFlight==0 &amp;&amp; _closing</c>。
     /// </remarks>
     public ValueTask<bool> WaitDrainAsync(TimeSpan timeout)
     {

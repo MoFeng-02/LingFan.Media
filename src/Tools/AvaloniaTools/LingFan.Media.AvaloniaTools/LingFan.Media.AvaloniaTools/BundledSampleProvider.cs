@@ -23,7 +23,7 @@ public sealed class BundledSampleProvider : IBundledSampleProvider
         {
             using Stream stream = AssetLoader.Open(new Uri(SampleUri));
             // 清理上一会话残留：每次播放写一个 GUID 新文件，旧文件不删会在 TempPath 累积
-            //（每份 ≈ 数十 MB，反复重播持续吃存储）。播放串行（旧播放器先 Dispose），无并发占用。
+            //（每份 约等于 数十 MB，反复重播持续吃存储）。播放串行（旧播放器先 Dispose），无并发占用。
             string tempDir = Path.GetTempPath();
             foreach (string stale in Directory.GetFiles(tempDir, "LingFanSample_*.mp4"))
             {

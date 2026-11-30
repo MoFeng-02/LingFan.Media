@@ -7,8 +7,8 @@ namespace AppleHeadlessProbe.Verdict;
 /// 判定评估器：把观测事实收敛成逐项检查与总判定（像素判据不假绿）。
 /// </summary>
 /// <remarks>
-/// 检查项：①视频帧出餐（&gt;0）②首帧含真实像素（非零占比 ≥1% 且非 YUV 全零纯色）
-/// ③自然 Ended（超时不算）④无致命错误⑤时钟推进（末位置 &gt;0）。
+/// 检查项：1)视频帧出餐（&gt;0）2)首帧含真实像素（非零占比 大于等于1% 且非 YUV 全零纯色）
+/// 3)自然 Ended（超时不算）4)无致命错误5)时钟推进（末位置 &gt;0）。
 /// 音频回调只记录不门禁：--file 素材可能无音轨，有无音频属素材事实而非链路缺陷。
 /// </remarks>
 internal static class VerdictEvaluator
@@ -36,7 +36,7 @@ internal static class VerdictEvaluator
         long observed = frames.Observed;
         Check("video_frames", observed > 0, $"未观测到任何视频帧出餐（observed={observed}）");
 
-        // YUV(0,0,0) 经 BT.601 limited 映射 ≈ RGB(0,135,0)：全零 DPB 的特征纯色，须显式排除
+        // YUV(0,0,0) 经 BT.601 limited 映射 约等于 RGB(0,135,0)：全零 DPB 的特征纯色，须显式排除
         var (mr, mg, mb) = frames.FirstFrameMean;
         bool allZeroYuv = mr < 1 && Math.Abs(mg - 135) < 2 && mb < 1;
         bool realPixels = frames.FirstFrameNonZeroPct >= 1.0 && !allZeroYuv;

@@ -58,12 +58,12 @@ public sealed class VaApiDmaBufDescriptor
     /// <summary>层数（NV12 composed = 1 单层含 2 平面；separate = 2）。</summary>
     public int LayerCount;
 
-    /// <summary>每平面所属对象索引（长度随层数 × 4，实际有效数见各层 PlaneCount）。</summary>
+    /// <summary>每平面所属对象索引（长度随层数 x 4，实际有效数见各层 PlaneCount）。</summary>
     public uint[]? PlaneObjectIndices;
 
-    /// <summary>每平面在对象内的字节偏移（长度随层数 × 4）。</summary>
+    /// <summary>每平面在对象内的字节偏移（长度随层数 x 4）。</summary>
     public uint[]? PlaneOffsets;
 
-    /// <summary>每平面的行字节步幅（长度随层数 × 4）。</summary>
+    /// <summary>每平面的行字节步幅（长度随层数 x 4）。</summary>
     public uint[]? PlanePitches;
 }

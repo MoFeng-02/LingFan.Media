@@ -14,11 +14,11 @@ namespace LingFan.Media.Core;
 /// </remarks>
 public sealed class FrameQueue
 {
-    // headless 优先默认：内存有界。4K 软解单帧（YUV420P）≈12MB、BGRA32≈33MB，
+    // headless 优先默认：内存有界。4K 软解单帧（YUV420P）约等于12MB、BGRA32约等于33MB，
     // 故 Capacity 决定 in-flight 上限、MaxBytes 作为大帧安全网。
-    private const int _defaultCapacity = 8;                 // ≥ VideoPipeline.TargetDepth(6)，前向缓冲可维持
+    private const int _defaultCapacity = 8;                 // 大于等于 VideoPipeline.TargetDepth(6)，前向缓冲可维持
     private static readonly TimeSpan _defaultMaxDuration = TimeSpan.FromSeconds(2);
-    private const long _defaultMaxBytes = 96 * 1024 * 1024L; // 8 × 4K-YUV(≈12MB)，覆盖 Capacity；4K-BGRA 经此限到 ~2 帧
+    private const long _defaultMaxBytes = 96 * 1024 * 1024L; // 8 x 4K-YUV(约等于12MB)，覆盖 Capacity；4K-BGRA 经此限到 ~2 帧
 
     private Channel<VideoFrame> _channel;
     private readonly int _capacity;

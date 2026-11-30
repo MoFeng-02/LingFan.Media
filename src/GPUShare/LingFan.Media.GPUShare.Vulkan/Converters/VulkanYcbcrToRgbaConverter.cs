@@ -21,7 +21,7 @@ namespace LingFan.Media.GPUShare.Vulkan;
 /// <para><b>规范要求</b>：同一 <c>VkSamplerYcbcrConversion</c> 须同时挂到采样器
 /// （<c>SamplerCreateInfo.pNext=SamplerYcbcrConversionInfo</c>）与图像视图
 /// （<c>ImageViewCreateInfo.pNext=SamplerYcbcrConversionInfo</c>）；描述符布局绑定为
-/// <b>immutable sampler</b>（Y′CBCR 转换须在管线创建期固定）；转换参数（model/range/offset/components）
+/// <b>immutable sampler</b>（Y'CBCR 转换须在管线创建期固定）；转换参数（model/range/offset/components）
 /// 逐字段取自 <c>vkGetAndroidHardwareBufferPropertiesANDROID</c> 返回的建议值，不自行猜测。</para>
 /// <para><b>生命周期</b>：转换对象/采样器/描述符布局/管线按 externalFormat 缓存（同一视频流恒定）；
 /// 视图为瞬态（每帧经 <see cref="CreateImageView"/> 创建、命令提交完成后 <see cref="DestroyImageView"/> 销毁）。</para>

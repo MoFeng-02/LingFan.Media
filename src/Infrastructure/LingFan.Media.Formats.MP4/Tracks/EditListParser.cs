@@ -7,7 +7,7 @@ namespace LingFan.Media.Formats.MP4.Tracks;
 internal readonly record struct EditListEntry(long MediaTime, ulong SegmentDuration, int MediaRate);
 
 /// <summary>
-/// elst 解析（ISO/IEC 14496-12 §8.6.6）：把媒体时间映射到呈现时间。
+/// elst 解析（ISO/IEC 14496-12 第 8.6.6 节）：把媒体时间映射到呈现时间。
 /// </summary>
 /// <remarks>
 /// <b>首期范围</b>：仅接受单 entry 且 media_rate=1.0 的形态（含 media_time 平移与

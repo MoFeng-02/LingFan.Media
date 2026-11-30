@@ -5,7 +5,7 @@ namespace LingFan.Media.Abstractions;
 /// 跨设备共享 GPU 纹理，从而实现「无空域、纯控件级」的 GPU 上屏。
 /// </summary>
 /// <remarks>
-/// <para><b>解耦目的</b>：这是「GPU 适配层 ↔ UI 渲染器层」之间唯一的桥。
+/// <para><b>解耦目的</b>：这是「GPU 适配层与 UI 渲染器层」之间唯一的桥。
 /// 实现方（D3D11 / Vulkan / Metal 适配器）独占全部具体 GPU API；
 /// 消费方（如 Avalonia 的 Composition 渲染器）只看到句柄与互斥键，<b>不引用任何 GPU 库</b>。
 /// 新增 GPU 后端 = 新增一个实现，渲染器层零改动。</para>

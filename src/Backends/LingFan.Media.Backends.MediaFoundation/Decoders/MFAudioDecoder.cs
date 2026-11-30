@@ -117,7 +117,7 @@ internal sealed class MFAudioDecoder : IAudioDecoder, IAudioSourceFormatAware
                 "回落 {Rate}Hz/{Ch}ch/S16；若与媒体实际格式不符将出现音高异常。", OutputSampleRate, OutputChannels);
         }
 
-        // 每帧（所有声道一组样本）字节数 = 单样本字节数 × 声道数
+        // 每帧（所有声道一组样本）字节数 = 单样本字节数 x 声道数
         int bytesPerFrame = BytesPerSample(_sampleFormat) * OutputChannels;
         int frameCount = packet.Data.Length / bytesPerFrame;
 

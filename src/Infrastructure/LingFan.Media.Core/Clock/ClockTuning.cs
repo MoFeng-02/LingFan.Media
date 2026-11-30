@@ -22,7 +22,7 @@ internal static class ClockTuning
     /// <summary>
     /// 是否启用高精度系统定时器（<c>timeBeginPeriod(1)</c>）。默认 true。
     /// <para>设为 <c>0</c> 关闭：<see cref="System.Threading.Thread.Sleep(int)"/> 退回默认 15.6ms 分辨率，
-    /// 视频帧精确等待的粗粒度睡眠会重新被量化成 ±15ms 抖动（仅用于对照/排错）。</para>
+    /// 视频帧精确等待的粗粒度睡眠会重新被量化成 正负 15ms 抖动（仅用于对照/排错）。</para>
     /// </summary>
     internal static readonly bool HighPrecisionTimer = ParseBool("LINGFAN_HP_TIMER", true);
 
@@ -34,7 +34,7 @@ internal static class ClockTuning
     internal static readonly bool UseAudioPlaybackClock = ParseBool("LINGFAN_CLOCK_AUDIO_POS");
 
     /// <summary>
-    /// 低通系数（0~1）。每次 SyncTo 只吸收 <c>drift × factor</c> 的偏差。
+    /// 低通系数（0~1）。每次 SyncTo 只吸收 <c>drift x factor</c> 的偏差。
     /// 越小越平滑但收敛越慢；默认 0.08。
     /// </summary>
     internal static readonly double SmoothFactor = ParseDouble("LINGFAN_CLOCK_SMOOTH_FACTOR", 0.08, 0.001, 1.0);
@@ -45,13 +45,13 @@ internal static class ClockTuning
     internal static readonly double HardSnapMs = ParseDouble("LINGFAN_CLOCK_SNAP_MS", 250.0, 10.0, 10000.0);
 
     /// <summary>
-    /// 单次调整上限（毫秒，slew rate limit）。低通算出的吸收量再被夹到 ±此值。默认 4ms。
+    /// 单次调整上限（毫秒，slew rate limit）。低通算出的吸收量再被夹到 正负此值。默认 4ms。
     /// </summary>
     /// <remarks>
     /// <para>低通系数只按比例缩小偏差，遇到大偏差突发时 8% 仍可能残留肉眼可见的偏差。
     /// 因此再叠一层绝对幅度钳位：无论偏差多大（只要没到硬跳阈值），每次最多挪 4ms，
     /// 小于半个帧间隔，视觉上完全不可察觉。</para>
-    /// <para>收敛能力 = 4ms × 每批 SyncTo 次数（PrerollFrames=16 ⇒ 64ms/批），
+    /// <para>收敛能力 = 4ms x 每批 SyncTo 次数（PrerollFrames=16 ⇒ 64ms/批），
     /// 足以在数批内吃掉常见的稳态偏差。</para>
     /// </remarks>
     internal static readonly double MaxStepMs = ParseDouble("LINGFAN_CLOCK_MAX_STEP_MS", 4.0, 0.1, 100.0);

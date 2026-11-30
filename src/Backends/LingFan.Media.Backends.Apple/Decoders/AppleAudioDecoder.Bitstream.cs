@@ -5,7 +5,7 @@ namespace LingFan.Media.Backends.Apple.Decoders;
 /// </summary>
 internal sealed unsafe partial class AppleAudioDecoder
 {
-    // AAC AudioSpecificConfig（ISO/IEC 14496-3 §1.6.2.1）解析
+    // AAC AudioSpecificConfig（ISO/IEC 14496-3 第 1.6.2.1 节）解析
     private static readonly int[] AacSampleRates =
         { 96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350 };
 

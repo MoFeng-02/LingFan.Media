@@ -12,7 +12,7 @@ namespace LingFan.Media.Renderers.Metal;
 /// <para>同时实现 <see cref="IGpuFrameProducer"/>（解码侧导入桥）与 <see cref="IGpuDeviceContext"/>
 /// （消费侧设备查询）——Metal 无独立 device context 对象，二者共享同一 MTLDevice，单类双契约
 /// 与 Vulkan RenderContext 同构。注册为 Singleton（工厂持有），非 Apple 平台不实例化。</para>
-/// <para><b>能力自报 + 行为判据（S_OK≠被接受）</b>：<see cref="IsImportSupported"/> 仅在 Apple 运行时
+/// <para><b>能力自报 + 行为判据（S_OK不等于被接受）</b>：<see cref="IsImportSupported"/> 仅在 Apple 运行时
 /// 且设备/缓存创建成功时报 IOSurface 支持；<see cref="TryImport"/> 任一步失败返回 false 并
 /// 释放已得引用与寿命钉扎所有者，调用方回落软解，绝不假绿。</para>
 /// <para><b>所有权</b>：MTLDevice（MTLCreateSystemDefaultDevice +1）与 CVMetalTextureCache（+1）

@@ -28,7 +28,7 @@ namespace LingFan.Media.Backends.MediaFoundation.Decoders;
 /// <para><b>仅 Windows 可用</b>：非 Windows 平台 Initialize 抛 <see cref="PlatformNotSupportedException"/>。</para>
 /// <para><b>AOT 兼容</b>：sealed 类；COM 互操作走原始 vtable P/Invoke（<see cref="MfVTable"/> 委托封送）+ 真实导出的 MF 扁平 API，
 /// 不使用 <c>[ComImport]</c>/RCW，NativeAOT 兼容。</para>
-/// <para><b>vtable 槽位</b>：公式 <c>slotIndex = SDK 绝对槽 − 3</c>；关键槽位以 SDK 头文件为准——
+/// <para><b>vtable 槽位</b>：公式 <c>slotIndex = SDK 绝对槽 - 3</c>；关键槽位以 SDK 头文件为准——
 /// IMFTransform：GetOutputStreamInfo=4, GetOutputAvailableType=11, SetInputType=12, SetOutputType=13,
 /// GetOutputCurrentType=15, ProcessMessage=20, ProcessInput=21, ProcessOutput=22（注意 GetAttributes=5 不可漏数）；
 /// IMFSample：GetBufferCount=36, ConvertToContiguousBuffer=38, AddBuffer=39；IMFAttributes：GetUINT64=5, SetGUID=21。</para>
@@ -136,7 +136,7 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
     private bool _mftProvidesSamples;
     private uint _outputBufferSize;
 
-    // 缓存的 IMFTransform vtable 委托（AOT 兼容；slotIndex = 绝对槽 − 3）
+    // 缓存的 IMFTransform vtable 委托（AOT 兼容；slotIndex = 绝对槽 - 3）
     private IMFTransform_GetOutputStreamInfo? _getOutputStreamInfo;
     private IMFTransform_SetInputType? _setInputType;
     private IMFTransform_SetOutputType? _setOutputType;

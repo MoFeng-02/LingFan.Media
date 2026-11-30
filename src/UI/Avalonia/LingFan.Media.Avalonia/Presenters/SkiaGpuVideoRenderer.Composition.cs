@@ -160,7 +160,7 @@ internal sealed partial class SkiaGpuVideoRenderer
     }
 
     /// <summary>按拉伸模式计算目标矩形（DIP），画面恒不越控件边界。
-    /// 90/270° 旋转时以「旋转后的显示宽高」（互换）参与适配——dest 矩形是画面最终呈现区域。</summary>
+    /// 90/270 度 旋转时以「旋转后的显示宽高」（互换）参与适配——dest 矩形是画面最终呈现区域。</summary>
     internal static SKRect ComputeDestRectCore(in SharedGpuSurfaceDescriptor descriptor, double controlW, double controlH, Stretch stretch)
     {
         double fw = descriptor.Width;

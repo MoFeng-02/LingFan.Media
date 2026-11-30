@@ -16,7 +16,7 @@ internal readonly record struct CttsEntry(uint SampleCount, int SampleOffset);
 internal readonly record struct StscEntry(uint FirstChunk, uint SamplesPerChunk);
 
 /// <summary>
-/// 时间/映射类采样表解析（ISO/IEC 14496-12 §8.6.1 stts、§8.6.1.3 ctts、§8.7.4 stsc）。
+/// 时间/映射类采样表解析（ISO/IEC 14496-12 第 8.6.1 节 stts、第 8.6.1.3 节 ctts、第 8.7.4 节 stsc）。
 /// </summary>
 /// <remarks>
 /// 三表都是 entry_count + 定长 entry 数组的 run-length 形态，展开逻辑统一在

@@ -75,15 +75,15 @@ internal sealed partial class WasapiRenderLoop
 
         // 音画同步校准：共享模式 IAudioClock::GetPosition 的 devicePosition 含音频引擎「抓取领先」
         // （Start 后瞬间预取一段数据进系统混音缓冲）。该领先对 GetCurrentPadding（仅本 IAudioClient
-        // 设备缓冲，≤bufferSize≈100ms）与 GetStreamLatency（返回 0）均不可见，故直接减锚点/
+        // 设备缓冲，小于等于bufferSize约等于100ms）与 GetStreamLatency（返回 0）均不可见，故直接减锚点/
         // 填充/延迟整段无效。现以墙钟为锚：引擎领先稳定后（起播瞬态过后，CalibMinSec = 300ms）锁定 bias = rawSec -
-        // wallElapsed（引擎领先+常偏），主时钟减此值即得真实可闻位置（≈墙钟，与视频 PTS 同源）。
-        // 瞬态期（wallElapsed < CalibMinSec）devicePosition≈墙钟，直接以墙钟为准，避免相位跳变。
+        // wallElapsed（引擎领先+常偏），主时钟减此值即得真实可闻位置（约等于墙钟，与视频 PTS 同源）。
+        // 瞬态期（wallElapsed < CalibMinSec）devicePosition约等于墙钟，直接以墙钟为准，避免相位跳变。
         // 稳态锁定引擎领先：若在「devicePosition 尚未与墙钟锁步」的起播瞬态就捕获 bias 并永久减回，
         // 此刻 devicePosition 落后墙钟一个瞬态量（bias 为负）→ 减负数 = 变相给主时钟加上该量 →
         // 音频时钟比真实可闻位置快同一量 → 视频按此时钟提前呈现。因此必须等偏差稳定后再锁定：
         // 主时钟应反映真实可闻位置。devicePosition→可闻 的延迟（引擎领先 L）在稳态时
-        // 等于 (devicePosition − 墙钟) 的锁定值；起播瞬态该值为负且持续收敛，故须等其稳定后再锁定。
+        // 等于 (devicePosition - 墙钟) 的锁定值；起播瞬态该值为负且持续收敛，故须等其稳定后再锁定。
         // 稳定判据：连续两次采样偏差 < 1ms，即引擎已与墙钟锁步、L 不再漂移。锁定后 bias 即为稳态 L，
         // 主时钟减此值即得真实可闻位置（与视频 PTS 同源）， skew 归零。
         double wallElapsed = _startStopwatch?.Elapsed.TotalSeconds ?? 0.0;
@@ -103,7 +103,7 @@ internal sealed partial class WasapiRenderLoop
         {
             if (Math.Abs(cand - prev) < CalibStableEps)
             {
-                // 引擎领先已稳定 → 锁定（此刻 cand ≈ 稳态 L，主时钟减此值即真实可闻位置）
+                // 引擎领先已稳定 → 锁定（此刻 cand 约等于 稳态 L，主时钟减此值即真实可闻位置）
                 Volatile.Write(ref _calibratedBias, cand);
                 Volatile.Write(ref _biasLatched, true);
                 _logger.LogInformation("[WASAPI-CALIB] 锁定引擎领先偏移={BiasMs:F1}ms（主时钟将减此值对齐可闻位置）",

@@ -158,7 +158,7 @@ internal sealed partial class MFVideoDecoder
             _height = _codedHeight;
         }
 
-        // 显示孔径：MFVideoArea（16 字节）= MFOffset OffsetX(4: short fract + short value) ×2 + SIZE(cx4, cy4)
+        // 显示孔径：MFVideoArea（16 字节）= MFOffset OffsetX(4: short fract + short value) x2 + SIZE(cx4, cy4)
         // AOT 安全：用 GetAllocatedBlob（slot13，原生自分配 buffer），绕开 GetBlob 向调用方 buffer 大块写入在 AOT 崩溃的路径。
         Guid apertureKey = MFConstants.MF_MT_MINIMUM_DISPLAY_APERTURE;
         var kh = GCHandle.Alloc(apertureKey, GCHandleType.Pinned);

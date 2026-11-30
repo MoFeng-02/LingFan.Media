@@ -23,14 +23,14 @@ public sealed partial class AudioPipeline
     // 喂帧缺口定位（始终在线、稀疏触发）：两次成功提交间隔 > 120ms 且非暂停时输出一条 Warning，
     // 附上一迭代的相位分解（读包等待/解码/提交耗时）——真机定位「喂帧被饿」的卡点阶段：
     // 读包等待大 = 上游包通道饿；解码大 = 音频解码慢；提交大 = 设备背压异常；均小而缺口大 = 线程池续体延迟。
-    // 健康节奏提交间隔 ≈ 小量子（40ms），零输出。1s 节流防饥饿期刷屏。
+    // 健康节奏提交间隔 约等于 小量子（40ms），零输出。1s 节流防饥饿期刷屏。
     private double _diagReadWaitMs;     // 最近一次迭代：ReadAsync 等待时长（ms）
     private double _diagDecodeMs;       // 最近一次迭代：DecodeAndEnqueue 累计时长（ms）
     private double _diagSubmitMs;       // 最近一次迭代：TrySubmitChunk 累计时长（ms，含设备背压等待）
     private long _lastGapWarnQpc;       // 缺口 Warning 节流锚点（1s）
 
     // 供给速率仪表：均匀的吞吐亏损（如线程调度延迟摊在每个提交周期）不产生 >120ms 离散缺口，
-    // 唯有按「窗口内提交采样数 / 墙钟」计算实时百分比才能显形。速率 ≈100% 而设备仍欠载 → 消费/
+    // 唯有按「窗口内提交采样数 / 墙钟」计算实时百分比才能显形。速率 约等于100% 而设备仍欠载 → 消费/
     // 记账侧；速率 <100% → 本循环上游（解码/包供给）不足。窗口 5s，回调式输出（与 OPENSLES-pace 对表）。
     private long _supplyWindowStartQpc;     // 0=未开窗
     private long _supplySubmittedSamples;   // 窗口内提交采样数
@@ -38,7 +38,7 @@ public sealed partial class AudioPipeline
     private int _supplyQueueMin = int.MaxValue; // 窗口内采样队列最小水位
     private int _supplyQueueMax;            // 窗口内采样队列最大水位
     private int _supplySampleRate;          // 首帧采样率（窗口速率分母；懒初始化于首次提交）
-    private int _diagPacketDepthMin = int.MaxValue; // 窗口内音频包通道最小深度：≈0 → demux 供给不足；
+    private int _diagPacketDepthMin = int.MaxValue; // 窗口内音频包通道最小深度：约等于0 → demux 供给不足；
                                                     // 有积压而产出仍不足 → 解码消费慢（二选一定位）
 
     /// <summary>
@@ -48,7 +48,7 @@ public sealed partial class AudioPipeline
     /// 采样点必须覆盖所有「会在这一轮里取包或本可取包」的地方：解码阶段取首包之前、前瞻预取每取走
     /// 一个包之后、以及提交阶段的每一轮次。只在解码阶段采一次会让该指标只高不低——前瞻连续取包与
     /// 提交轮次的空档都不计入，读数被抬到「通道有积压」的假象上。
-    /// 判读：窗口内最小 ≈0 → 包通道被抽干，瓶颈在上游（demux/网络供给）；明显大于 0 而产出仍不足
+    /// 判读：窗口内最小 约等于0 → 包通道被抽干，瓶颈在上游（demux/网络供给）；明显大于 0 而产出仍不足
     /// → 包在通道里积压，瓶颈在解码或提交侧。
     /// 开销是一次 <c>ChannelReader.Count</c>（O(1)）与一次比较，无锁、无分配、无日志。
     /// </remarks>
@@ -219,7 +219,7 @@ public sealed partial class AudioPipeline
         }
         catch (Exception ex)
         {
-            // 故障 ≠ 流末：标记故障并上报（与视频链同口径），不置自然完成标志。
+            // 故障 不等于 流末：标记故障并上报（与视频链同口径），不置自然完成标志。
             // 已提交给设备的尾段音频由设备自然放完；主时钟供血自此停止，由上层按错误路径收敛。
             _logger.LogError(ex, "音频管线异常");
             _faulted = true;

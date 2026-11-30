@@ -64,9 +64,9 @@ public sealed partial class AudioPipeline
             _lastSubmitEndTs = Stopwatch.GetTimestamp();
         }
 
-        // 供给速率仪表窗口（5s）：提交采样数 ÷ 墙钟 = 实时百分比。均匀吞吐亏损（调度延迟摊进
+        // 供给速率仪表窗口（5s）：提交采样数 除以 墙钟 = 实时百分比。均匀吞吐亏损（调度延迟摊进
         // 每个提交周期）不产生离散缺口，唯此指标显形——速率 <100% → 本循环上游（包供给/解码）不足；
-        // ≈100% 而设备仍欠载 → 消费/记账侧。与 [OPENSLES-pace] 欠载占比对表。
+        // 约等于100% 而设备仍欠载 → 消费/记账侧。与 [OPENSLES-pace] 欠载占比对表。
         _supplySubmittedSamples += chunkSamples;
         int sqNow = _sampleQueue.Count;
         if (sqNow < _supplyQueueMin) _supplyQueueMin = sqNow;

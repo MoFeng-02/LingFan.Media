@@ -6,7 +6,7 @@ namespace LingFan.Media.Formats.MP4.Tracks;
 internal readonly record struct MovieHeader(uint Timescale, ulong Duration);
 
 /// <summary>
-/// mvhd 解析（ISO/IEC 14496-12 §8.2.2）：version 决定 creation/modification 与 duration 位宽。
+/// mvhd 解析（ISO/IEC 14496-12 第 8.2.2 节）：version 决定 creation/modification 与 duration 位宽。
 /// </summary>
 internal static class MovieHeaderParser
 {

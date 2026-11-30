@@ -7,7 +7,7 @@ namespace LingFan.Media.Formats.MP4.Tracks;
 internal readonly record struct MediaHeader(uint Timescale, ulong Duration, string? Language);
 
 /// <summary>
-/// mdhd 解析（ISO/IEC 14496-12 §8.8）：媒体 timescale 是 stts/ctts/elst 的统一时间单位。
+/// mdhd 解析（ISO/IEC 14496-12 第 8.8 节）：媒体 timescale 是 stts/ctts/elst 的统一时间单位。
 /// </summary>
 internal static class MediaHeaderParser
 {
@@ -27,7 +27,7 @@ internal static class MediaHeaderParser
         return new MediaHeader(timescale, duration, DecodeLanguage(packedLanguage));
     }
 
-    /// <summary>解包 5bit×3 语言码（每字符 = 值 + 0x60）；0 表示未声明。</summary>
+    /// <summary>解包 5bitx3 语言码（每字符 = 值 + 0x60）；0 表示未声明。</summary>
     /// <param name="packed">mdhd 的 16 位打包语言字段。</param>
     private static string? DecodeLanguage(ushort packed)
     {

@@ -19,7 +19,7 @@ public sealed class AppleOptions
     /// 生产者可用则走 IOSurface 零拷贝；不可用（无 Metal 渲染器注册 / 非 Apple GPU / 导入失败）
     /// 自动回落软件拷贝路径并打印告警，播放不受影响。</para>
     /// <para>逐帧导入仍以 <see cref="IGpuFrameProducer.TryImport"/> 行为判据兜底
-    /// （能力自报 + 行为副作用双判据，S_OK≠被接受）：单帧导入失败即该帧回落软拷贝。</para>
+    /// （能力自报 + 行为副作用双判据，S_OK不等于被接受）：单帧导入失败即该帧回落软拷贝。</para>
     /// <para>显式设 false 可强制全程软帧（诊断对照用）。</para>
     /// </remarks>
     public bool EnableVideoToolboxZeroCopy { get; set; } = true;

@@ -21,13 +21,13 @@ internal sealed partial class MFVideoDecoder
     private readonly Queue<VideoFrame> _pendingOutputs = new();
     private bool _warnedPendingBacklog;   // 积压异常告警只打一次
     private int _pendingBacklogOverCount;  // 连续超过高水位的 DrainAvailableOutputs 次数（区分瞬态突发 vs 持续积压）
-    private const int PendingBacklogHighWater = 24;     // 积压高水位（> 即异常；正常仅 DPB 深度 ≤16）
+    private const int PendingBacklogHighWater = 24;     // 积压高水位（> 即异常；正常仅 DPB 深度 小于等于16）
     private const int PendingBacklogSustainedLimit = 4;  // 连续超标次数上限，超过才视为「持续积压」真缺陷
     // 稳态背压：_pendingOutputs 硬上限（EOS/DRAIN 模式豁免）。
     // 仅限稳态 decode-ahead，防止个别大 GOP/重排瞬间把内部缓冲无界堆高（内存尖峰）；
     // 超限即停止继续从 MFT 取帧，未取走的帧留在 MFT 内部（绝不丢），下一次 DecodeAsync 借
     // NOTACCEPTING→Drain 路径自然取回。EOS 必须排空 DPB 残留以救尾帧，故 DRAIN 路径不受此限。
-    private const int PendingOutputHardCeiling = 32;    // 高于正常 DPB 深度(≤16)，为 EOS 排空突发留余量
+    private const int PendingOutputHardCeiling = 32;    // 高于正常 DPB 深度(小于等于16)，为 EOS 排空突发留余量
     private const int MaxOutputsPerDrain = 64;     // 单轮最多取帧数，防异常 MFT 无限吐帧
 
     /// <summary>

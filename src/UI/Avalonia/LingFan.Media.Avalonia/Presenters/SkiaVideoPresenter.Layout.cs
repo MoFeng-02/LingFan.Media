@@ -19,8 +19,8 @@ public sealed partial class SkiaVideoPresenter
         => _bitmapW > 0 && destRect.Width > 0 ? (destRect.Width * _scale) / (double)_bitmapW : 1.0;
 
     /// <summary>按设备缩放比挑选位图插值模式：
-    /// 1:1（≥0.995）用 None（最近邻，1:1 时零误差且最快）；
-    /// 轻中度缩小（≥0.5）用 LowQuality（双线性，足够且便宜）；
+    /// 1:1（大于等于0.995）用 None（最近邻，1:1 时零误差且最快）；
+    /// 轻中度缩小（大于等于0.5）用 LowQuality（双线性，足够且便宜）；
     /// 重度缩小（&lt;0.5）才用 HighQuality（三次插值）抑制摩尔纹与欠采样发糊。</summary>
     private BitmapInterpolationMode ChooseInterpolation(Rect destRect)
     {

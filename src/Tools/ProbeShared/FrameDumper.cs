@@ -184,7 +184,7 @@ public static class FrameDumper
     /// <param name="path">输出路径。</param>
     /// <param name="w">宽。</param>
     /// <param name="h">高。</param>
-    /// <param name="rgba">RGBA32 像素（长度 ≥ w*h*4）。</param>
+    /// <param name="rgba">RGBA32 像素（长度 大于等于 w*h*4）。</param>
     public static void EncodeRgbaPng(string path, int w, int h, ReadOnlySpan<byte> rgba)
     {
         using var fs = new FileStream(path, FileMode.Create, FileAccess.Write);

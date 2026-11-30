@@ -19,7 +19,7 @@ internal sealed partial class MFVideoDecoder
     {
         try
         {
-            // 时间戳优先从输出 sample 读（B 帧重排后输出顺序 ≠ 输入顺序）；失败回退输入 packet
+            // 时间戳优先从输出 sample 读（B 帧重排后输出顺序 不等于 输入顺序）；失败回退输入 packet
             var ts = sourcePacket.Timestamp;
             var dur = sourcePacket.Duration;
             var getTime = MfVTable.Get<IMFSample_GetSampleTime>(sample, 32);     // IMFAttributes(30) + 2
@@ -166,7 +166,7 @@ internal sealed partial class MFVideoDecoder
                     }
                     else
                     {
-                        // 显示孔径裁剪：NV12 编码布局 = Y[codedW×codedH] + UV[codedW×codedH/2]，
+                        // 显示孔径裁剪：NV12 编码布局 = Y[codedWxcodedH] + UV[codedWxcodedH/2]，
                         // 逐行拷贝到紧凑的 display 布局（stride 假定 = codedWidth，MFT 输出 NV12 无额外行距）。
                         // 修正：起点必须用 MFVideoArea.OffsetX/OffsetY，不得臆断为 0。
                         //    旧注释「H264 裁剪只发生在右/下边」是未经验证的假设——非对称裁剪（如 1920→1906
@@ -282,7 +282,7 @@ internal sealed partial class MFVideoDecoder
                         ArrayLayers = arrayLayers,
                     };
                 // TryImport 调用即把共享句柄所有权转移给生产者；无论导入成功或失败，生产者均负责 CloseHandle，
-                // 调用方（解码器）不得再关闭，避免与生产者双关（S_OK≠被接受）。
+                // 调用方（解码器）不得再关闭，避免与生产者双关（S_OK不等于被接受）。
                 if (_gpuProducer.TryImport(source, out var gpuTex) && gpuTex is not null)
                 {
                     // 导入成功：GPU 纹理已绑定外部内存，原 tex 的 GetResource 引用可回收；句柄所有权已由生产者接管。
@@ -331,7 +331,7 @@ internal sealed partial class MFVideoDecoder
             if (isMb)
             {
                 // (2) 真值校验：直接 Lock（复用 CPU 路径 vtable 槽位 0/1/2）取长度，确认是系统内存 NV12。
-                //    若 Lock 成功且长度≈_outputBufferSize(cbSize)，则确认「解码器产出系统内存读回 buffer」。
+                //    若 Lock 成功且长度约等于_outputBufferSize(cbSize)，则确认「解码器产出系统内存读回 buffer」。
                 try
                 {
                     var lockDel = MfVTable.Get<IMFMediaBuffer_Lock>(mb, 0);

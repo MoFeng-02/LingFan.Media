@@ -91,7 +91,7 @@ public sealed partial class VideoPipeline
                     continue;   // 重新走一轮，确保暂停/取消状态在放行后被重新评估
                 }
 
-                // 主时钟节拍窗口（每 2s）：master 应以 1× 实时推进、队列应小且流动、呈现耗时应 <10ms。
+                // 主时钟节拍窗口（每 2s）：master 应以 1x 实时推进、队列应小且流动、呈现耗时应 <10ms。
                 // 窗口统计由呈现线程发布（纯内存引用替换，零 I/O），由冻结看门狗线程读取并输出——
                 // 日志写入（Console/Debug 双 provider → logcat/调试器）单次可达数十 ms，周期性落在
                 // 呈现线程会制造它自己所度量的迟到帧。
@@ -100,8 +100,8 @@ public sealed partial class VideoPipeline
                 {
                     _pacingSnapshotQpc = snapQpc;
                     // 均值必须用**窗口内**帧数做分母（_presentedInWindow），不能用累计 _presentedCount。
-                    // 帧间隔均值用窗口内间隔数（= 窗口帧数 − 1）做分母；间隔/迟到是呈现节拍抖动的
-                    // 直接观感——理想间隔≈内容帧间隔，峰值显著偏大即该帧迟到（画面重复一拍）。
+                    // 帧间隔均值用窗口内间隔数（= 窗口帧数 - 1）做分母；间隔/迟到是呈现节拍抖动的
+                    // 直接观感——理想间隔约等于内容帧间隔，峰值显著偏大即该帧迟到（画面重复一拍）。
                     int windowFrames = _presentedInWindow;
                     double avgPresentMs = windowFrames > 0 ? _presentMsAccum / windowFrames : 0;
                     double avgIntervalMs = windowFrames > 1 ? _presentIntervalAccum / (_presentedInWindow - 1) : 0;
@@ -184,7 +184,7 @@ public sealed partial class VideoPipeline
                 //   · eos && Drop（音频时钟已越界）→ 改 Present（绝不丢末帧）；
                 //   · eos && Wait（末段缓冲超前的帧）→ 保持 Wait，按各自 PTS 平滑收口；
                 //   · eos && Present → 保持 Present。
-                // 若在 eos 下把 Wait/Drop 一律改 Present，末段缓冲超前的帧（TargetDepth≈6 帧 + DRAIN 尾 GOP）
+                // 若在 eos 下把 Wait/Drop 一律改 Present，末段缓冲超前的帧（TargetDepth约等于6 帧 + DRAIN 尾 GOP）
                 // 会被瞬间整批呈现，画面突然变快后骤停。尾冻由 DecodeLoop 的 EOS DRAIN 保证
                 // （末段 GOP 已入队），此处不依赖强制呈现；末帧常驻屏直到音频结束。
                 bool eos = _eosReached || _frameQueue.IsCompleted || _decodeDone;
@@ -236,7 +236,7 @@ public sealed partial class VideoPipeline
                         }
                         ReturnFrame(dropped);
                         // 计数只在真的取走并丢弃一帧时自增：队列空/取到 null 时没有帧被丢弃，
-                        // 计入会让 VideoDroppedFrames 偏大，违反「文件视频帧数 − 实际呈现帧数」的口径。
+                        // 计入会让 VideoDroppedFrames 偏大，违反「文件视频帧数 - 实际呈现帧数」的口径。
                         Interlocked.Increment(ref _droppedFrames);
                         // 节拍诊断与丢帧计数同源：只有真的丢掉一帧才记一次 Drop。
                         if (PacingDiagnostics.Enabled)
@@ -255,7 +255,7 @@ public sealed partial class VideoPipeline
                 else
                 {
                     // 队头刚被判为「可呈现」，取帧却失败：该帧已被并发清空（Flush/Stop），不会再被呈现，
-                    // 按「文件视频帧数 − 实际呈现帧数」的口径属真丢帧。
+                    // 按「文件视频帧数 - 实际呈现帧数」的口径属真丢帧。
                     Interlocked.Increment(ref _droppedFrames);
                     if (PacingDiagnostics.Enabled)
                         PacingDiagnostics.Present.OnDrop();

@@ -86,7 +86,7 @@ internal sealed unsafe partial class OpenSlesOutput
                 _freeBuffers.Enqueue(buffer);
                 _backpressure.Release();
                 // 主时钟记账：该缓冲的采样已实际播完（可闻）。同时记录步进时刻与缓冲时长，
-                // 供 GetPlaybackPosition 在两次步进之间做 1× 实时插值（消除阶梯量化）。
+                // 供 GetPlaybackPosition 在两次步进之间做 1x 实时插值（消除阶梯量化）。
                 if (_inFlightSamples.TryDequeue(out int samples))
                 {
                     Interlocked.Add(ref _framesConsumed, samples);
@@ -94,7 +94,7 @@ internal sealed unsafe partial class OpenSlesOutput
                     Volatile.Write(ref _lastStepQpc, nowQpc);
                     _lastBufferSamples = samples;
 
-                    // 节拍仪表：完成回调间隔 = 该缓冲实际播放时长（健康 ≈ capMs）+ 设备排空时间。
+                    // 节拍仪表：完成回调间隔 = 该缓冲实际播放时长（健康 约等于 capMs）+ 设备排空时间。
                     double capMs = samples * 1000.0 / _sampleRate;
                     int inFlightNow = _inFlightBuffers.Count;
                     if (inFlightNow < _paceInFlightMin) _paceInFlightMin = inFlightNow;

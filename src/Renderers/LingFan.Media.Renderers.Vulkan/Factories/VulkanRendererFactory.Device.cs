@@ -128,7 +128,7 @@ public sealed unsafe partial class VulkanRendererFactory
                 // AHB 导入路径由生产者 TryImport 失败回落软解（能力自报 + 行为副作用双判据，不假绿）。
                 PhysicalDeviceSamplerYcbcrConversionFeatures ycbcrFeatures = default;
                 bool enableYcbcrFeatures = false;
-                // samplerYcbcrConversion 需求方：① Android AHB 外部格式直采；② Vulkan Video 硬解
+                // samplerYcbcrConversion 需求方：1) Android AHB 外部格式直采；2) Vulkan Video 硬解
                 // DPB 的 NV12 整图 YCbCr 采样（videoMaintenance1 路径，无需 MUTABLE 的 per-plane 视图）。
                 bool needsYcbcr = (OperatingSystem.IsAndroid()
                     && Array.IndexOf(devExts, "VK_ANDROID_external_memory_android_hardware_buffer") >= 0)
@@ -148,7 +148,7 @@ public sealed unsafe partial class VulkanRendererFactory
                     bool probeSupported = probeResult == Result.Success && probe.SamplerYcbcrConversion;
 
                     // 规范兜底：samplerYcbcrConversion 自 Vulkan 1.1 起为核心<b>必选</b>特性——
-                    // apiVersion ≥ 1.1 的设备报告不支持属驱动/探测假阴性（部分 Adreno 设备上
+                    // apiVersion 大于等于 1.1 的设备报告不支持属驱动/探测假阴性（部分 Adreno 设备上
                     // Features2 探测返回 false，与其 1.3 核心地位矛盾）。此时按规范直接启用：
                     // 1.1+ 一致性驱动必接受；极端非一致性驱动拒建设备 → 工厂抛异常 → 渲染回退链落 Skia，
                     // 与探测不支持时行为等价（不会更糟）。
@@ -189,7 +189,7 @@ public sealed unsafe partial class VulkanRendererFactory
                 bool videoSameFamily = _videoQueueFamilyIndex != uint.MaxValue && _videoQueueFamilyIndex == queueFamilyIndex;
 
                 // videoMaintenance1 特性探测（能力自报）：扩展在列表且 Features2 报告支持才链入启用。
-                // 用途：DPB 图像带 VIDEO_PROFILE_INDEPENDENT 位绕过「flags ⊆ 驱动格式支持集」检查
+                // 用途：DPB 图像带 VIDEO_PROFILE_INDEPENDENT 位绕过「flags 属于驱动格式支持集的子集」检查
                 // （部分驱动支持集 flags=0 不含 MUTABLE，per-plane 视图必需的 MUTABLE 会触发 VUID-06811）。
                 PhysicalDeviceVideoMaintenance1FeaturesKHR videoMaintenance1Features = default;
                 bool enableVideoMaintenance1 = false;
@@ -316,7 +316,7 @@ public sealed unsafe partial class VulkanRendererFactory
                     throw new InvalidOperationException($"vkCreateDevice 失败: {result}");
 
                 // 设备已创建（且已启用 VK_KHR_swapchain）→ 解析设备级函数 + KHR swapchain 扩展
-                // samplerYcbcrFeatureEnabled：生产者 HasSamplerYcbcrConversion 双判据之一（函数可解析 ≠ 特性已启用）。
+                // samplerYcbcrFeatureEnabled：生产者 HasSamplerYcbcrConversion 双判据之一（函数可解析 不等于 特性已启用）。
                 VulkanNative.InitDevice(device, enableYcbcrFeatures);
 
                 // 诊断：确认 OPAQUE_FD 零拷贝导出链路所需扩展状态。

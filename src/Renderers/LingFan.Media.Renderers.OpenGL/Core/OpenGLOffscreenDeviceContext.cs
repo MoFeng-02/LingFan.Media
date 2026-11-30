@@ -13,7 +13,7 @@ namespace LingFan.Media.Renderers.OpenGL;
 /// <see cref="IGpuDeviceContext"/> 拿到设备句柄启用硬解 + 零拷贝。OpenGL 原先将 GL 上下文放在渲染器实例级
 /// （<see cref="OpenGLRenderer.Attach"/>），导致工厂层面不存在可供注册的 <c>IGpuDeviceContext</c>，解码侧
 /// 永远"看不到"OpenGL——这是违反依赖倒置的架构不对称。</para>
-/// <para>本类型在工厂级以<b>离屏 GL 上下文</b>建立共享组所有者：Windows 用 1×1 隐藏窗口 + WGL 3.3 core
+/// <para>本类型在工厂级以<b>离屏 GL 上下文</b>建立共享组所有者：Windows 用 1x1 隐藏窗口 + WGL 3.3 core
 /// （<see cref="WglContext.CreateOffscreen"/>）；Linux 用 EGL 默认显示 + pbuffer 表面 + 桌面 GL 3.3
 /// （<see cref="EglContext.CreateOffscreen"/>）。其上下文句柄作为 <see cref="IGpuDeviceContext.DeviceHandle"/> 与
 /// 共享组句柄暴露，渲染器 on-screen 上下文以 <see cref="ShareHandle"/> 接入同一共享组，使解码侧产出的 GL 纹理

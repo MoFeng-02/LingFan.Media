@@ -134,7 +134,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
                 w, h, (ulong)props.AllocationSize, formatProps.Format, formatProps.ExternalFormat, (uint)ci.Usage);
         }
 
-        // 退役环：满员即销毁最老导入（深度 8 帧 ≫ vsync 节奏下的 GPU 在飞深度 2~3 帧）。
+        // 退役环：满员即销毁最老导入（深度 8 帧 远大于 vsync 节奏下的 GPU 在飞深度 2~3 帧）。
         while (_ahbDirectRetire.Count >= AhbDirectRetireDepth)
         {
             (Image oldImage, DeviceMemory oldMemory) = _ahbDirectRetire.Dequeue();

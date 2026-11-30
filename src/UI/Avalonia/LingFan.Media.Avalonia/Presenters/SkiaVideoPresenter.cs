@@ -62,7 +62,7 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
     /// <summary><c>_pending</c> 落定的时刻，用于判定它是否已"太旧"必须刷新。</summary>
     private long _pendingTicks;
     /// <summary><c>_pending</c> 的保鲜窗口：在此窗口内未被取走则跳过本帧转换。
-    /// 取 50ms（≈1.5 个 30fps 帧距）：渲染线程按 ~66ms 间隔取帧，稳态可省掉约一半转换；
+    /// 取 50ms（约等于1.5 个 30fps 帧距）：渲染线程按 ~66ms 间隔取帧，稳态可省掉约一半转换；
     /// 超过窗口则强制刷新，保证渲染线程卡住时画面不会永久定格。</summary>
     private static readonly long PendingFreshWindowTicks = Stopwatch.Frequency / 20;
 
@@ -122,7 +122,7 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
     private static readonly bool FrameWatermark = false;
     private int _presentSeq;
 
-    /// <summary>5×7 点阵数字字形（'1' 为亮点），行优先，每个数字 35 个字符（7 行 × 5 列）。</summary>
+    /// <summary>5x7 点阵数字字形（'1' 为亮点），行优先，每个数字 35 个字符（7 行 x 5 列）。</summary>
     private static readonly string[] DigitFont =
     {
         "01110" + "10001" + "10001" + "10001" + "10001" + "10001" + "01110", // 0
@@ -162,7 +162,7 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
         _scale = target.Scale;
     }
 
-    /// <summary>从自由队列取一块容量 ≥ <paramref name="need"/> 的缓冲；无可用则新分配。
+    /// <summary>从自由队列取一块容量 大于等于 <paramref name="need"/> 的缓冲；无可用则新分配。
     /// 只在 <c>_gate</c> 内调用。容量不足的旧缓冲直接丢弃（尺寸变更才发生，罕见）。</summary>
     private byte[] RentBuffer(int need)
     {
@@ -238,7 +238,7 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
                 {
                     // staging 为紧凑 BGRA（stride = w*4）；位图 RowBytes 由平台/后端决定，
                     // 可能含对齐填充而**不等于** w*4。必须按行拷贝、各自按自身 stride 步进：
-                    // 整块拷贝会让每行累积错位（第 n 行偏 n×(RowBytes−w×4) 字节），
+                    // 整块拷贝会让每行累积错位（第 n 行偏 nx(RowBytes-wx4) 字节），
                     // 表现为画面块状破碎、色块错位、拖影（此类破碎的成因）。
                     int srcStride = sw * 4;
                     int dstStride = locked.RowBytes;
@@ -302,7 +302,7 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
             }
 
             // 首帧渲染输出统计：验证 YUV→BGRA 转换结果。与解码侧 Y 均值对照，
-            // 中性灰/正常画面下 B/G/R 均值应彼此接近且 ≈Y；若显著偏色（R≫G/B 或整体过暗/过亮）
+            // 中性灰/正常画面下 B/G/R 均值应彼此接近且 约等于Y；若显著偏色（R 远大于 G/B 或整体过暗/过亮）
             // 即转换缺陷在渲染侧；若 RGB 正常则问题在解码输出（需 dump 解码 YUV 对比）。
             if (!_renderDiagLogged)
             {

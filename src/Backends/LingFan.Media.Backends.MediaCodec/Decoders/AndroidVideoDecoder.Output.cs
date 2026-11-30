@@ -46,7 +46,7 @@ internal sealed partial class AndroidVideoDecoder
     }
 
     /// <summary>把重排缓冲中「已确定不会再有更小 pts 插到它前面」的帧按序交出。
-    /// 判定：与上一次已释放 pts 的间隔 ≤ <see cref="ReorderHoldAhead"/> 即为自然顺序的下一帧；
+    /// 判定：与上一次已释放 pts 的间隔 小于等于 <see cref="ReorderHoldAhead"/> 即为自然顺序的下一帧；
     /// 差距过大说明是重排的 P 帧，中间 B 帧还没到，继续攒（受深度上限与 EOS 强制约束）。</summary>
     private void FlushReorder(bool force)
     {
@@ -62,7 +62,7 @@ internal sealed partial class AndroidVideoDecoder
 
             _reorder.RemoveAt(0);
             // 【PTS 空洞探测器】在「重排后、交付前」的序列上检测 pts 跳变。
-            // 正常 30fps 帧距 ≈33ms；跳变 > 60ms（≈2 帧距）即说明中间有帧没从解码器出来。
+            // 正常 30fps 帧距 约等于33ms；跳变 > 60ms（约等于2 帧距）即说明中间有帧没从解码器出来。
             // 【为什么这是花屏的决定性判据】单 IDR 流中 H.264 P/B 帧错误会传播到下一个 IDR ——
             // 解码器只要吞掉一帧，其后的整个 GOP 全是宏块马赛克（表现即「第一个 GOP 碎、中途自愈」）。
             // 传输链路逐字节无损时，损坏只可能源自解码器吞帧。

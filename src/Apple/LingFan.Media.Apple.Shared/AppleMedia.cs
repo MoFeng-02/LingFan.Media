@@ -43,7 +43,7 @@ public static unsafe partial class AppleRuntime
             => new() { value = 0, timescale = 0, flags = 0x17u /*Valid|ImpliedValue|Indefinite*/, epoch = 0 };
     }
 
-    /// <summary>单个样本的时间信息：3 × CMTime = 72 字节（duration / presentationTimeStamp / decodeTimeStamp）。</summary>
+    /// <summary>单个样本的时间信息：3 x CMTime = 72 字节（duration / presentationTimeStamp / decodeTimeStamp）。</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct CMSampleTimingInfo
     {
@@ -55,7 +55,7 @@ public static unsafe partial class AppleRuntime
         public CMTime decodeTimeStamp;
     }
 
-    /// <summary>时间区间：2 × CMTime = 48 字节（start + duration）。</summary>
+    /// <summary>时间区间：2 x CMTime = 48 字节（start + duration）。</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct CMTimeRange
     {
@@ -83,7 +83,7 @@ public static unsafe partial class AppleRuntime
         }
     }
 
-    /// <summary>CoreGraphics 尺寸：16 字节，2 × double（ARM64 属 HFA，x86_64 走 SSE 寄存器）。</summary>
+    /// <summary>CoreGraphics 尺寸：16 字节，2 x double（ARM64 属 HFA，x86_64 走 SSE 寄存器）。</summary>
     /// <remarks>必须以"返回结构"方式声明——绝不可用隐藏指针 sret（CGSize 走寄存器返回，非内存返回）。</remarks>
     [StructLayout(LayoutKind.Sequential)]
     public struct CGSize
@@ -346,7 +346,7 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("VideoToolbox", EntryPoint = "VTDecompressionSessionInvalidate")]
     public static partial void VTDecompressionSessionInvalidate(nint session);
 
-    /// <summary>AudioToolbox 音频组件描述（AudioComponentDescription：5×u32 = 20 字节）。</summary>
+    /// <summary>AudioToolbox 音频组件描述（AudioComponentDescription：5xu32 = 20 字节）。</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct AudioComponentDescription
     {
@@ -376,7 +376,7 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("AudioToolbox", EntryPoint = "AudioComponentGetDescription")]
     public static partial int AudioComponentGetDescription(nint component, out AudioComponentDescription desc);
 
-    /// <summary>AudioToolbox 音频流基本描述（ASBD）：40 字节（mSampleRate f64 + 5×u32 + mReserved u32）。</summary>
+    /// <summary>AudioToolbox 音频流基本描述（ASBD）：40 字节（mSampleRate f64 + 5xu32 + mReserved u32）。</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct AudioStreamBasicDescription
     {
@@ -390,7 +390,7 @@ public static unsafe partial class AppleRuntime
         public uint mBytesPerPacket;
         /// <summary>每帧（样本帧）数/包（PCM 恒 1）。</summary>
         public uint mFramesPerPacket;
-        /// <summary>每样本帧字节数（声道数 × 每样本字节）。</summary>
+        /// <summary>每样本帧字节数（声道数 x 每样本字节）。</summary>
         public uint mBytesPerFrame;
         /// <summary>每帧声道数。</summary>
         public uint mChannelsPerFrame;

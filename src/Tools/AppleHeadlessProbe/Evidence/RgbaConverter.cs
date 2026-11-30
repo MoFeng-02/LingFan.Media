@@ -14,7 +14,7 @@ internal static class RgbaConverter
 {
     /// <summary>把软帧像素转 RGBA32；不支持的格式返回 null（调用方跳过，不抛）。</summary>
     /// <param name="frame">CPU 软帧资源（只读借用）。</param>
-    /// <returns>RGBA32 像素数组（长度 = 宽×高×4）；格式不支持时为 null。</returns>
+    /// <returns>RGBA32 像素数组（长度 = 宽x高x4）；格式不支持时为 null。</returns>
     public static byte[]? ToRgba(SoftwareFrameResource frame)
     {
         int w = frame.Width, h = frame.Height;

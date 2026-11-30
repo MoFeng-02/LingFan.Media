@@ -192,7 +192,7 @@ public static class SsrfGuard
         for (int i = 0; i < 4; i++)
         {
             var part = parts[i];
-            // 合法段长度：1–4（八进制 0377 为 4 字符；十进制 255 为 3 字符）
+            // 合法段长度：1-4（八进制 0377 为 4 字符；十进制 255 为 3 字符）
             if (part.Length == 0 || part.Length > 4)
                 return false;
 

@@ -53,7 +53,7 @@ public static class OpenGLExtensions
         // 中立 GPU 设备上下文（Abstractions 契约），由工厂级离屏 GL 上下文单例注入能力。
         // OpenGLOffscreenDeviceContext 实现 IGpuDeviceContext，Avalonia / 解码后端等层可经此查询 OpenGL 能力并获取
         // 共享组所有者句柄以启用零拷贝，而无需引用具体渲染器模块（依赖倒置严守，与 D3D11/Vulkan 同构）。
-        // 不注册则解码后端拿不到设备句柄、只能软解回退（S_OK≠被接受的假绿）。
+        // 不注册则解码后端拿不到设备句柄、只能软解回退（S_OK不等于被接受的假绿）。
         builder.Services.AddSingleton<IGpuDeviceContext>(sp => sp.GetRequiredService<OpenGLRendererFactory>().DeviceContext);
 
         // 中立 GPU 帧生产者桥（Abstractions 契约）：解码后端经此把原生解码输出导入为 OpenGL 纹理（零拷贝上屏），

@@ -94,7 +94,7 @@ public sealed class NoOpAudioOutput : IAudioOutput, IRealtimePacedOutput
     /// <inheritdoc />
     public TimeSpan GetPlaybackPosition()
     {
-        // 与 Submit 的实时节奏同源：已提交采样数 ÷ 采样率 = 本次播放已推进的时长。
+        // 与 Submit 的实时节奏同源：已提交采样数 除以 采样率 = 本次播放已推进的时长。
         // 返回常量零会让把它当主时钟源的播放器主时钟永不推进（位置恒 0、画面靠停摆降级出帧）。
         var sampleRate = _sampleRate;
         if (sampleRate <= 0)

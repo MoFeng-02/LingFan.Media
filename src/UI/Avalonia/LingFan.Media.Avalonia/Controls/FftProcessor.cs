@@ -75,7 +75,7 @@ internal static class FftProcessor
     }
 
     /// <summary>
-    /// 返回 ≥ <paramref name="value"/> 的最小 2 的幂，下限 8（避免极小 FFT 噪声放大）。
+    /// 返回 大于等于 <paramref name="value"/> 的最小 2 的幂，下限 8（避免极小 FFT 噪声放大）。
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int NextPow2(int value)

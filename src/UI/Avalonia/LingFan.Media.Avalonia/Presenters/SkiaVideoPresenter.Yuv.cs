@@ -78,7 +78,7 @@ public sealed partial class SkiaVideoPresenter
         }
 
         // 色彩矩阵选择：默认（未指定 / BT.601-Full）走既有 LUT（BT.601-Full），其余按色彩空间取 float 系数。
-        // limited range 需对 Y 做 (Y-16)×1.1644 补偿；系数来源见行 70-84 文档依据。
+        // limited range 需对 Y 做 (Y-16)x1.1644 补偿；系数来源见行 70-84 文档依据。
         var ci = sw.ColorInfo;
         bool useLut = ci is null || !ci.Value.IsSpecified
             || (ci.Value.Standard == LingFan.Media.Abstractions.ColorStandard.Bt601
