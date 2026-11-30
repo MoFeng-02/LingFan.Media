@@ -255,10 +255,10 @@ public static unsafe class AppleAvFoundation
     }
 
     /// <summary>
-    /// 提取音频轨道的 magic cookie（AAC=AudioSpecificConfig / MP3 通常为空），供解码器设置
-    /// kAudioConverterDecompressionMagicCookie。
-    /// 路径A：CMAudioFormatDescriptionGetMagicCookie（官方入口，部分容器返回封装态 cookie）。
-    /// 路径B（AAC 兜底）：SampleDescriptionExtensionAtoms 的 esds 原子 → 解析 DecoderSpecificInfo。
+    /// 提取音频轨道的 magic cookie（AAC=裸 AudioSpecificConfig）。
+    /// AVAssetReader 场景实测：CMAudioFormatDescriptionGetMagicCookie 与扩展字典 esds 键均不可靠
+    /// （返回封装态/取不到），唯一稳定路径是 formatDescriptions 首描述的 SampleDescriptionExtensionAtoms
+    /// 字典中 'esds' CFData——经 CFDictionaryGetValue 直取（不经 CMFormatDescriptionGetExtension）。
     /// </summary>
     /// <param name="track">AVAssetTrack*（音频轨）。</param>
     /// <returns>cookie 字节（AAC 为裸 AudioSpecificConfig）；无则空数组。</returns>
@@ -268,22 +268,48 @@ public static unsafe class AppleAvFoundation
         if (fmtDesc == nint.Zero) return Array.Empty<byte>();
         try
         {
-            // 主路径：esds 原子解析裸 AudioSpecificConfig（MP4 容器内最可靠；
-            // CMAudioFormatDescriptionGetMagicCookie 在 AVAssetReader 场景返回封装态字节，不可直接作 ASC）。
-            byte[] fromEsds = TryExtractAscFromEsds(fmtDesc);
-            if (fromEsds.Length > 0) return fromEsds;
+            // 路径A：扩展字典直取 esds（CFDictionaryGetValue，键为 CFString 'esds'）
+            byte[] fromDict = TryEsdsFromExtensionDict(fmtDesc);
+            if (fromDict.Length > 0) return fromDict;
 
-            // 兜底：官方 cookie 入口（非 MP4 容器或 esds 缺失时）
+            // 路径B：CMFormatDescriptionGetExtension（部分系统版本可用）
+            byte[] fromExt = TryExtractAscFromEsds(fmtDesc);
+            if (fromExt.Length > 0) return fromExt;
+
+            // 路径C：官方 cookie 入口且形态为裸 ASC（首字节高 5 位为合法 AudioObjectType 1..30）
             nint ptr = AppleRuntime.CMAudioFormatDescriptionGetMagicCookie(fmtDesc, out nuint len);
-            if (ptr == nint.Zero || len == 0) return Array.Empty<byte>();
+            if (ptr == nint.Zero || len == 0 || len > 8) return Array.Empty<byte>();
             var data = new byte[(int)len];
             Marshal.Copy(ptr, data, 0, (int)len);
-            return data;
+            uint ot = (uint)(data[0] >> 3);
+            return ot is > 0 and < 31 ? data : Array.Empty<byte>();
         }
         finally
         {
             AppleRuntime.CFRelease(fmtDesc);
         }
+    }
+
+    /// <summary>经格式描述扩展属性字典直取 esds CFData 并解析 ASC（避开 CMFormatDescriptionGetExtension 的版本差异）。</summary>
+    private static byte[] TryEsdsFromExtensionDict(nint fmtDesc)
+    {
+        // [fmtDesc extensions]？CMFormatDescription 无 objc extensions 属性——
+        // 经 CMFormatDescriptionGetExtensions（C API，返回 CFDictionaryRef 借入）取全量扩展字典。
+        nint dict = AppleRuntime.CMFormatDescriptionGetExtensions(fmtDesc);
+        if (dict == nint.Zero) return Array.Empty<byte>();
+        nint atomsKey = GetCoreMediaStringConstant("kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms");
+        if (atomsKey == nint.Zero) return Array.Empty<byte>();
+        nint atoms = AppleRuntime.CFDictionaryGetValue(dict, atomsKey);
+        if (atoms == nint.Zero) return Array.Empty<byte>();
+        nint esdsKey = AppleRuntime.MakeNSString("esds");
+        nint cfData = AppleRuntime.CFDictionaryGetValue(atoms, esdsKey);
+        if (cfData == nint.Zero) return Array.Empty<byte>();
+        nint ptr = AppleRuntime.CFDataGetBytePtr(cfData);
+        nint len = AppleRuntime.CFDataGetLength(cfData);
+        if (ptr == nint.Zero || len <= 0) return Array.Empty<byte>();
+        var esds = new byte[(int)len];
+        Marshal.Copy(ptr, esds, 0, (int)len);
+        return ParseEsdsForAsc(esds);
     }
 
     /// <summary>从格式描述扩展字典的 esds 原子解析 AAC DecoderSpecificInfo（裸 AudioSpecificConfig）。</summary>

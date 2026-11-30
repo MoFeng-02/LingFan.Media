@@ -202,6 +202,12 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("CoreMedia", EntryPoint = "CMSampleBufferGetSampleAttachmentsArray")]
     public static partial nint CMSampleBufferGetSampleAttachmentsArray(nint sbuf, byte createIfNecessary);
 
+    /// <summary>CoreMedia：<c>CMFormatDescriptionGetExtensions</c>——取格式描述全量扩展字典（借入 CFDictionaryRef）。</summary>
+    /// <param name="formatDescription">CMFormatDescriptionRef。</param>
+    /// <returns>扩展字典（借入，不得释放）；无则 Zero。</returns>
+    [LibraryImport("CoreMedia", EntryPoint = "CMFormatDescriptionGetExtensions")]
+    public static partial nint CMFormatDescriptionGetExtensions(nint formatDescription);
+
     /// <summary>CoreMedia：<c>CMFormatDescriptionGetExtension</c>——取格式描述扩展（如色彩元数据；借入引用）。</summary>
     [LibraryImport("CoreMedia", EntryPoint = "CMFormatDescriptionGetExtension")]
     public static partial int CMFormatDescriptionGetExtension(nint formatDescription, nint extensionKey, out nint outExtension);
