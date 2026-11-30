@@ -111,14 +111,23 @@ jobs:
             || echo "ffmpeg compose failed; raw kept" > "$EVIDENCE_DIR/record-video-failed.txt"
 
       # 崩溃现场取证（best-effort）：macOS ReportCrash 的 .ips 崩溃报告含全线程原生栈——
-      # SIGABRT 定位到具体原生帧的关键证据；runner 的 /cores 与 DiagnosticReports 均可读。
+      # SIGABRT 定位到具体原生帧的关键证据。ReportCrash 异步写盘（崩溃后数秒到数十秒），
+      # 先轮询等待再收集；同时兜底收集 .crash/.diag 与 Retired 目录。
       - name: Collect crash reports (best-effort)
         if: always()
         continue-on-error: true
         run: |
           mkdir -p "$EVIDENCE_DIR/crash"
+          for i in $(seq 1 12); do
+            found=$(ls ~/Library/Logs/DiagnosticReports/ /Library/Logs/DiagnosticReports/ 2>/dev/null | grep -cE '\.(ips|crash)$' || true)
+            [ "$found" -gt 0 ] && break
+            sleep 5
+          done
           cp ~/Library/Logs/DiagnosticReports/*.ips "$EVIDENCE_DIR/crash/" 2>/dev/null || true
+          cp ~/Library/Logs/DiagnosticReports/*.crash "$EVIDENCE_DIR/crash/" 2>/dev/null || true
+          cp ~/Library/Logs/DiagnosticReports/Retired/*.ips "$EVIDENCE_DIR/crash/" 2>/dev/null || true
           cp /Library/Logs/DiagnosticReports/*.ips "$EVIDENCE_DIR/crash/" 2>/dev/null || true
+          cp /Library/Logs/DiagnosticReports/*.crash "$EVIDENCE_DIR/crash/" 2>/dev/null || true
           ls -la "$EVIDENCE_DIR/crash/" || true
 
       - name: Upload evidence bundle
