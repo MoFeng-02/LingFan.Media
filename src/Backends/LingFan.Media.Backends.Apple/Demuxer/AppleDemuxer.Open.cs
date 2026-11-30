@@ -81,11 +81,14 @@ internal sealed partial class AppleDemuxer
             {
                 uint sub = AppleAvFoundation.GetTrackCodecSubType(track);
                 st.AudioCodec = AppleCodecMaps.FourCharToAudioCodec(sub);
-                st.Extra = AppleAvFoundation.GetTrackExtraData(track);
+                // AAC 的 AudioSpecificConfig 经 magic cookie 官方入口取（视频参数集 API 不适用音频）
+                st.Extra = AppleAvFoundation.GetAudioMagicCookie(track);
+                AppleAvFoundation.GetAudioStreamFormat(track, out int sr, out int ch);
+                Console.WriteLine($"[APPLE-DIAG] step=track[{i}].audio cookie={st.Extra.Length}bytes {sr}Hz/{ch}ch");
                 var ainfo = new AudioTrackInfo
                 {
-                    SampleRate = 0,
-                    Channels = 0,
+                    SampleRate = sr,
+                    Channels = ch,
                     BitsPerSample = 0,
                     CodecConfiguration = st.Extra,
                     Duration = TimeSpan.Zero,

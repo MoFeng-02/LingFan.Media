@@ -210,6 +210,19 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("CoreMedia", EntryPoint = "CMFormatDescriptionGetMediaSubType")]
     public static partial uint CMFormatDescriptionGetMediaSubType(nint formatDescription);
 
+    /// <summary>CoreMedia：<c>CMAudioFormatDescriptionGetMagicCookie</c>——取音频格式描述的 magic cookie（AAC=AudioSpecificConfig，借入指针）。</summary>
+    /// <param name="formatDescription">CMAudioFormatDescriptionRef。</param>
+    /// <param name="cookieSizeOut">cookie 字节数（可空传 null 指针语义——本绑定以 out 传址）。</param>
+    /// <returns>cookie 字节指针（借入，生命周期随格式描述）；无 cookie 返回 Zero。</returns>
+    [LibraryImport("CoreMedia", EntryPoint = "CMAudioFormatDescriptionGetMagicCookie")]
+    public static partial nint CMAudioFormatDescriptionGetMagicCookie(nint formatDescription, out nuint cookieSizeOut);
+
+    /// <summary>CoreMedia：<c>CMAudioFormatDescriptionGetStreamBasicDescription</c>——取音频 ASBD（借入指针）。</summary>
+    /// <param name="formatDescription">CMAudioFormatDescriptionRef。</param>
+    /// <returns>AudioStreamBasicDescription*（借入）；无则 Zero。</returns>
+    [LibraryImport("CoreMedia", EntryPoint = "CMAudioFormatDescriptionGetStreamBasicDescription")]
+    public static partial nint CMAudioFormatDescriptionGetStreamBasicDescription(nint formatDescription);
+
     /// <summary>CoreMedia：<c>CMVideoFormatDescriptionGetH264ParameterSetAtIndex</c>——按下标取 H.264 参数集（SPS/PPS，借入指针）。</summary>
     /// <remarks>官方签名 6 参：末参 nalUnitHeaderLength（int*，可 NULL）。此前漏声明该参——
     /// 原生侧向未传参的寄存器垃圾地址写 4 字节 → SIGBUS（CI 第八跑实证）。可空出参以 out int 传址。</remarks>

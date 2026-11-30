@@ -255,6 +255,56 @@ public static unsafe class AppleAvFoundation
     }
 
     /// <summary>
+    /// 提取音频轨道的 magic cookie（AAC=AudioSpecificConfig / MP3 通常为空），供解码器设置
+    /// kAudioConverterDecompressionMagicCookie。经 CMAudioFormatDescriptionGetMagicCookie（官方入口）。
+    /// </summary>
+    /// <param name="track">AVAssetTrack*（音频轨）。</param>
+    /// <returns>cookie 字节；无则空数组。</returns>
+    public static byte[] GetAudioMagicCookie(nint track)
+    {
+        nint fmtDesc = GetFirstTrackFormatDescription(track);
+        if (fmtDesc == nint.Zero) return Array.Empty<byte>();
+        try
+        {
+            nint ptr = AppleRuntime.CMAudioFormatDescriptionGetMagicCookie(fmtDesc, out nuint len);
+            if (ptr == nint.Zero || len == 0) return Array.Empty<byte>();
+            var data = new byte[(int)len];
+            Marshal.Copy(ptr, data, 0, (int)len);
+            return data;
+        }
+        finally
+        {
+            AppleRuntime.CFRelease(fmtDesc);
+        }
+    }
+
+    /// <summary>
+    /// 提取音频轨道的采样率/声道（经 CMAudioFormatDescriptionGetStreamBasicDescription）。
+    /// </summary>
+    /// <param name="track">AVAssetTrack*（音频轨）。</param>
+    /// <param name="sampleRate">输出采样率（取不到为 0）。</param>
+    /// <param name="channels">输出声道数（取不到为 0）。</param>
+    public static void GetAudioStreamFormat(nint track, out int sampleRate, out int channels)
+    {
+        sampleRate = 0;
+        channels = 0;
+        nint fmtDesc = GetFirstTrackFormatDescription(track);
+        if (fmtDesc == nint.Zero) return;
+        try
+        {
+            nint asbdPtr = AppleRuntime.CMAudioFormatDescriptionGetStreamBasicDescription(fmtDesc);
+            if (asbdPtr == nint.Zero) return;
+            var asbd = Marshal.PtrToStructure<AppleRuntime.AudioStreamBasicDescription>(asbdPtr);
+            sampleRate = (int)asbd.mSampleRate;
+            channels = (int)asbd.mChannelsPerFrame;
+        }
+        finally
+        {
+            AppleRuntime.CFRelease(fmtDesc);
+        }
+    }
+
+    /// <summary>
     /// 提取轨道的编解码器私有配置（标准 avcC / hvcC 字节），供解码器作为 <c>VideoSettings.CodecConfiguration</c> / <c>AudioSettings.CodecConfiguration</c>。
     /// 路径：CMFormatDescriptionGetExtension(desc, kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms)
     /// → CFDictionary → "avcC"（或 "hvcC"）CFData → 字节。
