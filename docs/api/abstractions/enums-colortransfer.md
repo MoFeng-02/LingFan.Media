@@ -24,7 +24,7 @@ public enum ColorTransfer : int
 
 ## Remarks
 
-Mainly provides standard YUV→RGB for SDR content; HDR content (PQ / HLG) is not currently mapped on this layer.
+Mainly provides standard YUV-&gt;RGB for SDR content; HDR content (PQ / HLG) is not currently mapped on this layer.
 Each backend should map its own transmission characteristic fields to this enumeration; If (`Unspecified`) is not specified, the rendering side reverts to default.
 
 ## Values

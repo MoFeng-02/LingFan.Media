@@ -94,7 +94,7 @@ public int LayerCount;
 public uint[]? PlaneObjectIndices;
 ```
 
-每平面所属对象索引（长度随层数 × 4，实际有效数见各层 PlaneCount）。
+每平面所属对象索引（长度随层数 x 4，实际有效数见各层 PlaneCount）。
 
 ### PlaneOffsets
 
@@ -102,7 +102,7 @@ public uint[]? PlaneObjectIndices;
 public uint[]? PlaneOffsets;
 ```
 
-每平面在对象内的字节偏移（长度随层数 × 4）。
+每平面在对象内的字节偏移（长度随层数 x 4）。
 
 ### PlanePitches
 
@@ -110,4 +110,4 @@ public uint[]? PlaneOffsets;
 public uint[]? PlanePitches;
 ```
 
-每平面的行字节步幅（长度随层数 × 4）。
+每平面的行字节步幅（长度随层数 x 4）。

@@ -34,23 +34,23 @@ services. AddLingFanMedia(). AddFFmpeg(). AddD3D11Renderer(). AddWasapiOutput();
 
 Infrastructure (Singleton): stateless factory / shared resource.
 
-- `IMediaStreamFactory` → `MediaStreamFactory` (Hold `IHttpClientFactory`)
+- `IMediaStreamFactory` -&gt; `MediaStreamFactory` (hold `IHttpClientFactory`)
 
-- `IMediaDemuxerFactory` → Registered by each backend `AddXxx()` via the TryAddEnumerable collection (no longer default registration, supports multiple backends concurrent and rollback)
+- `IMediaDemuxerFactory` -&gt; Registered by each backend `AddXxx()` via the TryAddEnumerable collection (no longer registered by default, supports multiple backends concurrent saves and rollbacks)
 
-- `IMediaPlayerFactory` → `BackendFallbackMediaPlayerFactory` (runtime rollback scheduling;
+- `IMediaPlayerFactory` -&gt; `BackendFallbackMediaPlayerFactory` (runtime rollback scheduling;
 The same instance is simultaneously exposed with `IBackendRegistry`. Core assembly factory `MediaPlayerFactory` registered as keyed `"composer"` for the backend scheduler to select a backend group and then create a session)
 
 Session (Transient): Only register `IMediaPlayer`; internal components are manually new by the Factory without going through DI.
 
 **The following factories are registered by submodule extension methods (not in AddLingFanMedia)**:
 
-- `AddFFmpeg()` / `AddMediaFoundation()` / `AddVLCNative()` → Each registered as a TryAddEnumerable collection
+- `AddFFmpeg()` / `AddMediaFoundation()` / `AddVLCNative()` -&gt; Each registered as a TryAddEnumerable collection
 `IMediaDemuxerFactory` / `IVideoDecoderFactory` / `IAudioDecoderFactory` / `ISubtitleDecoderFactory` (Multiple backends can coexist, rollback in registration order)
 
-- `AddD3D11Renderer()` → `IVideoRendererFactory`
+- `AddD3D11Renderer()` -&gt; `IVideoRendererFactory`
 
-- `AddWasapiOutput()` → `IAudioOutputFactory`
+- `AddWasapiOutput()` -&gt; `IAudioOutputFactory`
 
 This method is a synchronous configuration with no I/O or asynchronous.
 
@@ -68,13 +68,13 @@ Register the LingFan.Media core service (factory + player) and return `MediaBuil
 
 Register for Infrastructure Lifetime (Singleton) services:
 
-- `IMediaStreamFactory` → `MediaStreamFactory`
+- `IMediaStreamFactory` -&gt; `MediaStreamFactory`
 
-- `IFormatDetector` → `FormatDetector` (Lightweight probe format before rollback scheduler open)
+- `IFormatDetector` -&gt; `FormatDetector` (Lightweight probe format before rollback scheduler open)
 
-- `ICodecRegistry` → `CodecRegistry` (static mapping table, pure memory)
+- `ICodecRegistry` -&gt; `CodecRegistry` (static mapping table, pure memory)
 
-- `IMediaPlayerFactory` → `BackendFallbackMediaPlayerFactory` (the same instance also uses `IBackendRegistry` externally);
+- `IMediaPlayerFactory` -&gt; `BackendFallbackMediaPlayerFactory` (the same instance also uses `IBackendRegistry` externally);
 Core assembly factory `MediaPlayerFactory` registered with keyed `"composer"`
 
 - `IMediaDemuxerFactory` **Not registered here**: Registered by each backend `AddXxx()` via the TryAddEnumerable collection;

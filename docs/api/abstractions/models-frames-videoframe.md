@@ -24,7 +24,7 @@ public sealed class VideoFrame : IDisposableFrame
 
 ## Remarks
 
-Frame ownership transfer semantics: Decoder → FrameQueue → Renderer.
+Frame ownership transfer semantics: Decoder -&gt; FrameQueue -&gt; Renderer.
 
 When Disposing, you must cascade and release IFrameResources (GPU textures/CPU memory) to prevent resource leaks.
 
@@ -97,7 +97,7 @@ Whether keyframes are available.
 public VideoColorInfo? ColorInfo { get; set; }
 ```
 
-Frame color space description (can be empty; The rendering side selects YUV→RGB matrix accordingly, and uses the default matrix when null, see `VideoColorInfo`).
+Frame color space description (can be empty; The rendering side selects the YUV-&gt;RGB matrix accordingly, and uses the default matrix when null, see `VideoColorInfo`).
 
 ### RotationDegrees
 
@@ -106,7 +106,7 @@ public int RotationDegrees { get; internal set; }
 ```
 
 Display rotation (degrees, 0/90/180/270). Given by container metadata (such as MP4 tkhd rotation matrix),
-The decoder output pixels themselves do not rotate—the rendering side must rotate at this angle for display (width and height reversal displayed at 90/270°).
+The decoder output pixels themselves do not rotate—the rendering side must rotate at this angle for display (width and height reversal is displayed at 90/270 degrees).
 
 ### IsDisposed
 

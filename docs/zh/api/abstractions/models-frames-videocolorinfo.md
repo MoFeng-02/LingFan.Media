@@ -12,7 +12,7 @@ lang: "zh-CN"
 
 源码: [`VideoColorInfo.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoColorInfo.cs)
 
-视频帧的色彩空间描述（由解码器从容器/输出格式透传，供渲染端选择正确的 YUV→RGB 转换）。
+视频帧的色彩空间描述（由解码器从容器/输出格式透传，供渲染端选择正确的 YUV-&gt;RGB 转换）。
 
 ## 声明
 
@@ -25,7 +25,7 @@ public readonly record struct VideoColorInfo(ColorStandard Standard, ColorRange 
 ## 备注
 
 `Standard` 与 `Range` 决定
-YUV→RGB 的亮度/色差矩阵与分量偏移；`Transfer` 标识传输特性。
+YUV-&gt;RGB 的亮度/色差矩阵与分量偏移；`Transfer` 标识传输特性。
 前两者均未指定（`IsSpecified` 为 `false`）时，
 渲染端回退 BT.601-Full（保持既有默认行为）。
 

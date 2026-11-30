@@ -12,7 +12,7 @@ lang: "zh-CN"
 
 源码: [`IFrameChannel.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Core/IFrameChannel.cs)
 
-统一视频帧投递通道：解码产出 → 通道 → 扇出至所有订阅的 Sink。
+统一视频帧投递通道：解码产出 -&gt; 通道 -&gt; 扇出至所有订阅的 Sink。
 有头与无头共用此通道；零拷贝是 Sink 能力差异（GPU 纹理帧 vs CPU 帧），而非独立分支。
 
 ## 声明

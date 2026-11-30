@@ -44,7 +44,7 @@ void Consume(AudioFrame frame);
 ```
 
 Consume one audio frame. The audio pipeline releases the frame after the call (read-only borrowing).
-If data is held across calls, synchronous copies must be made within the method (PCM bytes → own buffer).
+If data is held across calls, synchronous copies must be made within the method (PCM byte -&gt; own buffer).
 
 **Parameters**
 

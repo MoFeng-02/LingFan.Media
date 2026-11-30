@@ -30,7 +30,7 @@ FFmpegVideoDecoder 在软件解码路径中需要创建 SoftwareFrameResource。
 
 内存所有权：`Data` 表示资源拥有该内存。
 
-- FFmpeg 软解拷贝路径: av_frame_get_buffer 分配 → 拷贝到 Memory&lt;byte&gt; → av_frame_free 释放原生帧
+- FFmpeg 软解拷贝路径: av_frame_get_buffer 分配 -&gt; 拷贝到 Memory&lt;byte&gt; -&gt; av_frame_free 释放原生帧
 - ArrayPool 租借/归还内存，减少 GC 压力（60fps 每秒约 60 个帧）
 - 零拷贝路径：`Data` 直接映射原生引用计数 buffer，
 生命周期由中立 `IDisposable` 所有者控制（本层不依赖任何后端类型）
@@ -78,7 +78,7 @@ CPU 内存数据（拥有所有权，底层由 ArrayPool、外部或原生引用
 public VideoColorInfo? ColorInfo { get; set; }
 ```
 
-帧的色彩空间描述（可空；由解码器透传，渲染端据此选 YUV→RGB 矩阵，null 时用默认）。
+帧的色彩空间描述（可空；由解码器透传，渲染端据此选 YUV-&gt;RGB 矩阵，null 时用默认）。
 
 ### Stride
 
@@ -86,7 +86,7 @@ public VideoColorInfo? ColorInfo { get; set; }
 public int Stride { get; }
 ```
 
-平面 0 的行字节数（stride）。`0` 表示未指定——数据为紧凑布局（宽度 × 每像素字节数），
+平面 0 的行字节数（stride）。`0` 表示未指定——数据为紧凑布局（宽度 x 每像素字节数），
 兼容历史构造函数。零拷贝路径传入原生 buffer 的实际 stride，
 可能因对齐填充大于紧凑行宽，渲染方须按行拷贝。
 

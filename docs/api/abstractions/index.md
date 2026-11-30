@@ -18,15 +18,15 @@ The contract layer: interfaces, models, enums, events and exceptions. Zero imple
 | [`AudioSettings`](/api/abstractions/models-settings-audiosettings) | class | Audio decoding and output settings. |
 | [`AudioTrackInfo`](/api/abstractions/models-tracks-audiotrackinfo) | class | Audio track details. |
 | [`BackendDescriptor`](/api/abstractions/interfaces-player-backenddescriptor) | record | A read-only description of a registered backend (factory interface collection, non-instance). Aggregated by `IBackendRegistry` in DI registration order, for middleware/advanced consumers to view and select backends. |
-| [`Bt601FullRange`](/api/abstractions/models-frames-bt601fullrange) | class | BT.601 Full Range (JFIF) YUV→RGB Conversion Coefficient — the unique constant true source for the full-chamber CPU conversion path. |
+| [`Bt601FullRange`](/api/abstractions/models-frames-bt601fullrange) | class | BT.601 Full Range (JFIF) YUV-&gt;RGB Conversion Coefficient — the unique constant true source of the full-bay CPU conversion path. |
 | [`BufferProgressEventArgs`](/api/abstractions/events-bufferprogresseventargs) | class | Buffer progress event parameters. |
 | [`BufferState`](/api/abstractions/enums-bufferstate) | enum | Buffer state. |
 | [`ClockSyncSource`](/api/abstractions/enums-clocksyncsource) | enum | Clock synchronization source. |
-| [`ColorRange`](/api/abstractions/enums-colorrange) | enum | The value range of the video component (Full or Limited) determines whether offset/scaling compensation is needed before YUV → RGB conversion. |
-| [`ColorStandard`](/api/abstractions/enums-colorstandard) | enum | The video color primary color and luminance matrix standard (ITU-R BT series), used to select the correct brightness/chromatic coefficient during YUV→RGB conversion. |
+| [`ColorRange`](/api/abstractions/enums-colorrange) | enum | The value range (Full or Limited) of the video component determines whether offset/scaling compensation is needed before YUV-&gt;RGB conversion. |
+| [`ColorStandard`](/api/abstractions/enums-colorstandard) | enum | The video color primary color and luminance matrix standard (ITU-R BT series) is used to select the correct brightness/color difference coefficient during YUV-&gt;RGB conversion. |
 | [`ColorTransfer`](/api/abstractions/enums-colortransfer) | enum | Optoelectronic transmission characteristics (OETF/EOTF curves) used to indicate whether content is HDR. |
 | [`ContainerFormat`](/api/abstractions/enums-containerformat) | enum | Container format type. |
-| [`DecodePreferencePolicy`](/api/abstractions/models-settings-decodepreferencepolicy) | class | Decoding preference strategy: Use the "decoding cost score" instead of the pure resolution threshold to determine whether the content exceeds the software's real-time decoding capability, Thus, it was decided that "hardware acceleration should be prioritized." Cost score = Wide × High × Frame rate × Encoding complexity weight × bit depth weight. |
+| [`DecodePreferencePolicy`](/api/abstractions/models-settings-decodepreferencepolicy) | class | Decoding preference strategy: Use the "decoding cost score" instead of the pure resolution threshold to determine whether the content exceeds the software's real-time decoding capability, Thus, it was decided that "hardware acceleration should be prioritized." Cost score = Width x Height x Frame Rate x Coding Complexity Weight x Bitdepth Weight. |
 | [`GPUApiType`](/api/abstractions/enums-gpuapitype) | enum | GPU API type. |
 | [`GpuDeviceCapabilities`](/api/abstractions/models-gpu-gpudevicecapabilities) | class | GPU device capabilities (neutral model, cross-layer sharing). |
 | [`GpuDeviceLostException`](/api/abstractions/exceptions-gpudevicelostexception) | class | GPU device missing abnormalities (D3D11 `DXGI_ERROR_DEVICE_REMOVED`/`DEVICE_RESET`, Vulkan `VK_ERROR_DEVICE_LOST`, etc.). |
@@ -45,7 +45,7 @@ The contract layer: interfaces, models, enums, events and exceptions. Zero imple
 | [`ICodecRegistry`](/api/abstractions/interfaces-codecs-icodecregistry) | interface | Codec registry contract (cross-layer sharing, zero external references). |
 | [`IDisposableFrame`](/api/abstractions/interfaces-frames-idisposableframe) | interface | Frame release interface. VideoFrame / AudioFrame implements this interface. |
 | [`IFormatDetector`](/api/abstractions/interfaces-detection-iformatdetector) | interface | Media format detector contract (dependent inversion). |
-| [`IFrameChannel`](/api/abstractions/interfaces-core-iframechannel) | interface | Unified video frame delivery channel: decode output → channels → fan-out to all subscription sinks. Both headed and headless share this passage; zero-copy is a difference in sink capability (GPU texture frames vs. CPU frames), not independent branches. |
+| [`IFrameChannel`](/api/abstractions/interfaces-core-iframechannel) | interface | Unified video frame delivery channel: decode output -&gt; channel -&gt; fan out to all subscribed sinks. Both headed and headless share this passage; zero-copy is a difference in sink capability (GPU texture frames vs. CPU frames), not independent branches. |
 | [`IFramePool`](/api/abstractions/interfaces-frames-iframepool) | interface | Frame object pool interface. Allows components such as decoders to reuse frame instances, reducing allocation and GC load. |
 | [`IFramePoolAware`](/api/abstractions/interfaces-frames-iframepoolaware) | interface | Frame pool-aware interface. An optional implementation supports components of the frame object pool to receive pool references through this interface. |
 | [`IFrameResource`](/api/abstractions/interfaces-frames-iframeresource) | interface | Frame resource interface. Unified resource management of CPU memory frames and GPU texture frames. |
@@ -104,7 +104,7 @@ The contract layer: interfaces, models, enums, events and exceptions. Zero imple
 | [`SharedGpuSurfaceFormat`](/api/abstractions/models-gpu-sharedgpusurfacedescriptor) | enum | Pixel format sharing the GPU surface (neutral enumeration). |
 | [`SharedGpuSyncMode`](/api/abstractions/models-gpu-sharedgpusyncmodel) | enum | Synchronous models sharing GPU surfaces (neutral enumeration, across GPU APIs). |
 | [`SoftwareFrameResource`](/api/abstractions/models-frames-softwareframeresource) | class | CPU memory frame resources. Implement `IFrameResource`. |
-| [`struct`](/api/abstractions/models-frames-videocolorinfo) | record | Color space description of the video frame (propagated by the decoder from container/output format for rendering to select the correct YUV →RGB conversion). |
+| [`struct`](/api/abstractions/models-frames-videocolorinfo) | record | Color space description of the video frame (propagated by the decoder from the container/output format for rendering to select the correct YUV-&gt;RGB conversion). |
 | [`struct`](/api/abstractions/models-gpu-sharedgpusurfacedescriptor) | record | Share GPU surface descriptors (neutral value objects). Describes a cross-device shared texture that can be imported by the host compositor. |
 | [`struct`](/api/abstractions/models-gpu-sharedgpusyncmodel) | record | Semaphore pairs (neutral value objects) that share the GPU surface. For `Semaphores` models. |
 | [`SubtitleAlignment`](/api/abstractions/enums-subtitlealignment) | enum | Subtitle alignment. |

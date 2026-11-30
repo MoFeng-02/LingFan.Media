@@ -12,7 +12,7 @@ lang: "en-US"
 
 Source: [`IFrameChannel.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Core/IFrameChannel.cs)
 
-Unified video frame delivery channel: decode output → channels → fan-out to all subscription sinks.
+Unified video frame delivery channel: decode output -&gt; channel -&gt; fan out to all subscribed sinks.
 Both headed and headless share this passage; zero-copy is a difference in sink capability (GPU texture frames vs. CPU frames), not independent branches.
 
 ## Declaration

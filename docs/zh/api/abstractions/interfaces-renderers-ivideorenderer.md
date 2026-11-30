@@ -81,7 +81,7 @@ void Clear();
 TimeSpan PresentationLatency { get; }
 ```
 
-端到端「调用 `Present` → 画面真正可见」的延迟（即 Present 到像素上屏的真实耗时）。
+端到端「调用 `Present` -&gt; 画面真正可见」的延迟（即 Present 到像素上屏的真实耗时）。
 
 视频同步据此决定**提前多少调用 Present**，使画面恰好在音频到达该帧 PTS 时可见 ——
 这是音画对齐的真正物理依据，绝非任意同步容差。

@@ -24,7 +24,7 @@ public interface ICodecRegistry
 
 ## Remarks
 
-Provides static mapping queries for container format → codecs for automatic backend selection
+Provides static mapping queries for container format -&gt; codecs for automatic backend selection
 (`MediaOptions.EnableAutoBackendSelection`) and ability detection for use.
 
 Pure memory static table, fully synchronized: no I/O, no await, implements return to normal `bool` /

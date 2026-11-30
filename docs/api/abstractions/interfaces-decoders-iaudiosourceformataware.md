@@ -29,7 +29,7 @@ public interface IAudioSourceFormatAware
 It is the sole basis for MediaPlayer to initialize audio output devices (such as WASAPI to open devices with a fixed sample rate).
 Backends with built-in decoder context (FFmpeg) can directly obtain source parameters from the codec context;
 The **pass-through** backend (MediaFoundation: SourceReader internally completes decoding, and the decoder only wraps PCM bytes)
-Parameters unknown; if the hardcoded default value (44100/2) does not match the real media→ pitch/rhythm is disordered.
+No way to know the parameters; if the hardcoded default value (44100/2) does not match the real media, -&gt; pitch/rhythm is out of order.
 This interface allows the caller to inject the true format parsed by the unwrapping layer into the interface.
 
 **Do not modify existing interfaces** (such as IAudioDecoder), and are detected by the caller's pattern matching (`is`).

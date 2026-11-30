@@ -13,7 +13,7 @@ lang: "en-US"
 Source: [`DecodePreferencePolicy.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Models/Settings/DecodePreferencePolicy.cs)
 
 Decoding preference strategy: Use the "decoding cost score" instead of the pure resolution threshold to determine whether the content exceeds the software's real-time decoding capability,
-Thus, it was decided that "hardware acceleration should be prioritized." Cost score = Wide × High × Frame rate × Encoding complexity weight × bit depth weight.
+Thus, it was decided that "hardware acceleration should be prioritized." Cost score = Width x Height x Frame Rate x Coding Complexity Weight x Bitdepth Weight.
 
 ## Declaration
 
@@ -27,7 +27,7 @@ public static class DecodePreferencePolicy
 
 Design motivation: Pure resolution thresholds miss scenes with high frame rates (such as 1440p@120) and high complexity coding (AV1/HEVC);
 10-bit software decoding is about 30% more expensive than 8-bit software. Cost analysis combines all three factors to provide more stable judgments. Experience points:
-1080p@60 H265≈199M, 1440p@60 H265≈354M, 4K@60 H264≈498M, 4K@60 H265≈796M (unit: weighted pixels per second).
+1080p@60 H265 is approximately 199M, 1440p@60 H265 is approximately 354M, 4K@60 H264 is about 498M, and 4K@60 H265 is about 796M (unit: weighted pixels per second).
 
 Semantics are "Preferred Hardware" rather than "Force": This policy only determines whether hard solves should be attempted;
 Whether hardware decryption can be done depends on whether GPU device context is available at runtime, and if hardware decryption fails, it must gracefully switch back to soft decryption (guaranteed by default).
@@ -43,7 +43,7 @@ Pure static, non-reflective, and unallocated to meet AOT Zero Warning requiremen
 public const long DefaultSoftwareDecodeThreshold = 300_000_000L;
 ```
 
-Default software decoding capability threshold (cost score). ≈ 2K (2560×1440) @ 60 H265 8-bit weighted value,
+Default software decoding capability threshold (cost score). Approximately equal to 2K (2560x1440) @ 60 H265 8-bit weighted values,
 Used as the default starting point for "Recommended Priority Hard Decoding." Exceeding this is considered software decoding difficult in real time on typical CPUs.
 
 ### ComputeScore

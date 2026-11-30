@@ -24,7 +24,7 @@ public sealed class VideoFrame : IDisposableFrame
 
 ## 备注
 
-帧所有权转移语义：Decoder → FrameQueue → Renderer。
+帧所有权转移语义：Decoder -&gt; FrameQueue -&gt; Renderer。
 
 Dispose 时必须级联释放 IFrameResource（GPU 纹理/CPU 内存），防止资源泄漏。
 
@@ -97,7 +97,7 @@ public bool KeyFrame { get; internal set; }
 public VideoColorInfo? ColorInfo { get; set; }
 ```
 
-帧的色彩空间描述（可空；渲染端据此选 YUV→RGB 矩阵，null 时用默认矩阵，见 `VideoColorInfo`）。
+帧的色彩空间描述（可空；渲染端据此选 YUV-&gt;RGB 矩阵，null 时用默认矩阵，见 `VideoColorInfo`）。
 
 ### RotationDegrees
 
@@ -106,7 +106,7 @@ public int RotationDegrees { get; internal set; }
 ```
 
 显示旋转（度，0/90/180/270）。由容器元数据（如 MP4 tkhd 旋转矩阵）给出，
-解码器输出像素本身不旋转——渲染端须按此角度旋转呈现（90/270° 时显示宽高互换）。
+解码器输出像素本身不旋转——渲染端须按此角度旋转呈现（90/270 度 时显示宽高互换）。
 
 ### IsDisposed
 

@@ -45,7 +45,7 @@ void Consume(VideoFrame frame);
 
 Consume one frame. The video pipeline releases the frame after the call (read-only borrowing).
 If data is held across calls, it must be copied synchronously within the method
-(CPU: `Data`'s `ReadOnlySpan{T}` → own buffer;
+(CPU: `Data`'s `ReadOnlySpan{T}` -&gt; own buffer;
 GPU: `ReadbackToCpu` Takes managed snapshots and submits them downstream).
 
 **Parameters**

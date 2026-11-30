@@ -18,15 +18,15 @@ generator: "scripts/gen-api.mjs"
 | [`AudioSettings`](/zh/api/abstractions/models-settings-audiosettings) | class | 音频解码与输出设置。 |
 | [`AudioTrackInfo`](/zh/api/abstractions/models-tracks-audiotrackinfo) | class | 音频轨道详情信息。 |
 | [`BackendDescriptor`](/zh/api/abstractions/interfaces-player-backenddescriptor) | record | 一个已注册后端的只读描述（工厂接口集合，非实例）。 由 `IBackendRegistry` 按 DI 注册顺序聚合，供中间件 / 高级消费方查看与选定后端。 |
-| [`Bt601FullRange`](/zh/api/abstractions/models-frames-bt601fullrange) | class | BT.601 全范围（JFIF）YUV→RGB 转换系数——全仓 CPU 转换路径的唯一常量真源。 |
+| [`Bt601FullRange`](/zh/api/abstractions/models-frames-bt601fullrange) | class | BT.601 全范围（JFIF）YUV-&gt;RGB 转换系数——全仓 CPU 转换路径的唯一常量真源。 |
 | [`BufferProgressEventArgs`](/zh/api/abstractions/events-bufferprogresseventargs) | class | 缓冲进度事件参数。 |
 | [`BufferState`](/zh/api/abstractions/enums-bufferstate) | enum | 缓冲状态。 |
 | [`ClockSyncSource`](/zh/api/abstractions/enums-clocksyncsource) | enum | 时钟同步源。 |
-| [`ColorRange`](/zh/api/abstractions/enums-colorrange) | enum | 视频分量的取值区间（Full 或 Limited），决定 YUV→RGB 转换前是否需要偏移/缩放补偿。 |
-| [`ColorStandard`](/zh/api/abstractions/enums-colorstandard) | enum | 视频的色彩原色与亮度矩阵标准（ITU-R BT 系列），用于 YUV→RGB 转换时选择正确的亮度/色差系数。 |
+| [`ColorRange`](/zh/api/abstractions/enums-colorrange) | enum | 视频分量的取值区间（Full 或 Limited），决定 YUV-&gt;RGB 转换前是否需要偏移/缩放补偿。 |
+| [`ColorStandard`](/zh/api/abstractions/enums-colorstandard) | enum | 视频的色彩原色与亮度矩阵标准（ITU-R BT 系列），用于 YUV-&gt;RGB 转换时选择正确的亮度/色差系数。 |
 | [`ColorTransfer`](/zh/api/abstractions/enums-colortransfer) | enum | 光电传输特性（OETF/EOTF 曲线），用于标识内容是否为 HDR。 |
 | [`ContainerFormat`](/zh/api/abstractions/enums-containerformat) | enum | 容器格式类型。 |
-| [`DecodePreferencePolicy`](/zh/api/abstractions/models-settings-decodepreferencepolicy) | class | 解码偏好策略：以"解码成本分"替代纯分辨率阈值，判断内容是否超出软件解码的实时能力， 从而决定应"优先硬件加速"。成本分 = 宽×高×帧率 × 编码复杂度权重 × 位深权重。 |
+| [`DecodePreferencePolicy`](/zh/api/abstractions/models-settings-decodepreferencepolicy) | class | 解码偏好策略：以"解码成本分"替代纯分辨率阈值，判断内容是否超出软件解码的实时能力， 从而决定应"优先硬件加速"。成本分 = 宽x高x帧率 x 编码复杂度权重 x 位深权重。 |
 | [`GPUApiType`](/zh/api/abstractions/enums-gpuapitype) | enum | GPU API 类型。 |
 | [`GpuDeviceCapabilities`](/zh/api/abstractions/models-gpu-gpudevicecapabilities) | class | GPU 设备能力（中立模型，跨层共享）。 |
 | [`GpuDeviceLostException`](/zh/api/abstractions/exceptions-gpudevicelostexception) | class | GPU 设备丢失异常（D3D11 `DXGI_ERROR_DEVICE_REMOVED`/`DEVICE_RESET`、 Vulkan `VK_ERROR_DEVICE_LOST` 等）。 |
@@ -45,7 +45,7 @@ generator: "scripts/gen-api.mjs"
 | [`ICodecRegistry`](/zh/api/abstractions/interfaces-codecs-icodecregistry) | interface | 编解码器注册表契约（跨层共享，零外部引用）。 |
 | [`IDisposableFrame`](/zh/api/abstractions/interfaces-frames-idisposableframe) | interface | 帧释放接口。VideoFrame / AudioFrame 实现此接口。 |
 | [`IFormatDetector`](/zh/api/abstractions/interfaces-detection-iformatdetector) | interface | 媒体格式探测器契约（依赖倒置点）。 |
-| [`IFrameChannel`](/zh/api/abstractions/interfaces-core-iframechannel) | interface | 统一视频帧投递通道：解码产出 → 通道 → 扇出至所有订阅的 Sink。 有头与无头共用此通道；零拷贝是 Sink 能力差异（GPU 纹理帧 vs CPU 帧），而非独立分支。 |
+| [`IFrameChannel`](/zh/api/abstractions/interfaces-core-iframechannel) | interface | 统一视频帧投递通道：解码产出 -&gt; 通道 -&gt; 扇出至所有订阅的 Sink。 有头与无头共用此通道；零拷贝是 Sink 能力差异（GPU 纹理帧 vs CPU 帧），而非独立分支。 |
 | [`IFramePool`](/zh/api/abstractions/interfaces-frames-iframepool) | interface | 帧对象池接口。供解码器等组件复用帧实例，降低分配与 GC 压力。 |
 | [`IFramePoolAware`](/zh/api/abstractions/interfaces-frames-iframepoolaware) | interface | 帧池感知接口。可选实现，支持帧对象池的组件通过此接口接收池引用。 |
 | [`IFrameResource`](/zh/api/abstractions/interfaces-frames-iframeresource) | interface | 帧资源接口。统一 CPU 内存帧和 GPU 纹理帧的资源管理。 |
@@ -104,7 +104,7 @@ generator: "scripts/gen-api.mjs"
 | [`SharedGpuSurfaceFormat`](/zh/api/abstractions/models-gpu-sharedgpusurfacedescriptor) | enum | 共享 GPU 表面的像素格式（中立枚举）。 |
 | [`SharedGpuSyncMode`](/zh/api/abstractions/models-gpu-sharedgpusyncmodel) | enum | 共享 GPU 表面的同步模型（中立枚举，跨 GPU API）。 |
 | [`SoftwareFrameResource`](/zh/api/abstractions/models-frames-softwareframeresource) | class | CPU 内存帧资源。实现 `IFrameResource`。 |
-| [`struct`](/zh/api/abstractions/models-frames-videocolorinfo) | record | 视频帧的色彩空间描述（由解码器从容器/输出格式透传，供渲染端选择正确的 YUV→RGB 转换）。 |
+| [`struct`](/zh/api/abstractions/models-frames-videocolorinfo) | record | 视频帧的色彩空间描述（由解码器从容器/输出格式透传，供渲染端选择正确的 YUV-&gt;RGB 转换）。 |
 | [`struct`](/zh/api/abstractions/models-gpu-sharedgpusurfacedescriptor) | record | 共享 GPU 表面描述符（中立值对象）。描述一块可被宿主合成器导入的跨设备共享纹理。 |
 | [`struct`](/zh/api/abstractions/models-gpu-sharedgpusyncmodel) | record | 共享 GPU 表面的信号量对（中立值对象）。用于 `Semaphores` 模型。 |
 | [`SubtitleAlignment`](/zh/api/abstractions/enums-subtitlealignment) | enum | 字幕对齐方式。 |

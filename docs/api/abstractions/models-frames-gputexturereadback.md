@@ -25,14 +25,14 @@ public sealed class GpuTextureReadback : IDisposable
 ## Remarks
 
 Returned by `ReadbackToCpu`, carrying compact BGRA32 pixel data
-(stride = width × 4, no inline padding), for SkiaVideoPresenter to write directly to the WriteableBitmap.
+(stride = width x 4, no inline padding), for SkiaVideoPresenter to write directly to WriteableBitmap.
 
 **Lifecycle**: Readback data is hosted as `byte`[] snapshot, decoupled from native GPU texture;
 The caller can be released with `using`. The design does not hold native handles, avoiding dual release of GPU frame resources—
 Frame ownership is always closed in the ReturnFrame loop of VideoPipeline.
 
 **Pooling Support**: Producers can pass in `ArrayPool{T}` leased arrays via pooling constructions,
-`Dispose` Automatic return — eliminates large array allocations per frame readback (1080p ≈ 8MB/frame→ LOH pressure).
+`Dispose` Auto-return — eliminates large array allocations for each frame readback (1080p is approximately 8MB/frame - &gt; LOH pressure).
 `ArrayPool{T}` is a BCL-neutral type, and the contract layer has zero external reference constraints that are unaffected.
 The consumer must complete the read of `Data` within the scope of `using` (data becomes invalid after return).
 
@@ -68,7 +68,7 @@ Readback pixel format (always BGRA32).
 public Memory<byte> Data { get; }
 ```
 
-BGRA32 pixel data (compact, stride = width × 4).
+BGRA32 pixel data (compact, stride = Width x 4).
 
 ### Stride
 
@@ -76,7 +76,7 @@ BGRA32 pixel data (compact, stride = width × 4).
 public int Stride { get; }
 ```
 
-Bytes per line (= Width × 4).
+Bytes per line (= Width x 4).
 
 ### Constructor
 

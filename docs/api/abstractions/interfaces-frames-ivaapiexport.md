@@ -94,7 +94,7 @@ Number of layers (NV12 composed = 1, single layer contains 2 planes; separate = 
 public uint[]? PlaneObjectIndices;
 ```
 
-Index of objects belonging to each plane (length × 4 per layer; actual effective count is shown in each layer's PlaneCount).
+Index of objects belonging to each plane (length multiplied by layer x 4; actual effective values are shown in each layer's PlaneCount).
 
 ### PlaneOffsets
 
@@ -102,7 +102,7 @@ Index of objects belonging to each plane (length × 4 per layer; actual effectiv
 public uint[]? PlaneOffsets;
 ```
 
-Byte offset per plane within the object (length with layers × 4).
+Byte offset of each plane within the object (length multiplied by 4 layers).
 
 ### PlanePitches
 
@@ -110,4 +110,4 @@ Byte offset per plane within the object (length with layers × 4).
 public uint[]? PlanePitches;
 ```
 
-Row byte step length per plane (length with × 4 layers).
+Row byte step length per plane (length multiplied by layer x 4).

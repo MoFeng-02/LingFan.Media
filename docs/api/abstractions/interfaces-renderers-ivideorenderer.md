@@ -81,7 +81,7 @@ Clear the current screen. Render thread call.
 TimeSpan PresentationLatency { get; }
 ```
 
-End-to-end delay in "calling `Present` → the actual visible screen (i.e., the actual time taken to get to the pixel on the screen).
+End-to-end delay in "calling `Present` -&gt; the actual visible image (i.e., the actual time spent to get the image to the pixel on the screen").
 
 Video synchronization determines how early to call Present** so that the image is visible just when the audio arrives at the frame PTS —
 This is the true physical basis for audio-video alignment, not arbitrary synchronization tolerance.

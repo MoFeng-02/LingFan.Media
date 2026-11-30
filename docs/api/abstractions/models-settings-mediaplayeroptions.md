@@ -74,7 +74,7 @@ public long? SoftwareDecodeComplexityThreshold { get; set; }
 ```
 
 Software decoding capability threshold (decoding cost score). Content exceeding this value will trigger an alarm when "hardware acceleration is prioritized" and hardware decoding is not actually performed.
-null = uses `DefaultSoftwareDecodeThreshold`(≈2K60 H265).
+null = use `DefaultSoftwareDecodeThreshold` (approximately 2K60 H265).
 
 Adjustable up or down as needed for headless/confined environments. Lowering = earlier tendency to hard solve; Increase = more tolerant of software decoding.
 

@@ -34,23 +34,23 @@ services.AddLingFanMedia().AddFFmpeg().AddD3D11Renderer().AddWasapiOutput();
 
 Infrastructure（Singleton）：无状态工厂 / 共享资源。
 
-- `IMediaStreamFactory` → `MediaStreamFactory`（持有 `IHttpClientFactory`）
+- `IMediaStreamFactory` -&gt; `MediaStreamFactory`（持有 `IHttpClientFactory`）
 
-- `IMediaDemuxerFactory` → 由各后端 `AddXxx()` 经 TryAddEnumerable 集合注册（不再默认注册，支持多后端并存回退）
+- `IMediaDemuxerFactory` -&gt; 由各后端 `AddXxx()` 经 TryAddEnumerable 集合注册（不再默认注册，支持多后端并存回退）
 
-- `IMediaPlayerFactory` → `BackendFallbackMediaPlayerFactory`（运行时回退调度；
+- `IMediaPlayerFactory` -&gt; `BackendFallbackMediaPlayerFactory`（运行时回退调度；
 同一实例同时以 `IBackendRegistry` 对外。核心组装工厂 `MediaPlayerFactory` 以 keyed `"composer"` 注册，供回退调度器选定后端组后建 Session）
 
 Session（Transient）：仅注册 `IMediaPlayer`，内部组件由 Factory 手动 new 不走 DI。
 
 **以下工厂由各子模块扩展方法注册（不在 AddLingFanMedia 中）**：
 
-- `AddFFmpeg()` / `AddMediaFoundation()` / `AddVLCNative()` → 各以 TryAddEnumerable 集合注册
+- `AddFFmpeg()` / `AddMediaFoundation()` / `AddVLCNative()` -&gt; 各以 TryAddEnumerable 集合注册
 `IMediaDemuxerFactory` / `IVideoDecoderFactory` / `IAudioDecoderFactory` / `ISubtitleDecoderFactory`（可多后端并存，按注册顺序回退）
 
-- `AddD3D11Renderer()` → `IVideoRendererFactory`
+- `AddD3D11Renderer()` -&gt; `IVideoRendererFactory`
 
-- `AddWasapiOutput()` → `IAudioOutputFactory`
+- `AddWasapiOutput()` -&gt; `IAudioOutputFactory`
 
 此方法为同步配置，无 I/O、无异步。
 
@@ -68,13 +68,13 @@ public static MediaBuilder AddLingFanMedia(
 
 注册 Infrastructure Lifetime（Singleton）服务：
 
-- `IMediaStreamFactory` → `MediaStreamFactory`
+- `IMediaStreamFactory` -&gt; `MediaStreamFactory`
 
-- `IFormatDetector` → `FormatDetector`（回退调度器 Open 前轻量探测格式）
+- `IFormatDetector` -&gt; `FormatDetector`（回退调度器 Open 前轻量探测格式）
 
-- `ICodecRegistry` → `CodecRegistry`（静态映射表，纯内存）
+- `ICodecRegistry` -&gt; `CodecRegistry`（静态映射表，纯内存）
 
-- `IMediaPlayerFactory` → `BackendFallbackMediaPlayerFactory`（同一实例兼以 `IBackendRegistry` 对外）；
+- `IMediaPlayerFactory` -&gt; `BackendFallbackMediaPlayerFactory`（同一实例兼以 `IBackendRegistry` 对外）；
 核心组装工厂 `MediaPlayerFactory` 以 keyed `"composer"` 注册
 
 - `IMediaDemuxerFactory` **不在此注册**：由各后端 `AddXxx()` 经 TryAddEnumerable 集合注册；

@@ -32,7 +32,7 @@ Driver upgrades and similar issues cause permanent failure of the device and all
 This allows the upper layer to distinguish by type between "failures recoverable by device rebuild" and "logical errors."
 
 **Recovery Path**: Exceptions are thrown along the Present/Clear call chain to the session layer; The caller releases the current
-Play the session and rebuild (reopen OpenAsync → Attach) — the renderer factory will recreate the device.
+Play the session and rebuild (reopenAsync -&gt; Attach) — the renderer factory will recreate the device.
 
 **Neutrality**: BCL dependency only, without carrying any graphical API specific types; Diagnostic details (DeviceRemovedReason, etc.)
 Carried by message text. AOT compatibility: non-serialized constructs (binary serialization under Native AOT is not supported).

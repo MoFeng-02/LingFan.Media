@@ -45,7 +45,7 @@ void Consume(VideoFrame frame);
 
 消费一帧。视频管线在调用后释放该帧（只读借用）。
 若需跨调用持有数据，须在方法内同步拷贝
-（CPU: `Data` 的 `ReadOnlySpan{T}` → 自有 buffer；
+（CPU: `Data` 的 `ReadOnlySpan{T}` -&gt; 自有 buffer；
 GPU: `ReadbackToCpu` 取托管快照交下游）。
 
 **参数**

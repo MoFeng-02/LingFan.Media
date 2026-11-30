@@ -27,7 +27,7 @@ public static class SharedGpuSourcePolicy
 ## Remarks
 
 **Why is it needed**: Source selection occurs during mounting, while host renders backend (Vulkan / OpenGL ES / software)
-Only the host himself knows; During rendering, I discovered that mismatches would create deadlocks of 'no rendering⇒ no failure, ⇒ no rollback'—
+Only the host himself knows; During rendering, I discovered that mismatches would cause a deadlock of 'no rendering, no failure, no rollback'—
 Therefore, pre-positioning selection decisions to the host is a structural avoidance of deadlocks.
 
 **Default value**: `null` = No intervention (each factory reports by default according to the platform).

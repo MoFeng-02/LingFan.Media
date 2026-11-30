@@ -12,7 +12,7 @@ lang: "zh-CN"
 
 源码: [`ColorStandard.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Enums/ColorStandard.cs)
 
-视频的色彩原色与亮度矩阵标准（ITU-R BT 系列），用于 YUV→RGB 转换时选择正确的亮度/色差系数。
+视频的色彩原色与亮度矩阵标准（ITU-R BT 系列），用于 YUV-&gt;RGB 转换时选择正确的亮度/色差系数。
 
 ## 声明
 

@@ -12,7 +12,7 @@ lang: "en-US"
 
 Source: [`ColorStandard.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Enums/ColorStandard.cs)
 
-The video color primary color and luminance matrix standard (ITU-R BT series), used to select the correct brightness/chromatic coefficient during YUV→RGB conversion.
+The video color primary color and luminance matrix standard (ITU-R BT series) is used to select the correct brightness/color difference coefficient during YUV-&gt;RGB conversion.
 
 ## Declaration
 

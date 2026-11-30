@@ -24,7 +24,7 @@ public interface ICodecRegistry
 
 ## 备注
 
-提供容器格式 → 编解码器的静态映射查询，供后端自动选择
+提供容器格式 -&gt; 编解码器的静态映射查询，供后端自动选择
 （`MediaOptions.EnableAutoBackendSelection`）与能力探测使用。
 
 纯内存静态表，全部同步：无 I/O、无 await，实现返回普通 `bool` /

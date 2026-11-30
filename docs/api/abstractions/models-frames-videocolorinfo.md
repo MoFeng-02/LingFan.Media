@@ -12,7 +12,7 @@ lang: "en-US"
 
 Source: [`VideoColorInfo.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoColorInfo.cs)
 
-Color space description of the video frame (propagated by the decoder from container/output format for rendering to select the correct YUV →RGB conversion).
+Color space description of the video frame (propagated by the decoder from the container/output format for rendering to select the correct YUV-&gt;RGB conversion).
 
 ## Declaration
 
@@ -25,7 +25,7 @@ public readonly record struct VideoColorInfo(ColorStandard Standard, ColorRange 
 ## Remarks
 
 `Standard` and `Range` are decided
-YUV → RGB brightness/color difference matrix and component offset; `Transfer` Identify transmission characteristics.
+YUV-&gt;RGB brightness/color difference matrix and component offset; `Transfer` Identify transmission characteristics.
 If neither of the first two is specified (`IsSpecified` is `false`),
 The renderer rolls back BT.601-Full (maintaining the default behavior).
 

@@ -12,7 +12,7 @@ lang: "en-US"
 
 Source: [`ColorRange.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Enums/ColorRange.cs)
 
-The value range of the video component (Full or Limited) determines whether offset/scaling compensation is needed before YUV → RGB conversion.
+The value range (Full or Limited) of the video component determines whether offset/scaling compensation is needed before YUV-&gt;RGB conversion.
 
 ## Declaration
 
@@ -24,7 +24,7 @@ public enum ColorRange : int
 
 ## Remarks
 
-Limited (TV interval): Y∈ [16,235], Component ∈ [16,240], offset and scaling compensation required before conversion;
+Limited (TV range): Y is in the 16 to 235 range, and component is in the 16 to 240 range. Offset and scaling compensation must be performed before conversion;
 Full (PC interval): 0.. 255 Direct use. Each backend should map its own range fields to this enumeration;
 If (`Unspecified`) is not specified, the rendering side reverts to default.
 

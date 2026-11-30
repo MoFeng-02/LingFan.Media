@@ -29,7 +29,7 @@ Import the texture (`IGpuTextureResource`) from the current renderer's GPU-API v
 Along with `IGpuDeviceContext`, it is an Abstractions neutral bridge, strictly adhering to dependency inversion—
 The decoding backend does not backreference renderer assemblies, nor is it aware of the specific details of GPU-API binding creation (VkImage creation is done by the producer).
 
-**Ability self-report + behavioral side effects dual criteria (S_OK ≠ acceptance)**:`TryImport` Not available in expansion,
+**Ability self-report + behavioral side effects dual criteria (S_OK does not equal acceptance)**: `TryImport` Not available in extension,
 If the native handle is invalid or import fails, `false` is returned. The caller must decode the software and count it in the CPU copy statistics.
 Never report "ready" fake green reports.
 

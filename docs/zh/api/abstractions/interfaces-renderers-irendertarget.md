@@ -26,7 +26,7 @@ public interface IRenderTarget
 
 不叫 IRenderSurface——渲染目标不一定是窗口 Surface。
 
-游戏引擎可渲染到 Texture → Material → Mesh。
+游戏引擎可渲染到 Texture -&gt; Material -&gt; Mesh。
 
 NativeHandle 用 object 而非 IntPtr——AOT 安全（非热路径，显式 cast）。
 

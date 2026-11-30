@@ -25,14 +25,14 @@ public sealed class GpuTextureReadback : IDisposable
 ## 备注
 
 由 `ReadbackToCpu` 返回，承载紧凑 BGRA32 像素数据
-（stride = 宽 × 4，无行内填充），供 SkiaVideoPresenter 直接写入 WriteableBitmap。
+（stride = 宽 x 4，无行内填充），供 SkiaVideoPresenter 直接写入 WriteableBitmap。
 
 **生命周期**：回读数据为托管 `byte`[] 快照，与原生 GPU 纹理解耦；
 调用方以 `using` 释放即可。设计上不持有原生句柄，避免与 GPU 帧资源双重释放——
 帧所有权始终由 VideoPipeline 的 ReturnFrame 闭环。
 
 **池化支持**：生产者可经池化构造传入 `ArrayPool{T}` 租借数组，
-`Dispose` 时自动归还——消除每帧回读的大数组分配（1080p ≈ 8MB/帧 → LOH 压力）。
+`Dispose` 时自动归还——消除每帧回读的大数组分配（1080p 约等于 8MB/帧 -&gt; LOH 压力）。
 `ArrayPool{T}` 为 BCL 中立类型，契约层零外部引用约束不受影响。
 消费方必须在 `using` 作用域内完成对 `Data` 的读取（归还后数据失效）。
 
@@ -68,7 +68,7 @@ public PixelFormat Format { get; }
 public Memory<byte> Data { get; }
 ```
 
-BGRA32 像素数据（紧凑，stride = Width × 4）。
+BGRA32 像素数据（紧凑，stride = Width x 4）。
 
 ### Stride
 
@@ -76,7 +76,7 @@ BGRA32 像素数据（紧凑，stride = Width × 4）。
 public int Stride { get; }
 ```
 
-每行字节数（= Width × 4）。
+每行字节数（= Width x 4）。
 
 ### 构造函数
 

@@ -32,7 +32,7 @@ public sealed class GpuDeviceLostException : Exception
 使上层能以类型区分「可通过重建设备恢复的故障」与「逻辑错误」。
 
 **恢复路径**：异常沿 Present/Clear 调用链上抛至会话层；调用方释放当前
-播放会话并重建（重新 OpenAsync → Attach）——渲染器工厂会重新创建设备。
+播放会话并重建（重新 OpenAsync -&gt; Attach）——渲染器工厂会重新创建设备。
 
 **中立性**：仅 BCL 依赖，不携带任何图形 API 具体类型；诊断细节（DeviceRemovedReason 等）
 以消息文本承载。AOT 兼容：无序列化构造（NativeAOT 下二进制序列化不受支持）。

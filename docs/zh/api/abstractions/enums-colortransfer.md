@@ -24,7 +24,7 @@ public enum ColorTransfer : int
 
 ## 备注
 
-主要为 SDR 内容提供标准 YUV→RGB；HDR 内容（PQ / HLG）暂不在本层做色调映射。
+主要为 SDR 内容提供标准 YUV-&gt;RGB；HDR 内容（PQ / HLG）暂不在本层做色调映射。
 各后端应将自身的传输特性字段映射到本枚举；未指定（`Unspecified`）时渲染端回退默认。
 
 ## 枚举值

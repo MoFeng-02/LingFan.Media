@@ -26,7 +26,7 @@ public interface IRenderTarget
 
 Not called IRenderSurface—the rendering target is not necessarily a window Surface.
 
-The game engine can render to Texture→ Material, → Mesh.
+The game engine can render to Texture -&gt; Material -&gt; Mesh.
 
 NativeHandle uses objects instead of IntPtr—AOT safe (non-hot path, explicit cast).
 

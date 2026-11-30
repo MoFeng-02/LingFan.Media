@@ -104,6 +104,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "039373ded68ac08fc585bd80f16ebe9587a2b596": {
+      "src": "设计动机：纯分辨率阈值会漏掉高帧率（如 1440p@120）与高复杂度编码（AV1/HEVC）场景；\n10-bit 比 8-bit 软件解码更贵约 30%。成本分综合三者，给出更稳的判据。经验值：\n1080p@60 H265约等于199M、1440p@60 H265约等于354M、4K@60 H264约等于498M、4K@60 H265约等于796M（单位：加权像素/秒）。\n\n语义为\"优先硬件加速\"（PreferHardware），而非\"强制\"：本策略只决定硬解是否应被尝试；\n是否真能走硬解取决于运行时是否有可用 GPU 设备上下文，且硬解失败时必须优雅回落软解（既有保证）。\n用户显式关闭硬件加速的意图始终优先——策略不会覆盖 `EnableHardwareAcceleration` 的 false。\n\n纯静态、无反射、无分配，符合 AOT 零警告要求。",
+      "dst": "Design motivation: Pure resolution thresholds miss scenes with high frame rates (such as 1440p@120) and high complexity coding (AV1/HEVC);\n10-bit software decoding is about 30% more expensive than 8-bit software. Cost analysis combines all three factors to provide more stable judgments. Experience points:\n1080p@60 H265 is approximately 199M, 1440p@60 H265 is approximately 354M, 4K@60 H264 is about 498M, and 4K@60 H265 is about 796M (unit: weighted pixels per second).\n\nSemantics are \"Preferred Hardware\" rather than \"Force\": This policy only determines whether hard solves should be attempted;\nWhether hardware decryption can be done depends on whether GPU device context is available at runtime, and if hardware decryption fails, it must gracefully switch back to soft decryption (guaranteed by default).\nThe user's intention to explicitly disable hardware acceleration always takes precedence—the policy does not override false in `EnableHardwareAcceleration`.\n\nPure static, non-reflective, and unallocated to meet AOT Zero Warning requirements.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "03bc92fc654e0181924b7dba05c21e10a2ea5d16": {
       "src": "`ISharedGpuSurfaceSource` 的工厂（中立契约）。经 DI 注册多个实现，\n由消费方按「宿主合成器支持的句柄类型」挑选可用者。",
       "dst": "`ISharedGpuSurfaceSource` Factory (Neutral Pact). Multiple implementations registered by DI,\nThe consumer selects usable users based on the \"host compositor-supported handle types.\"",
@@ -188,6 +194,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "09471d154bc716d08fdb0953814bf08bc867d07d": {
+      "src": "G 通道 U 系数（-0.344136，公式中取负）。",
+      "dst": "G channel U coefficient (-0.344136, negative in the formula).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "0982181efa800ba8c00214b5720320a14c417bcb": {
       "src": "是否致命（不可恢复）。",
       "dst": "Whether it is fatal (irreversible).",
@@ -254,6 +266,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "0c9247b67a6dd68e620c4640b83a23c97759c253": {
+      "src": "放在 Abstractions 的原因：Backends.FFmpeg 只引用 Abstractions，\nFFmpegVideoDecoder 在软件解码路径中需要创建 SoftwareFrameResource。\n如果放在 Renderers 模块，Backends 无法访问。\n\n内存所有权：`Data` 表示资源拥有该内存。\n\n- FFmpeg 软解拷贝路径: av_frame_get_buffer 分配 -> 拷贝到 Memory<byte> -> av_frame_free 释放原生帧\n- ArrayPool 租借/归还内存，减少 GC 压力（60fps 每秒约 60 个帧）\n- 零拷贝路径：`Data` 直接映射原生引用计数 buffer，\n生命周期由中立 `IDisposable` 所有者控制（本层不依赖任何后端类型）\n- Dispose 时: 归还 ArrayPool buffer 或释放零拷贝所有者（原生引用计数减一）\n\n**AOT 兼容**：sealed 类，无反射，ArrayPool 为运行时内置 API。",
+      "dst": "Reason for placing it in Abstractions: Backends.FFmpeg only references Abstractions,\nFFmpegVideoDecoder requires creating a SoftwareFrameResource in the software decoding path.\nIf placed in the Renderers module, Backends cannot be accessed.\n\nMemory ownership: `Data` indicates the resource owns the memory.\n\n- FFmpeg soft decoup copy path: av_frame_get_buffer allocate -> copy to Memory<byte> -> av_frame_free to release native frames\n- ArrayPool leasing/returning memory to reduce GC pressure (about 60fps at 60fps)\n- zero-copy path: `Data` Direct mapping native reference count buffer,\nLifecycle is controlled by a neutral `IDisposable` owner (this layer does not depend on any backend type)\n- Dispose: Return the ArrayPool buffer or release the owner of the zero-copy (native reference count minus one)\n\n**AOT Compatible**: sealed class, non-reflective, ArrayPool is a built-in API at runtime.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "0cbeccac433d6f21feb47109eca40e1c003bf738": {
       "src": "每平面的行字节步幅（长度随层数 × 4）。",
       "dst": "Row byte step length per plane (length with × 4 layers).",
@@ -293,6 +311,12 @@
     "0e3eac81df1b3596926a520c9b228ce56a457ad3": {
       "src": "判断指定容器格式是否支持给定视频编解码器。",
       "dst": "Determine whether the specified container format supports the given video codec.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "0e98037aac46d8dd926778cabdf57e85626780e2": {
+      "src": "视频帧的色彩空间描述（由解码器从容器/输出格式透传，供渲染端选择正确的 YUV->RGB 转换）。",
+      "dst": "Color space description of the video frame (propagated by the decoder from the container/output format for rendering to select the correct YUV->RGB conversion).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -389,6 +413,12 @@
     "13b435696419cbbf859aab7ec963e3ab7900e816": {
       "src": "输出像素格式（null 表示使用源格式）。",
       "dst": "Output pixel format (null means using source format).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "142276477bcb9e9990baf1039bd8af3ba9db8f6f": {
+      "src": "每行字节数（= Width x 4）。",
+      "dst": "Bytes per line (= Width x 4).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -617,6 +647,12 @@
     "1fdfaa47c5aa42645d45fd7d8f5f30fffe53ea2d": {
       "src": "VA-API 导出抽象（依赖倒置）：解码后端经此把 VA Surface 导出为 dma_buf 描述符，\n具体实现由 `LingFan.Media.Platforms` 的 `VaApiInterop` 注册（Linux 专属），\n后端绝不可反向引用平台程序集。",
       "dst": "VA-API export abstraction (dependency inversion): The decoder backend exports the VA Surface as a dma_buf descriptor through this,\nSpecifically, it is implemented by `LingFan.Media.Platforms`'s `VaApiInterop` registration (Linux exclusive),\nThe backend must never reverse reference the platform assembly.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "20108784a1d2f7081a84370189d19585abcd22b2": {
+      "src": "**用途**：渲染器可能在 `Attach` 成功、但运行期持续无法出画\n（如 Composition 合成器导入跨设备纹理失败）。此时若仍静默空白且不回退，违反「不能让某渲染器玩不了」\n的公平性要求。实现本接口的渲染器在持续失败时触发 `Unhealthy`，宿主据此把该渲染器\n拉黑并重建回退链（如 Composition -> Skia），保证总有可用路径出画。\n\n**解耦**：定义在 Abstractions，UI 层（VideoView）只按契约订阅，不引用具体渲染器类型。\n\n**触发口径**：本事件是**单次**信号——同一实例至多触发一次，实现须用原子闸门防止\n管线线程与 UI 线程并发重复触发。「连续失败」的阈值由实现自定，\n契约只要求判据是**连续**失败而非累计失败、且阈值 大于等于 1：突发一次失败不应直接拉黑渲染器。\n\n**无恢复通道**：本契约不提供「恢复健康」的通知。宿主收到后应把该实例与其工厂类型一起\n移出候选链并回退到下一个渲染器；同一实例不会经本契约回到可用状态，也不得被重新启用。\n\n**AOT 兼容**：仅声明事件，无反射。",
+      "dst": "**Purpose**: The renderer may succeed at `Attach` but cannot output during runtime\n(For example, Composition compositor fails to import cross-device textures). If the game remains silent and blank without reverting, it violates the rule of \"not allowing a renderer to become unplayable.\"\nFairness requirements. The renderer implementing this interface triggers `Unhealthy` when it repeatedly fails, and the host uses this to trigger the renderer\nBlock and rebuild the fallback chain (such as Composition -> Skia) to ensure there is always an available path to the drawing.\n\n**Decoupling**: Defined in Abstractions, the UI layer (VideoView) subscribes only by contract and does not reference specific renderer types.\n\n**Trigger Diameter**: This event is a **single ** signal—the same instance can trigger at most once, and must be prevented by using an atomic gate\nPipeline threads and UI threads trigger concurrently and repeatedly. The threshold for \"consecutive failures\" is self-defined by implementation,\nThe contract only requires the criterion to be **consecutive** failures rather than cumulative failures, and that the threshold is greater than or equal to 1: a single sudden failure should not directly block the renderer.\n\n**No Recovery Channel**: This contract does not provide \"recovery of health\" notifications. After receiving it, the host should include the instance along with its factory type\nMove out of the candidate chain and roll back to the next renderer; The same instance will not be restored to availability through this contract, nor can it be re-enabled.\n\n**AOT Compatible**: Declare only events, no reflections.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -902,6 +938,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "2ab9da0c54ff354747f98e03c7f10e58f6f1cc63": {
+      "src": "默认软件解码能力阈值（成本分）。约等于 2K (2560x1440)@60 H265 8-bit 的加权值，\n作为\"建议优先硬解\"的默认起点。超过即视为软件解码在典型 CPU 上难以实时。",
+      "dst": "Default software decoding capability threshold (cost score). Approximately equal to 2K (2560x1440) @ 60 H265 8-bit weighted values,\nUsed as the default starting point for \"Recommended Priority Hard Decoding.\" Exceeding this is considered software decoding difficult in real time on typical CPUs.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "2ab9f050b8800e6b221a7bc0d6d018c634a631e5": {
       "src": "公式（Y/U/V 为 0..255 整数域，色度中心 128）：\nR = Y + `Rv`·(V−128)；\nG = Y − `Gu`·(U−128) − `Gv`·(V−128)；\nB = Y + `Bu`·(U−128)；结果钳制到 0..255。\n\n归一化域（0..1，色度中心 0.5）使用同一组系数。GPU 着色器路径\n（D3D11 HLSL / GLSL / MSL / SPIR-V）内嵌同一组数值，修改本类时须同步核对各着色器源，\n否则 CPU 兜底与 GPU 主路径色彩漂移。\n\n本类只覆盖 BT.601-Full 默认矩阵；BT.709/BT.2020 与 limited-range 补偿系数\n由消费方按 `VideoColorInfo` 另行选择，不在本类范围。",
       "dst": "Formula (Y/U/V is 0..255 integer field, chroma center 128):\nR = Y + `Rv`· (V−128)；\nG = Y − `Gu`· (U−128) − `Gv`· (V−128)；\nB = Y + `Bu`· (U−128)； The result was clamped down to 0..255.\n\nNormalized domain (0.. 1. Chromaticity center 0.5) Use the same set of coefficients. GPU shader path\n(D3D11 HLSL / GLSL / MSL / SPIR-V) embeds the same set of values. When modifying this class, you must simultaneously verify all shader sources,\nOtherwise, the CPU backing and GPU main path color drift.\n\nThis class only covers the BT.601-Full default matrix; BT.709/BT.2020 with limited-range compensation factors\nSelected separately by the consumer according to `VideoColorInfo`, not covered by this category.",
@@ -986,6 +1028,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "2d401e02fee03a5439ec8dd8824dff449d6ba05b": {
+      "src": "注册 Infrastructure Lifetime（Singleton）服务：\n\n- `IMediaStreamFactory` -> `MediaStreamFactory`\n\n- `IFormatDetector` -> `FormatDetector`（回退调度器 Open 前轻量探测格式）\n\n- `ICodecRegistry` -> `CodecRegistry`（静态映射表，纯内存）\n\n- `IMediaPlayerFactory` -> `BackendFallbackMediaPlayerFactory`（同一实例兼以 `IBackendRegistry` 对外）；\n核心组装工厂 `MediaPlayerFactory` 以 keyed `\"composer\"` 注册\n\n- `IMediaDemuxerFactory` **不在此注册**：由各后端 `AddXxx()` 经 TryAddEnumerable 集合注册；\n未注册任何后端时 Open 抛 `MediaBackendUnsupportedException`\n\n注册 Session Lifetime（Transient）播放器：\n\n- `IMediaPlayer`（每次解析通过 Factory.Create() 新建）\n\n注册 `IHttpClientFactory`（`AddHttpClient()`）供 `MediaStreamFactory` 网络流连接池管理，\n并配置命名 client `\"LingFanMedia\"` 与 `\"LingFanMedia_Insecure\"`（均挂 SSRF 连接防护）。\n\n注册 `IOptions<MediaOptions>` 与 `IOptions<MediaPlayerOptions>`（后者传播宿主配置的默认音量）。\n\n日志配置由消费方应用的 Host 负责（Extensions 层只依赖 `Logging.Abstractions`）。",
+      "dst": "Register for Infrastructure Lifetime (Singleton) services:\n\n- `IMediaStreamFactory` -> `MediaStreamFactory`\n\n- `IFormatDetector` -> `FormatDetector` (Lightweight probe format before rollback scheduler open)\n\n- `ICodecRegistry` -> `CodecRegistry` (static mapping table, pure memory)\n\n- `IMediaPlayerFactory` -> `BackendFallbackMediaPlayerFactory` (the same instance also uses `IBackendRegistry` externally);\nCore assembly factory `MediaPlayerFactory` registered with keyed `\"composer\"`\n\n- `IMediaDemuxerFactory` **Not registered here**: Registered by each backend `AddXxx()` via the TryAddEnumerable collection;\nOpen throw `MediaBackendUnsupportedException` when no backend is registered\n\nRegister for Session Lifetime (Transient) Player:\n\n- `IMediaPlayer` (Create each parsing via Factory.Create())\n\nRegister `IHttpClientFactory`(`AddHttpClient()`) for `MediaStreamFactory` network flow connection pool management,\nAnd configure the named client `\"LingFanMedia\"` and `\"LingFanMedia_Insecure\"` (both equipped with SSRF connection protection).\n\nRegister `IOptions<MediaOptions>` and `IOptions<MediaPlayerOptions>` (the latter propagates the host's default volume).\n\nLog configuration is handled by the consumer-side app's Host (the Extensions layer only relies on `Logging.Abstractions`).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "2d5e215a84ccb9b047ec9e59ced2a8e7b46df1f8": {
       "src": "字幕轨道。",
       "dst": "Subtitle track.",
@@ -1019,6 +1067,12 @@
     "2dc34680aecc453262c01030513e16dcaca9a130": {
       "src": "信号量：生产者写完后 signal，消费者 wait 后采样、采样完 signal 交还（Vulkan 原生机制）。\n句柄由 `Semaphores` 给出。",
       "dst": "Semaphores: Producer writes signals after writing, consumers wait to sample, and samples after sampling (Vulkan's native mechanism).\nThe handle is given by `Semaphores`.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "2dc4eefad22c552cf003a38883ea56b7cf075687": {
+      "src": "使用模式：\n\n```csharp\nservices.AddLingFanMedia().AddFFmpeg().AddD3D11Renderer().AddWasapiOutput();\n```\n\n**生命周期模型**：\n\nInfrastructure（Singleton）：无状态工厂 / 共享资源。\n\n- `IMediaStreamFactory` -> `MediaStreamFactory`（持有 `IHttpClientFactory`）\n\n- `IMediaDemuxerFactory` -> 由各后端 `AddXxx()` 经 TryAddEnumerable 集合注册（不再默认注册，支持多后端并存回退）\n\n- `IMediaPlayerFactory` -> `BackendFallbackMediaPlayerFactory`（运行时回退调度；\n同一实例同时以 `IBackendRegistry` 对外。核心组装工厂 `MediaPlayerFactory` 以 keyed `\"composer\"` 注册，供回退调度器选定后端组后建 Session）\n\nSession（Transient）：仅注册 `IMediaPlayer`，内部组件由 Factory 手动 new 不走 DI。\n\n**以下工厂由各子模块扩展方法注册（不在 AddLingFanMedia 中）**：\n\n- `AddFFmpeg()` / `AddMediaFoundation()` / `AddVLCNative()` -> 各以 TryAddEnumerable 集合注册\n`IMediaDemuxerFactory` / `IVideoDecoderFactory` / `IAudioDecoderFactory` / `ISubtitleDecoderFactory`（可多后端并存，按注册顺序回退）\n\n- `AddD3D11Renderer()` -> `IVideoRendererFactory`\n\n- `AddWasapiOutput()` -> `IAudioOutputFactory`\n\n此方法为同步配置，无 I/O、无异步。",
+      "dst": "Usage Mode:\n\n```csharp\nservices. AddLingFanMedia(). AddFFmpeg(). AddD3D11Renderer(). AddWasapiOutput();\n```\n\n**Lifecycle Model**:\n\nInfrastructure (Singleton): stateless factory / shared resource.\n\n- `IMediaStreamFactory` -> `MediaStreamFactory` (hold `IHttpClientFactory`)\n\n- `IMediaDemuxerFactory` -> Registered by each backend `AddXxx()` via the TryAddEnumerable collection (no longer registered by default, supports multiple backends concurrent saves and rollbacks)\n\n- `IMediaPlayerFactory` -> `BackendFallbackMediaPlayerFactory` (runtime rollback scheduling;\nThe same instance is simultaneously exposed with `IBackendRegistry`. Core assembly factory `MediaPlayerFactory` registered as keyed `\"composer\"` for the backend scheduler to select a backend group and then create a session)\n\nSession (Transient): Only register `IMediaPlayer`; internal components are manually new by the Factory without going through DI.\n\n**The following factories are registered by submodule extension methods (not in AddLingFanMedia)**:\n\n- `AddFFmpeg()` / `AddMediaFoundation()` / `AddVLCNative()` -> Each registered as a TryAddEnumerable collection\n`IMediaDemuxerFactory` / `IVideoDecoderFactory` / `IAudioDecoderFactory` / `ISubtitleDecoderFactory` (Multiple backends can coexist, rollback in registration order)\n\n- `AddD3D11Renderer()` -> `IVideoRendererFactory`\n\n- `AddWasapiOutput()` -> `IAudioOutputFactory`\n\nThis method is a synchronous configuration with no I/O or asynchronous.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1130,6 +1184,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "318be530fa611a1524ece282549fc230f9c298f6": {
+      "src": "**动机**：`OutputSampleRate` / `OutputChannels`\n是 MediaPlayer 初始化音频输出设备（如 WASAPI 以固定采样率开设备）的唯一依据。\n自带解码器上下文的后端（FFmpeg）能从 codec context 直接得知源参数；\n而**直通型**后端（MediaFoundation：SourceReader 内部完成解码，解码器仅包装 PCM 字节）\n无从得知参数，若硬编码默认值（44100/2）会与真实媒体不符 -> 音高/节奏错乱。\n本接口让调用方把解封装层解析出的真实格式注入进来。\n\n**不修改既有接口**（IAudioDecoder 等），由调用方 pattern matching（`is`）检测，\n与 `IFramePoolAware{T}` 同一范式；AOT 安全（编译期确定类型，无反射）。\n\n**调用时机**：必须在 `Initialize` 之后、\n音频输出设备初始化与首次 `DecodeAsync` 之前调用。\n\n**异步策略**：同步配置——纯内存赋值，无 I/O，不提供 async 重载。",
+      "dst": "**Motivation**: `OutputSampleRate` / `OutputChannels`\nIt is the sole basis for MediaPlayer to initialize audio output devices (such as WASAPI to open devices with a fixed sample rate).\nBackends with built-in decoder context (FFmpeg) can directly obtain source parameters from the codec context;\nThe **pass-through** backend (MediaFoundation: SourceReader internally completes decoding, and the decoder only wraps PCM bytes)\nNo way to know the parameters; if the hardcoded default value (44100/2) does not match the real media, -> pitch/rhythm is out of order.\nThis interface allows the caller to inject the true format parsed by the unwrapping layer into the interface.\n\n**Do not modify existing interfaces** (such as IAudioDecoder), and are detected by the caller's pattern matching (`is`).\nSame form as `IFramePoolAware{T}`; AOT security (compile-time type determined, no reflection).\n\n**Call timing**: Must be after `Initialize`,\nAudio output device initialization before the first `DecodeAsync` call.\n\n**Asynchronous Strategy**: Synchronous configuration—pure memory allocation, no I/O, no async overloading.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "31cd2c44f89876f70cd953b5d3afe0bc869770bb": {
       "src": "轨道切换事件参数。",
       "dst": "Track switch event parameters.",
@@ -1217,6 +1277,12 @@
     "35c26b0651373ae0da04883cc2674c9d8187ae3e": {
       "src": "返回 \"num/den\" 格式的字符串。",
       "dst": "Returns a string in the format \"num/den\".",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "35e67c1df5fd587b82d2af302a2c00f1e95d35ec": {
+      "src": "设备是否已启用 video-maintenance1 能力（Vulkan `VK_KHR_video_maintenance1` 的\n`videoMaintenance1` 特性）。启用后 DPB 图像可带\n`VK_IMAGE_CREATE_VIDEO_PROFILE_INDEPENDENT_BIT_KHR`，绕过「flags 属于驱动格式支持集的子集」\n检查（VUID-06811），使 per-plane 视图所需的 MUTABLE_FORMAT 在支持集 flags=0 的驱动上仍合法。\n非 Vulkan 后端恒 `false`。默认 false（DIM 兼容既有实现）。",
+      "dst": "Whether the device has enabled the video-maintenance1 capability (Vulkan `VK_KHR_video_maintenance1`).\n`videoMaintenance1` Features). After enabled, DPB images can be brought in\n`VK_IMAGE_CREATE_VIDEO_PROFILE_INDEPENDENT_BIT_KHR`, bypass \"flags are a subset of the driver format support set\"\nCheck (VUID-06811) to ensure that the required MUTABLE_FORMAT for per-plane views is still valid on drivers supporting set flags=0.\nNon-Vulkan backends are always `false`. Default false (DIM compatible existing implementation).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1328,6 +1394,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "3b1a89159e34307057c29e0b23e392f843f7b85d": {
+      "src": "不叫 IRenderSurface——渲染目标不一定是窗口 Surface。\n\n游戏引擎可渲染到 Texture -> Material -> Mesh。\n\nNativeHandle 用 object 而非 IntPtr——AOT 安全（非热路径，显式 cast）。",
+      "dst": "Not called IRenderSurface—the rendering target is not necessarily a window Surface.\n\nThe game engine can render to Texture -> Material -> Mesh.\n\nNativeHandle uses objects instead of IntPtr—AOT safe (non-hot path, explicit cast).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "3c849fd5e52bacbc941acecfa4041ec460047ef1": {
       "src": "音频轨道。",
       "dst": "Audio track.",
@@ -1343,6 +1415,12 @@
     "3d6712d63753066d71de074befc4c9f7235f43d0": {
       "src": "IDisposable + IAsyncDisposable 双继承：所有组件统一拥有\nvoid Dispose()（同步快速路径）和 ValueTask DisposeAsync()（异步完整路径，推荐）。\n\n继承此接口的接口：IVideoDecoder、IAudioDecoder、ISubtitleDecoder、\nIVideoRenderer、IAudioOutput、IMediaDemuxer。\n\n不暴露 bool IsInitialized——状态属于实现。",
       "dst": "IDisposable + IAsyncDisposable dual inheritance: all components are unified and owned\nvoid Dispose() (synchronous fast path) and ValueTask DisposeAsync() (asynchronous full path, recommended).\n\nInterfaces that inherit this interface: IVideoDecoder, IAudioDecoder, ISubtitleDecoder,\nIVideoRenderer、IAudioOutput、IMediaDemuxer。\n\nDo not expose bool IsInitialized—state belongs to implementation.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "3d85fba92a936ed5aa606a8477bf82b9880a3f6c": {
+      "src": "重播（Ended->Playing）主时钟归零：音频尚未为本遍播放 Start 前，`GetPlaybackPositionDirect`\n应返回 0，避免沿用上一遍播放的时钟锚点导致重播首帧被错判为过期而丢弃。\n默认空实现（无主时钟后端无需处理）；WASAPI 重写为真正的去武装逻辑。",
+      "dst": "Ended->Playing) Master clock reset to zero: Before the audio is played for this playback Start, `GetPlaybackPositionDirect`\nIt should return 0 to avoid using the clock anchor from the previous playback, which could cause the first frame of replay to be misjudged as expired and discarded.\nDefault null implementation (no master clock backend required); WASAPI is rewritten as true disarmament logic.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1442,6 +1520,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "43c28be9c2c404bd0f5d1c8af935d5e7b7c51574": {
+      "src": "每平面所属对象索引（长度随层数 x 4，实际有效数见各层 PlaneCount）。",
+      "dst": "Index of objects belonging to each plane (length multiplied by layer x 4; actual effective values are shown in each layer's PlaneCount).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "43cd15ce10ef023df85b20de9b3f9229320309a4": {
       "src": "Android：AHardwareBuffer 指针。",
       "dst": "Android: AHardwareBuffer pointer.",
@@ -1505,6 +1589,12 @@
     "455507613fa93e076925301e630bde86b3fe33b1": {
       "src": "获取指定容器格式的默认视频编解码器（未知容器返回 `null`）。",
       "dst": "Gets the default video codec for the specified container format (unknown container returns `null`).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "45a00e87cf46ab0a08b11f1813491258d13182e2": {
+      "src": "显示旋转（度，0/90/180/270）。由容器元数据（如 MP4 tkhd 旋转矩阵）给出，\n解码器输出像素本身不旋转——渲染端须按此角度旋转呈现（90/270 度 时显示宽高互换）。",
+      "dst": "Display rotation (degrees, 0/90/180/270). Given by container metadata (such as MP4 tkhd rotation matrix),\nThe decoder output pixels themselves do not rotate—the rendering side must rotate at this angle for display (width and height reversal is displayed at 90/270 degrees).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1643,6 +1733,12 @@
     "4a030d4b660ebf6f47c70a282d9ea03fde07c13f": {
       "src": "初始化 `TrackChangedEventArgs` 的新实例。",
       "dst": "Initialize a new instance of `TrackChangedEventArgs`.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "4a8f6cd5072c73f8782cfe6c7b1520ef3727b3b7": {
+      "src": "解码偏好策略：以\"解码成本分\"替代纯分辨率阈值，判断内容是否超出软件解码的实时能力，\n从而决定应\"优先硬件加速\"。成本分 = 宽x高x帧率 x 编码复杂度权重 x 位深权重。",
+      "dst": "Decoding preference strategy: Use the \"decoding cost score\" instead of the pure resolution threshold to determine whether the content exceeds the software's real-time decoding capability,\nThus, it was decided that \"hardware acceleration should be prioritized.\" Cost score = Width x Height x Frame Rate x Coding Complexity Weight x Bitdepth Weight.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1880,6 +1976,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "560201b1c9b3422ee30595dfeefa71f405d2600b": {
+      "src": "帧的色彩空间描述（可空；渲染端据此选 YUV->RGB 矩阵，null 时用默认矩阵，见 `VideoColorInfo`）。",
+      "dst": "Frame color space description (can be empty; The rendering side selects the YUV->RGB matrix accordingly, and uses the default matrix when null, see `VideoColorInfo`).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "5644750ca77fd90bb5cfa820650ea5e3a5410421": {
       "src": "编解码器私有配置（如 H264/H265 的 SPS+PPS / avcC / hvcC），由解封装器在轨道信息中提供，\n透传给解码器设置输入媒体类型（MF 后端经 `MF_MT_MPEG_SEQUENCE_HEADER`，FFmpeg 等后端通常忽略）。\n零外部引用（BCL `ReadOnlyMemory{T}`），符合契约层“只增不改”演进准则。",
       "dst": "Codec private configurations (such as SPS+PPS / avcC / hvcC on H264/H265), provided by the decapsurer in the track information,\nPass-through to the decoder to set the input media type (MF backend passes through `MF_MT_MPEG_SEQUENCE_HEADER`, FFmpeg and other backends are usually ignored).\nZero external references (BCL `ReadOnlyMemory{T}`), which complies with the contract layer's \"only increments, no changes\" evolution criterion.",
@@ -1940,6 +2042,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "57ebf9d207bcb0b9ef398b4d52aeeecb23e1430e": {
+      "src": "由 `ReadbackToCpu` 返回，承载紧凑 BGRA32 像素数据\n（stride = 宽 x 4，无行内填充），供 SkiaVideoPresenter 直接写入 WriteableBitmap。\n\n**生命周期**：回读数据为托管 `byte`[] 快照，与原生 GPU 纹理解耦；\n调用方以 `using` 释放即可。设计上不持有原生句柄，避免与 GPU 帧资源双重释放——\n帧所有权始终由 VideoPipeline 的 ReturnFrame 闭环。\n\n**池化支持**：生产者可经池化构造传入 `ArrayPool{T}` 租借数组，\n`Dispose` 时自动归还——消除每帧回读的大数组分配（1080p 约等于 8MB/帧 -> LOH 压力）。\n`ArrayPool{T}` 为 BCL 中立类型，契约层零外部引用约束不受影响。\n消费方必须在 `using` 作用域内完成对 `Data` 的读取（归还后数据失效）。",
+      "dst": "Returned by `ReadbackToCpu`, carrying compact BGRA32 pixel data\n(stride = width x 4, no inline padding), for SkiaVideoPresenter to write directly to WriteableBitmap.\n\n**Lifecycle**: Readback data is hosted as `byte`[] snapshot, decoupled from native GPU texture;\nThe caller can be released with `using`. The design does not hold native handles, avoiding dual release of GPU frame resources—\nFrame ownership is always closed in the ReturnFrame loop of VideoPipeline.\n\n**Pooling Support**: Producers can pass in `ArrayPool{T}` leased arrays via pooling constructions,\n`Dispose` Auto-return — eliminates large array allocations for each frame readback (1080p is approximately 8MB/frame - > LOH pressure).\n`ArrayPool{T}` is a BCL-neutral type, and the contract layer has zero external reference constraints that are unaffected.\nThe consumer must complete the read of `Data` within the scope of `using` (data becomes invalid after return).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "581ec741e30c7f16c7017d8fb0f0ace9e48cec00": {
       "src": "原始媒体源。",
       "dst": "Original media source.",
@@ -1955,6 +2063,12 @@
     "59b34d73b38b5038bf0b6e7c56aae0551efa3d53": {
       "src": "YUV 4:2:2 平面格式。",
       "dst": "YUV 4:2:2 flat format.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "5a33e810731e2694350dc25f8c02fb3906189438": {
+      "src": "**解耦目的**：这是「GPU 适配层与 UI 渲染器层」之间唯一的桥。\n实现方（D3D11 / Vulkan / Metal 适配器）独占全部具体 GPU API；\n消费方（如 Avalonia 的 Composition 渲染器）只看到句柄与互斥键，**不引用任何 GPU 库**。\n新增 GPU 后端 = 新增一个实现，渲染器层零改动。\n\n**与 `IGpuPresenter` 的区别**：`IGpuPresenter` 走原生窗口 SwapChain（需 HWND，\n产生独立合成树 -> 有空域，无法被 UI 内容遮挡/裁剪/变换）。本契约产出的是一块**共享纹理**，\n交由宿主合成器作为普通视觉合成，因而无空域。\n\n**同步模型由后端自报**：本契约不把任何 GPU API 的同步原语写死。\n每个实现通过 `SyncMode` 声明它使用的跨设备同步模型——D3D11/DXGI 用\n`KeyedMutex`（由 `ConsumerAcquireKey` /\n`ConsumerReleaseKey` 驱动），Vulkan 用 `Semaphores`\n（由 `Semaphores` 驱动）。消费方（UI 合成器）据此选择\n`UpdateWithKeyedMutexAsync` 或 `UpdateWithSemaphoresAsync`，**各后端只用自己 API 的\n原生机制，互不跨界、不伪造句柄**。\n\n**keyed mutex 握手（D3D11 模型示例）**：\n\n- 生产者（本接口实现）在 `TryWriteFrame` 内部取锁 -> GPU 写入 -> 以\n`ConsumerAcquireKey` 释放；\n- 消费者（UI 合成器）以 `ConsumerAcquireKey` 取锁 -> 采样 -> 以\n`ConsumerReleaseKey` 释放，交还给生产者。\n\n**异步策略**：`TryWriteFrame` 为同步原生调用——GPU 命令提交\n无真实 I/O 可 await，补 async 即伪异步。\n\n**线程**：`TryWriteFrame` 由管线线程调用，实现须自行保证与 UI/合成线程的并发安全\n（如共享设备开启多线程保护）。\n\n**帧所有权**：`TryWriteFrame` 收到的 `VideoFrame` 为**只读借用**，\n方法返回后即失效——实现必须在方法内同步完成读取，严禁留存引用。\n\n**输出句柄的存活期**：`TryWriteFrame` 交出的描述符内句柄由本源持有，\n有效期截至下一次 `TryWriteFrame` 或本源 `Dispose`（逐字段规则见\n`SharedGpuSurfaceDescriptor` 的句柄存活期条目）。消费方若要跨这两点持有\n（如缓存 fd / IOSurfaceRef），必须自行 dup / CFRetain 并承担对应释放责任。",
+      "dst": "**Decoupling Purpose**: This is the only bridge between the \"GPU adaptation layer and the UI renderer layer.\"\nImplementers (D3D11 / Vulkan / Metal adapters) exclusively control all specific GPU APIs;\nConsumers (such as Avalonia's Composition renderer) only see handles and mutexes, **not referencing any GPU libraries**.\nAdded GPU backend = added an implementation, renderer layer with zero changes.\n\n**Differences from `IGpuPresenter`**: `IGpuPresenter` Uses native SwapChain window (requires HWND,\nGenerate an independent composition tree -> has an airspace that cannot be obscured, cropped, or transformed by UI content). This contract produces a **shared texture**,\nThe host compositor is handed over as a normal visual synthesis, so there is no spatial space.\n\n**Synchronization model self-reported by the backend**: This contract does not rigidly write any GPU API synchronization primitives.\nEach implementation declares the cross-device synchronization model it uses via `SyncMode`—D3D11/DXGI\n`KeyedMutex` (by `ConsumerAcquireKey` /\n`ConsumerReleaseKey` driver), Vulkan uses `Semaphores`\n(Driven by `Semaphores`). The consumer (UI compositor) selects accordingly\n`UpdateWithKeyedMutexAsync` or `UpdateWithSemaphoresAsync`,**Each backend only uses its own API\nNative mechanism, no cross-border or forged handles**.\n\n**Keyed mutex handshake (D3D11 model example)**:\n\n- The producer (implemented in this interface) locks the `TryWriteFrame` internal -> GPU writes ->\n`ConsumerAcquireKey` Release;\n- Consumer (UI compositor) lock with `ConsumerAcquireKey` -> sample ->\n`ConsumerReleaseKey` Release, return to the producer.\n\n**Asynchronous Strategy**: `TryWriteFrame` Synchronous native calls—GPU command submissions\nNo real I/O can be awaited; adding async means pseudo-asynchronous.\n\n**Threads**: `TryWriteFrame` Called by pipeline threads, implementation must ensure concurrency safety with UI/composition threads yourself\n(For example, enabling multithreading protection on shared devices.)\n\n**Frame ownership**: `TryWriteFrame` Received `VideoFrame` for **read-only borrowing**,\nOnce the method returns, it becomes invalid—the implementation must be read synchronously within the method, and retaining references is strictly prohibited.\n\n**Lifetime of output handles**: `TryWriteFrame` The handle inside the submitted descriptor is held by the source,\nValid until the next `TryWriteFrame` or origin `Dispose` (see field-by-field rule).\n`SharedGpuSurfaceDescriptor` handle survival entry). If the consumer wants to hold across these two points,\n(e.g., cache fd / IOSurfaceRef), you must manually dup / CFRetain and bear the corresponding release responsibility.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2054,6 +2168,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "5d9ca852f72e2f594207a45ca6625e3f1ad566e5": {
+      "src": "统一视频帧投递通道：解码产出 -> 通道 -> 扇出至所有订阅的 Sink。\n有头与无头共用此通道；零拷贝是 Sink 能力差异（GPU 纹理帧 vs CPU 帧），而非独立分支。",
+      "dst": "Unified video frame delivery channel: decode output -> channel -> fan out to all subscribed sinks.\nBoth headed and headless share this passage; zero-copy is a difference in sink capability (GPU texture frames vs. CPU frames), not independent branches.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "5e401459d852550bb3fcdd4e503030e7def1b10e": {
       "src": "供按地址直开的解封装后端（URL 交给后端自身网络栈的场景）在打开地址时透传，\n避免自定义头/Cookie 在地址式打开路径上被静默丢弃（防盗链源必需）。\n\n中性契约成员（BCL 字典类型，零外部引用）；实现须显式提供该属性（不依赖接口默认实现）。",
       "dst": "For the unencapsulated backend that opens directly by address (where the URL is handed to the backend's own network stack), it is transmitted when opening the address,\nAvoid silently discarding custom headers/cookies on addressable open paths (required for anti-hotlink sources).\n\nNeutral contract member (BCL dictionary type, zero external references); The implementation must explicitly provide this property (not dependent on the default implementation of the interface).",
@@ -2081,6 +2201,12 @@
     "5eac884f86c2aca61ef7ea4f545c24eca260a246": {
       "src": "**实现状态**：消费侧（UI 层句柄映射）已接线，**生产侧尚无实现产出该类型**——\n现有 D3D11 共享表面源一律交付 `D3D11TextureGlobalSharedHandle`。\n消费方须把本值视为「宿主可识别、当前无生产者」的保留值，不得据此假定链路可用。",
       "dst": "**Implementation Status**: The consumer side (UI handle mapping) is wired, **production side has not yet implemented this type of output**—\nAll existing D3D11 shared surface sources are delivered as `D3D11TextureGlobalSharedHandle`.\nThe consumer must treat this value as a reserved value \"identifiable by the host, currently without a producer,\" and must not assume the link is available based on this.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "5f13b310d01d27d25ca5e8fdc27c52bc71191dff": {
+      "src": "视频分量的取值区间（Full 或 Limited），决定 YUV->RGB 转换前是否需要偏移/缩放补偿。",
+      "dst": "The value range (Full or Limited) of the video component determines whether offset/scaling compensation is needed before YUV->RGB conversion.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2324,6 +2450,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "6af1db0b1f18b20555a97d1bef17c15a3c1ddf6d": {
+      "src": "每平面在对象内的字节偏移（长度随层数 x 4）。",
+      "dst": "Byte offset of each plane within the object (length multiplied by 4 layers).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "6b6820fb52eb38b7da7a4738b23f81765555b48a": {
       "src": "音频解码与输出设置。",
       "dst": "Audio decoding and output settings.",
@@ -2333,6 +2465,12 @@
     "6b695c10e23ca74c6f1fad8c6457613b91a62cac": {
       "src": "注册 Infrastructure Lifetime（Singleton）服务：\n\n- `IMediaStreamFactory` → `MediaStreamFactory`\n\n- `IFormatDetector` → `FormatDetector`（回退调度器 Open 前轻量探测格式）\n\n- `ICodecRegistry` → `CodecRegistry`（静态映射表，纯内存）\n\n- `IMediaPlayerFactory` → `BackendFallbackMediaPlayerFactory`（同一实例兼以 `IBackendRegistry` 对外）；\n核心组装工厂 `MediaPlayerFactory` 以 keyed `\"composer\"` 注册\n\n- `IMediaDemuxerFactory` **不在此注册**：由各后端 `AddXxx()` 经 TryAddEnumerable 集合注册；\n未注册任何后端时 Open 抛 `MediaBackendUnsupportedException`\n\n注册 Session Lifetime（Transient）播放器：\n\n- `IMediaPlayer`（每次解析通过 Factory.Create() 新建）\n\n注册 `IHttpClientFactory`（`AddHttpClient()`）供 `MediaStreamFactory` 网络流连接池管理，\n并配置命名 client `\"LingFanMedia\"` 与 `\"LingFanMedia_Insecure\"`（均挂 SSRF 连接防护）。\n\n注册 `IOptions<MediaOptions>` 与 `IOptions<MediaPlayerOptions>`（后者传播宿主配置的默认音量）。\n\n日志配置由消费方应用的 Host 负责（Extensions 层只依赖 `Logging.Abstractions`）。",
       "dst": "Register for Infrastructure Lifetime (Singleton) services:\n\n- `IMediaStreamFactory` → `MediaStreamFactory`\n\n- `IFormatDetector` → `FormatDetector` (Lightweight probe format before rollback scheduler open)\n\n- `ICodecRegistry` → `CodecRegistry` (static mapping table, pure memory)\n\n- `IMediaPlayerFactory` → `BackendFallbackMediaPlayerFactory` (the same instance also uses `IBackendRegistry` externally);\nCore assembly factory `MediaPlayerFactory` registered with keyed `\"composer\"`\n\n- `IMediaDemuxerFactory` **Not registered here**: Registered by each backend `AddXxx()` via the TryAddEnumerable collection;\nOpen throw `MediaBackendUnsupportedException` when no backend is registered\n\nRegister for Session Lifetime (Transient) Player:\n\n- `IMediaPlayer` (Create each parsing via Factory.Create())\n\nRegister `IHttpClientFactory`(`AddHttpClient()`) for `MediaStreamFactory` network flow connection pool management,\nAnd configure the named client `\"LingFanMedia\"` and `\"LingFanMedia_Insecure\"` (both equipped with SSRF connection protection).\n\nRegister `IOptions<MediaOptions>` and `IOptions<MediaPlayerOptions>` (the latter propagates the host's default volume).\n\nLog configuration is handled by the consumer-side app's Host (the Extensions layer only relies on `Logging.Abstractions`).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "6b8af17ac65c7dcab4e86e09af86031deadfc17d": {
+      "src": "真实零拷贝链路（Linux）：FFmpeg 自建 VAAPI 硬解设备 -> 产出 `AV_PIX_FMT_VAAPI` 帧\n-> `TryExportSurfaceToDmaBuf` 经 libva `vaExportSurfaceHandle(DRM_PRIME_2)`\n导出 dma_buf fd + 多平面布局 -> 渲染侧生产者（GL/Vulkan）零拷贝导入上屏。\n\n**句柄所有权**：导出产生的 dma_buf fd 由本方法写入 `VaApiDmaBufDescriptor`，\n所有权在导出后即转移给调用方（解码器 -> 生产者），由生产者经 EGL/Vulkan 导入消费后关闭，本抽象不负责关闭。\n\n**异步策略**：全部同步——原生 VA-API 调用是同步边界，无 I/O await；实现保持同步。\n\nAOT 兼容：接口 + 托管描述符，无反射。",
+      "dst": "True zero-copy link (Linux): FFmpeg self-built VAAPI hardware device -> output `AV_PIX_FMT_VAAPI` frame\n-> `TryExportSurfaceToDmaBuf` via libva `vaExportSurfaceHandle(DRM_PRIME_2)`\nExport dma_buf FD + multiplane layout - > Render-side producer (GL/Vulkan) zero-copy import to the screen.\n\n**Handle ownership**: The exported dma_buf fd is written by this method to `VaApiDmaBufDescriptor`,\nOwnership transfers to the caller (decoder -> producer after export), which is closed after the producer imports and consumes EGL/Vulkan; this abstraction is not responsible for closing it.\n\n**Asynchronous Policy**: All Synchronization—Native VA-API calls are synchronous boundaries, no I/O await; Achieve synchronization.\n\nAOT compatibility: interface + managed descriptor, no reflection.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2375,6 +2513,12 @@
     "6e3f70d5799bf07b75ee0aa9c2da7e4e2cf8972f": {
       "src": "自定义字段。",
       "dst": "Custom fields.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "6e460cc8e7280a6011716901f3a5c7f30807c514": {
+      "src": "视频的色彩原色与亮度矩阵标准（ITU-R BT 系列），用于 YUV->RGB 转换时选择正确的亮度/色差系数。",
+      "dst": "The video color primary color and luminance matrix standard (ITU-R BT series) is used to select the correct brightness/color difference coefficient during YUV->RGB conversion.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2504,6 +2648,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "74d4e9136cc143d1563703280112924ab2db4897": {
+      "src": "Limited（TV 区间）：Y 在 16 到 235 区间、色差在 16 到 240 区间，转换前须做偏移与缩放补偿；\nFull（PC 区间）：0..255 直接使用。各后端应将自身范围字段映射到本枚举；\n未指定（`Unspecified`）时渲染端回退默认。",
+      "dst": "Limited (TV range): Y is in the 16 to 235 range, and component is in the 16 to 240 range. Offset and scaling compensation must be performed before conversion;\nFull (PC interval): 0.. 255 Direct use. Each backend should map its own range fields to this enumeration;\nIf (`Unspecified`) is not specified, the rendering side reverts to default.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "753827c70a0ddad73fe106b39e0e5e36ba25ccff": {
       "src": "图像 <c>VkImageUsageFlags</c> 数值（须含 Sampled 位）。",
       "dst": "Image <c>VkImageUsageFlags</c> value (must include the Sampled bit).",
@@ -2606,6 +2756,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "7bd5c76347252bcc1f6bb0af68909e6e14b78f78": {
+      "src": "**为什么需要**：源的选择发生在挂载期，而宿主渲染后端（Vulkan / OpenGL ES / 软件）\n只有宿主自己知道；渲染期才发现不匹配会形成「不渲染 则 不失败 则 不回退」的死锁——\n因此把选型决策前置到宿主，是对该死锁的结构性规避。\n\n**默认值**：`null` = 不干预（各工厂按平台默认自报）。",
+      "dst": "**Why is it needed**: Source selection occurs during mounting, while host renders backend (Vulkan / OpenGL ES / software)\nOnly the host himself knows; During rendering, I discovered that mismatches would cause a deadlock of 'no rendering, no failure, no rollback'—\nTherefore, pre-positioning selection decisions to the host is a structural avoidance of deadlocks.\n\n**Default value**: `null` = No intervention (each factory reports by default according to the platform).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "7c15d17302fb2439d556b211ca7b65753c1d5352": {
       "src": "渲染句柄类型（None / Pointer / Texture / Surface / Context）。",
       "dst": "Render handle types (None / Pointer / Texture / Surface / Context).",
@@ -2681,6 +2837,12 @@
     "7f36286e1c9745812d503c67a8ad2631bf61b67a": {
       "src": "待写入的视频帧（只读借用，方法返回后失效）。",
       "dst": "Video frames to be written (read-only borrowed, method invalidated after return).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "7f760f88c108d2a3ebfbd7f93a9c2dd82a91d532": {
+      "src": "G 通道 V 系数（-0.714136，公式中取负）。",
+      "dst": "G channel V coefficient (-0.714136, negative in the formula).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2876,6 +3038,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "881f62bc12ad5193d2249baeaebd145648537dd4": {
+      "src": "BT.601 全范围（JFIF）YUV->RGB 转换系数——全仓 CPU 转换路径的唯一常量真源。",
+      "dst": "BT.601 Full Range (JFIF) YUV->RGB Conversion Coefficient — the unique constant true source of the full-bay CPU conversion path.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "884085f63ebd507dfb8338e4209b7c41e260c3ad": {
       "src": "待呈现的视频帧；返回后调用方即可释放（除非该 Renderer 文档声明接管所有权）。",
       "dst": "Video frames to be presented; After returning, the caller can release it (unless the Renderer documentation claims ownership).",
@@ -2945,6 +3113,12 @@
     "89ffc0c489b2ee0a4c24f223a01d323f84aeb886": {
       "src": "相对 <paramref name=\"origin\"/> 的字节偏移。",
       "dst": "Byte offset relative to <paramref name=\"origin\"/>.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "8aa089b63c8eef9b3a9750e21cb58cfffcc0fbd6": {
+      "src": "软件解码能力阈值（解码成本分）。内容超过此值将\"优先硬件加速\"且实际未走硬解时告警。\nnull=使用 `DefaultSoftwareDecodeThreshold`（约等于2K60 H265）。",
+      "dst": "Software decoding capability threshold (decoding cost score). Content exceeding this value will trigger an alarm when \"hardware acceleration is prioritized\" and hardware decoding is not actually performed.\nnull = use `DefaultSoftwareDecodeThreshold` (approximately 2K60 H265).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -3218,6 +3392,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "93f55f2ddacf5ccbb342f680ae3b871d442c1795": {
+      "src": "作为 Abstractions 中立桥，供 Avalonia / Outputs 等层查询 GPU 能力或获取纹理句柄，\n而无需引用具体渲染器模块（如 Renderers.D3D11），严守依赖倒置。\n\n**异步策略**：`InitializeAsync` 为接口契约——当底层共享 GPU 设备已由\n工厂（如 `D3D11RendererFactory`）创建、本方法仅做能力查询（同步 COM 调用）**无真实 I/O await** 时，\n实现返回 `CompletedTask`（非伪异步，因无隐藏阻塞）。若某后端实现中确需异步初始化，\n则一路 `await` 实现真异步。判断口诀：方法体有无真实 await -> 有则 async，无则 Task.CompletedTask。",
+      "dst": "Acts as a neutral bridge for Abstractions, allowing layers like Avalonia / Outputs to query GPU capabilities or obtain texture handles,\nWithout referencing specific renderer modules (e.g., Renderers.D3D11), strictly adhere to dependency inversion.\n\n**Asynchronous Strategy**: `InitializeAsync` is an interface contract—when the underlying shared GPU device has already been used\nWhen a factory (such as `D3D11RendererFactory`) is created, this method only performs capability queries (synchronous COM calls) **no real I/O await**,\nImplements return `CompletedTask` (non-pseudo-asynchronous, since there are no hidden blocks). If asynchronous initialization is indeed required in a backend implementation,\nThen one path `await` achieves true asynchronous. Diagnosis mnemonic: Whether the method body exists or not is true await -> If yes, async; if not, Task.CompletedTask.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "9430d1c35d51349adbaedd23a81e293fda7d14dc": {
       "src": "媒体错误码。",
       "dst": "Media error code.",
@@ -3353,6 +3533,12 @@
     "9a6a283e165ce589259ff5f873f29bf5bd8c6763": {
       "src": "音频可视化类型。",
       "dst": "Audio visualization type.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "9b0e18f8d305e23661944666926257dcc23ba235": {
+      "src": "消费一帧。视频管线在调用后释放该帧（只读借用）。\n若需跨调用持有数据，须在方法内同步拷贝\n（CPU: `Data` 的 `ReadOnlySpan{T}` -> 自有 buffer；\nGPU: `ReadbackToCpu` 取托管快照交下游）。",
+      "dst": "Consume one frame. The video pipeline releases the frame after the call (read-only borrowing).\nIf data is held across calls, it must be copied synchronously within the method\n(CPU: `Data`'s `ReadOnlySpan{T}` -> own buffer;\nGPU: `ReadbackToCpu` Takes managed snapshots and submits them downstream).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -3512,6 +3698,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "a310abd665d0b846c808dd09c3b4985f86074c61": {
+      "src": "消费一音频帧。音频管线在调用后释放该帧（只读借用）。\n若需跨调用持有数据，须在方法内同步拷贝（PCM 字节 -> 自有 buffer）。",
+      "dst": "Consume one audio frame. The audio pipeline releases the frame after the call (read-only borrowing).\nIf data is held across calls, synchronous copies must be made within the method (PCM byte -> own buffer).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "a3c13df84041521b16675a58c6b7119a7ecb32c7": {
       "src": "最高层媒体播放器接口。",
       "dst": "Top-level media player interface.",
@@ -3578,6 +3770,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "a66733da01b6a254ade16f639951d437b944887c": {
+      "src": "主要为 SDR 内容提供标准 YUV->RGB；HDR 内容（PQ / HLG）暂不在本层做色调映射。\n各后端应将自身的传输特性字段映射到本枚举；未指定（`Unspecified`）时渲染端回退默认。",
+      "dst": "Mainly provides standard YUV->RGB for SDR content; HDR content (PQ / HLG) is not currently mapped on this layer.\nEach backend should map its own transmission characteristic fields to this enumeration; If (`Unspecified`) is not specified, the rendering side reverts to default.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "a68bee4f0a9b659ce3fb72dfa85e229b020db198": {
       "src": "流长度（不可求时为 -1）。",
       "dst": "Stream length (-1 if not available).",
@@ -3641,6 +3839,12 @@
     "a8a5482507537a0abbf43a1c2869562a2c52d905": {
       "src": "无句柄（如 Skia UI 模式不需要原生句柄）。",
       "dst": "No handle (e.g., Skia UI mode does not require native handles).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "a8c787481a983431a1a8856812c4d7be0c39b593": {
+      "src": "帧所有权转移语义：Decoder -> FrameQueue -> Renderer。\n\nDispose 时必须级联释放 IFrameResource（GPU 纹理/CPU 内存），防止资源泄漏。\n\n属性使用 internal set，`Reset` 方法供解码器复用帧实例（帧池化）。",
+      "dst": "Frame ownership transfer semantics: Decoder -> FrameQueue -> Renderer.\n\nWhen Disposing, you must cascade and release IFrameResources (GPU textures/CPU memory) to prevent resource leaks.\n\nThe property uses the internal set,`Reset` method for the decoder to reuse frame instances (framepooling).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -3998,6 +4202,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "b653baf7e900669ed3696f7818975b9e66d88aa0": {
+      "src": "解码器把其原生解码输出（D3D11 共享句柄 / Linux dma_buf / AHardwareBuffer / IOSurface）\n经本桥导入为当前渲染器 GPU-API 的纹理（`IGpuTextureResource`），实现零拷贝上屏。\n与 `IGpuDeviceContext` 同为 Abstractions 中立桥，严守依赖倒置——\n解码后端不反向引用渲染器程序集，亦不感知具体 GPU-API 绑定的创建细节（VkImage 创建由生产者完成）。\n\n**能力自报 + 行为副作用双判据（S_OK不等于被接受）**：`TryImport` 在扩展不可用、\n原生句柄无效或导入失败时返回 `false`，调用方须回落软件解码并计入 CPU 拷贝统计，\n绝不报\"已就绪\"假绿。\n\n**异步策略**：`TryImport` 为同步原生调用——GPU 纹理导入无 I/O await；\n实现保持同步，不补 async（补即伪异步）。",
+      "dst": "The decoder outputs its native decoded output (D3D11 shared handle / Linux dma_buf / AHardwareBuffer / IOSurface).\nImport the texture (`IGpuTextureResource`) from the current renderer's GPU-API via this bridge to achieve zero-copy onscreen.\nAlong with `IGpuDeviceContext`, it is an Abstractions neutral bridge, strictly adhering to dependency inversion—\nThe decoding backend does not backreference renderer assemblies, nor is it aware of the specific details of GPU-API binding creation (VkImage creation is done by the producer).\n\n**Ability self-report + behavioral side effects dual criteria (S_OK does not equal acceptance)**: `TryImport` Not available in extension,\nIf the native handle is invalid or import fails, `false` is returned. The caller must decode the software and count it in the CPU copy statistics.\nNever report \"ready\" fake green reports.\n\n**Asynchronous Policy**: `TryImport` is a synchronous native call—GPU texture import without I/O await;\nImplements synchronization without async (padding means pseudo-asynchronous).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "b693bb25f09ed23d5e171aa7afbddf2af49343fe": {
       "src": "初始化 `AudioEffectParameter` 的新实例。",
       "dst": "Initialize a new instance of `AudioEffectParameter`.",
@@ -4232,6 +4442,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "bff5075e43bd26b4d079bf91887be869484af7d1": {
+      "src": "每平面的行字节步幅（长度随层数 x 4）。",
+      "dst": "Row byte step length per plane (length multiplied by layer x 4).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "bff6b7b69a824dedbbc7c9206d55130ee8c64e9a": {
       "src": "未知容器格式。",
       "dst": "Unknown container format.",
@@ -4307,6 +4523,12 @@
     "c305a4e25b5fa71438e580f0ff845e6aed3413fc": {
       "src": "时间戳。",
       "dst": "Timestamp.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "c3605ad934a2eeb5a5464257e810645f10a0d9a7": {
+      "src": "帧的色彩空间描述（可空；由解码器透传，渲染端据此选 YUV->RGB 矩阵，null 时用默认）。",
+      "dst": "Frame color space description (can be empty; Passed through by the decoder, the rendering side selects YUV->RGB matrix, default when null).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4592,6 +4814,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "cfeadaae44639f5f57e346d3b8f6dc4612fc93d4": {
+      "src": "`Standard` 与 `Range` 决定\nYUV->RGB 的亮度/色差矩阵与分量偏移；`Transfer` 标识传输特性。\n前两者均未指定（`IsSpecified` 为 `false`）时，\n渲染端回退 BT.601-Full（保持既有默认行为）。",
+      "dst": "`Standard` and `Range` are decided\nYUV->RGB brightness/color difference matrix and component offset; `Transfer` Identify transmission characteristics.\nIf neither of the first two is specified (`IsSpecified` is `false`),\nThe renderer rolls back BT.601-Full (maintaining the default behavior).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "d07d36370ef67c525b79acd61d436cdebc890238": {
       "src": "媒体数据流（应可定位）。",
       "dst": "Media data stream (should be located).",
@@ -4694,6 +4922,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "d72d15bfa88c9816fe6866703fc03ee74926c9f4": {
+      "src": "平面 0 的行字节数（stride）。`0` 表示未指定——数据为紧凑布局（宽度 x 每像素字节数），\n兼容历史构造函数。零拷贝路径传入原生 buffer 的实际 stride，\n可能因对齐填充大于紧凑行宽，渲染方须按行拷贝。",
+      "dst": "Number of row bytes (stride) on plane 0. `0` means not specified—data is a compact layout (width x bytes per pixel),\nCompatible with historical constructors. Passing the actual stride of the native buffer via a zero-copy path,\nBecause alignment padding may be greater than the compact line width, renderers must copy line by line.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "d76e19cca6f619d42841025af4360c4e8fb06612": {
       "src": "用于把多帧音频在「一次 STA 跨线程往返」内连续提交，消除逐帧 `RunOnSta` 阻塞往返带来的固定开销，\n从而让音频供给速率达到实时（修复听感卡顿/掉速）。\n\n属于 `IAudioOutput` 的可选增强：实现者若支持批量提交则实现本接口，\n`AudioPipeline` 通过 `is` 探测，不支持时退回逐帧 `Submit`（其他平台行为不变）。\n\n本接口按「只增不改」原则演进。零外部引用，仅依赖本命名空间类型。",
       "dst": "Used to continuously submit multiple audio frames within a single STA cross-thread round trip, eliminating the fixed overhead caused by frame-by-frame `RunOnSta` blocking round trips,\nThis ensures the audio supply rate is real-time (fixing stuttering and slowdown).\n\nOptional enhancement to `IAudioOutput`: implementers implement this interface if they support batch commits,\n`AudioPipeline` Detection via `is`; if unsupported, revert frame-by-frame `Submit` (behavior remains unchanged on other platforms).\n\nThis interface evolves according to the principle of \"only add, not change.\" Zero external references, relying only on this namespace type.",
@@ -4727,6 +4961,12 @@
     "d825acf6670ac66121e8b037ef3ffefa503b179e": {
       "src": "标题。",
       "dst": "Title.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "d82a55dfe4959ffdc2cad81743881b23dde5fb17": {
+      "src": "帧所有权转移语义：Decoder -> FrameQueue -> Renderer，任何时刻只有一个组件持有所有权。\n丢帧必须 Dispose，否则 GPU 资源泄漏。\n必须继承 `IDisposable`：FramePool 满池分支经 `is IDisposable` 判定后 Dispose 帧\n（不继承时判定恒 false、帧静默泄漏——GPU/原生内存随播放持续累积直至耗尽）。",
+      "dst": "Frame ownership transfer semantics: Decoder -> FrameQueue -> Renderer, only one component holds ownership at any given time.\nFrame loss must be Disposed, otherwise GPU resources will leak.\nMust inherit `IDisposable`: FramePool full branch after `is IDisposable` determines Dispose frame\n(When not inherited, it is always false and frame silent leakage—GPU/native memory continues to accumulate with playback until exhausted).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4937,6 +5177,12 @@
     "e14ebd91e3abcc23d28872772e24f18018406406": {
       "src": "表面版本号。适配器每次<b>重建</b>底层纹理（尺寸变化等）时递增；\n消费方据此判断需要丢弃已缓存的导入图像并重新导入。同一纹理连续出帧时版本号保持不变。",
       "dst": "Surface version number. The adapter increases each time the underlying texture (size changes, etc.) <b>is rebuilt</b>;\nThe consumer then determines that cached imported images need to be discarded and re-imported. When the same texture appears consecutively, the version number remains unchanged.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "e172a582b59cbc3ee996b0cad295894fcbb51d7b": {
+      "src": "端到端「调用 `Present` -> 画面真正可见」的延迟（即 Present 到像素上屏的真实耗时）。\n\n视频同步据此决定**提前多少调用 Present**，使画面恰好在音频到达该帧 PTS 时可见 ——\n这是音画对齐的真正物理依据，绝非任意同步容差。\n\n有头 GPU 路径（D3D11/Vulkan 等，vsync 呈现）应返回显示器**刷新周期**\n（含 DWM/合成器缓冲，约 1~2 个刷新周期）；无头 / 测试桩 / 纯计算 sink 无真实上屏延迟，返回\n`Zero`。",
+      "dst": "End-to-end delay in \"calling `Present` -> the actual visible image (i.e., the actual time spent to get the image to the pixel on the screen\").\n\nVideo synchronization determines how early to call Present** so that the image is visible just when the audio arrives at the frame PTS —\nThis is the true physical basis for audio-video alignment, not arbitrary synchronization tolerance.\n\nHeaded GPU paths (D3D11/Vulkan, etc., vsync rendering) should return to the monitor **refresh cycle**\n(Includes DWM/compositor buffer, approximately 1~2 refresh cycles); Headless / Test Stakes / Pure Computation Sink No real upload delay, return\n`Zero`。",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5258,6 +5504,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "f1fb8834907ab63f84208cb4db89654ba1f1c4c4": {
+      "src": "**成因**：设备丢失由驱动崩溃/重置（TDR）、GPU 移除（外接显卡拔出）、\n驱动升级等引起——设备及其全部资源（纹理/缓冲/交换链）永久失效，任何后续调用都会失败。\n\n**语义**：渲染器检测到设备丢失时抛出本异常（替代泛化的 `InvalidOperationException`），\n使上层能以类型区分「可通过重建设备恢复的故障」与「逻辑错误」。\n\n**恢复路径**：异常沿 Present/Clear 调用链上抛至会话层；调用方释放当前\n播放会话并重建（重新 OpenAsync -> Attach）——渲染器工厂会重新创建设备。\n\n**中立性**：仅 BCL 依赖，不携带任何图形 API 具体类型；诊断细节（DeviceRemovedReason 等）\n以消息文本承载。AOT 兼容：无序列化构造（NativeAOT 下二进制序列化不受支持）。",
+      "dst": "**Causes**: Device loss caused by driver crash/reset (TDR), GPU removal (external graphics card removed),\nDriver upgrades and similar issues cause permanent failure of the device and all its resources (textures/buffers/swap chains), causing any subsequent calls to fail.\n\n**Semantics**: The renderer throws this exception when it detects a device loss (replacing the generalized `InvalidOperationException`),\nThis allows the upper layer to distinguish by type between \"failures recoverable by device rebuild\" and \"logical errors.\"\n\n**Recovery Path**: Exceptions are thrown along the Present/Clear call chain to the session layer; The caller releases the current\nPlay the session and rebuild (reopenAsync -> Attach) — the renderer factory will recreate the device.\n\n**Neutrality**: BCL dependency only, without carrying any graphical API specific types; Diagnostic details (DeviceRemovedReason, etc.)\nCarried by message text. AOT compatibility: non-serialized constructs (binary serialization under Native AOT is not supported).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "f2a6c581d96e08a8484ebc8992bd5c1782dd5985": {
       "src": "共享 GPU 设备原生句柄（如 ID3D11Device* 的指针）。无设备时为 `Zero`。",
       "dst": "Share native GPU device handles (such as pointers to ID3D11Device*). When no device is present, it is `Zero`.",
@@ -5291,6 +5543,12 @@
     "f38e2ddeb885f5e6cbf8104834bb8a4d0e67bd85": {
       "src": "缓冲中剩余的一个字幕帧；返回 `null` 表示缓冲已取尽。",
       "dst": "One subtitle frame remaining in the buffer; Returning `null` indicates that the buffer has been exhausted.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "f433898d6e60f5abdc0ee011879ddead59a38cad": {
+      "src": "BGRA32 像素数据（紧凑，stride = Width x 4）。",
+      "dst": "BGRA32 pixel data (compact, stride = Width x 4).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5369,6 +5627,12 @@
     "f88699e8ebb0c94a0433c501162d3f0bc12102ff": {
       "src": "帧资源（`SoftwareFrameResource`=CPU 内存，或 GPU 纹理=零拷贝句柄）。",
       "dst": "Frame resource (`SoftwareFrameResource`=CPU memory, or GPU texture=zero-copy handle).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "f8e97fe8dbb5d26b2a63f2a102b3b5fc63c3ba5b": {
+      "src": "共享表面统一为 32 位 RGBA/BGRA——YUV->RGB 转换由 GPU 适配器在写入前完成，\n消费侧（UI 合成器）只面对一种可直接采样的格式。",
+      "dst": "The shared surface is unified into 32-bit RGBA/BGRA—YUV->RGB conversion is completed by the GPU adapter before writing,\nThe consumer side (UI compositor) only supports one format that can be sampled directly.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5474,6 +5738,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "fbd5b1e6897f51e49ddf61bda0bb03c81d2eeaec": {
+      "src": "公式（Y/U/V 为 0..255 整数域，色度中心 128）：\nR = Y + `Rv`·(V-128)；\nG = Y - `Gu`·(U-128) - `Gv`·(V-128)；\nB = Y + `Bu`·(U-128)；结果钳制到 0..255。\n\n归一化域（0..1，色度中心 0.5）使用同一组系数。GPU 着色器路径\n（D3D11 HLSL / GLSL / MSL / SPIR-V）内嵌同一组数值，修改本类时须同步核对各着色器源，\n否则 CPU 兜底与 GPU 主路径色彩漂移。\n\n本类只覆盖 BT.601-Full 默认矩阵；BT.709/BT.2020 与 limited-range 补偿系数\n由消费方按 `VideoColorInfo` 另行选择，不在本类范围。",
+      "dst": "Formula (Y/U/V is 0..255 integer field, chroma center 128):\nR = Y + `Rv`· (V-128)；\nG = Y - `Gu`· (U-128) - `Gv`· (V-128)；\nB = Y + `Bu`· (U-128)； The result was clamped down to 0..255.\n\nNormalized domain (0.. 1. Chromaticity center 0.5) Use the same set of coefficients. GPU shader path\n(D3D11 HLSL / GLSL / MSL / SPIR-V) embeds the same set of values. When modifying this class, you must simultaneously verify all shader sources,\nOtherwise, the CPU backing and GPU main path color drift.\n\nThis class only covers the BT.601-Full default matrix; BT.709/BT.2020 with limited-range compensation factors\nSelected separately by the consumer according to `VideoColorInfo`, not covered by this category.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "fbeb517c2db540252c03dc928d7e62e3cf2d1a0a": {
       "src": "PCM 音频数据。",
       "dst": "PCM audio data.",
@@ -5573,6 +5843,12 @@
     "ffeceb11790495042c6af59cc643e7cb5269f1d7": {
       "src": "主视频编码（探测不到时为 <see cref=\"VideoCodec.Unknown\"/>）。",
       "dst": "Primary video encoding (if not detected, <see cref=\"VideoCodec.Unknown\"/>).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "ffee2f2672a07ad952ebc09292362cd9ce638f19": {
+      "src": "提供容器格式 -> 编解码器的静态映射查询，供后端自动选择\n（`MediaOptions.EnableAutoBackendSelection`）与能力探测使用。\n\n纯内存静态表，全部同步：无 I/O、无 await，实现返回普通 `bool` /\n可空枚举，绝不包装为 `Task`（否则即伪异步）。\n\n仅引用跨层枚举 `ContainerFormat` / `VideoCodec` / `AudioCodec`\n（均为 Abstractions 已有类型），零外部引用，依赖倒置严守。",
+      "dst": "Provides static mapping queries for container format -> codecs for automatic backend selection\n(`MediaOptions.EnableAutoBackendSelection`) and ability detection for use.\n\nPure memory static table, fully synchronized: no I/O, no await, implements return to normal `bool` /\nCan be empty enumerated and never wrapped as `Task` (otherwise it is pseudo-asynchronous).\n\nOnly reference cross-level enumerations `ContainerFormat` / `VideoCodec` / `AudioCodec`\n(All are types already in Abstractions), zero external references, dependency inversion strictly enforced.",
       "engine": "edge-free",
       "reviewed": false
     }

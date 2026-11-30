@@ -138,6 +138,6 @@ TimeSpan Latency { get; }
 float Volume { get; set; }
 ```
 
-重播（Ended→Playing）主时钟归零：音频尚未为本遍播放 Start 前，`GetPlaybackPositionDirect`
+重播（Ended-&gt;Playing）主时钟归零：音频尚未为本遍播放 Start 前，`GetPlaybackPositionDirect`
 应返回 0，避免沿用上一遍播放的时钟锚点导致重播首帧被错判为过期而丢弃。
 默认空实现（无主时钟后端无需处理）；WASAPI 重写为真正的去武装逻辑。

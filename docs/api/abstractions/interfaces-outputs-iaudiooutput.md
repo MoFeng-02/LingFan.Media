@@ -138,6 +138,6 @@ TimeSpan Latency { get; }
 float Volume { get; set; }
 ```
 
-Ended→Playing: Master clock reset to zero: Before the audio is played for this play Start, `GetPlaybackPositionDirect`
+Ended-&gt;Playing) Master clock reset to zero: Before the audio is played for this playback Start, `GetPlaybackPositionDirect`
 It should return 0 to avoid using the clock anchor from the previous playback, which could cause the first frame of replay to be misjudged as expired and discarded.
 Default null implementation (no master clock backend required); WASAPI is rewritten as true disarmament logic.

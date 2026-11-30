@@ -24,7 +24,7 @@ public interface IDisposableFrame : IDisposable
 
 ## Remarks
 
-Frame ownership transfer semantics: Decoder → FrameQueue → Renderer, at any given time, only one component holds ownership.
+Frame ownership transfer semantics: Decoder -&gt; FrameQueue -&gt; Renderer, only one component holds ownership at any given time.
 Frame loss must be Disposed, otherwise GPU resources will leak.
 Must inherit `IDisposable`: FramePool full branch after `is IDisposable` determines Dispose frame
 (When not inherited, it is always false and frame silent leakage—GPU/native memory continues to accumulate with playback until exhausted).

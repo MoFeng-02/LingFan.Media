@@ -30,7 +30,7 @@ If placed in the Renderers module, Backends cannot be accessed.
 
 Memory ownership: `Data` indicates the resource owns the memory.
 
-- FFmpeg soft decopied copy path: av_frame_get_buffer allocate → copy to Memory&lt;byte&gt; → av_frame_free release native frames
+- FFmpeg soft decoup copy path: av_frame_get_buffer allocate -&gt; copy to Memory&lt;byte&gt; -&gt; av_frame_free to release native frames
 - ArrayPool leasing/returning memory to reduce GC pressure (about 60fps at 60fps)
 - zero-copy path: `Data` Direct mapping native reference count buffer,
 Lifecycle is controlled by a neutral `IDisposable` owner (this layer does not depend on any backend type)
@@ -78,7 +78,7 @@ CPU memory data (ownership, provided at the base by ArrayPool, external or nativ
 public VideoColorInfo? ColorInfo { get; set; }
 ```
 
-Frame color space description (can be empty; Passed through by the decoder, the renderer selects YUV →RGB matrix, default when null).
+Frame color space description (can be empty; Passed through by the decoder, the rendering side selects YUV-&gt;RGB matrix, default when null).
 
 ### Stride
 
@@ -86,7 +86,7 @@ Frame color space description (can be empty; Passed through by the decoder, the 
 public int Stride { get; }
 ```
 
-Number of row bytes (stride) on plane 0. `0` means not specified—data is a compact layout (width × bytes per pixel),
+Number of row bytes (stride) on plane 0. `0` means not specified—data is a compact layout (width x bytes per pixel),
 Compatible with historical constructors. Passing the actual stride of the native buffer via a zero-copy path,
 Because alignment padding may be greater than the compact line width, renderers must copy line by line.
 

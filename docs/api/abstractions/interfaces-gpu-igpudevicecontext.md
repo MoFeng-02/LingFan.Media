@@ -30,7 +30,7 @@ Without referencing specific renderer modules (e.g., Renderers.D3D11), strictly 
 **Asynchronous Strategy**: `InitializeAsync` is an interface contract—when the underlying shared GPU device has already been used
 When a factory (such as `D3D11RendererFactory`) is created, this method only performs capability queries (synchronous COM calls) **no real I/O await**,
 Implements return `CompletedTask` (non-pseudo-asynchronous, since there are no hidden blocks). If asynchronous initialization is indeed required in a backend implementation,
-Then one path `await` achieves true asynchronous. Diagnosis Mnemonic: Whether the method body has a true await → If yes, async; if not, Task.CompletedTask.
+Then one path `await` achieves true asynchronous. Diagnosis mnemonic: Whether the method body exists or not is true await -&gt; If yes, async; if not, Task.CompletedTask.
 
 ## Members
 
@@ -113,7 +113,7 @@ bool SupportsVideoProfileIndependent => false;
 
 Whether the device has enabled the video-maintenance1 capability (Vulkan `VK_KHR_video_maintenance1`).
 `videoMaintenance1` Features). After enabled, DPB images can be brought in
-`VK_IMAGE_CREATE_VIDEO_PROFILE_INDEPENDENT_BIT_KHR`, bypass the "flags ⊆ driver format support set"
+`VK_IMAGE_CREATE_VIDEO_PROFILE_INDEPENDENT_BIT_KHR`, bypass "flags are a subset of the driver format support set"
 Check (VUID-06811) to ensure that the required MUTABLE_FORMAT for per-plane views is still valid on drivers supporting set flags=0.
 Non-Vulkan backends are always `false`. Default false (DIM compatible existing implementation).
 
