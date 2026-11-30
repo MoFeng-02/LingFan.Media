@@ -13,19 +13,25 @@ internal sealed class AppleVideoDecoderFactory : IVideoDecoderFactory
 {
     private readonly AppleBackend _backend;
     private readonly ILoggerFactory _loggerFactory;
+    private readonly IEnumerable<IGpuFrameProducer>? _gpuFrameProducers;
 
     /// <summary>初始化工厂的新实例。</summary>
-    public AppleVideoDecoderFactory(AppleBackend backend, ILoggerFactory loggerFactory)
+    /// <param name="backend">Apple 后端入口。</param>
+    /// <param name="loggerFactory">日志工厂。</param>
+    /// <param name="gpuFrameProducers">GPU 帧生产者集合（可空；由 DI 注入，无 Metal 渲染器时为空）。</param>
+    public AppleVideoDecoderFactory(AppleBackend backend, ILoggerFactory loggerFactory,
+        IEnumerable<IGpuFrameProducer>? gpuFrameProducers = null)
     {
         _backend = backend ?? throw new ArgumentNullException(nameof(backend));
         _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
+        _gpuFrameProducers = gpuFrameProducers;
     }
 
     /// <inheritdoc/>
     public IVideoDecoder Create(VideoCodec codec, VideoSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return new AppleVideoDecoder(_backend, _loggerFactory.CreateLogger<AppleVideoDecoder>());
+        return new AppleVideoDecoder(_backend, _loggerFactory.CreateLogger<AppleVideoDecoder>(), _gpuFrameProducers);
     }
 
     /// <inheritdoc/>
@@ -34,6 +40,6 @@ internal sealed class AppleVideoDecoderFactory : IVideoDecoderFactory
         ArgumentNullException.ThrowIfNull(settings);
         ct.ThrowIfCancellationRequested();
         return Task.FromResult<IVideoDecoder>(
-            new AppleVideoDecoder(_backend, _loggerFactory.CreateLogger<AppleVideoDecoder>()));
+            new AppleVideoDecoder(_backend, _loggerFactory.CreateLogger<AppleVideoDecoder>(), _gpuFrameProducers));
     }
 }

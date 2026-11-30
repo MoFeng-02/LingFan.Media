@@ -231,6 +231,99 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSend(nint receiver, nint selector, ref MTLClearColor clearColor);
 
+    /// <summary>
+    /// copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:
+    /// ——blit 拷贝（MTLOrigin 24 字节 / MTLSize 24 字节，均 &gt;16 字节按 ref/指针传递）。
+    /// </summary>
+    /// <remarks>独立方法名避免重载歧义（同 objc_msgSendReplaceRegion 先例）。EntryPoint 仍为原生 objc_msgSend。</remarks>
+    [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
+    public static partial nint objc_msgSendBlitCopy(nint receiver, nint selector,
+        nint srcTexture, nuint srcSlice, nuint srcLevel, ref MTLOrigin srcOrigin, ref MTLSize srcSize,
+        nint dstTexture, nuint dstSlice, nuint dstLevel, ref MTLOrigin dstOrigin);
+
+    /// <summary>getBytes:bytesPerRow:fromRegion:mipmapLevel:——纹理像素读出（MTLRegion 48 字节按 ref 传递）。</summary>
+    /// <remarks>独立方法名避免重载歧义。EntryPoint 仍为原生 objc_msgSend。</remarks>
+    [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
+    public static partial nint objc_msgSendGetBytes(nint receiver, nint selector,
+        nint bytes, nuint bytesPerRow, ref MTLRegion region, nuint level);
+
+    /// <summary>
+    /// texture2DDescriptorWithPixelFormat:width:height:mipmapped:——创建 2D 纹理描述符（autoreleased）。
+    /// </summary>
+    /// <remarks>独立方法名：pixelFormat/width/height 均 NSUInteger、mipmapped 为 BOOL，
+    /// 与既有 (nuint,nuint,nuint,byte) 重载在 nint/nuint 隐式转换下存在歧义风险，显式独立声明。
+    /// EntryPoint 仍为原生 objc_msgSend。</remarks>
+    [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
+    public static partial nint objc_msgSendTexture2DDescriptor(nint receiver, nint selector,
+        nuint pixelFormat, nuint width, nuint height, byte mipmapped);
+
+    // CoreVideo ↔ Metal 零拷贝桥（CVMetalTextureCache）
+
+    /// <summary>CVMetalTextureCacheCreate——创建 IOSurface→MTLTexture 映射缓存（返回 +1 cache）。</summary>
+    /// <param name="allocator">CFAllocator（kCFAllocatorDefault 传 Zero）。</param>
+    /// <param name="cacheAttributes">缓存属性字典（可空传 Zero）。</param>
+    /// <param name="metalDevice">MTLDevice*。</param>
+    /// <param name="textureAttributes">纹理属性字典（可空传 Zero）。</param>
+    /// <param name="cacheOut">输出 CVMetalTextureCacheRef（+1，调用方 CFRelease）。</param>
+    /// <returns>CVReturn（0 = 成功）。</returns>
+    [LibraryImport("CoreVideo", EntryPoint = "CVMetalTextureCacheCreate")]
+    public static partial int CVMetalTextureCacheCreate(nint allocator, nint cacheAttributes,
+        nint metalDevice, nint textureAttributes, out nint cacheOut);
+
+    /// <summary>CVMetalTextureCacheCreateTextureFromImage——把 IOSurface 的一个平面零拷贝映射为 MTLTexture。</summary>
+    /// <param name="allocator">CFAllocator（kCFAllocatorNull 表示不复制存储）。</param>
+    /// <param name="textureCache">CVMetalTextureCacheRef。</param>
+    /// <param name="sourceImage">CVImageBufferRef（IOSurfaceRef 兼容传入）。</param>
+    /// <param name="textureAttributes">纹理属性字典（可空传 Zero）。</param>
+    /// <param name="pixelFormat">MTLPixelFormat（平面0 NV12=R8Unorm，平面1=RG8Unorm）。</param>
+    /// <param name="width">该平面宽（像素）。</param>
+    /// <param name="height">该平面高（像素）。</param>
+    /// <param name="planeIndex">平面索引。</param>
+    /// <param name="textureOut">输出 CVMetalTextureRef（+1，调用方 CFRelease）。</param>
+    /// <returns>CVReturn（0 = 成功）。</returns>
+    [LibraryImport("CoreVideo", EntryPoint = "CVMetalTextureCacheCreateTextureFromImage")]
+    public static partial int CVMetalTextureCacheCreateTextureFromImage(nint allocator, nint textureCache,
+        nint sourceImage, nint textureAttributes, nuint pixelFormat, nuint width, nuint height,
+        nuint planeIndex, out nint textureOut);
+
+    /// <summary>CVMetalTextureGetTexture——从 CVMetalTexture 包装取 MTLTexture*（借入引用，生命周期随包装）。</summary>
+    /// <param name="image">CVMetalTextureRef。</param>
+    /// <returns>MTLTexture*（借入；需长期持有则 objc_retain）。</returns>
+    [LibraryImport("CoreVideo", EntryPoint = "CVMetalTextureGetTexture")]
+    public static partial nint CVMetalTextureGetTexture(nint image);
+
+    /// <summary>CVMetalTextureCacheFlush——清空缓存中未使用的纹理映射（内存压力时调用）。</summary>
+    /// <param name="textureCache">CVMetalTextureCacheRef。</param>
+    /// <param name="options">保留参数（传 0）。</param>
+    [LibraryImport("CoreVideo", EntryPoint = "CVMetalTextureCacheFlush")]
+    public static partial void CVMetalTextureCacheFlush(nint textureCache, nuint options);
+
+    // 结构类型（AOT 兼容：LayoutKind.Sequential，按 ABI 逐字段映射）
+
+    /// <summary>MTLOrigin——三维原点（3 × NSUInteger = 24 字节，&gt;16 字节按指针传递）。</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MTLOrigin
+    {
+        /// <summary>X 坐标（像素）。</summary>
+        public nuint X;
+        /// <summary>Y 坐标（像素）。</summary>
+        public nuint Y;
+        /// <summary>Z 坐标（像素）。</summary>
+        public nuint Z;
+    }
+
+    /// <summary>MTLSize——三维尺寸（3 × NSUInteger = 24 字节，&gt;16 字节按指针传递）。</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MTLSize
+    {
+        /// <summary>宽（像素）。</summary>
+        public nuint Width;
+        /// <summary>高（像素）。</summary>
+        public nuint Height;
+        /// <summary>深（像素）。</summary>
+        public nuint Depth;
+    }
+
     // 结构类型（AOT 兼容：LayoutKind.Sequential，按 ABI 逐字段映射）
 
     /// <summary>MTLRegion——纹理替换区域（origin + size，6 × NSUInteger = 48 字节，&gt;16 字节按指针传递）。</summary>

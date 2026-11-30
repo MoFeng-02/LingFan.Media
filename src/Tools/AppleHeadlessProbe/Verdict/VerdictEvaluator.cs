@@ -56,6 +56,10 @@ internal static class VerdictEvaluator
             notes.Add("原始录制因素材中途变分辨率而截断，录像仅覆盖前段");
         if (audioCallbacks == 0)
             notes.Add("无音频回调（素材可能无音轨；音频不作门禁）");
+        // 零拷贝是默认选择，CPU 是兜底：GPU 帧占比作为事实记录（CI 环境是否真走零拷贝由此判读）。
+        // 不设门禁——无 Metal 设备的运行环境回落 CPU 属契约行为；CI（Apple Silicon）预期 GpuFrames>0。
+        notes.Add($"帧路径: GPU零拷贝={frames.GpuFrames} CPU软拷贝={frames.CpuFrames}" +
+            (frames.GpuFrames == 0 ? "（全程 CPU 兜底，检查 Metal 生产者预检日志）" : ""));
 
         bool pass = checks.Values.All(v => v);
         return new ProbeVerdict
@@ -64,6 +68,8 @@ internal static class VerdictEvaluator
             Checks = checks,
             Reasons = reasons,
             VideoFrames = observed,
+            GpuFrames = frames.GpuFrames,
+            CpuFrames = frames.CpuFrames,
             AudioCallbacks = audioCallbacks,
             DroppedFrames = player.VideoDroppedFrames,
             DurationSeconds = player.Duration.TotalSeconds,

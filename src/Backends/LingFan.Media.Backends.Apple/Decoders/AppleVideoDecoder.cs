@@ -12,9 +12,10 @@ namespace LingFan.Media.Backends.Apple.Decoders;
 /// <para><b>架构</b>：demuxer 经 <see cref="MediaPacket"/> 传入<b>压缩</b>样本（avcC/hvcC 长度前缀 NAL），
 /// 解码器在 <see cref="Initialize"/> 用 SPS/PPS/VPS 构建 <c>CMVideoFormatDescription</c>，
 /// 创建 <c>VTDecompressionSession</c>，逐包喂入解出 <c>CVPixelBuffer</c>。</para>
-/// <para><b>先软解后硬解</b>：默认软件路径——把 CVPixelBuffer（NV12）拷贝进
-/// <see cref="SoftwareFrameResource"/>。零拷贝 IOSurface→Metal 由 <c>EnableVideoToolboxZeroCopy</c> 门控，
-/// 需 Metal 消费侧生产者注入，当前未接线，开启即诚实抛 <see cref="NotSupportedException"/>。</para>
+/// <para><b>零拷贝默认，CPU 兜底</b>：<c>EnableVideoToolboxZeroCopy</c> 默认开启——Metal 生产者
+/// （<see cref="IGpuFrameProducer"/>，ApiType=Metal）预检通过时，CVPixelBuffer 经 CFRetain 钉扎解码池缓冲，
+/// IOSurface 交生产者零拷贝导入为 MTLTexture；生产者缺失/预检未过/单帧导入失败均回落
+/// <see cref="SoftwareFrameResource"/> 软拷贝（能力自报 + 行为判据，不假绿）。</para>
 /// <para><b>同步解码</b>：不清算 <c>kVTDecodeFrame_EnableAsynchronousDecompression</c>，回调在
 /// <c>VTDecompressionSessionDecodeFrame</c> 返回前同步触发（Apple 文档保证），故热路径返回
 /// <see cref="ValueTask.FromResult{TResult}"/>，无伪异步。</para>
@@ -38,6 +39,12 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     private nint _session;            // VTDecompressionSession（+1）
     private GCHandle _gcHandle;       // 回调 refCon → this
 
+    // 零拷贝路径（初始化时判定一次；逐帧导入仍以 TryImport 行为判据兜底）
+    private readonly IGpuFrameProducer? _gpuProducer;
+    private bool _zeroCopyActive;
+    private long _gpuFrames;          // 零拷贝出帧计数（诊断）
+    private long _cpuFrames;          // 软拷贝出帧计数（诊断）
+
     // 同步解码：回调在 DecodeFrame 内触发，用实例字段传递当前帧时间戳（单管线线程，无并发）
     private TimeSpan _currentPts;
     private TimeSpan _currentDur;
@@ -46,23 +53,26 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     private bool _initialized;
     private bool _disposed;
 
-    public AppleVideoDecoder(AppleBackend backend, ILogger<AppleVideoDecoder> logger)
+    /// <summary>初始化解码器（依赖倒置：零拷贝生产者经中立桥注入，不感知渲染器实现）。</summary>
+    /// <param name="backend">Apple 后端入口。</param>
+    /// <param name="logger">日志器。</param>
+    /// <param name="gpuFrameProducers">已注册的 GPU 帧生产者集合（可空；无 Metal 渲染器时为空）。</param>
+    public AppleVideoDecoder(AppleBackend backend, ILogger<AppleVideoDecoder> logger,
+        IEnumerable<IGpuFrameProducer>? gpuFrameProducers = null)
     {
         _backend = backend ?? throw new ArgumentNullException(nameof(backend));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        // Metal 是 Apple 唯一 GPU API：按 ApiType 匹配（与 MF/FFmpeg 同源守卫，不硬编码渲染器类型）。
+        _gpuProducer = gpuFrameProducers?.FirstOrDefault(p => p.ApiType == GPUApiType.Metal);
     }
 
     /// <inheritdoc/>
     public VideoCodec Codec => _codecType;
 
     /// <inheritdoc/>
-    // 与 AndroidVideoDecoder 同构：当前为「软件回读」路径——VideoToolbox 解出 CVPixelBuffer 后经
-    // CVPixelBufferLockBaseAddress 强制 CPU 读回、拷贝进 SoftwareFrameResource，不交付 GPU/零拷贝帧。
-    // 本仓约定（与 MediaFoundation / Android 解码器一致）：
-    // 仅当确能交付 GPU 纹理/零拷贝帧才报 true。此路径未达，故报 false——
-    // 高复杂度内容（4K/8K HDR）将正确触发 MediaPlayer 的「可能无法实时」告警，而非静默假绿。
-    // 零拷贝 IOSurface→Metal 落地、能交付 GPU 纹理帧后，此处方可改 true。
-    public bool IsHardwareAccelerated => false;
+    // VideoToolbox 本身是硬件解码器（Apple 媒体引擎）；零拷贝激活时交付 GPU 纹理帧报 true。
+    // 软拷贝路径（CPU 回读）报 false——高复杂度内容正确触发「可能无法实时」告警，不假绿。
+    public bool IsHardwareAccelerated => _zeroCopyActive;
 
     /// <inheritdoc/>
     public void Initialize(VideoCodec codec, VideoSettings settings)
@@ -74,10 +84,13 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
             throw new PlatformNotSupportedException(
                 "Apple 视频解码器仅支持 Apple 运行时（macOS / iOS）。请使用 FFmpeg 作为跨平台后端。");
 
-        if (_backend.Options.EnableVideoToolboxZeroCopy)
-            throw new NotSupportedException(
-                "[APPLE-VID] 零拷贝上屏需 Metal 消费侧 IOSurface→MTLTexture 生产者（IGpuFrameProducer）注入，" +
-                "当前未接线；请关闭 EnableVideoToolboxZeroCopy 或待消费侧接线完成后启用。");
+        // 零拷贝预检（能力自报）：选项开启且 Metal 生产者声明支持 IOSurface 导入才启用；
+        // 否则回落软拷贝并打印告警（明确行为，非假绿）。逐帧导入失败仍单帧回落。
+        _zeroCopyActive = _backend.Options.EnableVideoToolboxZeroCopy
+            && _gpuProducer is not null
+            && _gpuProducer.IsImportSupported(GpuFrameImportKind.IOSurface);
+        if (_backend.Options.EnableVideoToolboxZeroCopy && !_zeroCopyActive)
+            _logger.LogWarning("[APPLE-VID] 零拷贝不可用（Metal 生产者未注册或预检未过），回落 CPU 软拷贝路径。");
 
         if (codec != VideoCodec.H264 && codec != VideoCodec.H265)
             throw new NotSupportedException($"Apple 视频解码器仅支持 H264 / HEVC，收到 {codec}。");
@@ -93,8 +106,8 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
 
         BuildSession(cfg, isHevc);
         _initialized = true;
-        _logger.LogInformation("[APPLE-VID] 初始化完成: {Codec}, SPS={Sps} PPS={Pps} VPS={Vps}, NAL长度={Nal}",
-            codec, cfg.Sps.Count, cfg.Pps.Count, cfg.Vps.Count, cfg.NalLengthSize);
+        _logger.LogInformation("[APPLE-VID] 初始化完成: {Codec}, SPS={Sps} PPS={Pps} VPS={Vps}, NAL长度={Nal}, 零拷贝={ZeroCopy}",
+            codec, cfg.Sps.Count, cfg.Pps.Count, cfg.Vps.Count, cfg.NalLengthSize, _zeroCopyActive);
     }
 
     private void BuildSession(AvcConfig cfg, bool isHevc)
@@ -133,9 +146,10 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
 
             _formatDescription = fmtDesc;
 
-            // 目标像素格式：NV12（VideoToolbox 默认；与 SW 路径 SoftwareFrameResource.NV12 一致）
+            // 目标像素格式：NV12（VideoToolbox 默认）。零拷贝激活时要求 IOSurface-backed 输出
+            // （IOSurfaceProperties 空字典），软拷贝路径不需要。
             nint destAttrs = AppleAvFoundation.CreatePixelBufferAttributes(
-                AppleRuntime.kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, iosurface: false);
+                AppleRuntime.kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, iosurface: _zeroCopyActive);
 
             _gcHandle = GCHandle.Alloc(this);
             var cb = new AppleRuntime.VTDecompressionOutputCallbackRecord
@@ -245,6 +259,9 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     {
         DrainAndDispose(_pendingInput);
         DrainAndDispose(_pendingFrames);
+
+        if (_zeroCopyActive || _cpuFrames > 0)
+            _logger.LogInformation("[APPLE-VID] 出帧统计: GPU零拷贝={Gpu} CPU软拷贝={Cpu}", _gpuFrames, _cpuFrames);
 
         if (_session != nint.Zero)
         {

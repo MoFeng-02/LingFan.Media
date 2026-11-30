@@ -186,6 +186,79 @@ internal sealed unsafe partial class MetalShaderPipeline : IDisposable
         AppleRuntime.objc_release(cb); // newCommandBuffer 返回 +1；commit 后由命令队列接管直至 GPU 完成，释放本类持有的 +1
     }
 
+    /// <summary>
+    /// 零拷贝 GPU 纹理呈现：IOSurface 导入纹理直接绑定采样（无上传拷贝），
+    /// 渲染 Pass / 缩放 / 提交与软帧路径同源。
+    /// </summary>
+    /// <param name="gpu">GPU 纹理帧资源（IOSurface 导入）。</param>
+    /// <param name="dstW">渲染目标像素宽。</param>
+    /// <param name="dstH">渲染目标像素高。</param>
+    /// <param name="mode">宽高比缩放模式。</param>
+    /// <param name="drawable">当前 CAMetalDrawable*（present 目标）。</param>
+    /// <param name="targetTexture">可绘制层纹理（渲染目标）。</param>
+    /// <exception cref="NotSupportedException">纹理类型或格式不在零拷贝支持面。</exception>
+    internal void PresentGpu(IGpuTextureResource gpu, int dstW, int dstH, AspectRatioMode mode,
+        nint drawable, nint targetTexture)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(gpu);
+        if (gpu is not MetalIOSurfaceTextureResource imported)
+            throw new NotSupportedException(
+                $"Metal 零拷贝呈现仅支持 IOSurface 导入纹理（{nameof(MetalIOSurfaceTextureResource)}），收到 {gpu.GetType().Name}。");
+
+        EnsureInitialized();
+
+        nint rpDesc = AppleRuntime.objc_msgSend(AppleRuntime.Class("MTLRenderPassDescriptor"), AppleRuntime.Sel("renderPassDescriptor"));
+        nint caArr = AppleRuntime.objc_msgSend(rpDesc, AppleRuntime.Sel("colorAttachments"));
+        nint ca0 = AppleRuntime.objc_msgSend(caArr, AppleRuntime.Sel("objectAtIndexedSubscript:"), (nuint)0);
+        AppleRuntime.objc_msgSend(ca0, AppleRuntime.Sel("setTexture:"), targetTexture);
+        AppleRuntime.objc_msgSend(ca0, AppleRuntime.Sel("setLoadAction:"), MetalConstants.LoadActionClear);
+        AppleRuntime.MTLClearColor cc = new() { Red = 0, Green = 0, Blue = 0, Alpha = 1 };
+        AppleRuntime.objc_msgSend(ca0, AppleRuntime.Sel("setClearColor:"), ref cc);
+        AppleRuntime.objc_msgSend(ca0, AppleRuntime.Sel("setStoreAction:"), MetalConstants.StoreActionStore);
+
+        nint cb = AppleRuntime.objc_msgSend(_queue, AppleRuntime.Sel("newCommandBuffer"));
+        nint enc = AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("renderCommandEncoderWithDescriptor:"), rpDesc);
+
+        AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setVertexBuffer:offset:atIndex:"), _vbo, (nuint)0, (nuint)0);
+        ComputeScale(gpu.Width, gpu.Height, dstW, dstH, mode, out float sx, out float sy);
+        float[] su = { sx, sy, 0f, 0f };
+        unsafe
+        {
+            fixed (float* sup = su)
+                AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setVertexBytes:length:atIndex:"), (nint)sup, (nuint)16, (nuint)1);
+
+            switch (gpu.Format)
+            {
+                case PixelFormat.BGRA32:
+                    AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setRenderPipelineState:"), _rgbPipeline);
+                    AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setFragmentTexture:atIndex:"), imported.NativeTextureHandle, (nuint)0);
+                    break;
+
+                case PixelFormat.NV12:
+                    AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setRenderPipelineState:"), _nvPipeline);
+                    AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setFragmentTexture:atIndex:"), imported.NativeTextureHandle, (nuint)0);
+                    AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setFragmentTexture:atIndex:"), imported.ChromaTextureHandle, (nuint)1);
+                    int swap = 0; // NV12：CbCr 序与着色器默认一致
+                    int* fp = &swap;
+                    AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setFragmentBytes:length:atIndex:"), (nint)fp, (nuint)4, (nuint)0);
+                    break;
+
+                default:
+                    AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("endEncoding"));
+                    AppleRuntime.objc_release(cb);
+                    throw new NotSupportedException($"Metal 零拷贝呈现不支持格式 {gpu.Format}（支持 NV12 / BGRA32）。");
+            }
+
+            AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("drawPrimitives:vertexStart:vertexCount:"), MetalConstants.PrimitiveTypeTriangleStrip, (nuint)0, (nuint)4);
+        }
+
+        AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("endEncoding"));
+        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("presentDrawable:"), drawable);
+        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("commit"));
+        AppleRuntime.objc_release(cb); // newCommandBuffer +1；commit 后队列接管，释放本类持有的 +1
+    }
+
     /// <summary>按 <see cref="AspectRatioMode"/> 计算软帧→目标（裁剪空间中心）的缩放因子（offset 恒为 0，居中）。
     /// 纯视口数学，无需改动着色器（与 GLES/Vulkan/Skia 语义一致）。</summary>
     private static void ComputeScale(int srcW, int srcH, int dstW, int dstH, AspectRatioMode mode,

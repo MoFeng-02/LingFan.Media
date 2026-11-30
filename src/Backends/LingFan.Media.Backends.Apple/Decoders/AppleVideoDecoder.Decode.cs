@@ -92,10 +92,63 @@ internal sealed unsafe partial class AppleVideoDecoder
 
     private void OnFrameDecoded(int status, nint imageBuffer)
     {
-        // imageBuffer 是 session 借出的引用（回调期间有效），不在此释放；仅同步拷贝后丢弃
+        // imageBuffer 是 session 借出的引用（回调期间有效）：软拷贝后丢弃；
+        // 零拷贝路径须 CFRetain 取得自有引用（钉住解码池缓冲，随帧资源生命周期释放）。
         if (status != AppleRuntime.noErr || imageBuffer == nint.Zero) return;
-        VideoFrame? frame = CopyToSoftwareFrame(imageBuffer);
-        if (frame is not null) _pendingFrames.Enqueue(frame);
+
+        VideoFrame? frame = null;
+        if (_zeroCopyActive)
+            frame = TryZeroCopyFrame(imageBuffer);
+        frame ??= CopyToSoftwareFrame(imageBuffer);
+
+        if (frame is not null)
+        {
+            if (frame.Resource is GPUShare.Apple.CVPixelBufferResource) Interlocked.Increment(ref _gpuFrames);
+            else Interlocked.Increment(ref _cpuFrames);
+            _pendingFrames.Enqueue(frame);
+        }
+    }
+
+    /// <summary>
+    /// 零拷贝出帧：retain CVPixelBuffer → 中立帧资源钉扎 → 经 IGpuFrameProducer 导入 IOSurface。
+    /// 任一步失败返回 null（调用方回落软拷贝）；失败路径已得引用在此回收，不泄漏。
+    /// </summary>
+    private VideoFrame? TryZeroCopyFrame(nint imageBuffer)
+    {
+        nint ioSurface = AppleRuntime.CVPixelBufferGetIOSurface(imageBuffer);
+        if (ioSurface == nint.Zero) return null; // 非 IOSurface-backed（属性字典未生效等），回落
+
+        uint fmt = AppleRuntime.CVPixelBufferGetPixelFormatType(imageBuffer);
+        PixelFormat pf = fmt switch
+        {
+            _ when fmt == AppleRuntime.kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+                || fmt == AppleRuntime.kCVPixelFormatType_420YpCbCr8BiPlanarFullRange => PixelFormat.NV12,
+            _ when fmt == AppleRuntime.kCVPixelFormatType_32BGRA => PixelFormat.BGRA32,
+            _ => PixelFormat.YUV420P, // 未知格式：让软拷贝路径处理/丢弃
+        };
+        if (pf == PixelFormat.YUV420P) return null;
+
+        int w = (int)AppleRuntime.CVPixelBufferGetWidth(imageBuffer);
+        int h = (int)AppleRuntime.CVPixelBufferGetHeight(imageBuffer);
+
+        // retain 取得自有 +1（session 回调引用仅回调期间有效；帧要活到管线消费完）
+        nint retained = AppleRuntime.CFRetain(imageBuffer);
+        var owner = new GPUShare.Apple.CVPixelBufferResource(retained, w, h, pf);
+
+        var source = new GpuFrameImportSource
+        {
+            Kind = GpuFrameImportKind.IOSurface,
+            Handle = ioSurface,
+            Width = w,
+            Height = h,
+            Format = pf,
+            LifetimeOwner = owner, // 所有权转移给生产者：失败其释放，成功挂接纹理寿命
+        };
+        if (_gpuProducer!.TryImport(source, out var gpuTex) && gpuTex is not null)
+            return new VideoFrame(w, h, pf, gpuTex, _currentPts, _currentDur, _currentKey);
+
+        // TryImport 失败契约：生产者已释放 LifetimeOwner，此处不得再释放
+        return null;
     }
 
     private VideoFrame? CopyToSoftwareFrame(nint imageBuffer)

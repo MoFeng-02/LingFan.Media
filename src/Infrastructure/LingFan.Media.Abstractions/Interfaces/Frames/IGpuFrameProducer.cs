@@ -80,6 +80,19 @@ public readonly struct GpuFrameImportSource
 
     /// <summary>每平面的行字节步幅（长度 = <see cref="PlaneCount"/>）。</summary>
     public uint[]? PlanePitches { get; init; }
+
+    /// <summary>
+    /// 帧存储的寿命钉扎所有者（可选，中立 <see cref="IDisposable"/>）。
+    /// Apple IOSurface 路径使用：解码池缓冲（CVPixelBuffer）须在整个 GPU 消费期间保持引用，
+    /// 否则缓冲提前回池被解码器复写（撕裂/花屏）。
+    /// </summary>
+    /// <remarks>
+    /// <para><b>所有权契约</b>：自 <see cref="IGpuFrameProducer.TryImport"/> 调用起转移给生产者——
+    /// 导入失败时生产者必须在返回前 Dispose；导入成功时生产者把它挂接到产出纹理资源的寿命上
+    /// （纹理 Dispose 时一并 Dispose）。调用方交出后不得再释放。</para>
+    /// <para>不需要钉扎的路径（D3D11 共享句柄 / dma_buf / AHB）为 <see langword="null"/>，行为不变。</para>
+    /// </remarks>
+    public IDisposable? LifetimeOwner { get; init; }
 }
 
 /// <summary>

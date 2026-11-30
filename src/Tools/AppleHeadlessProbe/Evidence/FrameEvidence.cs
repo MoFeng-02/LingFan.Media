@@ -24,6 +24,8 @@ internal sealed class FrameEvidence : IDisposable
     private readonly StreamWriter _metrics;
 
     private long _observed;
+    private long _gpuFrames;
+    private long _cpuFrames;
     private int _saved;
     private int _recorded;
     private int _recWidth;
@@ -37,6 +39,12 @@ internal sealed class FrameEvidence : IDisposable
 
     /// <summary>观测到的视频帧总数。</summary>
     public long Observed => Interlocked.Read(ref _observed);
+
+    /// <summary>GPU 纹理帧数（零拷贝路径出帧）。</summary>
+    public long GpuFrames => Interlocked.Read(ref _gpuFrames);
+
+    /// <summary>CPU 软帧数（软拷贝路径出帧）。</summary>
+    public long CpuFrames => Interlocked.Read(ref _cpuFrames);
 
     /// <summary>已落盘 PNG 张数。</summary>
     public int SavedPngCount => _saved;
@@ -79,6 +87,8 @@ internal sealed class FrameEvidence : IDisposable
     public void OnFrame(VideoFrame frame)
     {
         long n = Interlocked.Increment(ref _observed);
+        if (frame.Resource is IGpuTextureResource) Interlocked.Increment(ref _gpuFrames);
+        else Interlocked.Increment(ref _cpuFrames);
         _metrics.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"{n},{frame.Timestamp.TotalSeconds:F6},{frame.Duration.TotalMilliseconds:F3},{frame.Width},{frame.Height},{frame.Format},{(frame.KeyFrame ? 1 : 0)},{Environment.TickCount64}"));
 
@@ -89,8 +99,8 @@ internal sealed class FrameEvidence : IDisposable
             _saved = ProbeShared.FrameDumper.DumpedCount;
         }
 
-        if (n == 1 && frame.Resource is SoftwareFrameResource first)
-            ComputeFirstFrameStats(first);
+        if (n == 1)
+            ComputeFirstFrameStats(frame);
 
         if (_recordRaw)
             Record(frame);
@@ -98,21 +108,35 @@ internal sealed class FrameEvidence : IDisposable
 
     private void Record(VideoFrame frame)
     {
-        if (frame.Resource is not SoftwareFrameResource sw)
-            return; // GPU 帧无 CPU 可读像素时不录（Apple 后端当前恒软帧，此分支为防御）
-        byte[]? rgba = RgbaConverter.ToRgba(sw);
+        // CPU 软帧直转；GPU 纹理帧经契约回读（诊断路径，允许同步等待 GPU）
+        byte[]? rgba;
+        int w = frame.Width, h = frame.Height;
+        if (frame.Resource is SoftwareFrameResource sw)
+        {
+            rgba = RgbaConverter.ToRgba(sw);
+        }
+        else if (frame.Resource is IGpuTextureResource gpu)
+        {
+            using var rb = gpu.ReadbackToCpu();
+            rgba = RgbaConverter.BgraToRgba(rb.Data.Span, rb.Width * rb.Height);
+            w = rb.Width; h = rb.Height;
+        }
+        else
+        {
+            return;
+        }
         if (rgba is null)
             return;
 
         if (_recStream is null)
         {
-            _recWidth = sw.Width;
-            _recHeight = sw.Height;
+            _recWidth = w;
+            _recHeight = h;
             Directory.CreateDirectory(_recordDir);
             _recStream = new FileStream(Path.Combine(_recordDir, "playback.rgba"),
                 FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 20);
         }
-        else if (sw.Width != _recWidth || sw.Height != _recHeight)
+        else if (w != _recWidth || h != _recHeight)
         {
             _recResolutionChanged = true;
             return; // 变分辨率素材：保持已录部分完整，不混入错误尺寸
@@ -122,9 +146,22 @@ internal sealed class FrameEvidence : IDisposable
         _recorded++;
     }
 
-    private void ComputeFirstFrameStats(SoftwareFrameResource sw)
+    private void ComputeFirstFrameStats(VideoFrame frame)
     {
-        byte[]? rgba = RgbaConverter.ToRgba(sw);
+        byte[]? rgba;
+        if (frame.Resource is SoftwareFrameResource sw)
+        {
+            rgba = RgbaConverter.ToRgba(sw);
+        }
+        else if (frame.Resource is IGpuTextureResource gpu)
+        {
+            using var rb = gpu.ReadbackToCpu();
+            rgba = RgbaConverter.BgraToRgba(rb.Data.Span, rb.Width * rb.Height);
+        }
+        else
+        {
+            return;
+        }
         if (rgba is null || rgba.Length < 4) return;
         long pixels = rgba.Length / 4;
         long nonZero = 0;

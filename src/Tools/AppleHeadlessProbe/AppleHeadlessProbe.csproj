@@ -23,6 +23,8 @@
     <!-- Apple 链路：AVAssetReader 解封装 + VideoToolbox 视频 + Apple 音频解码 + CoreAudio(AudioUnit) 输出。
          无头帧消费（NoOp 渲染）经 Consumers；素材路径显式传参，不复制 Resources（CI 用仓内小素材）。 -->
     <ProjectReference Include="..\..\Backends\LingFan.Media.Backends.Apple\LingFan.Media.Backends.Apple.csproj" />
+    <!-- Metal 渲染器：注册 IOSurface 零拷贝生产者（MetalGpuFrameProducer）；无头覆盖仅替换上屏工厂 -->
+    <ProjectReference Include="..\..\Renderers\LingFan.Media.Renderers.Metal\LingFan.Media.Renderers.Metal.csproj" />
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Sources\LingFan.Media.Sources.csproj" />
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />

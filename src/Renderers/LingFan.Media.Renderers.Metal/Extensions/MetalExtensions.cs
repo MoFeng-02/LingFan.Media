@@ -22,8 +22,10 @@ namespace LingFan.Media.Renderers.Metal;
 /// <para><b>自动选择守卫（先到先得）</b>：与 D3D11/Vulkan/桌面 OpenGL/OpenGL ES 同构——仅当 <c>DefaultVideoRenderer</c> 尚为空时设为 Metal 工厂类型。
 /// 故 Apple 宿主若先 <c>AddVulkanRenderer()</c>（Vulkan 抢占默认），再 <c>AddMetalRenderer()</c>，
 /// Metal 不抢占、作为兜底；若仅注册 Metal（无 Vulkan），则 Metal 成为默认。</para>
-/// <para><b>为何不注册 IGpuDeviceContext</b>：Metal 当前无离屏设备上下文（零拷贝共享组为未来增强），
-/// 注册反而会发出"Metal 零拷贝就绪"的虚假信号；解码后端拿不到设备句柄时按契约走软解回退（明确行为，非 S_OK≠被接受的假绿）。</para>
+/// <para><b>零拷贝注册</b>：Apple 运行时同时注册 <see cref="MetalGpuFrameProducer"/>（Singleton，
+/// 双契约 <see cref="IGpuFrameProducer"/> + <see cref="IGpuDeviceContext"/>）——解码后端经中立桥
+/// 把 IOSurface 零拷贝导入为 MTLTexture。非 Apple 平台不注册（能力自报：无虚假就绪信号），
+/// 解码后端拿不到生产者时按契约走软解回退。</para>
 /// </remarks>
 public static class MetalExtensions
 {
@@ -42,6 +44,15 @@ public static class MetalExtensions
         // 工厂 ctor 为 public（DI + AOT 源生成器只解析 public ctor），MS DI 自动解析 ILogger<MetalRenderer>。
         builder.Services.AddSingleton<MetalRendererFactory>();
         builder.Services.AddSingleton<IVideoRendererFactory>(sp => sp.GetRequiredService<MetalRendererFactory>());
+
+        // 零拷贝生产者 + 设备上下文（仅 Apple 运行时注册；构造不触碰原生，设备延迟到首次预检/导入）。
+        // 双契约同源单例：解码器经 IGpuFrameProducer.TryImport 导入 IOSurface，经 IGpuDeviceContext 查询设备。
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS())
+        {
+            builder.Services.AddSingleton<MetalGpuFrameProducer>();
+            builder.Services.AddSingleton<IGpuFrameProducer>(sp => sp.GetRequiredService<MetalGpuFrameProducer>());
+            builder.Services.AddSingleton<IGpuDeviceContext>(sp => sp.GetRequiredService<MetalGpuFrameProducer>());
+        }
 
         // 自动选择：仅当 DefaultVideoRenderer 尚为空时设 Metal 为默认（先到先得）。
         // Apple 宿主先 AddVulkanRenderer 则 Vulkan 抢默认、Metal 兜底；非 Apple 桌面后端先抢默认。

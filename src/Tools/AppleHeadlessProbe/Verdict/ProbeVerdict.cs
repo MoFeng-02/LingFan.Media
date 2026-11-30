@@ -28,6 +28,14 @@ internal sealed record ProbeVerdict
     [JsonPropertyName("video_frames")]
     public long VideoFrames { get; init; }
 
+    /// <summary>GPU 纹理帧数（零拷贝路径出帧；0 表示全程走 CPU 兜底）。</summary>
+    [JsonPropertyName("gpu_frames")]
+    public long GpuFrames { get; init; }
+
+    /// <summary>CPU 软帧数（软拷贝路径出帧）。</summary>
+    [JsonPropertyName("cpu_frames")]
+    public long CpuFrames { get; init; }
+
     /// <summary>观测音频回调总数。</summary>
     [JsonPropertyName("audio_callbacks")]
     public long AudioCallbacks { get; init; }

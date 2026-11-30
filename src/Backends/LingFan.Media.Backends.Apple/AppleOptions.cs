@@ -11,13 +11,16 @@ namespace LingFan.Media.Backends.Apple;
 public sealed class AppleOptions
 {
     /// <summary>
-    /// 是否尝试 VideoToolbox 零拷贝上屏（CVPixelBuffer → IOSurface → Metal 纹理）。
+    /// 是否启用 VideoToolbox 零拷贝上屏（CVPixelBuffer → IOSurface → Metal 纹理）。
     /// </summary>
     /// <remarks>
-    /// <para>默认关闭：先软解（CVPixelBuffer 拷贝进 <see cref="SoftwareFrameResource"/>），
-    /// 与"先软解再硬解"策略一致；待 Metal 消费侧 IOSurface 零拷贝落地验收后再开启。</para>
-    /// <para>开启后，解码器在 <see cref="GpuFrameImportKind.IOSurface"/> 生产者可用时把 IOSurfaceRef 经
-    /// <see cref="GpuFrameImportSource"/> 喂出，否则回落软件拷贝（绝不留"已就绪"假绿，S_OK≠被接受）。</para>
+    /// <para><b>默认开启（零拷贝是默认选择，CPU 是兜底）</b>：解码器初始化时经
+    /// <see cref="IGpuFrameProducer.IsImportSupported"/> 预检 Metal 消费侧——
+    /// 生产者可用则走 IOSurface 零拷贝；不可用（无 Metal 渲染器注册 / 非 Apple GPU / 导入失败）
+    /// 自动回落软件拷贝路径并打印告警，播放不受影响。</para>
+    /// <para>逐帧导入仍以 <see cref="IGpuFrameProducer.TryImport"/> 行为判据兜底
+    /// （能力自报 + 行为副作用双判据，S_OK≠被接受）：单帧导入失败即该帧回落软拷贝。</para>
+    /// <para>显式设 false 可强制全程软帧（诊断对照用）。</para>
     /// </remarks>
-    public bool EnableVideoToolboxZeroCopy { get; set; }
+    public bool EnableVideoToolboxZeroCopy { get; set; } = true;
 }

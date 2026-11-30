@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Apple GPU 帧承载胶水库（与 GPUShare.Android 同构）：IOSurface / CVPixelBuffer 中立帧资源。
+       只承载句柄与尺寸元数据 + CoreVideo 引用计数，不含 Metal/Vulkan 等 GPU API 绑定——
+       产出方（Backends.Apple）与消费方（Renderers.Metal 等）经此中立层解耦，互不引用。
+       net10.0 单目标 + 运行时 Apple 门控，跨平台构建可过、非 Apple 永不触发原生符号。 -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <RootNamespace>LingFan.Media.GPUShare.Apple</RootNamespace>
+    <AssemblyName>LingFan.Media.GPUShare.Apple</AssemblyName>
+    <!-- CoreVideo 经 Apple.Shared 零反射绑定调用；非 Apple 平台由运行时门控：抑制 CA1416。 -->
+    <NoWarn>CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Apple\LingFan.Media.Apple.Shared\LingFan.Media.Apple.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

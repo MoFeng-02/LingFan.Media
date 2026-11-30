@@ -27,8 +27,11 @@ namespace LingFan.Media.Renderers.Metal;
 /// <para><b>线程安全</b>：<c>_gate</c> 锁串行化 Attach/Detach/Present/Clear/Dispose，化解管线线程 Present 与
 /// UI 线程 Detach 的竞态（与 D3D11/OpenGL/GLES 同源）。Metal 命令队列线程安全，无 GLES 式上下文线程亲和，
 /// 故 Present 无需 MakeCurrent/ReleaseCurrent，仅以 autorelease 池包裹每帧原生对象创建。</para>
+/// <para><b>零拷贝消费</b>：Present 支持 <see cref="SoftwareFrameResource"/>（软帧上传）与
+/// <see cref="IGpuTextureResource"/>（IOSurface 导入纹理直接 GPU 采样，经 MetalGpuFrameProducer 产出）。</para>
 /// <para><b>上下文生命周期</b>：Metal 上下文在 <see cref="Attach"/> 时建立（非工厂共享 Device 单例），工厂保持薄。
-/// 当前无工厂级离屏设备上下文（GPU 纹理零拷贝为未来增强），故工厂不注册 <see cref="IGpuDeviceContext"/>。</para>
+/// 零拷贝生产者/设备上下文由 AddMetalRenderer 注册的 MetalGpuFrameProducer（Singleton）独立持有，
+/// 与本渲染器的 Attach 上下文解耦（IOSurface 跨同机 Metal 设备可共享）。</para>
 /// <para><b>异步策略</b>：公开异步方法均为真异步签名但无 I/O 阻塞——<see cref="InitializeAsync"/> 返回
 /// <see cref="Task.CompletedTask"/>、<see cref="DisposeAsync"/> 委托 <see cref="Dispose"/> + <see cref="ValueTask.CompletedTask"/>，
 /// 二者皆非伪异步（无 <c>Task.Run</c> 包同步、无 await 硬阻塞）。</para>
@@ -224,20 +227,24 @@ public sealed class MetalRenderer : IVideoRenderer
                 switch (frame.Resource)
                 {
                     case SoftwareFrameResource sw:
+                    {
                         var (drawable, texture, w, h) = _context.NextDrawable();
                         _shaderPipeline.Present(sw, w, h, _scaleMode, drawable, texture);
                         break;
+                    }
 
-                    case IGpuTextureResource:
-                        // Metal GPU 纹理零拷贝路径为未来增强（需共享设备上下文 + IOSurface 桥接）。
-                        throw new NotSupportedException(
-                            "Metal 渲染器当前不支持 GPU 纹理零拷贝路径（IGpuTextureResource）。" +
-                            "该路径属未来零拷贝增强。");
+                    case IGpuTextureResource gpu:
+                    {
+                        // 零拷贝路径：IOSurface 导入纹理直接 GPU 采样（无像素拷贝）。
+                        var (drawable, texture, w, h) = _context.NextDrawable();
+                        _shaderPipeline.PresentGpu(gpu, w, h, _scaleMode, drawable, texture);
+                        break;
+                    }
 
                     default:
                         throw new NotSupportedException(
                             $"不支持的帧资源类型：{frame.Resource?.GetType().Name ?? "null"}。" +
-                            "Metal 渲染器支持 SoftwareFrameResource。");
+                            "Metal 渲染器支持 SoftwareFrameResource 与 IGpuTextureResource（IOSurface 导入）。");
                 }
 
                 _presentSeq++;

@@ -54,6 +54,23 @@ internal static class RgbaConverter
         }
     }
 
+    /// <summary>BGRA32 → RGBA32 通道重排（GPU 回读结果统一为 BGRA 契约口径）。</summary>
+    /// <param name="bgra">BGRA32 像素。</param>
+    /// <param name="pixels">像素数。</param>
+    /// <returns>RGBA32 像素数组。</returns>
+    public static byte[] BgraToRgba(ReadOnlySpan<byte> bgra, int pixels)
+    {
+        var rgba = new byte[pixels * 4];
+        for (int i = 0; i < pixels; i++)
+        {
+            rgba[i * 4] = bgra[i * 4 + 2];
+            rgba[i * 4 + 1] = bgra[i * 4 + 1];
+            rgba[i * 4 + 2] = bgra[i * 4];
+            rgba[i * 4 + 3] = 255;
+        }
+        return rgba;
+    }
+
     private static void SemiPlanar(ReadOnlySpan<byte> nv, int w, int h, byte[] rgba, bool nv21)
     {
         int ySize = w * h;

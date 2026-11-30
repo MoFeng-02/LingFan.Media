@@ -6,6 +6,7 @@ using LingFan.Media.Backends.Apple;
 using LingFan.Media.Consumers;
 using LingFan.Media.Extensions;
 using LingFan.Media.Outputs.CoreAudio;
+using LingFan.Media.Renderers.Metal;
 using LingFan.Media.Sources;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -62,10 +63,13 @@ internal static class Program
             .AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "[HH:mm:ss.fff] "; })
             .SetMinimumLevel(options.Verbose ? LogLevel.Debug : LogLevel.Information));
 
-        // 装配：Apple 后端（解封装+视频+音频解码工厂）+ 无头渲染（帧经事件出餐）+ CoreAudio 真实输出。
-        // CoreAudio 无头可用（AudioUnit 不依赖窗口）；CI 无声卡环境若初始化失败会经 ErrorOccurred 如实上报。
+        // 装配：Apple 后端（解封装+视频+音频解码工厂）+ Metal 渲染器（提供 IOSurface 零拷贝生产者/设备上下文）
+        // + 无头渲染覆盖（帧经事件出餐，最后注册者胜出）+ CoreAudio 真实输出。
+        // AddMetalRenderer 在 Apple 运行时注册 MetalGpuFrameProducer——解码器默认走零拷贝，
+        // 生产者预检/导入失败自动回落 CPU 软拷贝（零拷贝是默认选择，CPU 是兜底）。
         services.AddLingFanMedia()
             .AddApple()
+            .AddMetalRenderer()
             .AddHeadlessRenderer()
             .AddCoreAudioOutput();
 
@@ -126,7 +130,7 @@ internal static class Program
             Console.WriteLine($"  {(ok ? "PASS" : "FAIL")}  {name}");
         foreach (string reason in verdict.Reasons)
             Console.WriteLine($"  原因: {reason}");
-        Console.WriteLine($"视频帧={verdict.VideoFrames} 音频回调={verdict.AudioCallbacks}(采样 {audioSamples}) 丢帧={verdict.DroppedFrames} 抽帧={verdict.SavedPng} 录制帧={verdict.RecordedFrames}");
+        Console.WriteLine($"视频帧={verdict.VideoFrames}（GPU零拷贝={verdict.GpuFrames} CPU软拷贝={verdict.CpuFrames}） 音频回调={verdict.AudioCallbacks}(采样 {audioSamples}) 丢帧={verdict.DroppedFrames} 抽帧={verdict.SavedPng} 录制帧={verdict.RecordedFrames}");
         Console.WriteLine(verdict.Pass ? "总判定: PASS" : "总判定: FAIL");
         return verdict.Pass ? 0 : 1;
     }
