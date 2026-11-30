@@ -346,17 +346,32 @@ public static unsafe partial class AppleRuntime
 
     // 安全包装（托管侧便捷方法，非 P/Invoke）
 
-    /// <summary>按名称取得 Objective-C 类对象（<c>objc_getClass</c>）。</summary>
+    /// <summary>按名称取得 Objective-C 类对象（<c>objc_getClass</c>，要求 NUL 结尾 C 字符串）。</summary>
+    /// <param name="name">类名。</param>
+    /// <returns>类对象指针；类不存在返回 <see cref="nint.Zero"/>。</returns>
     public static nint Class(string name)
     {
-        fixed (byte* p = Encoding.UTF8.GetBytes(name))
+        // objc_getClass 按 C 字符串 strlen 读取——必须显式补 NUL 终止符。
+        // GetBytes 不含终止符，fixed 数组末尾之后的内存未定义：短名可能碰巧命中零字节，
+        // 长名（如 AVURLAsset）大概率读到脏后缀致查类失败返回 nil（表现为对象创建静默失败）。
+        byte[] utf8 = Encoding.UTF8.GetBytes(name);
+        byte[] withNull = new byte[utf8.Length + 1];
+        Buffer.BlockCopy(utf8, 0, withNull, 0, utf8.Length);
+        fixed (byte* p = withNull)
             return objc_getClass(p);
     }
 
-    /// <summary>按名称注册 selector（<c>sel_registerName</c>）。</summary>
+    /// <summary>按名称注册 selector（<c>sel_registerName</c>，要求 NUL 结尾 C 字符串）。</summary>
+    /// <param name="name">selector 名。</param>
+    /// <returns>selector 指针。</returns>
     public static nint Sel(string name)
     {
-        fixed (byte* p = Encoding.UTF8.GetBytes(name))
+        // 同 Class：显式 NUL 终止。未终止时注册的 selector 名带脏后缀，
+        // 消息发送变成 unrecognized selector（或恰好命中错误方法），必须杜绝。
+        byte[] utf8 = Encoding.UTF8.GetBytes(name);
+        byte[] withNull = new byte[utf8.Length + 1];
+        Buffer.BlockCopy(utf8, 0, withNull, 0, utf8.Length);
+        fixed (byte* p = withNull)
             return sel_registerName(p);
     }
 
