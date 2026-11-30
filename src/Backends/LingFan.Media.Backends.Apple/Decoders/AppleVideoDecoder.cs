@@ -60,12 +60,14 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     // LINGFAN_APPLE_VT_READONLY=1  软拷贝锁定改只读锁（走不同 CV 内部路径）
     // LINGFAN_APPLE_VT_DTS=1       decodeTimeStamp 填 PTS 同值（排除 Invalid DTS 校验）
     // LINGFAN_APPLE_VT_POOL_SIZE=1 会话属性显式声明 Width/Height
+    // LINGFAN_APPLE_VT_FORCE_SW=1  会话禁用硬件加速解码器（VM 无 GPU 时强制软解路径）
     private static readonly bool s_diagAsync = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_ASYNC") == "1";
     private static readonly bool s_diagIdrOnly = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_IDR_ONLY") == "1";
     private static readonly bool s_diagNoCopy = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_NO_COPY") == "1";
     private static readonly bool s_diagReadOnly = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_READONLY") == "1";
     private static readonly bool s_diagDts = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_DTS") == "1";
     private static readonly bool s_diagPoolSize = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_POOL_SIZE") == "1";
+    private static readonly bool s_diagForceSw = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_FORCE_SW") == "1";
     private long _callbackCount; // 诊断档回调计数（NO_COPY 下替代出帧判据）
 
     /// <summary>初始化解码器（依赖倒置：零拷贝生产者经中立桥注入，不感知渲染器实现）。</summary>
@@ -185,9 +187,24 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
             int vst;
             unsafe
             {
+                // 诊断档 FORCE_SW=1：会话规格禁用硬件加速解码器（kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder=false）
+                nint spec = nint.Zero;
+                if (s_diagForceSw)
+                {
+                    nint pool2 = AppleRuntime.objc_autoreleasePoolPush();
+                    nint d = AppleRuntime.objc_msgSend(AppleRuntime.Class("NSMutableDictionary"), AppleRuntime.Sel("alloc"));
+                    d = AppleRuntime.objc_msgSend(d, AppleRuntime.Sel("init")); // +1 自有，池弹出不影响
+                    nint k = AppleRuntime.MakeNSString("EnableHardwareAcceleratedVideoDecoder");
+                    nint v = AppleRuntime.objc_msgSend(AppleRuntime.Class("NSNumber"), AppleRuntime.Sel("numberWithBool:"), (byte)0);
+                    AppleRuntime.objc_msgSend(d, AppleRuntime.Sel("setObject:forKey:"), v, k);
+                    AppleRuntime.objc_autoreleasePoolPop(pool2);
+                    spec = d;
+                    Console.WriteLine("[VT-DIAG] force-sw 档: 禁用硬件加速解码器");
+                }
                 var cp = &cb;
                 vst = AppleRuntime.VTDecompressionSessionCreate(
-                    nint.Zero, fmtDesc, nint.Zero, destAttrs, (nint)cp, out _session); // allocator=Default（Null 分配器不分配内存，Create 系必失败）
+                    nint.Zero, fmtDesc, spec, destAttrs, (nint)cp, out _session); // allocator=Default（Null 分配器不分配内存，Create 系必失败）
+                if (spec != nint.Zero) AppleRuntime.CFRelease(spec);
             }
 
             AppleRuntime.CFRelease(destAttrs); // session 已按需在内部 retain

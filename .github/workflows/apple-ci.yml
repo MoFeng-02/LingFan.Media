@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       vt_diag:
-        description: "VT 诊断档（空格分隔：ASYNC / IDR_ONLY / NO_COPY / READONLY / DTS / POOL_SIZE，映射 LINGFAN_APPLE_VT_* 环境变量；留空=默认档）"
+        description: "VT 诊断档（空格分隔：ASYNC / IDR_ONLY / NO_COPY / READONLY / DTS / POOL_SIZE / FORCE_SW，映射 LINGFAN_APPLE_VT_* 环境变量；留空=默认档）"
         required: false
         default: ""
         type: string
