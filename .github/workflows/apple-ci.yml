@@ -76,10 +76,10 @@ jobs:
             export "LINGFAN_APPLE_VT_${mode}=1"
             echo "[CI] 诊断档 LINGFAN_APPLE_VT_${mode}=1"
           done
-          # .NET 崩溃时打印原生栈（SIGABRT 定位到具体原生帧；仅 CI 诊断期设置）
-          export DOTNET_DbgEnableMiniDump=1
-          export DOTNET_DbgMiniDumpType=1
-          export DOTNET_DbgMiniDumpName="$EVIDENCE_DIR/coredump.%d"
+          # .NET 崩溃时落 minidump 到证据目录（事后 lldb 可查原生栈）。
+          # 注意：不可设 DOTNET_DbgEnableMiniDump——createdump 会挂起崩溃进程等待调试器，
+          # CI 无 tty 时 SIGABRT 变无限挂死（本轮实证）；改用 macOS 原生 core dump（进程即死，core 落 /cores）。
+          ulimit -c unlimited || true
           dotnet run --project src/Tools/AppleHeadlessProbe -c Release --no-build -- \
             --file "临时资源存放位/m1.mp4" \
             --evidence-dir "$EVIDENCE_DIR" \
@@ -109,6 +109,17 @@ jobs:
             "$EVIDENCE_DIR/playback.mp4" \
             && rm "$RAW" \
             || echo "ffmpeg compose failed; raw kept" > "$EVIDENCE_DIR/record-video-failed.txt"
+
+      # 崩溃现场取证（best-effort）：macOS ReportCrash 的 .ips 崩溃报告含全线程原生栈——
+      # SIGABRT 定位到具体原生帧的关键证据；runner 的 /cores 与 DiagnosticReports 均可读。
+      - name: Collect crash reports (best-effort)
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p "$EVIDENCE_DIR/crash"
+          cp ~/Library/Logs/DiagnosticReports/*.ips "$EVIDENCE_DIR/crash/" 2>/dev/null || true
+          cp /Library/Logs/DiagnosticReports/*.ips "$EVIDENCE_DIR/crash/" 2>/dev/null || true
+          ls -la "$EVIDENCE_DIR/crash/" || true
 
       - name: Upload evidence bundle
         if: always()
