@@ -107,19 +107,20 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
             mReserved = 0,
             mSampleRate = _outputSampleRate,
         };
-        // 'fmt?' 排查（单变量）：输出保持 S16 交错小端（下游 AudioUnit/契约口径），仅输入 ASBD 显式补全零字段。
-        // Float32 输出实验留待本轮无效时再做（避免双变量混淆取证）。
+        // 'fmt?' 单变量实验②：输出改 Float32 交错（Apple 官方解码示例与 FFmpeg audiotoolboxdec 口径）。
+        // AAC 解码器内部浮点管线，S16 直出在部分系统版本不被 AudioConverter 接受；
+        // Float32 是解码输出的标准形态，S16 转换由消费侧（AudioUnit 引擎已支持 F32→S16）或后续段承担。
         var outAsbd = new AppleRuntime.AudioStreamBasicDescription
         {
             mFormatID = AppleRuntime.kAudioFormatLinearPCM,
-            mFormatFlags = AppleRuntime.kAudioFormatFlagIsSignedInteger
+            mFormatFlags = AppleRuntime.kAudioFormatFlagIsFloat
                          | AppleRuntime.kAudioFormatFlagIsPacked,
             mSampleRate = _outputSampleRate,
             mChannelsPerFrame = (uint)_outputChannels,
-            mBitsPerChannel = 16,
+            mBitsPerChannel = 32,
             mFramesPerPacket = 1,
-            mBytesPerFrame = (uint)(2 * _outputChannels),
-            mBytesPerPacket = (uint)(2 * _outputChannels),
+            mBytesPerFrame = (uint)(4 * _outputChannels),
+            mBytesPerPacket = (uint)(4 * _outputChannels),
         };
 
         int st = AppleRuntime.AudioConverterNew(in inAsbd, in outAsbd, out nint conv);
