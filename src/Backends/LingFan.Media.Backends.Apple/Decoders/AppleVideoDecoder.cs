@@ -133,15 +133,20 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
             fixed (nint* pp = ptrs)
             fixed (nuint* ps = sizes)
             {
+                // allocator 传 Zero（kCFAllocatorDefault）：kCFAllocatorNull 是「不分配内存」分配器，
+                // 用于 Create 系 API 会致内部分配失败（-12713，CI 第九跑实证）。
                 int st = isHevc
                     ? AppleRuntime.CMVideoFormatDescriptionCreateFromHEVCParameterSets(
-                        AppleRuntime.kCFAllocatorNull, (nuint)allSets.Count, (nint)pp, (nint)ps,
+                        nint.Zero, (nuint)allSets.Count, (nint)pp, (nint)ps,
                         cfg.NalLengthSize, nint.Zero, out fmtDesc)
                     : AppleRuntime.CMVideoFormatDescriptionCreateFromH264ParameterSets(
-                        AppleRuntime.kCFAllocatorNull, (nuint)allSets.Count, (nint)pp, (nint)ps,
+                        nint.Zero, (nuint)allSets.Count, (nint)pp, (nint)ps,
                         cfg.NalLengthSize, out fmtDesc);
                 if (st != AppleRuntime.noErr || fmtDesc == nint.Zero)
-                    throw new NotSupportedException($"[APPLE-VID] CMVideoFormatDescription 创建失败 (status={st})。");
+                    throw new NotSupportedException(
+                        $"[APPLE-VID] CMVideoFormatDescription 创建失败 (status={st}, sets={allSets.Count}, " +
+                        $"sps={cfg.Sps.Count}, pps={cfg.Pps.Count}, vps={cfg.Vps.Count}, nalLen={cfg.NalLengthSize}, " +
+                        $"sps0Len={cfg.Sps.FirstOrDefault()?.Length ?? 0}, sps0Head={(cfg.Sps.Count > 0 && cfg.Sps[0].Length > 0 ? cfg.Sps[0][0] : -1)})。");
             }
 
             _formatDescription = fmtDesc;
@@ -164,7 +169,7 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
             {
                 var cp = &cb;
                 vst = AppleRuntime.VTDecompressionSessionCreate(
-                    AppleRuntime.kCFAllocatorNull, fmtDesc, nint.Zero, destAttrs, (nint)cp, out _session);
+                    nint.Zero, fmtDesc, nint.Zero, destAttrs, (nint)cp, out _session); // allocator=Default（Null 分配器不分配内存，Create 系必失败）
             }
 
             AppleRuntime.CFRelease(destAttrs); // session 已按需在内部 retain

@@ -38,8 +38,9 @@ internal sealed unsafe partial class AppleVideoDecoder
 
         fixed (byte* p = data)
         {
+            // structureAllocator=Default（须分配 CMBlockBuffer 结构）；blockAllocator=Null（数据块借入托管内存不拷贝，合法用法）
             int st = AppleRuntime.CMBlockBufferCreateWithMemoryBlock(
-                AppleRuntime.kCFAllocatorNull, (nint)p, (nuint)total, AppleRuntime.kCFAllocatorNull,
+                nint.Zero, (nint)p, (nuint)total, AppleRuntime.kCFAllocatorNull,
                 nint.Zero, 0, (nuint)total, 0, out nint blockBuffer);
             if (st != AppleRuntime.noErr || blockBuffer == nint.Zero) return;
 
@@ -59,7 +60,7 @@ internal sealed unsafe partial class AppleVideoDecoder
                     var tp = &timing;
                     var sp = &size;
                     st2 = AppleRuntime.CMSampleBufferCreateReady(
-                        AppleRuntime.kCFAllocatorNull, blockBuffer, _formatDescription,
+                        nint.Zero, blockBuffer, _formatDescription, // allocator=Default（Null 不分配内存，Create 系必失败）
                         (nint)1, (nint)1, (nint)tp, (nint)1, (nint)sp, out sbuf);
                 }
                 if (st2 != AppleRuntime.noErr || sbuf == nint.Zero) return;
