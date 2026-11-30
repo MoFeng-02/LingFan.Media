@@ -268,21 +268,29 @@ public static unsafe class AppleAvFoundation
         if (fmtDesc == nint.Zero) return Array.Empty<byte>();
         try
         {
-            // 路径A：扩展字典直取 esds（CFDictionaryGetValue，键为 CFString 'esds'）
+            // 路径A：官方 cookie 入口——AVAssetReader 场景返回完整 esds（ES_Descriptor 封装态，首字节 0x03）。
+            // 封装态即解析取 ASC；裸 ASC（首字节高 5 位为 AudioObjectType 1..30）直接用。
+            nint ptr = AppleRuntime.CMAudioFormatDescriptionGetMagicCookie(fmtDesc, out nuint len);
+            if (ptr != nint.Zero && len > 0)
+            {
+                var data = new byte[(int)len];
+                Marshal.Copy(ptr, data, 0, (int)len);
+                if (data.Length >= 4 && data[4] == 0x03)
+                {
+                    // 前 4 字节为 FullBox version/flags（esds box 头），其后为 ES_Descriptor
+                    byte[] asc = ParseEsdsForAsc(data);
+                    if (asc.Length > 0) return asc;
+                }
+                uint ot = (uint)(data[0] >> 3);
+                if (ot is > 0 and < 31 && data.Length <= 8) return data;
+            }
+
+            // 路径B：扩展字典直取 esds
             byte[] fromDict = TryEsdsFromExtensionDict(fmtDesc);
             if (fromDict.Length > 0) return fromDict;
 
-            // 路径B：CMFormatDescriptionGetExtension（部分系统版本可用）
-            byte[] fromExt = TryExtractAscFromEsds(fmtDesc);
-            if (fromExt.Length > 0) return fromExt;
-
-            // 路径C：官方 cookie 入口且形态为裸 ASC（首字节高 5 位为合法 AudioObjectType 1..30）
-            nint ptr = AppleRuntime.CMAudioFormatDescriptionGetMagicCookie(fmtDesc, out nuint len);
-            if (ptr == nint.Zero || len == 0 || len > 8) return Array.Empty<byte>();
-            var data = new byte[(int)len];
-            Marshal.Copy(ptr, data, 0, (int)len);
-            uint ot = (uint)(data[0] >> 3);
-            return ot is > 0 and < 31 ? data : Array.Empty<byte>();
+            // 路径C：CMFormatDescriptionGetExtension
+            return TryExtractAscFromEsds(fmtDesc);
         }
         finally
         {
