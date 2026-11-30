@@ -122,6 +122,7 @@ internal sealed unsafe partial class AppleVideoDecoder
     private VideoFrame? TryZeroCopyFrame(nint imageBuffer)
     {
         nint ioSurface = AppleRuntime.CVPixelBufferGetIOSurface(imageBuffer);
+        Console.WriteLine($"[VT-DIAG] zeroCopy ioSurface=0x{ioSurface:X}");
         if (ioSurface == nint.Zero) return null; // 非 IOSurface-backed（属性字典未生效等），回落
 
         uint fmt = AppleRuntime.CVPixelBufferGetPixelFormatType(imageBuffer);
@@ -151,7 +152,11 @@ internal sealed unsafe partial class AppleVideoDecoder
             LifetimeOwner = owner, // 所有权转移给生产者：失败其释放，成功挂接纹理寿命
         };
         if (_gpuProducer!.TryImport(source, out var gpuTex) && gpuTex is not null)
+        {
+            Console.WriteLine($"[VT-DIAG] import ok tex={gpuTex.GetType().Name}");
             return new VideoFrame(w, h, pf, gpuTex, _currentPts, _currentDur, _currentKey);
+        }
+        Console.WriteLine("[VT-DIAG] import failed → CPU fallback");
 
         // TryImport 失败契约：生产者已释放 LifetimeOwner，此处不得再释放
         return null;
