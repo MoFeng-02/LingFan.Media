@@ -99,7 +99,9 @@ internal static class Program
         }
 
         Console.WriteLine($"时长={player.Duration:g} 状态={player.State}");
+        Console.WriteLine("[PROBE] 即将 PlayAsync");
         await player.PlayAsync();
+        Console.WriteLine($"[PROBE] PlayAsync 完成 状态={player.State}");
 
         bool timedOut = false;
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(options.TimeoutSeconds));

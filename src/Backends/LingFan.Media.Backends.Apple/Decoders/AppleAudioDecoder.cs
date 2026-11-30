@@ -159,7 +159,7 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
         _inputProcPtr = (nint)(delegate* unmanaged[Cdecl]<nint, uint*, nint, nint*, nint, int>)&InputProc;
         _outBuffer = new byte[65536];
         _outCapacity = _outBuffer.Length;
-        _bytesPerOutputPacket = 2 * Math.Max(1, _outputChannels);
+        _bytesPerOutputPacket = 4 * Math.Max(1, _outputChannels); // 转换器输出 F32（每帧 4 字节/声道）
         _framesPerPacket = codec == AudioCodec.AAC ? 1024 : 1152;
 
         _initialized = true;

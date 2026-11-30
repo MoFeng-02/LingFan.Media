@@ -13,6 +13,19 @@ internal sealed unsafe partial class AppleAudioDecoder
     private int _outCapacity;
     private AppleRuntime.AudioBufferList _outList;
 
+    /// <summary>Float32 交错样本 → S16 交错字节（钳位 [-1,1]，小端）。dst 长度 = src 长度 / 2。</summary>
+    private static void ConvertF32ToS16(ReadOnlySpan<byte> src, Span<byte> dst)
+    {
+        var floats = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(src);
+        for (int i = 0; i < floats.Length; i++)
+        {
+            float f = floats[i];
+            int v = f >= 1f ? 32767 : f <= -1f ? -32768 : (int)(f * 32767f);
+            dst[i * 2] = (byte)(v & 0xFF);
+            dst[i * 2 + 1] = (byte)((v >> 8) & 0xFF);
+        }
+    }
+
     // 输入回调（AudioConverterComplexInputDataProc）相关状态
     private GCHandle _gcHandle;          // refCon → this
     private nint _inputProcPtr;          // 静态回调的函数指针
@@ -50,7 +63,7 @@ internal sealed unsafe partial class AppleAudioDecoder
         {
             _outputSampleRate = sr;
             _outputChannels = ch;
-            _bytesPerOutputPacket = 2 * _outputChannels;
+            _bytesPerOutputPacket = 4 * _outputChannels; // F32
         }
 
         _inputLength = total;
@@ -80,10 +93,10 @@ internal sealed unsafe partial class AppleAudioDecoder
                     _converter, _inputProcPtr, refCon, ref outPackets, (nint)pList, nint.Zero);
                 if (outPackets <= 0) break;
 
-                int produced = outPackets * _bytesPerOutputPacket;
-                var pcm = new byte[produced];
-                new ReadOnlySpan<byte>(pOut, produced).CopyTo(pcm);
-                int frameCount = produced / (2 * _outputChannels);
+                int producedBytes = outPackets * _bytesPerOutputPacket; // F32 字节数
+                int frameCount = outPackets;
+                var pcm = new byte[frameCount * _outputChannels * 2];  // S16 交付
+                ConvertF32ToS16(new ReadOnlySpan<byte>(pOut, producedBytes), pcm);
                 _pendingFrames.Enqueue(new AudioFrame(
                     pcm, _outputSampleRate, _outputChannels, SampleFormat.S16,
                     pkt.Timestamp, TimeSpan.Zero, frameCount));
@@ -115,10 +128,10 @@ internal sealed unsafe partial class AppleAudioDecoder
                     _converter, _inputProcPtr, refCon, ref outPackets, (nint)pList, nint.Zero);
                 if (outPackets <= 0) break;
 
-                int produced = outPackets * _bytesPerOutputPacket;
-                var pcm = new byte[produced];
-                new ReadOnlySpan<byte>(pOut, produced).CopyTo(pcm);
-                int frameCount = produced / (2 * _outputChannels);
+                int producedBytes = outPackets * _bytesPerOutputPacket;
+                int frameCount = outPackets;
+                var pcm = new byte[frameCount * _outputChannels * 2];
+                ConvertF32ToS16(new ReadOnlySpan<byte>(pOut, producedBytes), pcm);
                 _pendingFrames.Enqueue(new AudioFrame(
                     pcm, _outputSampleRate, _outputChannels, SampleFormat.S16,
                     TimeSpan.Zero, TimeSpan.Zero, frameCount));
