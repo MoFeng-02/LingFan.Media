@@ -135,12 +135,16 @@ public sealed class MediaPipelineHost
         // 修正：把放行提前到 (3) —— 让首帧 PTS=0 在「主时钟≈0 的瞬态期」就同刻呈现，完全复刻首播
         // （首帧 delta≈0）的无缝行为；重播衔接处从「跳到较晚位置」变为「从 0.0 续上」。
         // GetPlaybackPositionDirect 在设备未开/瞬态期返回 0（不抛），故提前放行安全。
+        Console.WriteLine("[HOST-DIAG] StartAsync begin");
         _videoPipeline?.Start();
+        Console.WriteLine("[HOST-DIAG] video.Start done → WaitForPreroll");
         if (_videoPipeline != null)
             await _videoPipeline.WaitForPrerollAsync();
+        Console.WriteLine("[HOST-DIAG] preroll done → SignalAudioReady");
 
         // (3) 在主时钟≈0（音频设备即将启动的瞬态期）先行放开视频门控。
         _videoPipeline?.SignalAudioReady();
+        Console.WriteLine("[HOST-DIAG] SignalAudioReady done → WaitFirstFrame");
 
         // (3).5 等视频首帧真正上屏后再启动音频：视频首帧经 D3D11 上传 + vsync 上屏
         // 比音频 WASAPI preroll 出声慢；若不在 (4) 前等待，音频会早于视频首帧出声（用户感知「声音比视频先出」）。
@@ -148,12 +152,15 @@ public sealed class MediaPipelineHost
         // 带超时兜底(1.5s)，绝不阻塞播放（超时则照常启动音频）。
         if (_videoPipeline != null)
             await _videoPipeline.WaitForFirstFramePresentedAsync(TimeSpan.FromMilliseconds(1500));
+        Console.WriteLine("[HOST-DIAG] firstFrame wait done → audio.StartAsync");
 
         // (4) 启动音频设备；主时钟随其从 0 起跑。音频失败也保留已放行的视频门控（画面仍能播）。
         if (_audioPipeline != null)
             await _audioPipeline.StartAsync();
+        Console.WriteLine("[HOST-DIAG] audio.StartAsync done");
 
         _subtitleProcessor?.Start();
+        Console.WriteLine("[HOST-DIAG] StartAsync end");
     }
 
     /// <summary>
