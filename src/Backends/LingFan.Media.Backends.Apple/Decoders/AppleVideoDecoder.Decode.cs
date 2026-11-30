@@ -68,7 +68,9 @@ internal sealed unsafe partial class AppleVideoDecoder
                 try
                 {
                     // 不清算异步/时域标志 → 回调在返回前同步触发
-                    _ = AppleRuntime.VTDecompressionSessionDecodeFrame(_session, sbuf, 0, nint.Zero, nint.Zero);
+                    Console.WriteLine($"[VT-DIAG] decodeFrame-begin pts={pkt.Timestamp.TotalSeconds:F3} len={total}");
+                    int dst = AppleRuntime.VTDecompressionSessionDecodeFrame(_session, sbuf, 0, nint.Zero, nint.Zero);
+                    Console.WriteLine($"[VT-DIAG] decodeFrame-end status={dst}");
                 }
                 finally
                 {
