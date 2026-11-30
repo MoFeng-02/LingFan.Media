@@ -61,6 +61,7 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     // LINGFAN_APPLE_VT_DTS=1       decodeTimeStamp 填 PTS 同值（排除 Invalid DTS 校验）
     // LINGFAN_APPLE_VT_POOL_SIZE=1 会话属性显式声明 Width/Height
     // LINGFAN_APPLE_VT_FORCE_SW=1  会话禁用硬件加速解码器（VM 无 GPU 时强制软解路径）
+    // LINGFAN_APPLE_VT_NO_CALLBACK=1 会话不注册输出回调（解码照常、无帧输出；验证「无托管回调帧时栈扫描是否安全」）
     private static readonly bool s_diagAsync = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_ASYNC") == "1";
     private static readonly bool s_diagIdrOnly = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_IDR_ONLY") == "1";
     private static readonly bool s_diagNoCopy = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_NO_COPY") == "1";
@@ -68,6 +69,7 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     private static readonly bool s_diagDts = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_DTS") == "1";
     private static readonly bool s_diagPoolSize = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_POOL_SIZE") == "1";
     private static readonly bool s_diagForceSw = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_FORCE_SW") == "1";
+    private static readonly bool s_diagNoCallback = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_NO_CALLBACK") == "1";
     private long _callbackCount; // 诊断档回调计数（NO_COPY 下替代出帧判据）
 
     /// <summary>初始化解码器（依赖倒置：零拷贝生产者经中立桥注入，不感知渲染器实现）。</summary>
@@ -202,8 +204,12 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
                     Console.WriteLine("[VT-DIAG] force-sw 档: 禁用硬件加速解码器");
                 }
                 var cp = &cb;
+                // 诊断档 NO_CALLBACK=1：不注册输出回调（outputCallback=NULL 合法；解码照常但无帧输出）。
+                // 用途：验证「VT 原生线程上无 UnmanagedCallersOnly 托管帧时，后台 GC 栈扫描是否安全」。
+                nint cbPtr = s_diagNoCallback ? nint.Zero : (nint)cp;
+                if (s_diagNoCallback) Console.WriteLine("[VT-DIAG] no-callback 档: 会话不注册输出回调");
                 vst = AppleRuntime.VTDecompressionSessionCreate(
-                    nint.Zero, fmtDesc, spec, destAttrs, (nint)cp, out _session); // allocator=Default（Null 分配器不分配内存，Create 系必失败）
+                    nint.Zero, fmtDesc, spec, destAttrs, cbPtr, out _session); // allocator=Default（Null 分配器不分配内存，Create 系必失败）
                 if (spec != nint.Zero) AppleRuntime.CFRelease(spec);
             }
 
