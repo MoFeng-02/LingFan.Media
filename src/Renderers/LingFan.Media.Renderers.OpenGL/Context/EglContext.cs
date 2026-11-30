@@ -7,9 +7,9 @@ namespace LingFan.Media.Renderers.OpenGL.Context;
 /// Linux EGL 桌面 GL 上下文（libEGL，X11 Window）。
 /// </summary>
 /// <remarks>
-/// <para>创建流程：<c>eglBindAPI(EGL_OPENGL_API)</c> → <c>eglGetDisplay</c> → <c>eglInitialize</c> →
-/// <c>eglChooseConfig</c>（RGBA8 + 深度 24 + 模板 8，桌面 GL 可渲染）→
-/// <c>eglCreateContext</c>（客户端版本 3）→ <c>eglCreateWindowSurface</c> → <c>eglMakeCurrent</c> →
+/// <para>创建流程：<c>eglBindAPI(EGL_OPENGL_API)</c> -> <c>eglGetDisplay</c> -> <c>eglInitialize</c> ->
+/// <c>eglChooseConfig</c>（RGBA8 + 深度 24 + 模板 8，桌面 GL 可渲染）->
+/// <c>eglCreateContext</c>（客户端版本 3）-> <c>eglCreateWindowSurface</c> -> <c>eglMakeCurrent</c> ->
 /// <see cref="GLNative.LoadModern"/>。</para>
 /// <para>Display 由调用方经 <see cref="X11WindowHandle"/> 提供（本类型不引入 X11 绑定）；
 /// 仅在 <see cref="OperatingSystem.IsLinux"/> 下被构造，Windows 上永不被实例化。</para>
@@ -235,7 +235,7 @@ internal sealed unsafe partial class EglContext : IGlContext
         // Linux 同设备零拷贝（LINGFAN_EGL_DEVICE_DRM=1 启用）：经 EGL_EXT_platform_device 选择
         // 硬件 EGL 设备（跳过 EGL_MESA_device_software 软件设备），使离屏上下文与 VAAPI 解码
         // 同设备（Intel iGPU）——dma_buf 导入即可用。默认显示在 Xvfb 下落到 llvmpipe，
-        // 无法导入 GPU dma_buf（eglCreateImageKHR 每帧失败 → 逐帧 CPU 回落 → 帧卡）。
+        // 无法导入 GPU dma_buf（eglCreateImageKHR 每帧失败 -> 逐帧 CPU 回落 -> 帧卡）。
         // 任一环节失败回落默认显示（行为与未启用一致）。
         nint display = OperatingSystem.IsLinux()
             && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LINGFAN_EGL_DEVICE_DRM"))

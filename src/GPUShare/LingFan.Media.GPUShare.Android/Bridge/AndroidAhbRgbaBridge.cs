@@ -14,26 +14,26 @@ namespace LingFan.Media.GPUShare.Android.Bridge;
 
 /// <summary>
 /// Android GLES/EGL 桥接：把 MediaCodec 经 <see cref="SurfaceTexture"/> 产出的 OES 外部纹理
-/// （驱动已在 GPU 内完成 YUV→RGB 色彩转换）渲染进 <b>RGBA AHardwareBuffer</b>，再交渲染侧
-/// 以「普通 RGBA 纹理」经 RGBA→RGBA blit 采样上屏（Adreno 兼容、不崩）。
+/// （驱动已在 GPU 内完成 YUV->RGB 色彩转换）渲染进 <b>RGBA AHardwareBuffer</b>，再交渲染侧
+/// 以「普通 RGBA 纹理」经 RGBA->RGBA blit 采样上屏（Adreno 兼容、不崩）。
 /// </summary>
 /// <remarks>
 /// <para><b>为何绕开 YCbCr 采样</b>：Adreno（Android 12）对「MediaCodec 产出的 YUV AHB + Vulkan
 /// <c>VkSamplerYcbcrConversion</c> 采样」报缺
-/// <c>VK_FORMAT_FEATURE_SAMPLED_IMAGE_YCBCR_CONVERSION_BIT</c>，驱动走未定义行为 → 进程级原生崩溃。
+/// <c>VK_FORMAT_FEATURE_SAMPLED_IMAGE_YCBCR_CONVERSION_BIT</c>，驱动走未定义行为 -> 进程级原生崩溃。
 /// 业界零拷贝范式（ExoPlayer / Chromium）从不让 Vulkan 直接 YCbCr 采样 AHB，而是让 GL 在 GPU 内做
-/// YUV→RGB 再产 RGBA AHB；本桥接即此范式：MediaCodec→SurfaceTexture(OES 外部纹理)→GL 渲染进 RGBA AHB→Vulkan。</para>
+/// YUV->RGB 再产 RGBA AHB；本桥接即此范式：MediaCodec->SurfaceTexture(OES 外部纹理)->GL 渲染进 RGBA AHB->Vulkan。</para>
 /// <para><b>零 CPU 像素拷贝</b>：从解码到上屏全程 GPU；AHB 为唯一跨 API 媒介（解码侧 GL 写、渲染侧 Vulkan 读）。</para>
 /// <para><b>EGL 上下文归属（本类最关键契约）</b>：EGL 规范要求一个上下文同一时刻只被一个线程持有。
 /// 本类改为 <b>专用常驻 GL 线程</b>独占该 EGL 上下文：<see cref="Initialize"/> 在 GL 线程上
 /// 建上下文并<b>永不释放</b>；<see cref="ConvertLatest"/> 仅把「闩帧+渲染进 AHB」工作经 GL 线程串行化执行、
-/// 调用方线程阻塞等结果。上下文永不离其 owner 线程 → 彻底消除「调用线程随 .NET 续体迁移导致上下文跨线程
+/// 调用方线程阻塞等结果。上下文永不离其 owner 线程 -> 彻底消除「调用线程随 .NET 续体迁移导致上下文跨线程
 /// make/break 竞态、Adreno 每线程 GL 状态未就绪即原生空指针」的非确定性崩溃。</para>
 /// <para><b>绑定来源</b>：EGL/GLES 经 <c>[LibraryImport]</c> 直连 <c>libEGL.so</c> / <c>libGLESv2.so</c>（Android 裸库名，
 /// 与 Renderers.OpenGLES 的 <c>GlesNative</c> 同范式）；AHardwareBuffer 经 <c>libandroid.so</c>。属图形底层原语
 /// （非媒体 API），AOT 源生成、零反射（Android 后端媒体 API 走托管绑定，
 /// 仅图形原语例外，与解码器既有 <c>AHardwareBuffer_fromHardwareBuffer</c> carve-out 一致）。</para>
-/// <para><b>归属</b>：GPUShare.Android（仅 net10.0-android 资产，依赖 Android 托管绑定）——解码侧 GLES/EGL→AHB 的
+/// <para><b>归属</b>：GPUShare.Android（仅 net10.0-android 资产，依赖 Android 托管绑定）——解码侧 GLES/EGL->AHB 的
 /// GPU 胶水；仅依赖 Abstractions（<c>AndroidHardwareBufferFrameResource</c> 为同程序集中性帧 DTO），不引用任何 Renderer，依赖倒置合规。</para>
 /// </remarks>
 public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
@@ -196,7 +196,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
             _glThread.ManagedThreadId, (ulong)_eglDisplay, _oesTex, _width, _height);
     }
 
-    /// <summary>GL 线程入口：建上下文 → 常驻运行循环（串行消费产帧/停止请求）。</summary>
+    /// <summary>GL 线程入口：建上下文 -> 常驻运行循环（串行消费产帧/停止请求）。</summary>
     private void GlThreadEntry()
     {
         try
@@ -243,7 +243,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
             _requestQueue.Enqueue(new FrameRequest { IsStop = true });
             _workSignal.Set();
             // 有界 Join：GL 线程若卡死在 ProduceFrame（gralloc 分配 / glFinish 设备级停摆），无界 Join
-            // 会把 DisposeAsync 整体挂死（11 步无总超时）→ 重放永无响应。超时放行时跳过
+            // 会把 DisposeAsync 整体挂死（11 步无总超时）-> 重放永无响应。超时放行时跳过
             // Surface/SurfaceTexture 释放（可能与卡死线程的 updateTexImage 竞态，交终结器兜底）并大声记录。
             if (!_glThread.Join(TimeSpan.FromSeconds(5)))
             {
@@ -428,7 +428,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
     [LibraryImport("libandroid.so", EntryPoint = "AHardwareBuffer_release")]
     private static partial void AHardwareBufferRelease(nint buffer);
 
-    // GLSL 硬性要求：#version 必须是源码绝对第一行（列 0、无前导空白），否则驱动忽略→默认按 ES 1.00 编译，
+    // GLSL 硬性要求：#version 必须是源码绝对第一行（列 0、无前导空白），否则驱动忽略->默认按 ES 1.00 编译，
     // 导致 gl_VertexIndex undeclared、samplerExternalOES 扩展名错配。故用字符串拼接而非原始字面量（后者会残留缩进空格）。
     // 采用 Android 最稳的 GLES 2.0 / ES 1.00 范式（ExoPlayer/Grafika 同款）：全屏 quad 走顶点属性，不依赖 gl_VertexIndex（GLES3-only）。
     // 省略 #version 即默认 ES 1.00；samplerExternalOES 在 ES 1.00 下用 GL_OES_EGL_image_external 扩展（非 _essl3）。
@@ -440,7 +440,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
       + "void main() {\n"
       + "    vUV = (uTexTransform * vec4(aUV, 0.0, 1.0)).xy;\n"
       // aPos 已是 NDC [-1,1]（VBO 注释同款），直传 gl_Position。
-      // 误写 aPos*2.0-1.0 会把 quad 放大 3 倍 → 可见区只剩中央 1/3 裁切放大。
+      // 误写 aPos*2.0-1.0 会把 quad 放大 3 倍 -> 可见区只剩中央 1/3 裁切放大。
       + "    gl_Position = vec4(aPos, 0.0, 1.0);\n"
       + "}\n";
 

@@ -33,7 +33,7 @@ namespace VulkanHeadfulPlaybackProbe;
 /// <remarks>
 /// <para>命令行开关用于隔离变量：</para>
 /// <list type="bullet">
-///   <item><c>--backend</c>：后端选择 <c>mf</c>（默认）/ <c>ffmpeg</c> / <c>vlc</c>。默认（无 <c>--hw</c>）三者强制软件解码以产出 CPU 帧喂给 Vulkan 上屏；<c>--hw</c> 时按后端能力开启硬解零拷贝（仅 ffmpeg 经 D3D11VA→NV12→RGBA 共享句柄由 VulkanGpuFrameProducer 导入零拷贝，VLC/MF 仍回拷 CPU 仅作计数参考）。</item>
+///   <item><c>--backend</c>：后端选择 <c>mf</c>（默认）/ <c>ffmpeg</c> / <c>vlc</c>。默认（无 <c>--hw</c>）三者强制软件解码以产出 CPU 帧喂给 Vulkan 上屏；<c>--hw</c> 时按后端能力开启硬解零拷贝（仅 ffmpeg 经 D3D11VA->NV12->RGBA 共享句柄由 VulkanGpuFrameProducer 导入零拷贝，VLC/MF 仍回拷 CPU 仅作计数参考）。</item>
 ///   <item><c>--hw</c>：硬解零拷贝验收开关。开启后按后端打开硬解，并打印 <c>[HEADFUL-ZEROCOPY]</c> GPU 纹理帧 / CPU 内存帧计数；<c>--backend ffmpeg</c> 时 GPU 纹理帧=0 判 FAIL。</item>
 ///   <item><c>--visible</c>：窗口真正可见，便于肉眼确认上屏。</item>
 ///   <item><c>--no-video</c>：只验 WASAPI 出声。</item>
@@ -90,7 +90,7 @@ internal static partial class Program
         bool softwareDecode = HasFlag(args, "--software-decode");
         bool hwMode = HasFlag(args, "--hw");
         // —— 后端选择开关：让同一套 Vulkan 渲染路径覆盖 MF / FFmpeg / VLC 三条后端 ——
-        // 默认软解（three隔离变量）；--hw 时按后端能力开启硬解零拷贝：ffmpeg 经 D3D11VA→NV12→RGBA 共享句柄
+        // 默认软解（three隔离变量）；--hw 时按后端能力开启硬解零拷贝：ffmpeg 经 D3D11VA->NV12->RGBA 共享句柄
         // 由 VulkanGpuFrameProducer 导入零拷贝上屏；VLC 恒回拷 CPU / MF 半 DXVA 不走零拷贝（仅作计数参考）。
         Console.WriteLine($"[HEADFUL-HW] hwMode={hwMode}");
         string backendArg = ParseOption(args, "--backend")?.ToLowerInvariant() ?? "mf";
@@ -220,7 +220,7 @@ internal static partial class Program
         long gpuServed = 0, cpuServed = 0;
         bool videoPass = !doVideo;
         bool audioPass = !doAudio;
-        // 重播 Ended→Playing 判定（外层声明，使 try 内的重播块与 try 外的 overall 共享作用域）。
+        // 重播 Ended->Playing 判定（外层声明，使 try 内的重播块与 try 外的 overall 共享作用域）。
         bool replayPass = !replayTest;
 
         try

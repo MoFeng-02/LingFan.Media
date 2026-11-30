@@ -11,8 +11,8 @@ namespace LingFan.Media.Backends.MediaFoundation.Interop;
 /// <remarks>
 /// <para><b>共用</b>：<c>MFVideoDecoder</c> 与 <c>MFDemuxer</c>（SourceReader 自带硬解时读样阶段也需提取纹理）
 /// 两侧共用本无状态静态助手，避免两份分叉实现漂移。</para>
-/// <para><b>路径</b>：<c>QueryInterface(IMFDXGIBuffer)</c> → <c>GetResource(ID3D11Texture2D)</c> +
-/// <c>GetSubresourceIndex</c> → 包成 <see cref="MfD3D11TextureResource"/>（<see cref="IGpuTextureResource"/> 中立契约）。</para>
+/// <para><b>路径</b>：<c>QueryInterface(IMFDXGIBuffer)</c> -> <c>GetResource(ID3D11Texture2D)</c> +
+/// <c>GetSubresourceIndex</c> -> 包成 <see cref="MfD3D11TextureResource"/>（<see cref="IGpuTextureResource"/> 中立契约）。</para>
 /// <para><b>COM 配对</b>：<c>GetResource</c> 成功即已 AddRef 纹理；后续任一步失败必须 <c>Marshal.Release(tex)</c>，
 /// 否则纹理引用泄漏（GPU 显存不回收）。QI 得到的 <c>IMFDXGIBuffer</c> 无论成败都在 finally 释放。</para>
 /// <para><b>失败语义</b>：一律返回 <see langword="null"/> 并回填 HRESULT，绝不抛异常——
@@ -46,7 +46,7 @@ internal static class MfDxgiTextureExtractor
         int hr = Marshal.QueryInterface(buffer, in iidDxgi, out IntPtr dxgi);
         if (hr < 0 || dxgi == IntPtr.Zero)
         {
-            // 非 DXGI buffer ⇒ MFT 把帧读回了系统内存（"半 DXVA"）。调用方负责一次性深度诊断，此处静默回落。
+            // 非 DXGI buffer 则 MFT 把帧读回了系统内存（"半 DXVA"）。调用方负责一次性深度诊断，此处静默回落。
             hresult = hr;
             return null;
         }

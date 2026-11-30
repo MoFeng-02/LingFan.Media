@@ -7,7 +7,7 @@ namespace LingFan.Media.Abstractions;
 /// <para><b>用途</b>：渲染器可能在 <see cref="IVideoRenderer.Attach"/> 成功、但运行期持续无法出画
 /// （如 Composition 合成器导入跨设备纹理失败）。此时若仍静默空白且不回退，违反「不能让某渲染器玩不了」
 /// 的公平性要求。实现本接口的渲染器在持续失败时触发 <see cref="Unhealthy"/>，宿主据此把该渲染器
-/// 拉黑并重建回退链（如 Composition → Skia），保证总有可用路径出画。</para>
+/// 拉黑并重建回退链（如 Composition -> Skia），保证总有可用路径出画。</para>
 /// <para><b>解耦</b>：定义在 Abstractions，UI 层（VideoView）只按契约订阅，不引用具体渲染器类型。</para>
 /// <para><b>触发口径</b>：本事件是<b>单次</b>信号——同一实例至多触发一次，实现须用原子闸门防止
 /// 管线线程与 UI 线程并发重复触发。「连续失败」的阈值由实现自定，

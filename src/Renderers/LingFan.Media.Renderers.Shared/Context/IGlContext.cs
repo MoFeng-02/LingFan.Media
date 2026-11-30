@@ -6,7 +6,7 @@ namespace LingFan.Media.Renderers.Shared.Context;
 /// <remarks>
 /// <para>渲染器不直接依赖具体平台绑定：OpenGLRenderer / OpenGLESRenderer 经此接口统一
 /// MakeCurrent / SwapBuffers / 释放，平台分支由各自 Attach 按 <see cref="OperatingSystem"/>
-/// 守卫创建（桌面 Windows→WglContext / Linux→EglContext；GLES 当前仅 Android→AndroidEglContext）。</para>
+/// 守卫创建（桌面 Windows->WglContext / Linux->EglContext；GLES 当前仅 Android->AndroidEglContext）。</para>
 /// <para>本接口仅描述<b>上屏</b>上下文：Attach 时按窗口建立、Detach / <see cref="IDisposable.Dispose"/>
 /// 时释放，为渲染器实例级（非工厂共享 Device 单例）。桌面 GL 工厂额外持有独立的离屏上下文单例
 /// （OpenGLOffscreenDeviceContext，共享组所有者），仅作 decode-init 阶段的中立设备句柄来源与

@@ -23,7 +23,7 @@ internal sealed partial class MFVideoDecoder
         if (_initialized)
             throw new InvalidOperationException("MF 视频解码器已初始化，请先 Dispose 再重新初始化。");
         // 关闭不可逆（gate 一旦 BeginClose 便永久关闸，见 NativeCallGate 关闭不变量）。
-        // 已关闭实例若重新 Initialize，后续 DecodeAsync 的 TryEnter 恒失败 ⇒ 静默恒返回 null 帧（哑解码器）。
+        // 已关闭实例若重新 Initialize，后续 DecodeAsync 的 TryEnter 恒失败 则 静默恒返回 null 帧（哑解码器）。
         // 故直接快速失败；Session 级对象按约定为 Transient，请新建实例。
         if (Volatile.Read(ref _closed) != 0)
             throw new InvalidOperationException("该 MF 视频解码器实例已关闭，不可重新初始化；请新建实例。");
@@ -41,13 +41,13 @@ internal sealed partial class MFVideoDecoder
 
         // 整个原生建立段必须处于 gate 内，与 MFDemuxer.OpenCore 对称。
         // 上面的 _closed 检查只是 TOCTOU 快速失败，**不构成互斥**。缺闸时的竞态：
-        // 本线程通过检查后，并发的 Dispose/DisposeAsync 会因 _inFlight==0 立即判定「已排空」→ 执行
+        // 本线程通过检查后，并发的 Dispose/DisposeAsync 会因 _inFlight==0 立即判定「已排空」-> 执行
         // ReleaseComObjects（含 MFPlatform.Shutdown 使引用计数 -1），而本线程随后仍在
         // CoCreateInstance / SetInputType / SetOutputType / ProcessMessage 上跑原生 COM。后果三重：
-        //   (1) 本解码器若是最后一个 MF 消费者，平台被真正 MFShutdown 拆除 ⇒ 原生访问违规 ⇒ 原生堆损坏；
-        //   (2) _closed 已置 1，此后任何 Close 都在 Interlocked 处直接返回 ⇒ 本方法建立的 _transform /
+        //   (1) 本解码器若是最后一个 MF 消费者，平台被真正 MFShutdown 拆除 则 原生访问违规 则 原生堆损坏；
+        //   (2) _closed 已置 1，此后任何 Close 都在 Interlocked 处直接返回 则 本方法建立的 _transform /
         //      _inputTypePtr / _outputTypePtr 永久泄漏，且 MF 引用计数永久失衡（多一次 Startup 无配对）；
-        //   (3) gate 恒关 ⇒ DecodeAsync 的 TryEnter 恒 false ⇒ 退化为静默返回 null 帧的「哑解码器」（黑屏无报错）。
+        //   (3) gate 恒关 则 DecodeAsync 的 TryEnter 恒 false 则 退化为静默返回 null 帧的「哑解码器」（黑屏无报错）。
         // 入闸后三者全部消失：Close 侧必须等本段 Exit 才可能判定排空。
         if (!_transformGate.TryEnter())
             throw new InvalidOperationException("该 MF 视频解码器实例正在关闭，无法初始化；请新建实例。");
@@ -103,7 +103,7 @@ internal sealed partial class MFVideoDecoder
             ThrowIfFailed(setGuidIn(_inputTypePtr, ref mtMajorType, ref mediaTypeVideo));
             ThrowIfFailed(setGuidIn(_inputTypePtr, ref mtSubtype, ref _inputSubtype));
 
-            // 应用 out-of-band 编解码器私有配置（H264/H265 的 SPS+PPS / avcC / hvcC）→ MF_MT_MPEG_SEQUENCE_HEADER。
+            // 应用 out-of-band 编解码器私有配置（H264/H265 的 SPS+PPS / avcC / hvcC）-> MF_MT_MPEG_SEQUENCE_HEADER。
             // MP4 容器内 SPS/PPS 在 avcC 盒，不在每个 sample 内联；缺它解码器永久 NEED_MORE_INPUT。
             // 走 IMFAttributes::SetBlob vtable（slotIndex=23，运行时已验证）；须在 SetInputType 之前写入。
             if (settings.CodecConfiguration.Length > 0)
@@ -129,7 +129,7 @@ internal sealed partial class MFVideoDecoder
             // 依赖契约层 IGpuDeviceContext（共享 D3D11 设备），不引用渲染器，严守依赖倒置。
             // 时序原则（对照 SDK 实现）：SET_D3D_MANAGER 必须在 SetInputType **之前**发送
             // （mftransform.h 权威值 0x2，MSDN 原文「必须在 SetInputType / SetOutputType 之前调用」）。MFT 在 SetInputType
-            // 内部即查询 DXGI 管理器选 DXVA 配置；若此刻未收到，MFT 锁定软件路径 → 输出恒为系统内存
+            // 内部即查询 DXGI 管理器选 DXVA 配置；若此刻未收到，MFT 锁定软件路径 -> 输出恒为系统内存
             // （半 DXVA：硬解激活=True 但 GPU零拷贝=0）。
             // 失败一律回退软件解码，绝不抛异常阻断播放。
             _dxvaActive = false;
@@ -149,7 +149,7 @@ internal sealed partial class MFVideoDecoder
                     IntPtr d3d11Device = MfGpuDeviceContext.ResolveDeviceHandle(_gpuContext);
 
                     // (2) 多线程保护：解码 MFT 与渲染器分处不同线程共享同一 ID3D11Device，
-                    //    未开保护时 D3D11 运行时不做内部同步 ⇒ 竞态/设备移除（MSDN 硬性要求）。
+                    //    未开保护时 D3D11 运行时不做内部同步 则 竞态/设备移除（MSDN 硬性要求）。
                     if (!MfDxvaInterop.TryEnableMultithreadProtection(d3d11Device))
                         _logger.LogWarning("[DXVA-DIAG] D3D11 设备不支持 ID3D10Multithread，无法开启多线程保护（DXVA 下存在竞态风险）");
 
@@ -162,8 +162,8 @@ internal sealed partial class MFVideoDecoder
 
                     // (4) 设备能力真值探测（决定性判据）：共享 D3D11 设备能否为当前编码解码到 NV12 分配 DXGI 表面。
                     // 这是「半 DXVA（GPU 硬解但输出读回系统内存）」的唯一权威判据。若设备不支持
-                    //    该编码 DXVA 解码到 NV12，MFT 会**静默**把结果拷贝回系统内存 → 输出 buffer 是普通
-                    //    IMFMediaBuffer（QI IMFDXGIBuffer=E_NOINTERFACE）→ 零拷贝永不生效。若不查，会陷入
+                    //    该编码 DXVA 解码到 NV12，MFT 会**静默**把结果拷贝回系统内存 -> 输出 buffer 是普通
+                    //    IMFMediaBuffer（QI IMFDXGIBuffer=E_NOINTERFACE）-> 零拷贝永不生效。若不查，会陷入
                     //    「硬解激活=True 却 GPU零拷贝=0」的假绿（与消息号假绿同源）。
                     //    探测失败的处置：不阻断初始化，仅打告警，让后续真实输出行为说话。
                     var dxvaProfile = MfDxvaInterop.DxvaProfileForCodec(codec);
@@ -175,7 +175,7 @@ internal sealed partial class MFVideoDecoder
                         _logger.LogInformation("[DXVA-DIAG] CheckVideoDecoderFormat(profile→NV12)=支持 → 设备具备 {Codec} DXGI 零拷贝解码能力", codec);
 
                     // (6) 决定性验证：DXGI 管理器是否真正绑定上了设备（解码器经 GetVideoService 取设备）。
-                    //    ResetDevice 即便 HRESULT 成功，若 P/Invoke 偏差致绑定未生效，解码器取回空设备 ⇒ 静默读回。
+                    //    ResetDevice 即便 HRESULT 成功，若 P/Invoke 偏差致绑定未生效，解码器取回空设备 则 静默读回。
                     string? mgrDiag = MfDxvaInterop.ProbeManagerBoundDevice(_dxvaManager, dxvaProfile);
                     if (mgrDiag != null)
                         _logger.LogInformation("{Diag}", mgrDiag);
@@ -187,7 +187,7 @@ internal sealed partial class MFVideoDecoder
 
                     // (5) 适配器身份探针（第二道成因探针）：确认共享设备是否落在 WARP/错误适配器上。
                     // CheckVideoDecoderFormat 仅验格式、不验真实硬件解码引擎；若设备是 WARP，
-                    // 格式查询仍可能通过，但解码器在真正解码时无法建立硬件视频解码会话 ⇒ 静默读回系统内存。
+                    // 格式查询仍可能通过，但解码器在真正解码时无法建立硬件视频解码会话 则 静默读回系统内存。
                     string? adapterDiag = MfDxvaInterop.ProbeDeviceAdapter(d3d11Device);
                     if (adapterDiag != null)
                         _logger.LogInformation("{Diag}", adapterDiag);
@@ -215,7 +215,7 @@ internal sealed partial class MFVideoDecoder
             // DXVA：SET_D3D_MANAGER 必须在 SetInputType 之前发送（SDK 实物权威）
             // mftransform.h：MFT_MESSAGE_SET_D3D_MANAGER = 0x2，MSDN 明文「必须在 SetInputType /
             // SetOutputType 之前调用」。MFT 在 SetInputType 内部即查询 DXGI 设备管理器选择 DXVA 配置；
-            // 若此刻尚未收到 manager，MFT 锁定软件路径 → 输出 buffer 恒为系统内存（半 DXVA：
+            // 若此刻尚未收到 manager，MFT 锁定软件路径 -> 输出 buffer 恒为系统内存（半 DXVA：
             // 硬解激活=True 但 GPU零拷贝=0）。防回归：放到类型协商之后发送会被静默忽略。
             if (_dxvaManager != IntPtr.Zero)
             {
@@ -292,8 +292,8 @@ internal sealed partial class MFVideoDecoder
         catch
         {
             // 必须**先出闸、再走关闭协议**：CloseNativeSync 内的 WaitDrain 等待在途计数归零，
-            // 而此刻唯一的在途计数正是本线程自己 —— 不先 Exit 就会自等满 NativeDrain(5s) 超时 ⇒ 误判「排空失败」
-            // ⇒ 把本可安全释放的 _transform 错误地「有意泄漏」并打 Error 日志（直接污染关闭洁净度门控）。
+            // 而此刻唯一的在途计数正是本线程自己 —— 不先 Exit 就会自等满 NativeDrain(5s) 超时 则 误判「排空失败」
+            // 则 把本可安全释放的 _transform 错误地「有意泄漏」并打 Error 日志（直接污染关闭洁净度门控）。
             // 先 Exit 使计数归零后，Close 侧的 drain 立即成功，资源被真正释放。
             _transformGate.Exit();
             holdsGate = false;
@@ -302,7 +302,7 @@ internal sealed partial class MFVideoDecoder
         }
         finally
         {
-            // holdsGate 防多余 Exit：多余 Exit 会把他人的在途计数错误减到 0 ⇒ 提前判定排空 ⇒ use-after-free
+            // holdsGate 防多余 Exit：多余 Exit 会把他人的在途计数错误减到 0 则 提前判定排空 则 use-after-free
             //（NativeCallGate 的关闭不变量「危险侧」失配，见该类 Exit 备注）。
             if (holdsGate) _transformGate.Exit();
         }

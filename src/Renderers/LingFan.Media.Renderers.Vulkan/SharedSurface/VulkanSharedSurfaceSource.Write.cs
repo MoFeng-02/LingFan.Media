@@ -73,8 +73,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             // Android RGBA 直采样捷径（0 队列提交）：导入图像直接交 Skia 采样，不再由本源做转换+拷贝
             // 双提交。防回归：本源提交与 Skia 帧提交共用同一 VkQueue 时，逐帧 AHB 导入+双提交在 Adreno 上
             // 会以极低频率随机触发 vkQueueSubmit ErrorInitializationFailed（规范外错误码），并殃及同队列的
-            // Skia 提交 → Avalonia 渲染循环停摆 → 画面永久定格。
-            // 导入是纯 CPU 调用（无队列命令），不产生该错误触发源。失败或 YCbCr 外部格式 → 落回旧转换路径。
+            // Skia 提交 -> Avalonia 渲染循环停摆 -> 画面永久定格。
+            // 导入是纯 CPU 调用（无队列命令），不产生该错误触发源。失败或 YCbCr 外部格式 -> 落回旧转换路径。
             if (_isAndroid && TryBuildAhbDirectDescriptor(ahb, w, h, frame.RotationDegrees, out descriptor))
                 return true;
 
@@ -86,7 +86,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         }
         else if (frame.Resource is SoftwareFrameResource sw)
         {
-            // 软帧路径：YUV 平面经 CPU 上传 + YUV→RGB shader 写入共享离屏表面（仍 GPU 上屏，但非真零拷贝——
+            // 软帧路径：YUV 平面经 CPU 上传 + YUV->RGB shader 写入共享离屏表面（仍 GPU 上屏，但非真零拷贝——
             // 解码侧已做 CPU 像素提取，此处仅为「软帧上屏」）。
             if (!_announcedSoft)
             {
@@ -104,7 +104,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         }
         else
         {
-            return false; // 不支持的帧类型 → 交回回退
+            return false; // 不支持的帧类型 -> 交回回退
         }
 
         if (!recorded)
@@ -114,7 +114,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         // 命令缓冲不归公共提交段管理，跳过 EndCommandBuffer/QueueSubmit/WaitForFences，直接导出描述符。
         if (!_ahbSelfSubmitted)
         {
-            // 公共提交段：EndCommandBuffer → QueueSubmit（可选信号量握手）→ 有限超时 WaitForFences。
+            // 公共提交段：EndCommandBuffer -> QueueSubmit（可选信号量握手）-> 有限超时 WaitForFences。
             MarkStage("Submit.EndCommandBuffer");
             Result result = VulkanNative.EndCommandBuffer(_commandBuffer);
             if (result != Result.Success)
@@ -123,7 +123,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
                 return false;
             }
 
-            // 生产者等待消费方归还（ConsumerSignal）→ 写完后 signal 消费方等待（ConsumerWait）。
+            // 生产者等待消费方归还（ConsumerSignal）-> 写完后 signal 消费方等待（ConsumerWait）。
             // None 模型（Android 默认 VulkanNativeImage 形态）：生产与消费共用同一 VkDevice、同一图形队列，
             // 同队列提交天然按提交序串行，无需跨端信号量握手；仅以 Fence 保证自身 GPU 写完成，
             // 末屏障使写入对后续采样可见（见 CopyToSharedImage）。
@@ -156,7 +156,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
                 return false;
             }
 
-            // 有限超时等待 GPU 完成（与 D3D11 16ms keyed mutex 超时对称）——超时=消费方未归还 → 丢帧。
+            // 有限超时等待 GPU 完成（与 D3D11 16ms keyed mutex 超时对称）——超时=消费方未归还 -> 丢帧。
             MarkStage("Submit.WaitForFences");
             Result waitR = VulkanNative.WaitForFences(_device, 1, &fence, 1u, WriteWaitTimeoutNs);
             if (waitR == Result.Timeout)
@@ -175,7 +175,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         // 此处即「帧转移不拷贝」的交付点：调用方（合成器）仅持 SharedGpuSurfaceDescriptor，不感知源像素布局。
         // 零拷贝 = 本描述符携带外部内存句柄（fd / HANDLE / IOSurface），而非像素副本；软帧同样经此口交付。
         // 【兜底】绝不允许带着 MemorySize=0 交付 —— Avalonia 导入 OPAQUE_FD 时以此做严格相等校验，
-        // 0 必然抛 "Invalid memory size"、导入连续失败 → 整链回退 Skia 不出画。
+        // 0 必然抛 "Invalid memory size"、导入连续失败 -> 整链回退 Skia 不出画。
         // 正常路径已在分配点记录；此处现查只是防御，代价一次 vkGetImageMemoryRequirements（纳秒级）。
         if (_sharedMemorySize == 0)
         {

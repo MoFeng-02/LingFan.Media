@@ -88,7 +88,7 @@ public sealed unsafe partial class VulkanRendererFactory
                 if (result != Result.Success)
                     throw new InvalidOperationException($"vkCreateInstance 失败: {result}");
 
-                // 实例已创建（且已启用 WSI 扩展）→ 解析实例级函数 + KHR 实例扩展
+                // 实例已创建（且已启用 WSI 扩展）-> 解析实例级函数 + KHR 实例扩展
                 VulkanNative.InitInstance(instance);
 
                 // 零拷贝跨 GPU 对齐（自动路径）：启用且 Windows 且尚未手动指定 LUID 时，
@@ -150,7 +150,7 @@ public sealed unsafe partial class VulkanRendererFactory
                     // 规范兜底：samplerYcbcrConversion 自 Vulkan 1.1 起为核心<b>必选</b>特性——
                     // apiVersion 大于等于 1.1 的设备报告不支持属驱动/探测假阴性（部分 Adreno 设备上
                     // Features2 探测返回 false，与其 1.3 核心地位矛盾）。此时按规范直接启用：
-                    // 1.1+ 一致性驱动必接受；极端非一致性驱动拒建设备 → 工厂抛异常 → 渲染回退链落 Skia，
+                    // 1.1+ 一致性驱动必接受；极端非一致性驱动拒建设备 -> 工厂抛异常 -> 渲染回退链落 Skia，
                     // 与探测不支持时行为等价（不会更糟）。
                     PhysicalDeviceProperties devProps;
                     VulkanNative.GetPhysicalDeviceProperties(physicalDevice, &devProps);
@@ -285,7 +285,7 @@ public sealed unsafe partial class VulkanRendererFactory
                 // Android AHB 零拷贝：链入 samplerYcbcrConversion 特性（局部变量存活至 CreateDevice 返回）。
                 if (enableYcbcrFeatures)
                     devInfo.PNext = &ycbcrFeatures;
-                // videoMaintenance1：链头插入（pNext 链：vm1 → ycbcr → null；两者独立可并存）。
+                // videoMaintenance1：链头插入（pNext 链：vm1 -> ycbcr -> null；两者独立可并存）。
                 if (enableVideoMaintenance1)
                 {
                     videoMaintenance1Features.PNext = devInfo.PNext;
@@ -315,14 +315,14 @@ public sealed unsafe partial class VulkanRendererFactory
                 if (result != Result.Success)
                     throw new InvalidOperationException($"vkCreateDevice 失败: {result}");
 
-                // 设备已创建（且已启用 VK_KHR_swapchain）→ 解析设备级函数 + KHR swapchain 扩展
+                // 设备已创建（且已启用 VK_KHR_swapchain）-> 解析设备级函数 + KHR swapchain 扩展
                 // samplerYcbcrFeatureEnabled：生产者 HasSamplerYcbcrConversion 双判据之一（函数可解析 不等于 特性已启用）。
                 VulkanNative.InitDevice(device, enableYcbcrFeatures);
 
                 // 诊断：确认 OPAQUE_FD 零拷贝导出链路所需扩展状态。
                 // Android Adreno 若实例级 external_memory_capabilities 缺失、或设备级 external_memory_fd
                 // 未启用，vkBindImageMemory(OPAQUE_FD) 会报 ErrorInvalidExternalHandle，整条导出塌掉回退 Skia。
-                // 下次设备运行据此判定（Fd=false→设备级扩展未进列表；Caps=false→实例级未启用）。
+                // 下次设备运行据此判定（Fd=false->设备级扩展未进列表；Caps=false->实例级未启用）。
                 _logger.LogInformation(
                     "Vulkan 共享设备扩展核对 [OPAQUE_FD 链路]：实例 external_memory_capabilities={Caps}，" +
                     "external_semaphore_capabilities={SemCaps}；设备 external_memory_fd={Fd}，" +

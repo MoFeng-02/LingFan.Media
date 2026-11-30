@@ -74,10 +74,10 @@ internal sealed partial class SkiaGpuVideoRenderer : IVideoRenderer, IAvaloniaRe
     // 全部源穷尽后才触发 Unhealthy 整体回退——保证任何源组合都有出场机会，骨架零句柄分支。
     private List<ISharedGpuSurfaceSourceFactory> _availableFactories = new();
     private volatile int _triedCount;        // 已尝试源数（Attach 记 1）
-    private int _sourceSwitchPending;        // 渲染线程失败达阈值 → 请求管线线程切换（0/1）
+    private int _sourceSwitchPending;        // 渲染线程失败达阈值 -> 请求管线线程切换（0/1）
     private const int SourceFailureThreshold = 3;
 
-    // 运行期健康：全部源穷尽后仍失败才触发 Unhealthy → VideoView 回退（与 CompositionVideoRenderer 同模式）。
+    // 运行期健康：全部源穷尽后仍失败才触发 Unhealthy -> VideoView 回退（与 CompositionVideoRenderer 同模式）。
     private int _consecutiveFailures;
     private int _unhealthyFired;
 
@@ -116,7 +116,7 @@ internal sealed partial class SkiaGpuVideoRenderer : IVideoRenderer, IAvaloniaRe
         {
             if (_useAnimationClock)
             {
-                // 已有动画时钟预约在途：超时未回调 ⇒ 永久退回逐帧 Post。
+                // 已有动画时钟预约在途：超时未回调 则 永久退回逐帧 Post。
                 // 退回后继续走下方 Post 分支，本帧立即补一次调度（自愈，不丢待呈现帧）。
                 double pendingMs = System.Diagnostics.Stopwatch.GetElapsedTime(
                     Volatile.Read(ref _renderTickDispatchQpc)).TotalMilliseconds;

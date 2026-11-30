@@ -3,8 +3,8 @@ using Android.Graphics;
 using Android.Media;
 using Android.Views;
 using Java.Nio;
-using LingFan.Media.GPUShare.Android; // AndroidHardwareBufferFrameResource（跨 GPU API 中立帧 DTO，消费方向：Backends→GPUShare.Android）
-using LingFan.Media.GPUShare.Android.Bridge; // AndroidAhbRgbaBridge（解码侧 GLES/EGL→AHB 桥接，GPUShare.Android android 资产）
+using LingFan.Media.GPUShare.Android; // AndroidHardwareBufferFrameResource（跨 GPU API 中立帧 DTO，消费方向：Backends->GPUShare.Android）
+using LingFan.Media.GPUShare.Android.Bridge; // AndroidAhbRgbaBridge（解码侧 GLES/EGL->AHB 桥接，GPUShare.Android android 资产）
 using AndroidMediaCodec = Android.Media.MediaCodec;
 using PixelFormat = LingFan.Media.Abstractions.PixelFormat;
 
@@ -16,7 +16,7 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 internal sealed partial class AndroidVideoDecoder
 {
     /// <summary>闩取 SurfaceTexture 待处理帧并包装为视频帧（ConvertLatest 跨线程阻塞往返：
-    /// GL 线程分配 AHB → updateTexImage 闩帧 → 渲染 → glFinish → 移交 AHB 引用）。
+    /// GL 线程分配 AHB -> updateTexImage 闩帧 -> 渲染 -> glFinish -> 移交 AHB 引用）。
     /// 失败（GL 异常态）返回 null 并保留 _pendingSurfaceTextureFrame 标志待下轮重试；
     /// 成功则清除标志。pts 取当前 _lastPresentationTimeUs——"先闩后排空"调用序保证其
     /// 恒与闩取帧对应（闩取时不可能已有更新帧渲入）。</summary>
@@ -35,7 +35,7 @@ internal sealed partial class AndroidVideoDecoder
         int w = _bridge.FrameWidth;
         int h = _bridge.FrameHeight;
         TimeSpan pts = _lastPresentationTimeUs >= 0
-            ? TimeSpan.FromTicks(_lastPresentationTimeUs * 10) // us → ticks（1 tick = 100ns）
+            ? TimeSpan.FromTicks(_lastPresentationTimeUs * 10) // us -> ticks（1 tick = 100ns）
             : TimeSpan.Zero;
 
         // AHB 引用所有权已由桥接移交本帧资源；帧 Dispose 时经 AHardwareBuffer_release 释放，
@@ -134,8 +134,8 @@ internal sealed partial class AndroidVideoDecoder
 
         // 平面统计采样
         // 采样策略：开播前 8 帧全采（对齐「花屏窗口」），之后每 120 帧一采作稳态基线。
-        // 判读：若开播期 U/V 均值·范围与稳态显著不同 ⇒ 解码器早期输出本身异常（渲染侧无责）；
-        //       若两者一致 ⇒ 解码输出正常，问题在下游（时序/缓冲/上屏）。
+        // 判读：若开播期 U/V 均值·范围与稳态显著不同 则 解码器早期输出本身异常（渲染侧无责）；
+        //       若两者一致 则 解码输出正常，问题在下游（时序/缓冲/上屏）。
         bool diag = _framesProduced < 8 || (_framesProduced % 120) == 0;
         long extractStart = System.Diagnostics.Stopwatch.GetTimestamp();
 
@@ -201,7 +201,7 @@ internal sealed partial class AndroidVideoDecoder
                 // 按数组长度计算会让 UV 行越过有效边界读到残留 Y 像素（画面破碎成因）。
                 int avail = uCap - srcOff;
                 int copy = avail >= uvRowBytes ? uvRowBytes : avail > 0 ? avail : 0;
-                // 越界检测：avail < 本行所需 ⇒ 该行尾部会读到残留数据（上一帧的 Y 像素），
+                // 越界检测：avail < 本行所需 则 该行尾部会读到残留数据（上一帧的 Y 像素），
                 // 画面表现为块状破碎/色块错位。首帧诊断（[ANDROID-VID] 缓冲上界诊断）只在
                 // _extractRaw 首次分配时打印、天然不越界，**覆盖不到稳态帧**，故在此逐帧检测。
                 if (avail < uvRowBytes && !_uvClampWarned)
@@ -324,7 +324,7 @@ internal sealed partial class AndroidVideoDecoder
             _extractTicks = 0;
         }
 
-        // PTS：优先 image.Timestamp（ns）→ ticks；缺失则退回 dequeue 的 presentationTimeUs（us）→ ticks。
+        // PTS：优先 image.Timestamp（ns）-> ticks；缺失则退回 dequeue 的 presentationTimeUs（us）-> ticks。
         TimeSpan pts = image.Timestamp > 0
             ? TimeSpan.FromTicks(image.Timestamp / 100)
             : infoPtsUs >= 0 ? TimeSpan.FromTicks(infoPtsUs * 10) : TimeSpan.Zero;
@@ -332,7 +332,7 @@ internal sealed partial class AndroidVideoDecoder
         resource.ColorInfo = _colorInfo;
 
         // 全链路指纹（与 SkiaVideoPresenter 的 [FP-PRESENT] 同口径）：开播前 6 帧全采，之后每 60 帧一采。
-        // 同 PTS 下 [FP-DEC].fp 与 [FP-PRESENT].src 必须逐字节相同；不同 ⇒ 帧数据在管线途中被覆写
+        // 同 PTS 下 [FP-DEC].fp 与 [FP-PRESENT].src 必须逐字节相同；不同 则 帧数据在管线途中被覆写
         // （池化复用 / 缓冲提前归还），正是「开播激流期花屏、稳态正常」的典型特征。
         if (_framesProduced < 6 || (_framesProduced % 60) == 0)
         {

@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace LingFan.Media.Platforms.Linux;
 
 /// <summary>
-/// Linux 平台 DI 扩展：注册 VAAPI 零拷贝导出（<see cref="IVaApiExport"/> → <see cref="VaApiInterop"/>）。
+/// Linux 平台 DI 扩展：注册 VAAPI 零拷贝导出（<see cref="IVaApiExport"/> -> <see cref="VaApiInterop"/>）。
 /// </summary>
 /// <remarks>
 /// 仅在 Linux 调用（调用方在 <c>OperatingSystem.IsLinux()</c> 分支中注册）。注册后，
@@ -13,7 +13,7 @@ namespace LingFan.Media.Platforms.Linux;
 /// </remarks>
 public static class VaApiExtensions
 {
-    /// <summary>注册 <see cref="IVaApiExport"/> → <see cref="VaApiInterop"/>（Singleton）。</summary>
+    /// <summary>注册 <see cref="IVaApiExport"/> -> <see cref="VaApiInterop"/>（Singleton）。</summary>
     public static IServiceCollection AddVaApi(this IServiceCollection services)
     {
         services.Add(new ServiceDescriptor(typeof(IVaApiExport), typeof(VaApiInterop), ServiceLifetime.Singleton));

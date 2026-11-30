@@ -10,7 +10,7 @@ namespace LingFan.Media.Renderers.Metal;
 /// <para>职责类比 <c>LingFan.Media.Renderers.OpenGLES.Context.AndroidEglContext</c>（Android EGL/GLES 上下文）：
 /// 持有 GPU 设备与命令队列，并管理 CoreAnimation 图层（CAMetalLayer）的生命周期。</para>
 /// <para>创建流程：优先复用宿主 CAMetalLayer 既有 device（避免硬绑定系统默认 GPU 后端），无则 <c>MTLCreateSystemDefaultDevice()</c> 回退
-/// → 配置 CAMetalLayer（pixelFormat=BGRA8Unorm / opaque / drawableSize）→ <c>newCommandQueue</c>。</para>
+/// -> 配置 CAMetalLayer（pixelFormat=BGRA8Unorm / opaque / drawableSize）-> <c>newCommandQueue</c>。</para>
 /// <para>每帧上屏：<see cref="NextDrawable"/> 取得当前可绘制层与其纹理（作为渲染目标），由
 /// <see cref="MetalShaderPipeline"/> 完成渲染后提交 <c>presentDrawable:</c> + <c>commit</c>。</para>
 /// <para><b>无头域渲染</b>：macOS/iOS 无空域合成走 CAMetalLayer + CoreAnimation。</para>

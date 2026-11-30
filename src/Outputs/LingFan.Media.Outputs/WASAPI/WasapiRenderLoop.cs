@@ -77,7 +77,7 @@ internal sealed partial class WasapiRenderLoop
     private bool _initialized;
     private bool _disposed;
     private int _bufferSize;      // WASAPI 缓冲区大小（帧数）
-    private bool _prerollPending;             // BeginStreamingAsync 已 arm（Stop→Reset），等待 WriteFrame 预填达标后自动 Start
+    private bool _prerollPending;             // BeginStreamingAsync 已 arm（Stop->Reset），等待 WriteFrame 预填达标后自动 Start
     private bool _prerollStarted;             // 已自动 Start（防重复触发）
     private TaskCompletionSource<bool>? _primeTcs;
     private const int PrimeTimeoutMs = 600;  // 无音频轨/极短片段兜底：超时强制 Start，防 PlayAsync 挂起
@@ -85,7 +85,7 @@ internal sealed partial class WasapiRenderLoop
     // （丢弃该帧剩余部分并计数），既保证正常播放全程无丢样，又不会让渲染线程上的控制消息被长时间阻塞。
     private const int BufferWaitTimeoutMs = 200;
     private const int BufferPollIntervalMs = 5;   // 轮询模式（设备不支持事件驱动）下缓冲满的重试间隔
-    private double _streamLatencySec; // IAudioClient.GetStreamLatency() 返回的「提交→可闻」延迟（秒），用于主时钟校准
+    private double _streamLatencySec; // IAudioClient.GetStreamLatency() 返回的「提交->可闻」延迟（秒），用于主时钟校准
     // 音画同步校准（以墙钟为锚，消除设备游标偏移）：
     // 共享模式 IAudioClock::GetPosition 的 devicePosition 含音频引擎「抓取领先」（Start 后瞬间预取
     // 进系统混音缓冲），该领先对 GetCurrentPadding（仅本 IAudioClient 设备缓冲，小于等于bufferSize约等于100ms）
@@ -95,7 +95,7 @@ internal sealed partial class WasapiRenderLoop
     private System.Diagnostics.Stopwatch? _startStopwatch;
     private double _calibratedBias;
     private bool _biasLatched;
-    // 重播（Ended→Playing）主时钟武装标志：音频尚未为本遍播放 Start 前，GetPlaybackPositionDirect 须返回 0
+    // 重播（Ended->Playing）主时钟武装标志：音频尚未为本遍播放 Start 前，GetPlaybackPositionDirect 须返回 0
     // （设备尚未起跑，此时读出的游标是上一遍播放残留的陈旧值）。Resume/BeginStreaming 自动 Start 时经
     // CaptureStartAnchor 置 true；重播起点经 ResetPlaybackClock 置 false。缺此标志时，重播预滚动/门控窗口
     // 会沿用第一遍播放的 Start 锚点返回陈旧值，导致重播 PTS=0 首帧被错判落后、遭 Drop，画面冻结较长时间才切入。
@@ -110,7 +110,7 @@ internal sealed partial class WasapiRenderLoop
     private EventWaitHandle? _bufferEvent;
 
     // 设备是否处于 Running（引擎正在消费缓冲）。分段写入遇缓冲满时据此决策：
-    // 引擎在跑 → 等一个缓冲事件后续写（正确背压）；引擎已停 → 立即丢弃剩余数据，
+    // 引擎在跑 -> 等一个缓冲事件后续写（正确背压）；引擎已停 -> 立即丢弃剩余数据，
     // 绝不空等超时（否则 Pause 后的残留帧会逐帧空耗 BufferWaitTimeoutMs，拖慢控制消息响应）。
     private volatile bool _deviceRunning;
 
@@ -139,7 +139,7 @@ internal sealed partial class WasapiRenderLoop
     private long _audioClockFrequency;
 
     // STA 渲染线程基础设施：常驻渲染循环，避免每次调用 RunOnSta 的跨线程封送
-    // 单一 STA 线程：CoInitializeEx(STA) → 处理控制消息与音频帧 → 关闭时释放 COM + CoUninitialize。
+    // 单一 STA 线程：CoInitializeEx(STA) -> 处理控制消息与音频帧 -> 关闭时释放 COM + CoUninitialize。
     // 所有 COM 调用都在该线程，调用方通过 ConcurrentQueue + AutoResetEvent 投递工作项并等待完成。
     private Thread? _thread;
     private readonly ConcurrentQueue<RenderItem> _queue = new();
@@ -275,7 +275,7 @@ internal sealed partial class WasapiRenderLoop
         }
 
         // STA 公寓（CoInitializeEx(COINIT_APARTMENTTHREADED)）由渲染线程在 Shutdown 消息处理完成后
-        // 经 RenderThreadProc finally → CoUninitialize 正确反初始化，避免 COM 单元状态跨实例泄漏。
+        // 经 RenderThreadProc finally -> CoUninitialize 正确反初始化，避免 COM 单元状态跨实例泄漏。
 
         if (_submittedFrames > 0 || _droppedFrames > 0)
         {

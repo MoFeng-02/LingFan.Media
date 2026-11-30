@@ -3,7 +3,7 @@ using System.Threading.Channels;
 namespace LingFan.Media.Core;
 
 /// <summary>
-/// 视频帧队列。Decoder → Renderer 之间的有界缓冲区，持有帧的所有权。
+/// 视频帧队列。Decoder -> Renderer 之间的有界缓冲区，持有帧的所有权。
 /// </summary>
 /// <remarks>
 /// <para>线程安全：使用 <see cref="System.Threading.Channels.Channel{T}"/> 实现。</para>
@@ -165,7 +165,7 @@ public sealed class FrameQueue
 
     /// <summary>
     /// 重置队列。将已 Complete 的队列恢复为可写入状态。
-    /// 用于 Seek after stream end / 重播（Ended→Playing）场景：流结束后队列完成，重置以重新填充。
+    /// 用于 Seek after stream end / 重播（Ended->Playing）场景：流结束后队列完成，重置以重新填充。
     /// </summary>
     /// <param name="pool">帧对象池（可为 null = Dispose 残留帧而非归还）。</param>
     /// <remarks>

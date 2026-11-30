@@ -10,7 +10,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     /// <summary>
     /// 把 <see cref="VulkanImageResource"/>（RGBA，TransferSrcOptimal）同步回读为紧凑 BGRA32。
     /// Android 显示桥：Skia 合成路径（<c>SkiaVideoPresenter</c>）经 <see cref="IGpuTextureResource.ReadbackToCpu"/>
-    /// 消费 GPU 帧 —— 解码与 YCbCr→RGBA 转换仍在 GPU（零 CPU 像素转换），仅最终一帧一次 GPU→CPU 拷贝。
+    /// 消费 GPU 帧 —— 解码与 YCbCr->RGBA 转换仍在 GPU（零 CPU 像素转换），仅最终一帧一次 GPU->CPU 拷贝。
     /// </summary>
     /// <remarks>
     /// <para>独立命令池/命令缓冲/栅栏/staging buffer（<see cref="EnsureReadbackResources"/> 惰性创建），
@@ -18,7 +18,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     /// staging buffer 持久映射、grow-only 复用；输出数组经 <see cref="System.Buffers.ArrayPool{T}"/> 租借
     /// （<see cref="GpuTextureReadback"/> 池化构造，Dispose 自动归还，消除 1080p 每帧 ~8MB 的 LOH 分配）。</para>
     /// <para>图像内存屏障（布局保持 TransferSrcOptimal 的 no-op 转移）保证上一提交（转换 draw，已 QueueWaitIdle）
-    /// 的写入对本提交的拷贝可见；拷贝后缓冲屏障（TRANSFER_WRITE→HOST/MemoryRead）保证 fence 等待后 host 读有效。</para>
+    /// 的写入对本提交的拷贝可见；拷贝后缓冲屏障（TRANSFER_WRITE->HOST/MemoryRead）保证 fence 等待后 host 读有效。</para>
     /// </remarks>
     private unsafe GpuTextureReadback ReadbackRgbaToCpu(VulkanImageResource resource)
     {
@@ -45,7 +45,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
 
             try
             {
-                // 图像内存屏障：上一提交的转换写入 → 本次拷贝读（布局 no-op，同为 TransferSrcOptimal）。
+                // 图像内存屏障：上一提交的转换写入 -> 本次拷贝读（布局 no-op，同为 TransferSrcOptimal）。
                 var subresource = new ImageSubresourceRange
                 {
                     AspectMask = ImageAspectFlags.ColorBit,
@@ -88,7 +88,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
                 VulkanNative.CmdCopyImageToBuffer(_readbackCommandBuffer,
                     resource.Image, ImageLayout.TransferSrcOptimal, _readbackStagingBuffer, 1, &copy);
 
-                // 缓冲内存屏障：TRANSFER_WRITE → HOST 读（HOST_COHERENT，fence 等待后映射数据有效）。
+                // 缓冲内存屏障：TRANSFER_WRITE -> HOST 读（HOST_COHERENT，fence 等待后映射数据有效）。
                 var bufBarrier = new BufferMemoryBarrier
                 {
                     SType = StructureType.BufferMemoryBarrier,
@@ -132,7 +132,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
                     throw new InvalidOperationException("[VK-READBACK] ResetFences 失败");
             }
 
-            // staging 持久映射 → 池化托管数组（GpuTextureReadback 池化构造，Dispose 归还池）。
+            // staging 持久映射 -> 池化托管数组（GpuTextureReadback 池化构造，Dispose 归还池）。
             byte[] data = System.Buffers.ArrayPool<byte>.Shared.Rent((int)size);
             new Span<byte>(_readbackStagingMapped, (int)size).CopyTo(data.AsSpan(0, (int)size));
             return new GpuTextureReadback(w, h, PixelFormat.BGRA32, data, w * 4, (int)size);

@@ -10,7 +10,7 @@ namespace LingFan.Media.Backends.Apple.Decoders;
 /// <para><b>架构</b>：demuxer 经 <see cref="MediaPacket"/> 传入<b>压缩</b>样本（AAC/MP3 等），
 /// 解码器在 <see cref="Initialize"/> 用 <see cref="AudioSettings.CodecConfiguration"/>（AudioSpecificConfig / 私有配置）
 /// 作为 magic cookie 构造 <c>AudioConverter</c>，逐包经 <c>AudioConverterFillComplexBuffer</c> 解出 LPCM（S16，原生端序）。</para>
-/// <para><b>包驱动（push→pull）</b>：<see cref="DecodeAsync"/> 把压缩包塞入 <c>_pendingInput</c>，
+/// <para><b>包驱动（push->pull）</b>：<see cref="DecodeAsync"/> 把压缩包塞入 <c>_pendingInput</c>，
 /// 调用 <c>AudioConverterFillComplexBuffer</c>；该 API 经 <see cref="InputProc"/> 回调向本端拉取压缩数据
 /// （<c>AudioStreamPacketDescription</c> 描述每个 VBR 包偏移/长度），转换出 PCM 后入 <c>_pendingFrames</c>。</para>
 /// <para><b>同步策略（防伪异步）</b>：<see cref="DecodeAsync"/> / <see cref="FlushAsync"/> 为热路径，内部同步原生调用，
@@ -109,7 +109,7 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
         };
         // 解码输出取 Float32 交错（Apple 官方解码示例与 FFmpeg audiotoolboxdec 口径）。
         // AAC 解码器内部浮点管线，S16 直出在部分系统版本不被 AudioConverter 接受；
-        // Float32 是解码输出的标准形态，S16 转换由消费侧（AudioUnit 引擎已支持 F32→S16）或后续段承担。
+        // Float32 是解码输出的标准形态，S16 转换由消费侧（AudioUnit 引擎已支持 F32->S16）或后续段承担。
         var outAsbd = new AppleRuntime.AudioStreamBasicDescription
         {
             mFormatID = AppleRuntime.kAudioFormatLinearPCM,

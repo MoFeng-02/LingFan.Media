@@ -24,7 +24,7 @@ public sealed class RenderWindow : IDisposable
     /// <summary>窗口真实客户区高（GetClientRect 实测）。</summary>
     public int ClientH { get; private set; }
 
-    /// <summary>窗口所在监视器有效 DPI（96=100%）。不等于96 且进程非 DPI-aware ⇒ DWM 会做位图拉伸。</summary>
+    /// <summary>窗口所在监视器有效 DPI（96=100%）。不等于96 且进程非 DPI-aware 则 DWM 会做位图拉伸。</summary>
     public uint Dpi { get; private set; }
 
     private readonly ManualResetEventSlim _ready = new();
@@ -39,7 +39,7 @@ public sealed class RenderWindow : IDisposable
 
     private static readonly object _classLock = new();
     private static readonly HashSet<string> _registeredClasses = new();
-    // 必须保持根引用：类过程委托一旦被 GC，RegisterClassExW 注册的 lpfnWndProc 即悬空 ⇒ 野调用崩溃。
+    // 必须保持根引用：类过程委托一旦被 GC，RegisterClassExW 注册的 lpfnWndProc 即悬空 则 野调用崩溃。
     private static WndProcDelegate? _wndProcKeepAlive;
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]

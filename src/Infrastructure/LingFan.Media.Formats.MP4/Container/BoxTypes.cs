@@ -37,11 +37,11 @@ internal static class BoxTypes
     public const uint Stbl = 0x7374626C; // stbl
     /// <summary>采样描述：编解码器类型与私有配置 avcC/hvcC（stsd）。</summary>
     public const uint Stsd = 0x73747364; // stsd
-    /// <summary>解码时间→采样数表（stts）。</summary>
+    /// <summary>解码时间->采样数表（stts）。</summary>
     public const uint Stts = 0x73747473; // stts
     /// <summary>合成时间偏移表：PTS-DTS 偏移，v1 允许负值（ctts）。</summary>
     public const uint Ctts = 0x63747473; // ctts
-    /// <summary>采样→chunk 映射表（stsc）。</summary>
+    /// <summary>采样->chunk 映射表（stsc）。</summary>
     public const uint Stsc = 0x73747363; // stsc
     /// <summary>采样字节大小表：恒定或逐采样（stsz）。</summary>
     public const uint Stsz = 0x7374737A; // stsz

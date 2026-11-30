@@ -176,7 +176,7 @@ internal static partial class Program
                 LingFan.Media.GPUShare.D3D11.D3D11Interop.D3D11CreateDeviceOnAdapter(selectedAdapter, out dev, out ctx);
             else
                 LingFan.Media.GPUShare.D3D11.D3D11Interop.D3D11CreateDevice(out dev, out ctx);
-            // 设备→GPU 归属验证（QI IDXGIDevice → GetAdapter → GetDesc1）。
+            // 设备->GPU 归属验证（QI IDXGIDevice -> GetAdapter -> GetDesc1）。
             var (devVendor, devDesc) = LingFan.Media.GPUShare.D3D11.D3D11Interop.GetDeviceAdapterInfo(dev);
             Console.WriteLine($"[GPU-PROBE] 设备归属: vendor=0x{devVendor:X4} [{devDesc}] " +
                               (useAdapter ? "(首选适配器)" : "(默认路径)"));

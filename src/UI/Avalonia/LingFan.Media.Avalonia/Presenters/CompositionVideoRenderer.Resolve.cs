@@ -64,7 +64,7 @@ internal sealed partial class CompositionVideoRenderer
             ? null
             : new SharedGpuAdapterIdentity(uuidMem, luidMem);
 
-        // —— 选定共享表面源：逐工厂 Create + 导入自检，失败即跳过试下一个（Vulkan→D3D11→…→软渲）——
+        // —— 选定共享表面源：逐工厂 Create + 导入自检，失败即跳过试下一个（Vulkan->D3D11->…->软渲）——
         // 进程级记忆（SharedGpuSurfaceSourceSelector）：命中缓存胜出厂优先尝试，避免每次从注册序头部
         // 逐个探测；缓存项本次失败则失效，强制下次全扫描。OpenGL 等未实现后端自然不在候选内。
         string selectionKey = BuildSelectionKey(interop);

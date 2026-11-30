@@ -106,7 +106,7 @@ internal static partial class Program
         // mf 走半 DXVA（非真零拷贝），vlc 恒回拷 CPU（设计上不走零拷贝）。
         bool hwMode = HasFlag(args, "--hw");
         // —— 后端选择开关 ——
-        // --backend mf|ffmpeg|vlc：指定 → 只注册该后端；未指定 → 注册全部后端（mf+ffmpeg+vlc 链式，
+        // --backend mf|ffmpeg|vlc：指定 -> 只注册该后端；未指定 -> 注册全部后端（mf+ffmpeg+vlc 链式，
         // BackendFallbackMediaPlayerFactory 按序自动回退，选首个能打开媒体源的后端）。
         string? backendArg = ParseOption(args, "--backend")?.ToLowerInvariant();
         if (backendArg is not (null or "mf" or "ffmpeg" or "vlc"))
@@ -115,7 +115,7 @@ internal static partial class Program
             return 2;
         }
         // —— 渲染器选择开关 ——
-        // --renderer d3d11|vulkan|opengl：指定 → 只注册该渲染器；未指定 → 默认 d3d11（Windows 主渲染器）。
+        // --renderer d3d11|vulkan|opengl：指定 -> 只注册该渲染器；未指定 -> 默认 d3d11（Windows 主渲染器）。
         // 注：IVideoRendererFactory 是 DI 单值契约（无回退链），「全部注册」只对后端成立；渲染器须显式指定或取默认。
         string rendererArg = ParseOption(args, "--renderer")?.ToLowerInvariant() ?? "d3d11";
         if (rendererArg is not ("d3d11" or "vulkan" or "opengl"))
@@ -244,7 +244,7 @@ internal static partial class Program
         long gpuServed = 0, cpuServed = 0;   // 零拷贝验收：出餐端 IGpuTextureResource 计数
         bool videoPass = !doVideo;
         bool audioPass = !doAudio;
-        // 重播 Ended→Playing 判定（外层声明，使 try 内的重播块与 try 外的 overall 共享作用域）。
+        // 重播 Ended->Playing 判定（外层声明，使 try 内的重播块与 try 外的 overall 共享作用域）。
         bool replayPass = !replayTest;
 
         try

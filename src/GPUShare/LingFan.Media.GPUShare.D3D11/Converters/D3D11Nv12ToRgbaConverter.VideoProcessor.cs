@@ -18,14 +18,14 @@ public sealed partial class D3D11Nv12ToRgbaConverter
     /// <summary>
     /// 确保视频处理器存在（尺寸任一变化即重建）。
     /// </summary>
-    /// <param name="texWidth">输入纹理实际宽（含编解码对齐填充，如 1080→1088）。</param>
+    /// <param name="texWidth">输入纹理实际宽（含编解码对齐填充，如 1080 到 1088）。</param>
     /// <param name="texHeight">输入纹理实际高。</param>
     /// <param name="frameWidth">帧宽（输出尺寸，即实际视频内容宽）。</param>
     /// <param name="frameHeight">帧高（输出尺寸）。</param>
     /// <remarks>
     /// 内容描述的 InputWidth/InputHeight <b>必须用纹理实际尺寸</b>（而非帧尺寸）：
-    /// D3D11VA 硬解纹理有宏块对齐填充（H.264 16 像素对齐，如 1080→1088），输入视图覆盖整张纹理；
-    /// 若内容描述声明 1080 而实际纹理 1088，驱动在 VideoProcessorBlt 校验维度不匹配 → E_INVALIDARG。
+    /// D3D11VA 硬解纹理有宏块对齐填充（H.264 16 像素对齐，如 1080 到 1088），输入视图覆盖整张纹理；
+    /// 若内容描述声明 1080 而实际纹理 1088，驱动在 VideoProcessorBlt 校验维度不匹配 -> E_INVALIDARG。
     /// 输出侧用帧尺寸，并经源矩形裁掉填充（左上角帧尺寸区域），避免垃圾像素被缩进画面。
     /// </remarks>
     private void EnsureProcessor(int texWidth, int texHeight, int frameWidth, int frameHeight)
@@ -65,7 +65,7 @@ public sealed partial class D3D11Nv12ToRgbaConverter
         _enumeratorPtr = D3D11Interop.CreateVideoProcessorEnumerator(_videoDevicePtr, contentDesc);
 
         // 处理器按 RateConversionCaps 遍历创建（对齐社区成熟做法）：固定 index 0 在部分设备/驱动上
-        // 返回「创建成功但无 NV12→BGRA 转换能力」的处理器 → VideoProcessorBlt 报 E_INVALIDARG。
+        // 返回「创建成功但无 NV12->BGRA 转换能力」的处理器 -> VideoProcessorBlt 报 E_INVALIDARG。
         // 遍历取第一个创建成功的 index；全失败则抛（回落 CPU 传输）。
         D3D11VideoProcessorCaps caps = D3D11Interop.GetVideoProcessorCaps(_enumeratorPtr);
         if (caps.RateConversionCapsCount == 0)

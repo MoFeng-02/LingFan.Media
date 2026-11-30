@@ -16,10 +16,10 @@ namespace LingFan.Media.Backends.VLCNative.Demuxer;
 /// VLCVideoDecoder/VLCAudioDecoder 为直通解码器（pass-through）。</para>
 /// <para><b>回调 ABI 要点（与 libvlc 原生声明对齐）：</b></para>
 /// <list type="bullet">
-/// <item>A 音频 setup 的 <c>format</c> 原生是 <c>char*</c>（按值）→ 声明 <c>IntPtr</c>，<b>绝不触碰</b>；
+/// <item>A 音频 setup 的 <c>format</c> 原生是 <c>char*</c>（按值）-> 声明 <c>IntPtr</c>，<b>绝不触碰</b>；
 /// 强制 <c>:amem-format=s16l</c> 使 S16N 假设恒成立。</item>
-/// <item>B 视频 <c>pitches</c>/<c>lines</c> 原生是数组（每平面一项）→ 声明 <c>IntPtr</c>，自行 <c>Marshal</c> 读写。</item>
-/// <item>C 视频 cleanup 的 <c>opaque</c> 原生是 <c>void*</c>（按值）→ 声明 <c>IntPtr</c>。</item>
+/// <item>B 视频 <c>pitches</c>/<c>lines</c> 原生是数组（每平面一项）-> 声明 <c>IntPtr</c>，自行 <c>Marshal</c> 读写。</item>
+/// <item>C 视频 cleanup 的 <c>opaque</c> 原生是 <c>void*</c>（按值）-> 声明 <c>IntPtr</c>。</item>
 /// </list>
 /// <para><b>帧戳策略</b>：音频 play 回调形参 pts 是 libvlc 绝对时钟域(us)，弃用之，改按
 /// 「累计样本数 / 采样率」合成流内相对 PTS（与视频共用 _ptsBaseTicks 基准）。</para>
@@ -114,7 +114,7 @@ internal sealed partial class VLCNativeDemuxer : IMediaDemuxer
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         // 视频(可丢)与音频(不可丢)分走独立有界通道：音频绝不被视频的 DropOldest 误删。
-        // 若共享单通道，视频突发会把队首音频挤掉 → 音频间隙。
+        // 若共享单通道，视频突发会把队首音频挤掉 -> 音频间隙。
         _videoChannel = Channel.CreateBounded<MediaPacket>(
             new BoundedChannelOptions(96)
             {

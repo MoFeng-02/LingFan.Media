@@ -15,7 +15,7 @@ internal readonly record struct FormatKey(ContainerFormat Container, VideoCodec 
 /// </summary>
 /// <remarks>
 /// <para><b>运行时单次判断回退</b>：<see cref="FallbackMediaPlayer.OpenAsync"/> 按 <see cref="Backends"/> 的 DI 注册顺序尝试每个后端组，
-/// 命中即把 source 标识 → 后端索引写入 <see cref="Cache"/>（后续直接命中）；全部失败抛 <see cref="MediaBackendUnsupportedException"/>。</para>
+/// 命中即把 source 标识 -> 后端索引写入 <see cref="Cache"/>（后续直接命中）；全部失败抛 <see cref="MediaBackendUnsupportedException"/>。</para>
 /// <para><b>每个播放独立</b>：本工厂为 Singleton，仅持有「后端选择缓存」（接口查找层），绝不共享任何 player 实例。</para>
 /// <para><b>lookup 与 instance 不混淆</b>：<see cref="Backends"/> 持有的是 factory 接口（Singleton 无状态服务），不是 player/后端实例；
 /// 命中后把这组 factory 接口交给核心 composer 的 <see cref="IMediaPlayerFactory.Create(IMediaDemuxerFactory, IVideoDecoderFactory, IAudioDecoderFactory, ISubtitleDecoderFactory?)"/> 去创建 Session。</para>
@@ -29,10 +29,10 @@ public sealed class BackendFallbackMediaPlayerFactory : IMediaPlayerFactory, IBa
     internal readonly IFormatDetector? _formatDetector;
     private IReadOnlyList<BackendDescriptor>? _backends;
 
-    /// <summary>source 标识 → 命中后端索引（单次标记，后续直接命中）。跨所有 FallbackMediaPlayer 实例共享。</summary>
+    /// <summary>source 标识 -> 命中后端索引（单次标记，后续直接命中）。跨所有 FallbackMediaPlayer 实例共享。</summary>
     internal readonly ConcurrentDictionary<string, int> Cache = new();
 
-    /// <summary>格式级记忆：(容器, 视频编码) → 命中后端索引。跨所有播放共享，避免同格式重复回退开销。</summary>
+    /// <summary>格式级记忆：(容器, 视频编码) -> 命中后端索引。跨所有播放共享，避免同格式重复回退开销。</summary>
     /// <remarks>key 由实测回退结果填充，无硬编码规则；mp4/H264 与 mp4/H265 各自独立记忆，互不污染。</remarks>
     internal readonly ConcurrentDictionary<FormatKey, int> FormatCache = new();
 

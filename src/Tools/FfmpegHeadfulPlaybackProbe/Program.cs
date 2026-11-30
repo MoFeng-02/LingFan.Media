@@ -25,9 +25,9 @@ namespace FfmpegHeadfulPlaybackProbe;
 /// <remarks>
 /// <para>提供两套有头测试场景（与 MF 的 HeadfulPlaybackEndToEndTests 两个 Fact 对应）：</para>
 /// <list type="bullet">
-///   <item><b>测试 1（默认，软件解码有头）</b>：不加 <c>--hw</c>。FFmpeg 走 CPU 解码（NV12 软件帧）→ D3D11 上传上屏；
-///        真实 WASAPI 出声；开启 <c>LINGFAN_CLOCK_AUDIO_POS=1</c> → 主时钟由<b>音频设备硬件游标</b>驱动。</item>
-///   <item><b>测试 2（<c>--hw</c>，D3D11VA 零拷贝有头）</b>：FFmpeg 走 D3D11VA 硬解 → GPU 纹理（零拷贝）→ D3D11 直接
+///   <item><b>测试 1（默认，软件解码有头）</b>：不加 <c>--hw</c>。FFmpeg 走 CPU 解码（NV12 软件帧）-> D3D11 上传上屏；
+///        真实 WASAPI 出声；开启 <c>LINGFAN_CLOCK_AUDIO_POS=1</c> -> 主时钟由<b>音频设备硬件游标</b>驱动。</item>
+///   <item><b>测试 2（<c>--hw</c>，D3D11VA 零拷贝有头）</b>：FFmpeg 走 D3D11VA 硬解 -> GPU 纹理（零拷贝）-> D3D11 直接
 ///        拷贝上屏；真实 WASAPI 出声；同样硬件游标严格时钟。验证 ffmpeg 后端在 HEVC 上真零拷贝 + 严格时钟。</item>
 /// </list>
 /// <para>隔离变量（同 MF）：<c>--no-video</c>（只验 WASAPI 出声）、<c>--no-audio</c>（只验 D3D11 上屏）、
@@ -90,7 +90,7 @@ internal static partial class Program
                           $"时钟={((doAudio && !fullPlayback) || (doAudio) ? "真实WASAPI硬件游标(LINGFAN_CLOCK_AUDIO_POS=1)" : "无头软件主时钟")}");
         Console.WriteLine($"[FFMPEG-HEADFUL] Exclusive={exclusiveMode} EventDriven={!pollingMode} AudioWarmup={audioWarmup} Full={fullPlayback} Replay={replayTest}");
         // 音画同步主时钟：接真实 WASAPI 设备时打开 LINGFAN_CLOCK_AUDIO_POS=1，
-        // 使 MediaPlayer.cs 的 SetMasterClockProvider 生效 → 主时钟直接读音频设备硬件游标（GetPlaybackPositionDirect）。
+        // 使 MediaPlayer.cs 的 SetMasterClockProvider 生效 -> 主时钟直接读音频设备硬件游标（GetPlaybackPositionDirect）。
         // 纯无头(NoOp)不可开（会恒返回 0 反而搞坏调度），故仅 doAudio 时开。
         if (doAudio)
             Environment.SetEnvironmentVariable("LINGFAN_CLOCK_AUDIO_POS", "1");

@@ -13,7 +13,7 @@ namespace LingFan.Media.Backends.MediaFoundation.Interop;
 /// 故解封装侧必须自持平台引用（「有意泄漏」路径护得住 IMFSourceReader，护不住平台本身）。
 /// <b>不变量</b>：凡持有 MF 原生对象者，必须自己持一份平台引用，且该引用与其原生对象<b>同进退</b>——
 /// 释放路径成对递减，泄漏路径一律不递减。
-/// <c>MediaPlayer</c> 释放顺序为「先 Dispose 解码器（→Shutdown）→ 后 Close 解封装器」；
+/// <c>MediaPlayer</c> 释放顺序为「先 Dispose 解码器（->Shutdown）-> 后 Close 解封装器」；
 /// 若解码器释放即直接拆平台，解封装器读取线程可能仍有 in-flight 原生 <c>ReadSample</c>，
 /// 会触发原生访问违规（非确定性的原生堆损坏）。</para>
 /// <para>本封装把 Startup/Shutdown 做成引用计数：仅当<b>最后一个</b>消费者释放（计数归 0）时才真正 <c>MFShutdown</c>。
@@ -36,11 +36,11 @@ internal static class MFPlatform
     /// 退出时会 <c>CoUninitialize</c>。若它当时恰是唯一的 MTA 成员，整个 MTA 会被拆除、in-proc server 被卸载，
     /// 殃及其它组件仍持有的 COM 对象。<c>MFDemuxer</c> 的 COM 单元不变量（Release 先于 CoUninitialize、且同线程）解决了
     /// <b>自身</b>指针的安全性；本保活则把 <b>进程级单元</b>的存活与任何具体线程解耦，覆盖跨组件的连带风险。</para>
-    /// <para>与平台引用计数同生命周期：0→1 时取得，1→0 时归还，故不构成永久泄漏。</para>
+    /// <para>与平台引用计数同生命周期：0 到 1 时取得，1 到 0 时归还，故不构成永久泄漏。</para>
     /// </remarks>
     private static IntPtr _mtaCookie;
 
-    /// <summary>获取一次 MF 平台引用。计数从 0→1 时锁定 MTA 并真正 <c>MFStartup</c>；后续调用仅计数 +1。
+    /// <summary>获取一次 MF 平台引用。计数从 0 到 1 时锁定 MTA 并真正 <c>MFStartup</c>；后续调用仅计数 +1。
     /// 每次成功调用都必须配对一次 <see cref="Shutdown"/>（引用计数语义，非幂等开关）。</summary>
     /// <exception cref="InvalidOperationException"><c>MFStartup</c> 失败。</exception>
     internal static void Startup()
@@ -68,7 +68,7 @@ internal static class MFPlatform
         }
     }
 
-    /// <summary>释放一次 MF 平台引用。计数从 1→0 时才真正 <c>MFShutdown</c> 并解锁 MTA；计数 &gt;0 时为 no-op（平台仍被其他消费者占用）。</summary>
+    /// <summary>释放一次 MF 平台引用。计数从 1 到 0 时才真正 <c>MFShutdown</c> 并解锁 MTA；计数 &gt;0 时为 no-op（平台仍被其他消费者占用）。</summary>
     internal static void Shutdown()
     {
         lock (_gate)

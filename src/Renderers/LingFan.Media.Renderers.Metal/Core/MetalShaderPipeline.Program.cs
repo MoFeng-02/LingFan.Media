@@ -9,7 +9,7 @@ namespace LingFan.Media.Renderers.Metal;
 /// </summary>
 internal sealed unsafe partial class MetalShaderPipeline
 {
-    // Metal Shading Language 源码（运行期编译；顶点缩放 + YUV→RGB BT.601 全范围）
+    // Metal Shading Language 源码（运行期编译；顶点缩放 + YUV->RGB BT.601 全范围）
     // BT.601 系数模板（可读真源落点 Targets/Colorimetry/Bt601FullRange.props，构建期注入生成 Bt601Shaders.MslSource）
     private const string MslSourceTemplate = """
         #include <metal_stdlib>
@@ -177,7 +177,7 @@ internal sealed unsafe partial class MetalShaderPipeline
         AppleRuntime.MTLRegion region = new() { X = 0, Y = 0, Z = 0, Width = (nuint)w, Height = 1, Depth = 1 };
         if (format == PixelFormat.RGB24)
         {
-            // 扩展 RGB24（3 字节）→ RGBA8Unorm（4 字节）逐行上传
+            // 扩展 RGB24（3 字节）-> RGBA8Unorm（4 字节）逐行上传
             byte[] rgba = new byte[w * 4];
             for (int row = 0; row < h; row++)
             {

@@ -6,7 +6,7 @@ namespace LingFan.Media.Extensions;
 /// 编解码器注册表实现（静态映射表，编译期确定，AOT 友好）。
 /// </summary>
 /// <remarks>
-/// <para>提供容器格式 → 编解码器的静态映射查询，供后端自动选择
+/// <para>提供容器格式 -> 编解码器的静态映射查询，供后端自动选择
 /// （<c>MediaOptions.EnableAutoBackendSelection</c>）与能力探测使用。</para>
 /// <para>纯内存静态表，全部同步：无 I/O、无 await，方法返回普通
 /// <see langword="bool"/> / 可空枚举，绝不包装为 <see cref="Task"/>（否则即伪异步）。</para>

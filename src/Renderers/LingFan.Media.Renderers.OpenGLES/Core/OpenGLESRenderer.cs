@@ -14,7 +14,7 @@ namespace LingFan.Media.Renderers.OpenGLES;
 /// <para><b>跨平台边界（重要）</b>：本渲染器仅覆盖 <b>Android</b>（OpenGL ES 3.0，GLSL <c>#version 300 es</c>），
 /// 作为低版本 Android 的<b>兜底上屏后端</b>——现代 Android 上屏由 Vulkan 后端覆盖。
 /// 其余平台不属本渲染器范畴，分别由对应后端覆盖：
-/// Windows→OpenGL 桌面渲染器 / Linux→Vulkan 或 OpenGL 桌面渲染器 / Apple→Metal 后端。</para>
+/// Windows->OpenGL 桌面渲染器 / Linux->Vulkan 或 OpenGL 桌面渲染器 / Apple->Metal 后端。</para>
 /// <para><see cref="Attach"/> 对不支持的平台抛 <see cref="PlatformNotSupportedException"/> 并指明替代后端，fail-fast。</para>
 /// <para><b>契约与线程模型</b>（镜像 D3D11/Vulkan/桌面 OpenGL）：</para>
 /// <list type="bullet">
@@ -185,7 +185,7 @@ public sealed class OpenGLESRenderer : IVideoRenderer
                 switch (frame.Resource)
                 {
                     case SoftwareFrameResource sw:
-                        // 统一走 Shader 路径：GPU 缩放（frame→target）+ YUV→RGB / RGB 直通
+                        // 统一走 Shader 路径：GPU 缩放（frame->target）+ YUV->RGB / RGB 直通
                         _shaderPipeline.Present(sw, _attachedWidth, _attachedHeight, _scaleMode);
                         break;
 

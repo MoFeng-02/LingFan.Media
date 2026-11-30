@@ -14,9 +14,9 @@ namespace LingFan.Media.Presenters;
 /// <para><b>落点说明</b>：扩展方法放在 GpuPresenter 项目而非 Extensions 项目——
 /// GpuPresenter 引 Extensions（拿 MediaBuilder）但不反向，避免环。宿主需
 /// <c>using LingFan.Media.Presenters;</c> 调用。</para>
-/// <para><b>注册内容</b>：MetalRendererFactory（具体类型单一真源）→ IVideoRendererFactory
+/// <para><b>注册内容</b>：MetalRendererFactory（具体类型单一真源）-> IVideoRendererFactory
 /// （与 AddMetalRenderer 同构，确保自包含；若宿主已调 AddMetalRenderer 则重复注册无害）
-/// + IGpuPresenterFactory → MetalGpuPresenterFactory。</para>
+/// + IGpuPresenterFactory -> MetalGpuPresenterFactory。</para>
 /// <para><b>平台边界</b>：注册本身跨平台无害（纯 DI）；运行时 Attach 仅 Apple 成立，
 /// 其余平台由渲染器抛 PlatformNotSupportedException。<b>运行时验证待 Apple 真机</b>。</para>
 /// <para><b>AOT 兼容</b>：工厂委托显式构造，无反射。</para>

@@ -43,7 +43,7 @@ public partial class MainViewModel : ViewModelBase
     /// 设计依据：Session 隔离——每个 IMediaPlayer 拥有独立 Session（Clock/Buffer/Pipeline），
     /// 多实例并行是架构支持的目标形态。覆盖式（先销毁旧再建新）会把旧会话的满负荷设备侧
     /// 释放（解码器实例/gralloc/GPU）压进新会话最脆弱的启动窗口。
-    /// 顺序：创建新播放器 → OpenAsync（旧会话不受影响继续播放）→ 绑定切换 → PlayAsync → 旧会话后台释放。
+    /// 顺序：创建新播放器 -> OpenAsync（旧会话不受影响继续播放）-> 绑定切换 -> PlayAsync -> 旧会话后台释放。
     /// </summary>
     [RelayCommand]
     private async Task OpenFile(string? path)
@@ -87,8 +87,8 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>
     /// 释放 worker（VM 生命周期内常驻）：FIFO 按批错峰释放旧会话。
-    /// 节奏：距上次释放超过 3s（空闲批）→ 批首宽限 {DisposalGraceMs}ms（避开新会话启动窗）；
-    /// 连续释放 → 批间让步 {DisposalBatchPaceMs}ms（设备侧回收窗口）。单个失败不中断队列。
+    /// 节奏：距上次释放超过 3s（空闲批）-> 批首宽限 {DisposalGraceMs}ms（避开新会话启动窗）；
+    /// 连续释放 -> 批间让步 {DisposalBatchPaceMs}ms（设备侧回收窗口）。单个失败不中断队列。
     /// </summary>
     private async Task DisposalWorkerAsync()
     {

@@ -42,7 +42,7 @@ public sealed partial class SkiaVideoPresenter
     }
 
     /// <summary>
-    /// RGB24（打包 R,G,B 各 1 字节）→ BGRA32。AOT 友好，纯 Span 逐像素写。
+    /// RGB24（打包 R,G,B 各 1 字节）-> BGRA32。AOT 友好，纯 Span 逐像素写。
     /// </summary>
     internal static unsafe void WriteRgb24ToBgra(SoftwareFrameResource sw, IntPtr dest, int destStride)
     {

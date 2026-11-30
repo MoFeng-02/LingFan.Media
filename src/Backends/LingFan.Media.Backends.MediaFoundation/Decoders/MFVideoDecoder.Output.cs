@@ -18,7 +18,7 @@ internal sealed partial class MFVideoDecoder
 
     /// <summary>
     /// STREAM_CHANGE 后重新协商输出媒体类型，更新尺寸与输出 buffer 大小。
-    /// MS 推荐流程：从 <c>GetOutputAvailableType</c> 枚举<b>新的</b>可用类型（优先 NV12）→ <c>SetOutputType</c>；
+    /// MS 推荐流程：从 <c>GetOutputAvailableType</c> 枚举<b>新的</b>可用类型（优先 NV12）-> <c>SetOutputType</c>；
     /// 不能把 <c>GetOutputCurrentType</c> 的旧类型原样设回（运行时验证会返回 MF_E_INVALIDMEDIATYPE）。
     /// </summary>
     private bool RenegotiateOutput()

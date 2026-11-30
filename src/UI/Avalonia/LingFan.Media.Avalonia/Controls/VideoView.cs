@@ -57,7 +57,7 @@ public sealed partial class VideoView : Control, IRenderTarget
     private ILogger? _logger;
     private bool _videoSinkSubscribed;
 
-    // 运行期被判定不健康的渲染器工厂（如 Composition 合成器导入失败）→ 拉黑，重建回退链时跳过，避免无限重试。
+    // 运行期被判定不健康的渲染器工厂（如 Composition 合成器导入失败）-> 拉黑，重建回退链时跳过，避免无限重试。
     private readonly HashSet<Type> _failedFactories = new();
     private Type? _activeFactoryType;
     private long _presentedFrames; // 诊断节流计数

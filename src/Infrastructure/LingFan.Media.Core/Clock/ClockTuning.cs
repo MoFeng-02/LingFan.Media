@@ -5,7 +5,7 @@ namespace LingFan.Media.Core;
 /// </summary>
 /// <remarks>
 /// <para><b>背景</b>：<c>AudioPipeline.SubmitBatch</c> 在一个紧凑 foreach 内逐帧调用
-/// <c>Synchronizer.OnAudioFrameSubmitted</c> → <c>MediaClock.SyncTo</c>。批内几乎无时间流逝，
+/// <c>Synchronizer.OnAudioFrameSubmitted</c> -> <c>MediaClock.SyncTo</c>。批内几乎无时间流逝，
 /// 而每帧携带的媒体时间各差一个帧时长，于是时钟在极短墙钟时间内被连续硬跳前进整批时长；
 /// 随后靠 Stopwatch 自由运行超调，下一批首帧再把它猛拽回来 —— 形成锯齿波。</para>
 /// <para>时钟回退会让 <c>Synchronizer.CheckVideoFrame</c> 的 delta 突然变大，
@@ -51,7 +51,7 @@ internal static class ClockTuning
     /// <para>低通系数只按比例缩小偏差，遇到大偏差突发时 8% 仍可能残留肉眼可见的偏差。
     /// 因此再叠一层绝对幅度钳位：无论偏差多大（只要没到硬跳阈值），每次最多挪 4ms，
     /// 小于半个帧间隔，视觉上完全不可察觉。</para>
-    /// <para>收敛能力 = 4ms x 每批 SyncTo 次数（PrerollFrames=16 ⇒ 64ms/批），
+    /// <para>收敛能力 = 4ms x 每批 SyncTo 次数（PrerollFrames=16 则 64ms/批），
     /// 足以在数批内吃掉常见的稳态偏差。</para>
     /// </remarks>
     internal static readonly double MaxStepMs = ParseDouble("LINGFAN_CLOCK_MAX_STEP_MS", 4.0, 0.1, 100.0);

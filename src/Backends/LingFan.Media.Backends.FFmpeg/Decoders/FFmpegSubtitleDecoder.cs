@@ -269,7 +269,7 @@ internal sealed class FFmpegSubtitleDecoder : ISubtitleDecoder
                 result.Append(c);
         }
 
-        // ASS 硬换行符 \N → 换行
+        // ASS 硬换行符 \N -> 换行
         return result.ToString().Replace("\\N", "\n").Replace("\\n", "\n");
     }
 

@@ -46,7 +46,7 @@ public sealed class CompositionVideoRendererFactory : IVideoRendererFactory
                 "Android 上无空域合成导入路线不可用（合成器句柄类型不含 VulkanNativeImage，且外部信号量 fd 导出不受支持）；请使用同 device Skia GPU 直绘路径。");
 
         // 零拷贝硬解硬渲染路径（Android 同其他平台）：优先无空域 GPU 合成
-        // （CompositionVideoRenderer → VulkanSharedSurfaceSource 消费 AndroidHardwareBufferFrameResource），
+        // （CompositionVideoRenderer -> VulkanSharedSurfaceSource 消费 AndroidHardwareBufferFrameResource），
         // 解码侧零 CPU 拷贝、渲染侧 GPU 内 YCbCr 转换上屏。
         // VideoView.EnsurePresenter 在 Attach 失败或运行期 unhealthy（健康监控自愈，见 CompositionVideoRenderer）
         // 时自动回退 Skia 软渲染；此处无需抛异常或特殊分支——零拷贝为首选，回退由框架兜底。

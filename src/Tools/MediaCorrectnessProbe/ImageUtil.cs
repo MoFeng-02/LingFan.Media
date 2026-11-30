@@ -6,7 +6,7 @@ using LingFan.Media.Abstractions;
 namespace MediaCorrectnessProbe;
 
 /// <summary>
-/// 零依赖的像素/PCM 工具：NV12→RGBA、面积平均下采样、拼贴、极简 PNG 编码、PCM→单声道浮点。
+/// 零依赖的像素/PCM 工具：NV12->RGBA、面积平均下采样、拼贴、极简 PNG 编码、PCM->单声道浮点。
 /// </summary>
 /// <remarks>
 /// 与 <c>MediaCorrectnessProbeTests</c> 中的同名实现保持一致（刻意复制而非抽公共库：
@@ -145,7 +145,7 @@ internal static partial class ImageUtil
     }
 
     /// <summary>
-    /// 纯 Y 平面 → 灰度 RGBA（完全绕开色度）。
+    /// 纯 Y 平面 -> 灰度 RGBA（完全绕开色度）。
     /// 用途：把「亮度」与「色度」的责任切开——若灰度图干净而彩色图脏，责任 100% 在色度平面/上采样。
     /// </summary>
     internal static void YPlaneToRgba(ReadOnlySpan<byte> nv12, int w, int h, Span<byte> rgba)
@@ -162,7 +162,7 @@ internal static partial class ImageUtil
     /// 按 1:1 原始分辨率落盘若干帧（<b>不做任何缩放</b>），每帧输出彩色 + 纯 Y 灰度两张。
     /// </summary>
     /// <remarks>
-    /// 存在意义：contact_sheet 每格仅 320 宽（1906→320 = 5.96x 缩小），
+    /// 存在意义：contact_sheet 每格仅 320 宽（1906 到 320 = 5.96x 缩小），
     /// 在其上判断"有无污染物"等于在重采样产物上找证据。定位画质问题必须看原始像素。
     /// </remarks>
     internal static List<string> DumpFullFrames(
@@ -203,9 +203,9 @@ internal static partial class ImageUtil
     /// 判据（眼睛无关）：
     /// <list type="bullet">
     /// <item>自然图像水平/垂直高频大致相当，H/V 比通常落在 0.7~1.4。</item>
-    /// <item><b>H/V &gt; 1.6 ⇒ 竖条纹</b>（水平方向异常高频）。</item>
-    /// <item><b>H/V &lt; 0.6 ⇒ 横条纹</b>（典型隔行/梳状）。</item>
-    /// <item>奇偶列差 &gt; 2.0 ⇒ 存在 1 像素周期竖向交替（色度上采样/半像素错位的经典特征）。</item>
+    /// <item><b>H/V &gt; 1.6 则 竖条纹</b>（水平方向异常高频）。</item>
+    /// <item><b>H/V &lt; 0.6 则 横条纹</b>（典型隔行/梳状）。</item>
+    /// <item>奇偶列差 &gt; 2.0 则 存在 1 像素周期竖向交替（色度上采样/半像素错位的经典特征）。</item>
     /// </list>
     /// </remarks>
     internal static string AnalyzePlane(ReadOnlySpan<byte> plane, int w, int h, string name)

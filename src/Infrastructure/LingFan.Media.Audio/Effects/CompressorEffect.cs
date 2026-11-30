@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using LingFan.Media.Abstractions;
 
 /// <summary>
-/// 动态范围压缩器。前馈式：峰值包络跟随（attack/release 时间常数）→ 软膝增益计算 → 增益平滑。
+/// 动态范围压缩器。前馈式：峰值包络跟随（attack/release 时间常数）-> 软膝增益计算 -> 增益平滑。
 /// </summary>
 /// <remarks>
 /// <para>参数：Threshold（阈值 dB）、Ratio（压缩比 1:1~20:1）、Attack（启动 ms）、Release（释放 ms）、KneeWidth（软膝宽 dB）。</para>

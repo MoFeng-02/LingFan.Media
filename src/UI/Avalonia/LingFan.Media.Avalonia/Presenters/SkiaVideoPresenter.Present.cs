@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace LingFan.Media.Avalonia;
 
 // SkiaVideoPresenter 的帧转换职责段（部分类，按职责拆分，编译期等价）。
-// 软帧 YUV→BGRA / GPU 纹理回读转 staging（先判定后转换、保鲜窗口跳帧）；Render 绘制在主文件。
+// 软帧 YUV->BGRA / GPU 纹理回读转 staging（先判定后转换、保鲜窗口跳帧）；Render 绘制在主文件。
 public sealed partial class SkiaVideoPresenter
 {
     /// <inheritdoc/>
@@ -34,7 +34,7 @@ public sealed partial class SkiaVideoPresenter
                     //  而每次转换耗时可观，全白花在管线线程上，还会挤压解码喂入的节拍）。
                     // 与其转换再丢弃，不如直接跳过本帧、留住已经转换好的那一帧：
                     // 视觉效果等价（反正两帧里只有一帧会上屏，最多相差一个帧距的延迟），
-                    // 但能省下整次 YUV→BGRA。超过保鲜窗口则强制刷新，避免渲染线程卡住时定格。
+                    // 但能省下整次 YUV->BGRA。超过保鲜窗口则强制刷新，避免渲染线程卡住时定格。
                     if (_pending is not null && _pendingTicks != 0
                         && (Stopwatch.GetTimestamp() - _pendingTicks) < PendingFreshWindowTicks)
                     {
@@ -101,7 +101,7 @@ public sealed partial class SkiaVideoPresenter
                     _pendingH = h;
                     _pendingTicks = Stopwatch.GetTimestamp();
 
-                    // 分体计时：仅 YUV→BGRA 转换本身（不含锁/拷贝外的渲染开销）。
+                    // 分体计时：仅 YUV->BGRA 转换本身（不含锁/拷贝外的渲染开销）。
                     _convertSamples++;
                     _convertTicks += Stopwatch.GetElapsedTime(convStart).Ticks;
                     if (_convertSamples >= ConvertLogInterval)

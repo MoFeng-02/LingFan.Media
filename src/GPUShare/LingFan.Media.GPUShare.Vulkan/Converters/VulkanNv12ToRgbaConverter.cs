@@ -8,15 +8,15 @@ using LingFan.Media.Abstractions;
 namespace LingFan.Media.GPUShare.Vulkan;
 
 /// <summary>
-/// 中性 NV12→RGBA 转换器（GPUShare.Vulkan，零反射 AOT 友好）。
+/// 中性 NV12->RGBA 转换器（GPUShare.Vulkan，零反射 AOT 友好）。
 /// 把外部 NV12 <c>VkImage</c>（Vulkan 硬解 DPB / 导入的 VAAPI·Android NV12 纹理）经片元着色器转 RGBA，
 /// 供任意渲染器零拷贝 blit 上屏。复用 <c>yuv.frag</c> 的 NV12 数学（binding0=Y、binding1=UV）。
 /// </summary>
 /// <remarks>
-/// <para><b>零拷贝语义</b>：仅对 NV12 源建两个平面视图（PLANE_0→R8 Y、PLANE_1→R8G8 UV）绑定描述符，
-/// 着色器在 GPU 内完成 YUV→RGB，无任何 CPU 回读（YUV→RGB 一律在 GPU 片元着色器内完成）。</para>
+/// <para><b>零拷贝语义</b>：仅对 NV12 源建两个平面视图（PLANE_0->R8 Y、PLANE_1->R8G8 UV）绑定描述符，
+/// 着色器在 GPU 内完成 YUV->RGB，无任何 CPU 回读（YUV->RGB 一律在 GPU 片元着色器内完成）。</para>
 /// <para><b>复用</b>：Vulkan 硬解路径的渲染器在 Present 时调用 <see cref="Convert(CommandBuffer, Image, ImageLayout, uint, uint, uint, Format, out Image)"/>，把解码 DPB 的 NV12 图像转 RGBA；
-/// <c>VulkanGpuFrameProducer</c> 导入 NV12 外部纹理后亦可调本转换器产出 RGBA 资源——单一 NV12→RGBA 归宿，
+/// <c>VulkanGpuFrameProducer</c> 导入 NV12 外部纹理后亦可调本转换器产出 RGBA 资源——单一 NV12->RGBA 归宿，
 /// 渲染器保持 RGBA-only（与 GPUShare.D3D11.D3D11Nv12ToRgbaConverter 对称）。</para>
 /// <para><b>异步策略</b>：全部同步原生调用（无 I/O await），与 Present 的 sync-only 分类一致。</para>
 /// <para><b>AOT</b>：仅依赖 Silk.NET 纯数据定义与已编译 SPIR-V（Shaders.g.cs，运行期零反射）；无 [DllImport]/反射。</para>
@@ -66,7 +66,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
 
     private const int FormatNv12 = 2;
 
-    /// <summary>创建 NV12→RGBA 转换器（管线/目标等 GPU 资源在首次转换时惰性创建）。</summary>
+    /// <summary>创建 NV12->RGBA 转换器（管线/目标等 GPU 资源在首次转换时惰性创建）。</summary>
     /// <param name="device">借用的 VkDevice（Dispose 不销毁，生命周期归外部共享设备）。</param>
     /// <param name="physicalDevice">借用的 VkPhysicalDevice（查询内存类型用，Dispose 不销毁）。</param>
     /// <param name="logger">可选日志器。</param>
@@ -152,7 +152,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
     /// </summary>
     private void RenderInto(CommandBuffer cmd, Image nv12Source, (ImageView Y, ImageView UV) planeViews, ImageLayout srcLayout, uint width, uint height, Image rgbaImage, Framebuffer framebuffer, uint baseArrayLayer)
     {
-        // NV12 两平面 → ShaderReadOnlyOptimal（供着色器采样；源已具备 SampledBit 用法）。
+        // NV12 两平面 -> ShaderReadOnlyOptimal（供着色器采样；源已具备 SampledBit 用法）。
         // 源为硬解 DPB（交付布局 = VideoDecodeDpbKhr）：解码器对该图像的写入必须作为「可用性」操作被本屏障建立，
         // 否则着色器采样到的是解码写入前的零初始化内存（纯绿）。Silk.NET 2.23.0 的 video-decode 阶段/访问位
         // 仅存在于 PipelineStageFlags2/AccessFlags2（须 synchronization2），故用 AllCommandsBit + MemoryWriteBit
@@ -166,7 +166,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
             PipelineStageFlags.AllCommandsBit, PipelineStageFlags.FragmentShaderBit,
             ImageAspectFlags.Plane1BitKhr, baseArrayLayer);
 
-        // RGBA 目标 → ColorAttachmentOptimal（render pass loadOp=Clear）
+        // RGBA 目标 -> ColorAttachmentOptimal（render pass loadOp=Clear）
         TransitionImageLayout(cmd, rgbaImage, ImageLayout.Undefined, ImageLayout.ColorAttachmentOptimal,
             AccessFlags.None, AccessFlags.ColorAttachmentWriteBit,
             PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.ColorAttachmentOutputBit,
@@ -209,7 +209,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
         VulkanNative.CmdDraw(cmd, 3, 1, 0, 0);
         VulkanNative.CmdEndRenderPass(cmd);
 
-        // RGBA 目标 → TransferSrcOptimal（供调用方 blit 到 SwapChain）
+        // RGBA 目标 -> TransferSrcOptimal（供调用方 blit 到 SwapChain）
         TransitionImageLayout(cmd, rgbaImage, ImageLayout.ColorAttachmentOptimal, ImageLayout.TransferSrcOptimal,
             AccessFlags.ColorAttachmentWriteBit, AccessFlags.TransferReadBit,
             PipelineStageFlags.ColorAttachmentOutputBit, PipelineStageFlags.TransferBit,

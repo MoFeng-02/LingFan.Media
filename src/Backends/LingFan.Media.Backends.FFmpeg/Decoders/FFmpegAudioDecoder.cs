@@ -168,7 +168,7 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
     /// <remarks>
     /// <para>缓冲必须用 <c>av_malloc</c> 分配：<c>avcodec_free_context</c> 经
     /// <c>av_freep(&amp;avctx->extradata)</c> 释放，须与分配器匹配（与视频解码器同款修正——
-    /// <see cref="Marshal.AllocHGlobal(nint)"/> 组合会在退出时双重释放 + 分配器错配 → 原生访问违例）。</para>
+    /// <see cref="Marshal.AllocHGlobal(nint)"/> 组合会在退出时双重释放 + 分配器错配 -> 原生访问违例）。</para>
     /// </remarks>
     private unsafe void ApplyCodecConfiguration(AVCodecContext* ctx, ReadOnlyMemory<byte> cfg)
     {
@@ -214,7 +214,7 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
             if (allocRet < 0)
                 throw new InvalidOperationException($"av_new_packet 失败: {GetErrorString(allocRet)} (code={allocRet})");
             packet.Data.Span.CopyTo(new Span<byte>(pkt->data, packet.Data.Length));
-            // 防御 time_base.num==0 导致 av_q2d 返回 0 → 除以零产生 Infinity/NaN
+            // 防御 time_base.num==0 导致 av_q2d 返回 0 -> 除以零产生 Infinity/NaN
             double timeBase = _tbSeconds;
             pkt->pts = timeBase > 0
                 ? (long)(packet.Timestamp.TotalSeconds / timeBase)
@@ -319,7 +319,7 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
         _swrContext?.Dispose();
         _swrContext = null;
         // extradata 由 av_malloc 分配并挂入 ctx->extradata，avcodec_free_context 的
-        // av_freep(&avctx->extradata) 会释放——此处仅清引用，绝不可再释放（双重释放 → 退出 AV）。
+        // av_freep(&avctx->extradata) 会释放——此处仅清引用，绝不可再释放（双重释放 -> 退出 AV）。
         _extradataBuffer = IntPtr.Zero;
         _codecContextHandle?.Dispose();
         _codecContextHandle = null;

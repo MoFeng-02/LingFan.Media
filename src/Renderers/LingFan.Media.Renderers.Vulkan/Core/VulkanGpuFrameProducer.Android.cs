@@ -24,7 +24,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     {
         texture = null;
 
-        // 扩展/函数指针自检（设备未启用 AHB 扩展或 YCbCr 转换不可用 → 诚实回落）。
+        // 扩展/函数指针自检（设备未启用 AHB 扩展或 YCbCr 转换不可用 -> 诚实回落）。
         if (!VulkanNative.HasAndroidHardwareBufferProperties || !VulkanNative.HasSamplerYcbcrConversion)
         {
             if (_diagRemain > 0)
@@ -117,7 +117,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             //    的 pNext），allocationSize/memoryTypeBits 以属性查询为权威（规范 VUID，勿用 image memory requirements）。
             // 【关键】Buffer 字段承载 AHardwareBuffer* 的【值】——必须赋源指针本身（对齐 Windows 路径
             //   TryImportWin32 的 Handle = source.Handle）。若误写 &ahbHandle 传的是栈局部变量地址，驱动
-            //   vkAllocateMemory 导入时会把栈地址当 AHardwareBuffer 解引用其引用计数 → 对齐错误的原生崩溃。
+            //   vkAllocateMemory 导入时会把栈地址当 AHardwareBuffer 解引用其引用计数 -> 对齐错误的原生崩溃。
             var dedicated = new MemoryDedicatedAllocateInfo
             {
                 SType = StructureType.MemoryDedicatedAllocateInfo,
@@ -128,7 +128,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
                 SType = StructureType.ImportAndroidHardwareBufferInfoAndroid,
                 // Buffer 字段类型 nint*（Silk.NET 把 struct AHardwareBuffer 的指针置为 nint*）。
                 // 【关键】应存 AHardwareBuffer* 的【值】= (nint*)source.Handle（bitcast AHB 指针本身）；
-                // 若误传 &ahbHandle（指向局部变量）→ 驱动把那栈地址当 AHardwareBuffer 解引用引用计数 →
+                // 若误传 &ahbHandle（指向局部变量）-> 驱动把那栈地址当 AHardwareBuffer 解引用引用计数 ->
                 // 原生崩溃。对齐 Windows 路径 Handle=source.Handle 传值的语义。
                 Buffer = (nint*)source.Handle,
                 PNext = &dedicated,
@@ -235,7 +235,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     }
 
     /// <summary>
-    /// 在一次性命令缓冲内记录 AHB 外部格式图像 → RGBA 的 YCbCr 采样转换，提交并等待 GPU 完成。
+    /// 在一次性命令缓冲内记录 AHB 外部格式图像 -> RGBA 的 YCbCr 采样转换，提交并等待 GPU 完成。
     /// 与 NV12 转码共用命令池/命令缓冲/图形队列（<see cref="EnsureConvertResources"/> 惰性创建）。
     /// </summary>
     private unsafe bool RecordAndSubmitAhbConversion(Image ahbImage, ImageView ahbView, Image rgbaImage, ImageView rgbaView, uint width, uint height, Format rgbaFormat)

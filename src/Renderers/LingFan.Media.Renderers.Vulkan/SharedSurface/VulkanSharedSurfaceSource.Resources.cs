@@ -165,7 +165,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             // Usage 与 Flags 必须与宿主合成器（Avalonia VulkanImageBase）逐位一致：
             // vkGetImageMemoryRequirements 是 image 创建参数的函数，Usage/Flags 不同会让
             // 驱动（部分 Adreno 型号）给出不同 size，而 Avalonia 导入时按其自身 requirements
-            // 对 MemorySize 做严格相等校验，不符即抛"Invalid memory size"→ 每帧导入失败。
+            // 对 MemorySize 做严格相等校验，不符即抛"Invalid memory size"-> 每帧导入失败。
             // 对齐值取自 Avalonia 12.1.1 反汇编：UsageFlags=0x17(TransferSrc|TransferDst|Sampled|
             // ColorAttachment)、Flags=MUTABLE_FORMAT。
             Usage = ImageUsageFlags.TransferSrcBit | ImageUsageFlags.TransferDstBit
@@ -220,7 +220,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         // 记录本次分配的真实字节数（= vkGetImageMemoryRequirements().size），随描述符交给合成器。
         // 【为什么必须填】Avalonia 的 VulkanExternalObjectsFeature.ImportedImage.CreateMemory 会拿
         // properties.MemorySize 与它自己 vkGetImageMemoryRequirements(导入图像).size 做**严格相等**校验，
-        // 不等即抛 "Invalid memory size"（留 0 → 每帧导入失败 → 不出画）。OPAQUE_FD 不携带
+        // 不等即抛 "Invalid memory size"（留 0 -> 每帧导入失败 -> 不出画）。OPAQUE_FD 不携带
         // 内存元数据，此值只能由生产者如实上报。注意：不是 w*h*4 —— 驱动会按 tile/对齐扩到更大。
         _sharedMemorySizes[slot] = memReq.Size;
 

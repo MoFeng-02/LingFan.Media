@@ -1,7 +1,7 @@
 namespace LingFan.Media.Abstractions;
 
 /// <summary>
-/// BT.601 全范围（JFIF）YUV→RGB 转换系数——全仓 CPU 转换路径的唯一常量真源。
+/// BT.601 全范围（JFIF）YUV->RGB 转换系数——全仓 CPU 转换路径的唯一常量真源。
 /// </summary>
 /// <remarks>
 /// <para>公式（Y/U/V 为 0..255 整数域，色度中心 128）：

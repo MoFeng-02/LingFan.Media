@@ -13,8 +13,8 @@ namespace LingFan.Media.Backends.MediaFoundation;
 /// <para><b>职责</b>：创建一个绑定到 <see cref="IGpuDeviceContext"/> D3D11 设备的 MF DXGI 设备管理器，
 /// 供 <c>MFDemuxer</c> 在 <c>MFCreateSourceReaderFromURL</c> 的 attributes 上以
 /// <c>MF_SOURCE_READER_D3D_MANAGER</c> 挂载。SourceReader 拿到管理器后会完成
-/// 「选硬件 MFT → 发 MFT_MESSAGE_SET_D3D_MANAGER → 分配 DXGI 输出表面池」的全套编排，
-/// <c>ReadSample</c> 直接吐出可 QI 成 <c>IMFDXGIBuffer</c> 的样本 ⇒ 解码→上屏全程 GPU 纹理，零系统内存往返。</para>
+/// 「选硬件 MFT -> 发 MFT_MESSAGE_SET_D3D_MANAGER -> 分配 DXGI 输出表面池」的全套编排，
+/// <c>ReadSample</c> 直接吐出可 QI 成 <c>IMFDXGIBuffer</c> 的样本 则 解码->上屏全程 GPU 纹理，零系统内存往返。</para>
 ///
 /// <para><b>为什么独立成单例而不是塞进 <see cref="MfGpuDeviceContext"/></b>：
 /// <see cref="IGpuDeviceContext"/> 是 Abstractions 中立契约，有头模式由 D3D11 渲染器实现并胜出。
@@ -29,9 +29,9 @@ namespace LingFan.Media.Backends.MediaFoundation;
 /// 避免每次打开媒体都重试一遍必然失败的设备创建。</para>
 ///
 /// <para><b>多线程保护</b>：DXVA 共享设备必须开 <c>ID3D10Multithread::SetMultithreadProtected(TRUE)</c>——
-/// SourceReader 内部解码线程与渲染线程会并发访问同一 ID3D11Device，未开保护时 D3D11 不做内部同步 ⇒ 竞态/设备移除。</para>
+/// SourceReader 内部解码线程与渲染线程会并发访问同一 ID3D11Device，未开保护时 D3D11 不做内部同步 则 竞态/设备移除。</para>
 ///
-/// <para><b>生命周期</b>：Singleton。管理器为长期原生资源，随容器释放（DI 分层：长期原生资源 → Singleton）。</para>
+/// <para><b>生命周期</b>：Singleton。管理器为长期原生资源，随容器释放（DI 分层：长期原生资源 -> Singleton）。</para>
 /// <para><b>异步策略</b>：全同步（native 分类）——COM 创建/绑定无 I/O await，不补 async（补即伪异步）。</para>
 /// <para><b>AOT 兼容</b>：<c>[LibraryImport]</c> + 原始 vtable 委托，无反射、无 <c>[ComImport]</c>。</para>
 /// <para>仅 Windows 可用。</para>
@@ -81,7 +81,7 @@ public sealed class MfDxgiDeviceManagerProvider : IDisposable
 
             try
             {
-                // (1) 取 D3D11 设备（延迟创建；无头由 MfGpuDeviceContext 自备，有头复用渲染器设备 ⇒ 同设备才零拷贝）
+                // (1) 取 D3D11 设备（延迟创建；无头由 MfGpuDeviceContext 自备，有头复用渲染器设备 则 同设备才零拷贝）
                 //     句柄 getter 不隐式创建设备（契约：无设备返回零句柄），故经 ResolveDeviceHandle 显式就绪。
                 IntPtr device = MfGpuDeviceContext.ResolveDeviceHandle(_gpuContext);
                 if (device == IntPtr.Zero)
@@ -102,7 +102,7 @@ public sealed class MfDxgiDeviceManagerProvider : IDisposable
                     return IntPtr.Zero;
                 }
 
-                // (4) 绑定设备：ResetDevice 在绝对槽 7 ⇒ MfVTable slotIndex = 4
+                // (4) 绑定设备：ResetDevice 在绝对槽 7 则 MfVTable slotIndex = 4
                 //    （vtable: CloseDeviceHandle=3, GetVideoService=4, LockDevice=5, OpenDeviceHandle=6,
                 //      ResetDevice=7, TestDevice=8, UnlockDevice=9；以 SDK mfobjects.h 为权威，勿手算）
                 var resetDevice = MfVTable.Get<MfDxvaInterop.IMFDXGIDeviceManager_ResetDevice>(manager, 4);

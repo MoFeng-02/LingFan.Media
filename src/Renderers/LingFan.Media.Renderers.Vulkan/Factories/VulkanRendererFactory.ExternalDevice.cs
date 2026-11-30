@@ -33,7 +33,7 @@ public sealed unsafe partial class VulkanRendererFactory
         _metalObjectsSharingEnabled = OperatingSystem.IsMacOS() || OperatingSystem.IsIOS();
         // 填充物理设备身份（deviceUUID/deviceLUID），否则 VulkanSharedSurfaceSourceFactory.Create 的
         // 「同 GPU 对齐」校验会因 PhysicalDeviceUuid 为空而抛「UUID 不匹配」（合成器上报了 UUID、
-        // 本侧为空数组 ⇒ 判不匹配）。统一走 VulkanDeviceSelector.GetPhysicalDeviceIdentity。
+        // 本侧为空数组 则 判不匹配）。统一走 VulkanDeviceSelector.GetPhysicalDeviceIdentity。
         (_physicalDeviceUuid, _physicalDeviceLuid) =
             VulkanDeviceSelector.GetPhysicalDeviceIdentity(_externalPhysicalDevice);
         _renderContext = new RenderContext(

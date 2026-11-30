@@ -15,8 +15,8 @@ internal sealed partial class D3D11ShaderPipeline
     /// <para>1. <c>CopySubresourceRegion</c> 从 DXVA 纹理拷贝到 staging（CPU 可读）</para>
     /// <para>2. <c>Map</c> 读取 Y + UV 数据</para>
     /// <para>3. <c>UpdateSubresource</c> 上传到现有 R8/R8G8 SRV 纹理</para>
-    /// <para>4. 用现有 <c>PS_Nv12</c> 采样呈现（GPU 缩放 + YUV→RGB）</para>
-    /// <para>非完全零拷贝（GPU→CPU→GPU），但硬件解码本身在 GPU 上完成。
+    /// <para>4. 用现有 <c>PS_Nv12</c> 采样呈现（GPU 缩放 + YUV->RGB）</para>
+    /// <para>非完全零拷贝（GPU->CPU->GPU），但硬件解码本身在 GPU 上完成。
     /// 可通过 plane-specific SRV 实现完全零拷贝。</para>
     /// <para>调用方持锁；本方法同步 GPU 提交，无 I/O。</para>
     /// </remarks>
@@ -92,7 +92,7 @@ internal sealed partial class D3D11ShaderPipeline
             if (uvData is not null) ArrayPool<byte>.Shared.Return(uvData);
         }
 
-        RegenerateMips(); // 重建 mip 链 → 硬件自动 LOD 三线性缩小，消摩尔纹
+        RegenerateMips(); // 重建 mip 链 -> 硬件自动 LOD 三线性缩小，消摩尔纹
 
         // 3. 用 PS_Nv12 渲染（Composition 共享纹理路径使用 Flip 变体预翻转 Y）
         _context.OMSetRenderTargets(rtv, null!);
@@ -122,7 +122,7 @@ internal sealed partial class D3D11ShaderPipeline
     /// <remarks>
     /// <para>与 NV12 路径不同：BGRA/RGBA 纹理可绑定 SRV 直接采样（NV12 硬解纹理不可绑 SRV，须 CPU 往返）。
     /// 路径：</para>
-    /// <para>1. <c>CopySubresourceRegion</c> 从源 GPU 纹理拷贝到缓存的中间 BGRA/RGBA 纹理（GPU→GPU，零 CPU 往返）</para>
+    /// <para>1. <c>CopySubresourceRegion</c> 从源 GPU 纹理拷贝到缓存的中间 BGRA/RGBA 纹理（GPU->GPU，零 CPU 往返）</para>
     /// <para>2. 复用 <c>PSRgb</c> + 平面0 SRV 采样呈现（双线性缩放 + 任意尺寸）</para>
     /// <para>用于 D3D11Renderer 在 <c>case IGpuTextureResource</c> 中 BGRA/RGBA 且尺寸 不等于 渲染目标时，
     /// 替代原先抛 <see cref="NotSupportedException"/> 的行为——帧尺寸本应逐帧可变（源分辨率 不等于 窗口尺寸属正常缩放场景）。</para>
@@ -152,11 +152,11 @@ internal sealed partial class D3D11ShaderPipeline
         // 缓存与源格式一致的中间纹理 + SRV（尺寸/格式变化才重建），复用软帧 BGRA/RGBA 已验证管线
         EnsureFrameTextures(srcWidth, srcHeight, srcFormat);
 
-        // GPU→GPU 拷贝（确保格式一致：源 BGRA/RGBA → 缓存同格式纹理，CopySubresourceRegion 要求格式相同）
+        // GPU->GPU 拷贝（确保格式一致：源 BGRA/RGBA -> 缓存同格式纹理，CopySubresourceRegion 要求格式相同）
         _context.CopySubresourceRegion(
             _planeTextures[0]!, 0u, 0u, 0u, 0u,
             srcTexture, (uint)subresourceIndex, null);
-        RegenerateMips(); // 重建 mip 链 → 硬件自动 LOD 三线性缩小，消摩尔纹
+        RegenerateMips(); // 重建 mip 链 -> 硬件自动 LOD 三线性缩小，消摩尔纹
 
         // 复用 PSRgb + 平面0 SRV 采样缩放（Composition 共享纹理路径使用 Flip 变体预翻转 Y）
         _context.OMSetRenderTargets(rtv, null!);

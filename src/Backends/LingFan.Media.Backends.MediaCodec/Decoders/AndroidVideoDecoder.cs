@@ -2,11 +2,11 @@ using System.Runtime.InteropServices;
 using Android.Graphics;
 using Android.Media;
 using Android.Views;
-using LingFan.Media.GPUShare.Android; // AndroidHardwareBufferFrameResource（跨 GPU API 中立帧 DTO，消费方向：Backends→GPUShare.Android）
-using LingFan.Media.GPUShare.Android.Bridge; // AndroidAhbRgbaBridge（解码侧 GLES/EGL→AHB 桥接，GPUShare.Android android 资产）
-// 本后端命名空间段为 ...MediaCodec，会遮蔽类型 Android.Media.MediaCodec → 用不撞名的别名。
+using LingFan.Media.GPUShare.Android; // AndroidHardwareBufferFrameResource（跨 GPU API 中立帧 DTO，消费方向：Backends->GPUShare.Android）
+using LingFan.Media.GPUShare.Android.Bridge; // AndroidAhbRgbaBridge（解码侧 GLES/EGL->AHB 桥接，GPUShare.Android android 资产）
+// 本后端命名空间段为 ...MediaCodec，会遮蔽类型 Android.Media.MediaCodec -> 用不撞名的别名。
 using AndroidMediaCodec = Android.Media.MediaCodec;
-// Android.Graphics.PixelFormat 与 Abstractions 全局冲突 → 别名锁定契约层像素格式。
+// Android.Graphics.PixelFormat 与 Abstractions 全局冲突 -> 别名锁定契约层像素格式。
 using PixelFormat = LingFan.Media.Abstractions.PixelFormat;
 
 namespace LingFan.Media.Backends.MediaCodec.Decoders;
@@ -14,7 +14,7 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// <summary>
 /// 基于托管 <see cref="AndroidMediaCodec"/> 的视频解码器，双路径：
 /// <b>1) GLES 桥接零拷贝（默认优先）</b>：解码器输出到 <see cref="AndroidAhbRgbaBridge"/> 的 SurfaceTexture，
-/// 驱动在 GPU 内把 YUV→RGB 渲进 RGBA AHardwareBuffer，Vulkan 渲染器以普通 RGBA 纹理采样上屏
+/// 驱动在 GPU 内把 YUV->RGB 渲进 RGBA AHardwareBuffer，Vulkan 渲染器以普通 RGBA 纹理采样上屏
 /// （规避 Adreno 对「YUV AHB + Vulkan YCbCr 采样」的兼容性缺陷）；
 /// <b>2) ByteBuffer + 灵活 YUV420 回退</b>：桥接不可用（API&lt;29 或 EGL/GLES 初始化失败）时，
 /// 经 <c>getOutputImage</c> 取标准化三平面 I420 走 CPU。两条路径均走 net-android 托管绑定，
@@ -32,15 +32,15 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// （plane0=Y、plane1=U、plane2=V），无需按厂商私有 NV12/NV21 布局猜测。</para>
 /// <para><b>为何不走 ImageReader(Surface)+CPU 读</b>：Surface 原生输出是不透明 COLOR_FormatSurface，平台只承诺
 /// 可用于呈现/GL 采样，从不承诺能被 CPU 按 YUV_420_888 正确读出（色度是否落盘取决于 gralloc 用途位与厂商实现）。
-/// CPU 读 Surface 输出即命中该缺口：V 平面恒约等于0 → 画面泛绿。GPU 零拷贝的正确形态是 SurfaceTexture→GL 在 GPU 内把
-/// YUV→RGB 渲进 RGBA AHardwareBuffer，再交 Vulkan 以普通 RGBA 采样（<see cref="AndroidAhbRgbaBridge"/> 路径），
+/// CPU 读 Surface 输出即命中该缺口：V 平面恒约等于0 -> 画面泛绿。GPU 零拷贝的正确形态是 SurfaceTexture->GL 在 GPU 内把
+/// YUV->RGB 渲进 RGBA AHardwareBuffer，再交 Vulkan 以普通 RGBA 采样（<see cref="AndroidAhbRgbaBridge"/> 路径），
 /// 已实现为本解码器默认优先的零拷贝路径，不可用时回退本 ByteBuffer CPU 路径。</para>
 /// <para><b>可见区</b>：帧由 <see cref="ExtractI420FromImage"/> 按 <see cref="Image.CropRect"/>（= 输出格式
 /// crop-* 矩形，.NET 侧已等价解析到 <c>_visibleWidth/_visibleHeight</c>）界定可见像素，跳过 16 对齐填充区；
 /// 按 plane 的 pixelStride/rowStride 提取，Y pixelStride 恒为 1，U/V 的 pixelStride 为 1(planar I420) 或
 /// 2(semiplanar NV12，U 偶 V 奇)。</para>
 /// <para><b>色彩随帧透传</b>：<see cref="ReadOutputFormat"/> 读 <c>KEY_COLOR_STANDARD/RANGE/TRANSFER</c> 填
-/// <see cref="VideoColorInfo"/>，随帧交给渲染端选正确的 YUV→RGB 矩阵（避免色彩元数据缺省导致的偏色）。</para>
+/// <see cref="VideoColorInfo"/>，随帧交给渲染端选正确的 YUV->RGB 矩阵（避免色彩元数据缺省导致的偏色）。</para>
 /// <para><b>仅 Android 可用</b>：非 Android 运行时 <see cref="Initialize"/> 抛 <see cref="PlatformNotSupportedException"/>。</para>
 /// <para><b>分部划分</b>：Feed 分部管输入喂入与排空后补喂；Drain 分部管 EOS 两阶段排空；
 /// CodecSetup/Output/FrameExtract 分部管解码器创建配置、输出读取与帧提取。
@@ -66,7 +66,7 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
     // 无 GPU 零拷贝依赖，无手写 P/Invoke。
 
     // GLES 桥接零拷贝路径（增强档，经 AndroidVideoDecodePolicy.EnableHardwareZeroCopy 启用）：解码器把帧
-    // 渲进 AndroidAhbRgbaBridge 的 SurfaceTexture，桥接在 GPU 内把 YUV→RGB 渲进 RGBA AHardwareBuffer；
+    // 渲进 AndroidAhbRgbaBridge 的 SurfaceTexture，桥接在 GPU 内把 YUV->RGB 渲进 RGBA AHardwareBuffer；
     // 本解码器仅持有 Surface 与桥接引用，不引入任何图形 API 绑定（EGL/GLES 封装在 AndroidAhbRgbaBridge 内）。
     // 桥接不可用或开关未开时 _useAhbFrames=false，走 ByteBuffer CPU 路径（软解软帧，配合渲染端 GPU 上载），
     // 两条路径互不影响。
@@ -167,7 +167,7 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
             _logger.LogInformation("[ANDROID-VID] SPS 诊断解析 {W}x{H}（容器声明 {DW}x{DH}；仅供对照，不参与决策）",
                 pw, ph, frameW, frameH);
 
-        // 双路径：GLES 桥接零拷贝（Surface 输出 → RGBA AHB，增强档按开关启用）与 ByteBuffer CPU 路径（默认）
+        // 双路径：GLES 桥接零拷贝（Surface 输出 -> RGBA AHB，增强档按开关启用）与 ByteBuffer CPU 路径（默认）
         // 平台契约（MediaCodec「原始视频缓冲区」节）明文：灵活 YUV 缓冲（COLOR_FormatYUV420Flexible）
         // 既可用于输入/输出 Surface，也可用于 ByteBuffer 模式经 getOutputImage 访问；且自
         // LOLLIPOP_MR1 起「所有视频编解码器均支持灵活 YUV 4:2:0 缓冲」——即本路径对硬件与软件
@@ -177,14 +177,14 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
         // COLOR_FormatSurface，平台只承诺其可用于呈现/GL 采样，从不承诺该缓冲能被 CPU 按
         // YUV_420_888 语义正确读出（是否可读、色度是否落盘取决于 gralloc 用途位与厂商实现）。
         // CPU 回读即命中该缺口：Y/U 有效而 V 平面恒 约等于0，而色度平面为 0（非 128）正是画面整体
-        // 泛绿的成因。GPU 零拷贝的正确形态是 SurfaceTexture/AHardwareBuffer→GL/Vulkan 采样，
+        // 泛绿的成因。GPU 零拷贝的正确形态是 SurfaceTexture/AHardwareBuffer->GL/Vulkan 采样，
         // 而非经 ImageReader 回读 CPU；该形态即本解码器的 GLES 桥接零拷贝路径（AndroidAhbRgbaBridge），
         // 经 AndroidVideoDecodePolicy 启用，不可用时回退到本 ByteBuffer CPU 路径。
         //
         // 解码分档（见 AndroidVideoDecodePolicy）：
         // 1) 硬解 + CPU 帧（能播档，默认）：OMX 硬件解码器 + ByteBuffer CPU 帧 + 渲染端 Skia 软渲。
         //    OMX 走旧 OMX 框架（非 Codec2），无 c2 的 numClientBuffers 僵死；此为默认稳定路径。
-        // 2) 桥接零拷贝（增强档，EnableHardwareZeroCopy）：软解（c2）+ GLES 桥接 → RGBA AHB。
+        // 2) 桥接零拷贝（增强档，EnableHardwareZeroCopy）：软解（c2）+ GLES 桥接 -> RGBA AHB。
         //    Vulkan AHB 采样在 Adreno 上存在驱动兼容性缺陷（GLES 桥接 RGBA 路线为替代）。
         // 桥接不可用时回落 1) 硬解 + ByteBuffer（绝不 c2 软解 + ByteBuffer——那是 numClientBuffers 僵死档）。
         bool zeroCopy = AndroidVideoDecodePolicy.EnableHardwareZeroCopy;
@@ -200,7 +200,7 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
             codecObj.Start();
 
             _outputFormat?.Dispose();
-            _outputFormat = codecObj.OutputFormat; // getOutputFormat 无参重载 → OutputFormat 属性
+            _outputFormat = codecObj.OutputFormat; // getOutputFormat 无参重载 -> OutputFormat 属性
             ReadOutputFormat(_outputFormat);
         }
         catch
@@ -244,7 +244,7 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
 
         // 诊断节流：收包节奏。
         // Trace 级：解码线程为实时线程，周期性 Information 写 logcat（双 provider）可达数十 ms，
-        // 会周期性延迟解码出帧 → 队列下探 → 呈现等帧（卡顿诱因之一），调高日志级别即可查看。
+        // 会周期性延迟解码出帧 -> 队列下探 -> 呈现等帧（卡顿诱因之一），调高日志级别即可查看。
         if ((_packetsFed % LogInterval) == 0)
             _logger.LogTrace("[ANDROID-VID] 收包 #{Count} size={Size} pts={Pts:g} key={Key}",
                 _packetsFed, packet.Data.Length, packet.Timestamp, packet.KeyFrame);
@@ -252,7 +252,7 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
 
         _pendingInput.Enqueue(packet);
         FeedInput();               // 尽力喂（此时槽位多半仍满）
-        VideoFrame? frame = ReadOutput();  // 排空输出 → 输入槽位腾出
+        VideoFrame? frame = ReadOutput();  // 排空输出 -> 输入槽位腾出
         FeedAfterDrain();          // 立刻补喂，否则要等下一个包到来（30 包/秒）
         return new ValueTask<VideoFrame?>(frame);
     }

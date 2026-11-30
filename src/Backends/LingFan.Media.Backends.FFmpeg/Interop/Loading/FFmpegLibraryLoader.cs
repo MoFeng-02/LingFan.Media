@@ -10,7 +10,7 @@ namespace LingFan.Media.Backends.FFmpeg.Interop;
 /// FFmpeg 原生库加载器（自绑定，替代 FFmpeg.AutoGen 的 RootPath + EnsureUnversionedAliases）。
 /// <list type="bullet">
 ///   <item>按平台（Windows/Linux/macOS/iOS/Android）构造带版本号的文件名（如 avutil-61.dll / libavutil.61.dylib / libavutil.so.61）。</item>
-///   <item>按已知发布版本（9.0→4.x）成组探测，保证同一发布内各组件主版本一致（avutil 61 与 avcodec 63 配对 …），杜绝混装错配。</item>
+///   <item>按已知发布版本（9.0 到 4.x）成组探测，保证同一发布内各组件主版本一致（avutil 61 与 avcodec 63 配对 …），杜绝混装错配。</item>
 ///   <item>通过 <see cref="NativeLibrary.SetDllImportResolver"/> 把 [LibraryImport("avutil")] 等解析到已加载句柄，无需文件系统别名 hack。</item>
 ///   <item>加载后调用 avutil_version() 做版本门禁（仅支持 4.x-9.0，avutil 56-61），不支持版本快速失败。</item>
 ///   <item>加载后做<b>结构体镜像运行时自测</b>（VerifyStructLayout）：分配真实原生结构体，用 av_opt 在多个深度写哨兵再经镜像读回，
@@ -60,7 +60,7 @@ internal static partial class FF
     /// </summary>
     private static readonly string[] CoreComponents = { "avutil", "swresample", "swscale", "avcodec", "avformat" };
 
-    /// <summary>已知发布版本 → 各组件主版本号（新→旧，优先最新兼容版本）。</summary>
+    /// <summary>已知发布版本 -> 各组件主版本号（新->旧，优先最新兼容版本）。</summary>
     private static readonly (int util, int codec, int format, int swscale, int swresample, int avfilter)[] Releases =
     {
         (61, 63, 63, 10, 7, 12), // FFmpeg 9.0
@@ -176,7 +176,7 @@ internal static partial class FF
     }
 
     /// <summary>兜底：递归扫描应用目录树加载 FFmpeg 组件（任意布局：平级 / ffmpeg/ 等子目录）。
-    /// 按文件名解析组件（libavutil.so.60.26.102 → avutil），同组件取版本最高者，
+    /// 按文件名解析组件（libavutil.so.60.26.102 -> avutil），同组件取版本最高者，
     /// 依赖闭包序绝对路径加载并登记句柄；全组件齐备返回 true（版本门禁/导出/镜像自检照常把关）。</summary>
     private static bool TryLoadByRecursiveScan(string? baseDir)
     {
@@ -212,7 +212,7 @@ internal static partial class FF
         catch { return false; }
     }
 
-    /// <summary>按文件名版本段计算可比序数（libavutil.so.60.26.102 → 60/26/102 三段加权）。</summary>
+    /// <summary>按文件名版本段计算可比序数（libavutil.so.60.26.102 到 60/26/102 三段加权）。</summary>
     private static ulong VersionRank(string fileName)
     {
         int i = fileName.IndexOf(".so.", StringComparison.Ordinal);

@@ -41,7 +41,7 @@ internal static class Program
         // ffmpeg 原生库目录：优先 env LF_FFMPEG_LIB，否则应用目录（配合 LD_LIBRARY_PATH）。
         string ffmpegLib = Environment.GetEnvironmentVariable("LF_FFMPEG_LIB") ?? AppContext.BaseDirectory;
 
-        // 音频输出选择：--audio openal（默认，真实出声，经 libopenal → Pulse/ALSA）/ silent（仅数据出餐）。
+        // 音频输出选择：--audio openal（默认，真实出声，经 libopenal -> Pulse/ALSA）/ silent（仅数据出餐）。
         // OpenAL 原生库缺失时自动回落静音（Ubuntu: sudo apt install libopenal1）。
         string audioMode = (ParseOption(args, "--audio") ?? "openal").ToLowerInvariant();
         bool openalAvailable = audioMode != "silent" &&

@@ -32,7 +32,7 @@ public sealed partial class MediaPlayer
                     "[DISPOSE] 步骤 {Step} 耗时 {Ms:F0}ms（>300ms，退出缓慢的定位线索）", step, ms);
         }
 
-        // stderr 直写（不经日志队列）：步骤内若发生原生死亡，最后一条"→ 进入"行即崩溃步骤。
+        // stderr 直写（不经日志队列）：步骤内若发生原生死亡，最后一条"-> 进入"行即崩溃步骤。
         void StepEnter(string step) =>
             Console.Error.WriteLine($"[DISPOSE] → {step}");
 

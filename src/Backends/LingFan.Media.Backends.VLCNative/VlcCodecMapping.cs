@@ -23,7 +23,7 @@ public static class VlcCodecMapping
             (char)((fourcc >> 24) & 0xFF)
         });
 
-    /// <summary>VLC 视频 codec 字符串 → <see cref="VideoCodec"/>。</summary>
+    /// <summary>VLC 视频 codec 字符串 -> <see cref="VideoCodec"/>。</summary>
     public static VideoCodec MapVideoCodec(string? codec) => codec?.ToUpperInvariant() switch
     {
         "H264" or "AVC" or "AVC1" => VideoCodec.H264,
@@ -35,7 +35,7 @@ public static class VlcCodecMapping
         _ => VideoCodec.Unknown
     };
 
-    /// <summary>VLC 音频 codec 字符串 → <see cref="AudioCodec"/>。</summary>
+    /// <summary>VLC 音频 codec 字符串 -> <see cref="AudioCodec"/>。</summary>
     public static AudioCodec MapAudioCodec(string? codec) => codec?.ToUpperInvariant() switch
     {
         "MP4A" or "AAC" => AudioCodec.AAC,
@@ -48,7 +48,7 @@ public static class VlcCodecMapping
         _ => AudioCodec.Unknown
     };
 
-    /// <summary>VLC 字幕 codec 字符串 → <see cref="SubtitleCodec"/>。</summary>
+    /// <summary>VLC 字幕 codec 字符串 -> <see cref="SubtitleCodec"/>。</summary>
     public static SubtitleCodec MapSubtitleCodec(string? codec) => codec?.ToUpperInvariant() switch
     {
         "SUBT" or "SRT" or "SUBRIP" => SubtitleCodec.SRT,

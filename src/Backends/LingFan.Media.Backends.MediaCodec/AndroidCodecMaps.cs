@@ -17,7 +17,7 @@ namespace LingFan.Media.Backends.MediaCodec;
 /// </remarks>
 internal static class AndroidCodecMaps
 {
-    // MIME → 枚举
+    // MIME -> 枚举
 
     public static VideoCodec MimeToVideoCodec(string mime)
     {
@@ -54,7 +54,7 @@ internal static class AndroidCodecMaps
         return TrackType.Subtitle; // 未知按字幕（不安全，但至少可被列举）
     }
 
-    // 枚举 → MIME
+    // 枚举 -> MIME
 
     public static string? VideoCodecToMime(VideoCodec codec) => codec switch
     {
@@ -93,7 +93,7 @@ internal static class AndroidCodecMaps
         return ContainerFormat.Unknown;
     }
 
-    // 色彩空间 NDK 值 → LingFan 枚举（YUV→RGB 矩阵选择）
+    // 色彩空间 NDK 值 -> LingFan 枚举（YUV->RGB 矩阵选择）
 
     /// <summary>将 AOSP key-color-standard 的 int 值映射到 <see cref="ColorStandard"/>。</summary>
     public static ColorStandard ColorStandardFromNdk(int value) => value switch
@@ -123,7 +123,7 @@ internal static class AndroidCodecMaps
         _ => ColorTransfer.Unspecified,
     };
 
-    // pcm-encoding → 采样格式（音频解码输出）
+    // pcm-encoding -> 采样格式（音频解码输出）
 
     /// <summary>将 AOSP pcm-encoding 值映射到 LingFan <see cref="SampleFormat"/>；不支持返回 null。</summary>
     /// <remarks>
@@ -281,7 +281,7 @@ internal static class AndroidCodecMaps
         if (ReadBits(1) != 0) // frame_cropping_flag
         {
             int cropL = ReadUe(), cropR = ReadUe(), cropT = ReadUe(), cropB = ReadUe();
-            // 按 chroma_format_idc 取子采样比例：4:2:0→(2,2)、4:2:2→(2,1)、4:4:4→(1,1)。
+            // 按 chroma_format_idc 取子采样比例：4:2:0->(2,2)、4:2:2->(2,1)、4:4:4->(1,1)。
             long cropUnitX = chromaFormatIdc == 3 ? 1 : chromaFormatIdc == 2 ? 2 : 2;
             long cropUnitY = chromaFormatIdc == 3 ? 1 : chromaFormatIdc == 2 ? 1 : 2;
             long wDel = cropUnitX * (cropL + cropR);

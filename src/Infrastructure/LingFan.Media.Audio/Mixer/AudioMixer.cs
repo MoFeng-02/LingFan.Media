@@ -162,9 +162,9 @@ public sealed class AudioMixer : IDisposable
             {
                 float v;
                 if (inCh == outCh) v = src[srcBase + c];
-                else if (inCh == 1) v = src[srcBase];                                   // Mono → 任意：复制
-                else if (inCh == 2 && outCh == 1) v = (src[srcBase] + src[srcBase + 1]) * 0.5f; // Stereo → Mono：平均
-                else if (inCh == 2 && outCh == 6) v = c < 2 ? src[srcBase + c] : 0f;          // Stereo → 5.1：前左/前右，其余静音
+                else if (inCh == 1) v = src[srcBase];                                   // Mono -> 任意：复制
+                else if (inCh == 2 && outCh == 1) v = (src[srcBase] + src[srcBase + 1]) * 0.5f; // Stereo -> Mono：平均
+                else if (inCh == 2 && outCh == 6) v = c < 2 ? src[srcBase + c] : 0f;          // Stereo -> 5.1：前左/前右，其余静音
                 else if (outCh > inCh) v = src[srcBase + (c < inCh ? c : inCh - 1)];             // 通用上混音
                 else
                 {

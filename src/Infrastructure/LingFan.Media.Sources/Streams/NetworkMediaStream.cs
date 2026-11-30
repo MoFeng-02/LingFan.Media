@@ -242,7 +242,7 @@ public sealed partial class NetworkMediaStream : IMediaStream
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            // 外部 CT 未取消而看门狗到期 → 读停滞，中断连接并转为明确的超时异常
+            // 外部 CT 未取消而看门狗到期 -> 读停滞，中断连接并转为明确的超时异常
             BreakConnection();
             throw new TimeoutException(
                 $"网络读取停滞超过 {readTimeout.TotalSeconds:0.#} 秒，连接已被读超时看门狗中断。");

@@ -8,7 +8,7 @@ namespace LingFan.Media.Platforms.Android;
 /// 实际 Android 硬解由 MediaCodec 后端提供（AHardwareBuffer 零拷贝），不经本接口；
 /// <see cref="SupportsHardwareDecode"/>/<see cref="SupportsGPUInterop"/> 为 true 表示该后端路径可用。</para>
 /// <para><b>GPU 零拷贝路径</b>：
-/// MediaCodec → AHardwareBuffer → VkImage → VulkanRenderer → Swapchain → TextureView（SurfaceFlinger 合成）→ Display</para>
+/// MediaCodec -> AHardwareBuffer -> VkImage -> VulkanRenderer -> Swapchain -> TextureView（SurfaceFlinger 合成）-> Display</para>
 /// <para><b>异步策略</b>：全部同步——属性为纯读取，方法为桩抛异常，无 I/O。
 /// 若改为 <c>async</c> 方法体内无 <c>await</c> 则为伪异步。</para>
 /// <para>AOT 兼容：sealed 类，无反射。</para>

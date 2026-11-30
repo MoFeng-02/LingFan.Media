@@ -19,7 +19,7 @@ internal sealed partial class MFDemuxer
     private MediaPacket? ReadPacketCore(CancellationToken ct)
     {
         // 整个 ReadPacketCore（含对 _pendingPackets/_exhaustedStreams 的读写）处于 gate 内，
-        // 与 Close 的释放形成互斥，杜绝托管侧数据竞争。关闸时 TryEnter 返回 false ⇒ 立即以 EOS 返回。
+        // 与 Close 的释放形成互斥，杜绝托管侧数据竞争。关闸时 TryEnter 返回 false 则 立即以 EOS 返回。
         if (!_readerGate.TryEnter()) return null;
         try
         {
@@ -76,7 +76,7 @@ internal sealed partial class MFDemuxer
                 if (_pendingPackets.Count > 0)
                     continue; // 下一轮返回最早
 
-                // 全部流结束且无缓存 → EOS
+                // 全部流结束且无缓存 -> EOS
                 if (_exhaustedStreams.Count >= _selectedStreamIndices.Length)
                     return null;
 
@@ -106,7 +106,7 @@ internal sealed partial class MFDemuxer
     {
         eos = false;
 
-        // ReadSample = 绝对槽 9 → index 6（mfreadwrite.idl 顺序；运行时已验证 slot1/2 自洽布局）
+        // ReadSample = 绝对槽 9 -> index 6（mfreadwrite.idl 顺序；运行时已验证 slot1/2 自洽布局）
         // 错误链：检查 _sourceReader 是否已被释放（UAF 前兆，严格模式直接抛）。
         InteropTrace.OnVTableGet(_sourceReader, "ExtractPacket:_sourceReader(ReadSample self)");
         int hr = _readSample!(_sourceReader, (uint)streamIndex, 0,
@@ -142,13 +142,13 @@ internal sealed partial class MFDemuxer
         // 自此 samplePtr 持有一份引用，所有退出路径（含异常）恰好释放一次。
         try
         {
-            // 该流已协商为 NV12 解码输出 ⇒ 走「已解码直通」打包（优先 GPU 纹理零拷贝）
+            // 该流已协商为 NV12 解码输出 则 走「已解码直通」打包（优先 GPU 纹理零拷贝）
             // 只有 TryConfigureVideoStreamToNv12 成功的那一条视频流会命中；其余流（音频 PCM、
             // 未协商成功的视频压缩裸流）继续走下方通用字节拷贝路径。
             if (_decodedVideoStreamIndex >= 0 && actualStreamIndex == _decodedVideoStreamIndex)
                 return ExtractDecodedVideoPacket(samplePtr, actualStreamIndex, timestamp);
 
-            // 提取采样数据：ConvertToContiguousBuffer = 绝对槽 41 → index 38
+            // 提取采样数据：ConvertToContiguousBuffer = 绝对槽 41 -> index 38
             // （IMFAttributes 恰 30 方法，IMFSample 第 9 方法；运行时已验证 slot38 返回有效 buffer）
             hr = MfVTable.Get<IMFSample_ConvertToContiguousBuffer>(samplePtr, 38)(samplePtr, out IntPtr bufferPtr);
             if (hr < 0 || bufferPtr == IntPtr.Zero)
@@ -163,7 +163,7 @@ internal sealed partial class MFDemuxer
             byte[] data;
             try
             {
-                // Lock = 槽 3 → index 0；Unlock = 槽 4 → index 1（运行时已验证）。
+                // Lock = 槽 3 -> index 0；Unlock = 槽 4 -> index 1（运行时已验证）。
                 // 错误链：经 InteropTrace 记录并（严格模式下）校验 Lock/Unlock 配对。
                 var lockDel = MfVTable.Get<IMFMediaBuffer_Lock>(bufferPtr, 0);
                 var unlockDel = MfVTable.Get<IMFMediaBuffer_Unlock>(bufferPtr, 1);
@@ -174,7 +174,7 @@ internal sealed partial class MFDemuxer
                 //    IMFMediaBuffer.Unlock 只能与【成功的】Lock 配对，且恰好一次。
                 //    Lock 失败时【绝不能】Unlock —— ConvertToContiguousBuffer 返回的缓冲区常是
                 //    2D/DXGI 表面的「临时连续拷贝」实现，其 Unlock 会执行回拷 + 释放临时区；
-                //    在从未 Lock 的状态下调用 ⇒ 野指针写 / 重复释放 ⇒ 污染原生堆。
+                //    在从未 Lock 的状态下调用 则 野指针写 / 重复释放 则 污染原生堆。
                 //    此类损坏不在原地崩溃，而是滞后到下一次 CLR 内部堆操作
                 //    （如 MfVTable.Get 的 GetDelegateForFunctionPointer）才以原生堆损坏暴露。
                 //    防回归：勿把 Lock 失败与空缓冲混为一谈——Lock 失败时 Unlock 正是上述堆损坏的来源，勿回退。
@@ -184,7 +184,7 @@ internal sealed partial class MFDemuxer
                     return null;
                 }
 
-                // 至此 Lock 已成功 ⇒ 必须 Unlock 恰好一次（含下方任意 return / 异常路径）。
+                // 至此 Lock 已成功 则 必须 Unlock 恰好一次（含下方任意 return / 异常路径）。
                 try
                 {
                     if (curLen == 0 || dataPtr == IntPtr.Zero)
@@ -209,7 +209,7 @@ internal sealed partial class MFDemuxer
             bool keyFrame = MfVTable.Get<IMFMediaType_GetUINT32>(samplePtr, 4)(samplePtr, ref cleanPointKey, out uint cleanPoint) >= 0
                             && cleanPoint != 0;
 
-            // 提取时间戳（100ns 单位 → TimeSpan）
+            // 提取时间戳（100ns 单位 -> TimeSpan）
             TimeSpan ts = timestamp > 0
                 ? TimeSpan.FromTicks(timestamp)
                 : TimeSpan.Zero;

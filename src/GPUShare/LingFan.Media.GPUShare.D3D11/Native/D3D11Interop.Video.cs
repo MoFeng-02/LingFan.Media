@@ -99,7 +99,7 @@ public static unsafe partial class D3D11Interop
         return pp;
     }
 
-    /// <summary>ID3D11VideoContext::VideoProcessorBlt（绝对槽位 53，NV12→RGBA 硬件视频处理器）。</summary>
+    /// <summary>ID3D11VideoContext::VideoProcessorBlt（绝对槽位 53，NV12->RGBA 硬件视频处理器）。</summary>
     public static void VideoProcessorBlt(
         IntPtr videoContextPtr, IntPtr processor, IntPtr outputView, uint outputFrame, in D3D11VideoProcessorStream stream)
     {

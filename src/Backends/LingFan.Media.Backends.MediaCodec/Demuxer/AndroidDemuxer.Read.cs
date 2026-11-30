@@ -58,8 +58,8 @@ internal sealed partial class AndroidDemuxer
             if (n == 0) continue; // 空采样（非 EOF）：跳过，不产出空包
 
             // 关键：ByteBuffer.Wrap(托管数组) 在 Java 侧是 marshal 副本——ReadSampleData 写入的是
-            // Java 侧副本数组，绝不回写 _readScratch！必须用 Get()（Java→C# 方向）把字节取回。
-            // （勿改用 Array.Copy(_readScratch,…)——拷出的是从未写入的托管数组 → 喂给解码器全零字节，
+            // Java 侧副本数组，绝不回写 _readScratch！必须用 Get()（Java->C# 方向）把字节取回。
+            // （勿改用 Array.Copy(_readScratch,…)——拷出的是从未写入的托管数组 -> 喂给解码器全零字节，
             //  video/audio dequeue 恒 TRY_AGAIN、0 产出。）
             // 每包数据经 ArrayPool 租借（grow-only，消除每包 new 的 GC 压力）；packet Dispose 时由
             // RentedBufferOwner 归还池，避免跨包复用导致数据串号（Data 持有数组引用）。
@@ -74,7 +74,7 @@ internal sealed partial class AndroidDemuxer
 
             // 诊断节流日志：读包节奏（track/size/pts/key）；首包附前 12 字节 hex（验证取回方向正确、非全零）。
             // Trace 级：解封装线程为实时线程，周期性 Information 写 logcat（双 provider）可达数十 ms，
-            // 会周期性阻断包供给 → 音频欠载/解码断粮（卡顿诱因之一），调高日志级别即可查看。
+            // 会周期性阻断包供给 -> 音频欠载/解码断粮（卡顿诱因之一），调高日志级别即可查看。
             if ((_packetCounter++ % PacketLogInterval) == 0)
             {
                 if (_packetCounter == 1)

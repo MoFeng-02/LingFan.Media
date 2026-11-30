@@ -12,11 +12,11 @@ namespace LingFan.Media.Renderers.Vulkan;
 /// <para><b>导入机制</b>：创建带 VK_KHR_external_memory 的 VkImage，经 vkAllocateMemory +
 /// <c>ImportMemoryWin32HandleInfoKHR</c>（Windows）/ <c>ImportMemoryFdInfoKHR</c>（Linux）绑定原生共享句柄，
 /// vkBindImageMemory 后即为零拷贝 Vulkan 纹理，由 <see cref="VulkanRenderer.BlitVulkanImageResource(VulkanImageResource, Image)"/> 直接 blit 到 SwapChain。</para>
-/// <para><b>能力自报 + 行为副作用双判据（S_OK不等于被接受）</b>：扩展不可用 / 句柄无效 / 导入失败 →
+/// <para><b>能力自报 + 行为副作用双判据（S_OK不等于被接受）</b>：扩展不可用 / 句柄无效 / 导入失败 ->
 /// <see cref="TryImport"/> 返回 <see langword="false"/>，调用方回落软解并计入 CPU 拷贝统计，绝不报"已就绪"假绿。</para>
 /// <para><b>AOT</b>：VulkanNative 为零反射绑定（vkGetDeviceProcAddr 解析外部内存函数指针）；
 /// 无 [DllImport]/[ComImport]/反射；跨平台经 OperatingSystem.IsXxx() 运行时分发，无 #if。</para>
-/// <para><b>支持范围</b>：Windows(D3D11→VK) + Linux(VAAPI→VK) + Android(AHB→VK，外部格式 YCbCr 采样转换)。
+/// <para><b>支持范围</b>：Windows(D3D11->VK) + Linux(VAAPI->VK) + Android(AHB->VK，外部格式 YCbCr 采样转换)。
 /// Apple(IOSurface) 为后续端点，当前返回 false（调用方回落软解），不阻断播放。</para>
     /// <para><b>多切片</b>：按 <see cref="GpuFrameImportSource.ArrayLayers"/> 创建整数组 VkImage，并据
     /// <see cref="GpuFrameImportSource.SubresourceIndex"/> 在 <see cref="VulkanRenderer.BlitVulkanImageResource(VulkanImageResource, Image)"/>
@@ -43,7 +43,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
     private CommandBuffer _cmdBuffer;         // 默认 Handle==0：未创建
     private uint _graphicsQueueFamily = uint.MaxValue;
 
-    // RGBA GPU→CPU 回读（Android Skia 合成路径消费 GPU 帧）
+    // RGBA GPU->CPU 回读（Android Skia 合成路径消费 GPU 帧）
     // 独立命令池/命令缓冲/栅栏/staging buffer：与解码线程的 YCbCr/NV12 转换命令资源完全隔离。
     // 提交共用同一图形队列 —— VkQueue 非线程安全（vkQueueSubmit/QueueWaitIdle 须宿主同步），
     // 故与转换路径共享 _queueGate 串行化提交段（两段均为毫秒级，30fps 下无争用压力）。
@@ -112,7 +112,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
                 return TryImportAndroidAHardwareBuffer(source, out texture);
 
             // NV12 外部纹理（VAAPI·Android NV12 / D3D11VA NV12 共享句柄）：导入为 NV12 VkImage
-            // → GPU 内转 RGBA（零 CPU 拷贝）→ 交付 RGBA VulkanImageResource。须先于 RGBA 分支。
+            // -> GPU 内转 RGBA（零 CPU 拷贝）-> 交付 RGBA VulkanImageResource。须先于 RGBA 分支。
             if (source.Format == PixelFormat.NV12)
                 return TryImportNv12(source, out texture);
 

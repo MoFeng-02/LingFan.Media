@@ -27,7 +27,7 @@ internal static class PacingDiagnostics
     /// </summary>
     /// <remarks>
     /// 仅按 Present 次数触发会有致命盲区：若视频帧被整批 <c>Drop</c>，
-    /// <c>OnPresent</c> 不被调用 ⇒ 永远不出报告 ⇒ 现场最严重的时刻反而无输出。
+    /// <c>OnPresent</c> 不被调用 则 永远不出报告 则 现场最严重的时刻反而无输出。
     /// 故 Wait / Drop 分支也轮询本间隔强制出报告。
     /// </remarks>
     internal static readonly int ReportIntervalMs = ParseInt("LINGFAN_PACING_INTERVAL_MS", 2000);
@@ -209,8 +209,8 @@ internal sealed class ClockJumpRecorder
 /// </summary>
 /// <remarks>
 /// <para>理想节奏：墙钟间隔 约等于 PTS 间隔，jitter 约等于 0。</para>
-/// <para><b>突发</b>（间隔 &lt; 5ms）= 多帧被攒住后批量放行 ⇒ 肉眼「突然向前」。</para>
-/// <para><b>停滞</b>（间隔 &gt; 2 倍标称帧距）= 帧没赶上呈现时刻 ⇒ 肉眼「卡住」。</para>
+/// <para><b>突发</b>（间隔 &lt; 5ms）= 多帧被攒住后批量放行 则 肉眼「突然向前」。</para>
+/// <para><b>停滞</b>（间隔 &gt; 2 倍标称帧距）= 帧没赶上呈现时刻 则 肉眼「卡住」。</para>
 /// <para><b>PTS 倒退</b> = 真实乱序（队列/线程竞态），与时钟无关，性质更严重。</para>
 /// </remarks>
 internal sealed class PresentPacingRecorder

@@ -13,7 +13,7 @@ namespace LingFan.Media.Presenters.D3D11;
 /// <para><b>无空域渲染</b>：本 Presenter 不含 Render——GPU 合成已由 <see cref="IVideoRenderer.Present"/>
 /// 完成（SwapChain present 到窗口 HWND）。Avalonia 控件层（字幕、UI 叠加）位于窗口合成树之上。</para>
 /// <para><b>HWND 来源</b>：<see cref="Initialize"/> 收到的 <see cref="IRenderTarget"/> 必须是 Pointer 类型
-/// （携带窗口 HWND）。HWND 的解析（Visual → TopLevel → TryGetPlatformHandle）由 UI 层（如 Avalonia VideoView）
+/// （携带窗口 HWND）。HWND 的解析（Visual -> TopLevel -> TryGetPlatformHandle）由 UI 层（如 Avalonia VideoView）
 /// 在调用前完成，本类不依赖任何 UI 框架。</para>
 /// <para><b>依赖倒置</b>：仅依赖 Abstractions 的 IVideoRenderer/IVideoRendererFactory 与 Presenters 的 IGpuPresenter；
 /// 不引用 Avalonia 或具体 GPU 类型。D3D11Renderer 由 DI 注入的工厂创建。</para>

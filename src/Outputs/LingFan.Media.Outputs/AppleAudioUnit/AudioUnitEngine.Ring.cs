@@ -143,7 +143,7 @@ internal sealed unsafe partial class AudioUnitEngine
             }
 
             if (copied < dst.Length)
-                dst[copied..].Clear(); // underrun → 静音
+                dst[copied..].Clear(); // underrun -> 静音
         }
 
         return NoErr;

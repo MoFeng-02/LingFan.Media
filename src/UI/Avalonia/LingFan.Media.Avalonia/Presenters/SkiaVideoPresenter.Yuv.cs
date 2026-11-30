@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 namespace LingFan.Media.Avalonia;
 
 // SkiaVideoPresenter 的 YUV 转换职责段（部分类，按职责拆分，编译期等价）。
-// BT.601 全范围 JFIF 矩阵预计算 LUT 与 YUV→BGRA 逐像素转换；BGRA/RGB24 直拷在 Conversion 主段。
+// BT.601 全范围 JFIF 矩阵预计算 LUT 与 YUV->BGRA 逐像素转换；BGRA/RGB24 直拷在 Conversion 主段。
 public sealed partial class SkiaVideoPresenter
 {
     private static short[] BuildYuvLut(Func<float, float> coeff)
@@ -24,7 +24,7 @@ public sealed partial class SkiaVideoPresenter
     }
 
     /// <summary>
-    /// YUV 平面/半平面（YUV420P/YUV422P/YUV444P/NV12/NV21）→ BGRA32。
+    /// YUV 平面/半平面（YUV420P/YUV422P/YUV444P/NV12/NV21）-> BGRA32。
     /// 假设紧凑平面布局（解码器 av_image_copy_to_buffer align=1 产出）：平面无行内填充、连续排列，
     /// 平面偏移仅由宽高与色度子采样推导（与 av_image_copy_to_buffer 的打包语义一致）。
     /// </summary>
@@ -87,7 +87,7 @@ public sealed partial class SkiaVideoPresenter
         int yOff = 0;
         if (!useLut)
         {
-            // 此时 useLut=false ⇒ ci 非空（见上方短路条件）；用 ! 抑制可空告警。
+            // 此时 useLut=false 则 ci 非空（见上方短路条件）；用 ! 抑制可空告警。
             var std = ci!.Value.Standard;
             var range = ci.Value.Range;
             yScale = range == LingFan.Media.Abstractions.ColorRange.Limited ? 1.1644f : 1f;
@@ -127,7 +127,7 @@ public sealed partial class SkiaVideoPresenter
                 // 【色度垂直双线性上采样】消除 NV12 4:2:0 在 y 方向的"水平边"色度块。
                 // y 奇数时 cRow0 != cRow1，U/V = (uvRow0 + uvRow1) / 2；y 偶数走最近邻（uvRow1 = uvRow0）。
                 // 水平方向仍为 2:1 共享（每 2 个 Y 像素 1 个 UV 对）——完整消除需水平+垂直双线性，
-                // 但垂直一维插值已消除 2x2 方格的"水平边"（3x 缩放下从 6x6 方格→6x3 横条，视觉改善明显）。
+                // 但垂直一维插值已消除 2x2 方格的"水平边"（3x 缩放下从 6x6 方格->6x3 横条，视觉改善明显）。
                 int cRow1 = cRow + 1;
                 bool vertChromaInterp = vSub && (y & 1) == 1 && cRow1 < chromaH;
                 byte* uvRow1 = vertChromaInterp ? uvPlane + (nuint)(cRow1 * srcStride) : uvRow;

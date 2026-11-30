@@ -38,7 +38,7 @@ public sealed class ColorSpaceConverter : IVideoProcessor
         if (src.Format == TargetFormat)
             return frame; // 已是目标格式
         if (!IsSupportedSwap(src.Format, TargetFormat))
-            return frame; // 平面/YUV 等复杂转换 → 留给 FFmpeg/GPU，透传
+            return frame; // 平面/YUV 等复杂转换 -> 留给 FFmpeg/GPU，透传
 
         int w = src.Width, h = src.Height;
         int srcStride = src.Stride > 0 ? src.Stride : w * bpp;

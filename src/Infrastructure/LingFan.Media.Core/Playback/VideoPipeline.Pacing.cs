@@ -86,8 +86,8 @@ public sealed partial class VideoPipeline
         }
 
         // A/V 同步诊断（LINGFAN_SYNC_DIAG=1）：**独立于 PacingDiagnostics**，呈现瞬间记录
-        // 「视频帧 PTS - 音频主时钟」= 用户实际感知到的音画偏差。delta>0 ⇒ 视频领先音频（画面先到）；
-        // delta<0 ⇒ 视频落后音频（声音先到）。前 8 帧全采以暴露起始偏移；之后每 500ms 采样一次，
+        // 「视频帧 PTS - 音频主时钟」= 用户实际感知到的音画偏差。delta>0 则 视频领先音频（画面先到）；
+        // delta<0 则 视频落后音频（声音先到）。前 8 帧全采以暴露起始偏移；之后每 500ms 采样一次，
         // 观察是否单调增长（时钟速率漂移）或长期恒定约等于某值（固定偏移 = 视频/音频时间线起点不齐，
         // 典型为 MF/MP4 edit list 使视频流 PTS 起点与音频时钟原点错开）。
         // 纯观测：SyncDiagEnabled 恒 false 时整块跳过，且不依赖 PacingDiagnostics.Enabled。
@@ -116,7 +116,7 @@ public sealed partial class VideoPipeline
             // 若 _videoFrameSink 为 null（仅测试/无 UI 且未接 Sink 的调用方），帧在此静默归池、不呈现。
             // 注意：路由决策在 Sink lambda 内完成，不可在此判 _videoFrameSink == null 来决定 D3D11——
             // 那样会让 D3D11 模式（无订阅方，但 lambda 非空）永不调用渲染器，导致视频不显示。
-            // 冻结看门狗：sink 链（Emit→OnFrame→PresentFrame→renderer.Present→TryWriteFrame）为同步调用，
+            // 冻结看门狗：sink 链（Emit->OnFrame->PresentFrame->renderer.Present->TryWriteFrame）为同步调用，
             // 在途深度 + 进入时刻暴露该链是否卡死。
             long sinkStart = System.Diagnostics.Stopwatch.GetTimestamp();
             _pipelinePhase = PipelinePhaseSink;
@@ -143,7 +143,7 @@ public sealed partial class VideoPipeline
                     sinkMs, _frameQueue.Count);
             }
             // 首帧已真正提交上屏：通知 A/V 启动编排等待点，
-            // 使音频 WASAPI 启动不早于视频首帧上屏 → 解决「声音比视频先出」。
+            // 使音频 WASAPI 启动不早于视频首帧上屏 -> 解决「声音比视频先出」。
             if (!_firstFramePresented)
             {
                 _firstFramePresented = true;
@@ -176,12 +176,12 @@ public sealed partial class VideoPipeline
     {
         const double tailMs = 1.5;
         // 呈现目标 = frameTimestamp - 真实上屏延迟：帧在 audioClock 到达 PTS 前「本延迟」时刻调用 Present，
-        // 像素恰在 PTS 时可见（vsync）。此前错误用 SyncThreshold(50ms) → 视频系统性提前。
+        // 像素恰在 PTS 时可见（vsync）。此前错误用 SyncThreshold(50ms) -> 视频系统性提前。
         var threshold = _synchronizer.PresentationLatency;
         long targetQpc = 0;
 
         // 绝对墙钟年线：进入时一次性换算（100ns ticks）。remaining 小于等于 0（帧已过期，如停摆降级、
-        // 追帧）→ 年线取当前时刻，自旋立即退出，本帧即时呈现。
+        // 追帧）-> 年线取当前时刻，自旋立即退出，本帧即时呈现。
         long nowQpc = System.Diagnostics.Stopwatch.GetTimestamp();
         double remainingAtEntry = (frameTimestamp - threshold - _synchronizer.GetCurrentMasterTime()).TotalMilliseconds;
         long dueWallQpc = nowQpc + (long)(Math.Max(remainingAtEntry, 0) * 10_000);
@@ -267,7 +267,7 @@ public sealed partial class VideoPipeline
             }
             else
             {
-                // 健康/恢复判定：master 以接近实时的速率推进（大于等于墙钟 50%）→ 重锚；从停摆恢复时
+                // 健康/恢复判定：master 以接近实时的速率推进（大于等于墙钟 50%）-> 重锚；从停摆恢复时
                 // 复位降级标志，回到正常同步等待。
                 if (advancedMs * 2 >= waitedMs)
                 {
@@ -313,7 +313,7 @@ public sealed partial class VideoPipeline
             System.Threading.Thread.SpinWait(10);
         }
 
-        // 等待过调探针：醒来时已越过墙钟年线超过阈值 ⇒ 呈现线程被抢占（GL 桥/解码/合成器
+        // 等待过调探针：醒来时已越过墙钟年线超过阈值 则 呈现线程被抢占（GL 桥/解码/合成器
         // 争抢大核）或睡眠过冲——这是"间隔峰值/迟到帧"的最后一块无观测盲区（errMs 大但
         // sink/队空/GC 均干净的唯一剩余解释）。限频 3s；过调样本用于评估呈现线程优先级与调度配置。
         double overshootMs = System.Diagnostics.Stopwatch.GetElapsedTime(targetQpc).TotalMilliseconds;
@@ -331,7 +331,7 @@ public sealed partial class VideoPipeline
     /// 时间兜底输出节奏报告（仅诊断路径调用）。
     /// </summary>
     /// <remarks>
-    /// 画面冻结时所有帧都走 Wait / Drop，<c>OnPresent</c> 不被调用 ⇒ 按次数触发的报告永不出现。
+    /// 画面冻结时所有帧都走 Wait / Drop，<c>OnPresent</c> 不被调用 则 按次数触发的报告永不出现。
     /// 恰恰是这种时刻的现场最关键，故 Wait / Drop 分支轮询本方法强制出报告。
     /// </remarks>
     private void LogPacingIfDue()

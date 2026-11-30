@@ -9,7 +9,7 @@ namespace LingFan.Media.Renderers.OpenGLES;
 /// <para>使用模式：<code>services.AddLingFanMedia().AddOpenGLESRenderer()</code></para>
 /// <para>注册 <see cref="OpenGLESRendererFactory"/> 为 Singleton。
 /// 工厂 <c>Create()</c> 返回的 <see cref="OpenGLESRenderer"/> 为 Android OpenGL ES 3.0 渲染器（GLES 上屏兜底后端），
-/// 已实现 YUV→RGB / RGB 直通 / 软帧 GPU 缩放，调用方按契约使用。</para>
+/// 已实现 YUV->RGB / RGB 直通 / 软帧 GPU 缩放，调用方按契约使用。</para>
 /// <para>此方法为同步配置（config 分类），无 I/O。</para>
 /// <para><b>DI 模式（对齐 D3D11 / Vulkan / 桌面 OpenGL）</b>：先以具体类型 <see cref="OpenGLESRendererFactory"/> 为单一真源注册 Singleton，
 /// 再由它派生契约服务 <see cref="IVideoRendererFactory"/>。绝不直接

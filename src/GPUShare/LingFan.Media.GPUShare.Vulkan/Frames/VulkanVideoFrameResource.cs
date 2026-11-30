@@ -48,11 +48,11 @@ public sealed unsafe class VulkanVideoFrameResource : IFrameResource, IGpuTextur
     /// <summary>Vulkan 设备内存句柄。</summary>
     public DeviceMemory Memory => _memory;
 
-    /// <summary>当前图像布局（交付时）。解码后由解码器保证为 <see cref="ImageLayout.VideoDecodeDpbKhr"/>，渲染器经中性转换器（VideoDecodeDpbKhr → ShaderReadOnlyOptimal）采样上屏。</summary>
+    /// <summary>当前图像布局（交付时）。解码后由解码器保证为 <see cref="ImageLayout.VideoDecodeDpbKhr"/>，渲染器经中性转换器（VideoDecodeDpbKhr -> ShaderReadOnlyOptimal）采样上屏。</summary>
     public ImageLayout CurrentLayout => _currentLayout;
 
     /// <summary>解码完成信号量（跨队列同步用）。解码器在 video 队列提交后 signal，渲染器在 graphics 队列提交前 wait，
-    /// 以建立「解码写入 → 着色器采样」的跨队列执行依赖与内存可见性。CONCURRENT 共享仅解决所有权转移，不提供此依赖。</summary>
+    /// 以建立「解码写入 -> 着色器采样」的跨队列执行依赖与内存可见性。CONCURRENT 共享仅解决所有权转移，不提供此依赖。</summary>
     public Semaphore DecodeDoneSemaphore => _decodeDoneSemaphore;
 
     /// <summary>记录跨队列等待已提交；未提交渲染的帧在释放时由生产者消费信号量。</summary>
@@ -71,7 +71,7 @@ public sealed unsafe class VulkanVideoFrameResource : IFrameResource, IGpuTextur
     /// <param name="onReleased">帧释放回调（槽位索引、解码信号量是否已由渲染提交等待），供解码器安全复用槽位。</param>
     /// <param name="currentLayout">当前图像布局（交付时）。</param>
     /// <param name="decodeDoneSemaphore">解码完成信号量（跨队列同步用，可为默认空句柄）。</param>
-    /// <param name="readbackContext">GPU→CPU 回读助手（诊断路径，可为 null）。</param>
+    /// <param name="readbackContext">GPU->CPU 回读助手（诊断路径，可为 null）。</param>
     public VulkanVideoFrameResource(Device device, Image image, DeviceMemory memory, int width, int height,
         PixelFormat format, int slotIndex, Action<int, bool>? onReleased, ImageLayout currentLayout = ImageLayout.TransferSrcOptimal,
         Semaphore decodeDoneSemaphore = default, VulkanVideoGpuReadbackContext? readbackContext = null)
@@ -96,8 +96,8 @@ public sealed unsafe class VulkanVideoFrameResource : IFrameResource, IGpuTextur
     int IGpuTextureResource.SubresourceIndex => 0;
 
     /// <inheritdoc/>
-    /// <remarks>调用 <see cref="VulkanVideoGpuReadbackContext"/> 同步拷两平面到 host-visible staging buffer + CPU 软转 NV12→BGRA32。
-    /// 内部 barrier 保证图像布局不变（解码后 VideoDecodeDpbKhr → TransferSrcOptimal → VideoDecodeDpbKhr），
+    /// <remarks>调用 <see cref="VulkanVideoGpuReadbackContext"/> 同步拷两平面到 host-visible staging buffer + CPU 软转 NV12->BGRA32。
+    /// 内部 barrier 保证图像布局不变（解码后 VideoDecodeDpbKhr -> TransferSrcOptimal -> VideoDecodeDpbKhr），
     /// 不破坏渲染器后续经 <see cref="VulkanNv12ToRgbaConverter.Convert(CommandBuffer, Image, ImageLayout, uint, uint, uint, Format, out Image)"/> 自 VideoDecodeDpbKhr 起的 transition 链。
     /// 若解码器未注入 <c>readbackContext</c>（生产场景：仅零拷贝上屏），则按零拷贝路径约定抛 <see cref="NotSupportedException"/>。</remarks>
     GpuTextureReadback IGpuTextureResource.ReadbackToCpu()

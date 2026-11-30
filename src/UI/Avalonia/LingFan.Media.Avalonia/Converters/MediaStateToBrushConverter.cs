@@ -6,8 +6,8 @@ using Avalonia.Media;
 namespace LingFan.Media.Avalonia;
 
 /// <summary>
-/// MediaState → 颜色画刷值转换器。
-/// Playing → 绿色，Paused → 黄色，Error → 红色，其他 → 灰色。
+/// MediaState -> 颜色画刷值转换器。
+/// Playing -> 绿色，Paused -> 黄色，Error -> 红色，其他 -> 灰色。
 /// </summary>
 /// <remarks>
 /// <para><b>异步策略</b>：sync 分类——纯内存颜色映射，无 I/O。</para>

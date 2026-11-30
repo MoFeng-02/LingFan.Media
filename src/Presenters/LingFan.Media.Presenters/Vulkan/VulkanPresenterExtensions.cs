@@ -14,9 +14,9 @@ namespace LingFan.Media.Presenters;
 /// <para><b>落点说明</b>：扩展方法放在 GpuPresenter 项目而非 Extensions 项目——
 /// GpuPresenter 引 Extensions（拿 MediaBuilder）但不反向，避免环。宿主需
 /// <c>using LingFan.Media.Presenters;</c> 调用。</para>
-/// <para><b>注册内容</b>：VulkanRendererFactory（具体类型单一真源）→ IVideoRendererFactory /
+/// <para><b>注册内容</b>：VulkanRendererFactory（具体类型单一真源）-> IVideoRendererFactory /
 /// IGpuDeviceContext / IGpuFrameProducer（与 AddVulkanRenderer 同构，确保自包含；
-/// 若宿主已调 AddVulkanRenderer 则重复注册无害）+ IGpuPresenterFactory → VulkanGpuPresenterFactory。</para>
+/// 若宿主已调 AddVulkanRenderer 则重复注册无害）+ IGpuPresenterFactory -> VulkanGpuPresenterFactory。</para>
 /// <para><b>AOT 兼容</b>：工厂委托显式构造，无反射。</para>
 /// <para><b>异步策略</b>：同步配置——纯 DI 注册，无 I/O。</para>
 /// </remarks>

@@ -49,10 +49,10 @@ internal sealed partial class MFDemuxer
         var tracks = new List<MediaTrack>();
         int index = 0;
 
-        // GetNativeMediaType = 槽 5 → index 2
+        // GetNativeMediaType = 槽 5 -> index 2
         var getNativeMediaType = MfVTable.Get<IMFSourceReader_GetNativeMediaType>(readerPtr, 2);
 
-        // IMFMediaType vtable 委托（继承 IMFAttributes）：GetMajorType=槽33→30、GetUINT32=槽7→4、GetUINT64=槽8→5、GetGuid=槽10→7。
+        // IMFMediaType vtable 委托（继承 IMFAttributes）：GetMajorType=槽33 到 30、GetUINT32=槽7 到 4、GetUINT64=槽8 到 5、GetGuid=槽10 到 7。
         // 在拿到首个 mediaType 指针后解析一次（所有 IMFMediaType 实例 vtable 相同），循环内复用。
         IMFMediaType_GetMajorType? getMajorType = null;
         IMFMediaType_GetUINT32? getUINT32 = null;
@@ -99,10 +99,10 @@ internal sealed partial class MFDemuxer
 
                 // 把该视频流协商为 NV12【解码后】输出
                 // 仅在创建期成功挂上 D3D 管理器时才尝试；成功后 SourceReader 会自行加载硬件解码 MFT
-                // 并在共享 D3D11 设备上分配输出表面 ⇒ ReadSample 直出可 QI 成 IMFDXGIBuffer 的样本。
+                // 并在共享 D3D11 设备上分配输出表面 则 ReadSample 直出可 QI 成 IMFDXGIBuffer 的样本。
                 // 必须在构造 MediaTrack **之前**完成：VideoTrackInfo 为 init-only，尺寸须一次性写定
                 // （硬件 MFT 可能把显示尺寸对齐到编码尺寸，回读实测值比沿用原生类型更可靠）。
-                // 失败/未启用 ⇒ _decodedVideoStreamIndex 保持 -1，该流继续输出压缩裸流，走原 MFVideoDecoder MFT 路径。
+                // 失败/未启用 则 _decodedVideoStreamIndex 保持 -1，该流继续输出压缩裸流，走原 MFVideoDecoder MFT 路径。
                 // EnableReaderDecodeFusion=false 是零拷贝定界开关：主动放弃一体化，把解码交回自管 MFT，
                 //    用两条路径的帧落点差异判定「读回」发生在 SourceReader 封装层还是 MFT/驱动层。
                 if (!_options.EnableReaderDecodeFusion && _decodedVideoStreamIndex < 0)
@@ -185,7 +185,7 @@ internal sealed partial class MFDemuxer
 
                 // 关键：SourceReader 默认输出**压缩原生格式**（AAC/MP3 裸流）。
                 // MFAudioDecoder 是直通实现（不自带 MFT），若不在此显式协商为 PCM，
-                // 下游会把 AAC 字节当成 S16 PCM 直喂 WASAPI → 噪声/静音。
+                // 下游会把 AAC 字节当成 S16 PCM 直喂 WASAPI -> 噪声/静音。
                 var pcm = ConfigureAudioStreamToPcm(readerPtr, index, sampleRate, channels, bitsPerSample);
 
                 track = new MediaTrack

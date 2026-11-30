@@ -3,7 +3,7 @@ using System.Threading.Channels;
 namespace LingFan.Media.Core;
 
 /// <summary>
-/// 字幕数据包队列。Demuxer → SubtitleDecoder 之间的缓冲区。
+/// 字幕数据包队列。Demuxer -> SubtitleDecoder 之间的缓冲区。
 /// </summary>
 /// <remarks>
 /// <para>字幕帧（SubtitleFrame）仅含文本和时间戳，无 GPU 资源、无需 Dispose。</para>

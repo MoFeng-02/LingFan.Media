@@ -30,16 +30,16 @@ public sealed partial class AudioPipeline
     private long _lastGapWarnQpc;       // 缺口 Warning 节流锚点（1s）
 
     // 供给速率仪表：均匀的吞吐亏损（如线程调度延迟摊在每个提交周期）不产生 >120ms 离散缺口，
-    // 唯有按「窗口内提交采样数 / 墙钟」计算实时百分比才能显形。速率 约等于100% 而设备仍欠载 → 消费/
-    // 记账侧；速率 <100% → 本循环上游（解码/包供给）不足。窗口 5s，回调式输出（与 OPENSLES-pace 对表）。
+    // 唯有按「窗口内提交采样数 / 墙钟」计算实时百分比才能显形。速率 约等于100% 而设备仍欠载 -> 消费/
+    // 记账侧；速率 <100% -> 本循环上游（解码/包供给）不足。窗口 5s，回调式输出（与 OPENSLES-pace 对表）。
     private long _supplyWindowStartQpc;     // 0=未开窗
     private long _supplySubmittedSamples;   // 窗口内提交采样数
     private int _supplyDecodedPackets;      // 窗口内解码包数
     private int _supplyQueueMin = int.MaxValue; // 窗口内采样队列最小水位
     private int _supplyQueueMax;            // 窗口内采样队列最大水位
     private int _supplySampleRate;          // 首帧采样率（窗口速率分母；懒初始化于首次提交）
-    private int _diagPacketDepthMin = int.MaxValue; // 窗口内音频包通道最小深度：约等于0 → demux 供给不足；
-                                                    // 有积压而产出仍不足 → 解码消费慢（二选一定位）
+    private int _diagPacketDepthMin = int.MaxValue; // 窗口内音频包通道最小深度：约等于0 -> demux 供给不足；
+                                                    // 有积压而产出仍不足 -> 解码消费慢（二选一定位）
 
     /// <summary>
     /// 采样一次音频包通道的瞬时深度，并把它并入窗口内的最小值。
@@ -48,8 +48,8 @@ public sealed partial class AudioPipeline
     /// 采样点必须覆盖所有「会在这一轮里取包或本可取包」的地方：解码阶段取首包之前、前瞻预取每取走
     /// 一个包之后、以及提交阶段的每一轮次。只在解码阶段采一次会让该指标只高不低——前瞻连续取包与
     /// 提交轮次的空档都不计入，读数被抬到「通道有积压」的假象上。
-    /// 判读：窗口内最小 约等于0 → 包通道被抽干，瓶颈在上游（demux/网络供给）；明显大于 0 而产出仍不足
-    /// → 包在通道里积压，瓶颈在解码或提交侧。
+    /// 判读：窗口内最小 约等于0 -> 包通道被抽干，瓶颈在上游（demux/网络供给）；明显大于 0 而产出仍不足
+    /// -> 包在通道里积压，瓶颈在解码或提交侧。
     /// 开销是一次 <c>ChannelReader.Count</c>（O(1)）与一次比较，无锁、无分配、无日志。
     /// </remarks>
     private void SamplePacketDepth()
@@ -69,7 +69,7 @@ public sealed partial class AudioPipeline
         var ct = _cts.Token;
         try
         {
-            // 音频是主时钟的唯一供血者：喂帧线程被挤 → BufferQueue 排空 → 主时钟停走 →
+            // 音频是主时钟的唯一供血者：喂帧线程被挤 -> BufferQueue 排空 -> 主时钟停走 ->
             // 音频欠载 + 视频按慢钟拖呈。
             // LongRunning 专用线程上提升 AboveNormal（全平台——主时钟欠载与平台无关）；
             // async 续体在读包真阻塞时偶尔换线程属已知边界，提交热路径（同步段）全程生效。
@@ -83,7 +83,7 @@ public sealed partial class AudioPipeline
                 if (Volatile.Read(ref _runId) != runId)
                     break;
 
-                // 喂帧缺口定位：两次成功提交间隔 > 120ms 且非暂停 → 喂帧饥饿（设备水库被抽干的主因），
+                // 喂帧缺口定位：两次成功提交间隔 > 120ms 且非暂停 -> 喂帧饥饿（设备水库被抽干的主因），
                 // 输出上一迭代相位分解定位卡点。暂停间隙不计（恢复后刷新锚点）。
                 long iterStart = Stopwatch.GetTimestamp();
                 if (!_isPaused && _lastSubmitEndTs != 0)
@@ -180,8 +180,8 @@ public sealed partial class AudioPipeline
 
                 // 前瞻：采样队列未填满且仍有包立即可用时，连续解码（不 await），把解码与提交解耦。
                 // 【关键】前瞻中每解码一帧即穿插一次提交——设备缓冲水库
-                // 由本线程独占供血，解码阶段若零提交，水库被 DAC 定速抽干 → 欠载（音频咔哒 +
-                // 主时钟停走 → 视频帧卡顿）。穿插提交维持充足在途水位，解码慢/抖不再欠载。
+                // 由本线程独占供血，解码阶段若零提交，水库被 DAC 定速抽干 -> 欠载（音频咔哒 +
+                // 主时钟停走 -> 视频帧卡顿）。穿插提交维持充足在途水位，解码慢/抖不再欠载。
                 while (_sampleQueue.Count < PrerollFrames && _packetQueue.Reader.TryRead(out var next))
                 {
                     // 每预取走一个包都要计入：这一轮 while 常连续取走多个包，漏采会把最小值抬高。

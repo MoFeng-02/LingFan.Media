@@ -11,7 +11,7 @@ using LingFan.Media.GPUShare.D3D11;
 namespace LingFan.Media.Backends.MediaFoundation.Decoders;
 
 // MFVideoDecoder 的样本提取职责段（部分类，按职责拆分，编译期等价）。
-// IMFSample → VideoFrame（GPU 纹理提取 / CPU 拷贝）与非 DXGI 缓冲诊断；输出协商在 Output 主段。
+// IMFSample -> VideoFrame（GPU 纹理提取 / CPU 拷贝）与非 DXGI 缓冲诊断；输出协商在 Output 主段。
 internal sealed partial class MFVideoDecoder
 {
     /// <summary>从输出 sample 提取 NV12 数据并构建 <see cref="VideoFrame"/>（接管并释放 sample 引用）。</summary>
@@ -32,7 +32,7 @@ internal sealed partial class MFVideoDecoder
             else if (_lastFramePts != TimeSpan.Zero)
             {
                 // DRAIN/重排帧时间戳缺失：用上一成功帧 PTS + Duration 递增外推，禁用 0
-                // （否则末段帧 PTS=0 → delta 巨负 → 必 Drop，正是尾帧丢失诱因之一）。
+                // （否则末段帧 PTS=0 -> delta 巨负 -> 必 Drop，正是尾帧丢失诱因之一）。
                 ts = _lastFramePts + _lastFrameDur;
                 _lastFramePts = ts;
             }
@@ -46,7 +46,7 @@ internal sealed partial class MFVideoDecoder
             // 绝不能改用 ConvertToContiguousBuffer：其契约就是「把 sample 合并并读回到连续系统内存」，
             //    永远返回 CPU buffer、绝不可能承载 DXGI 纹理——用 ConvertToContiguousBuffer 做零拷贝在原理上注定失败。
             // vtable 槽位（与运行时已验证的 ConvertToContiguousBuffer=38 / AddBuffer=39 一致，IMFSample 第 8 方法）：
-            //   GetBufferByIndex = 绝对 40 → slotIndex 37
+            //   GetBufferByIndex = 绝对 40 -> slotIndex 37
             IntPtr rawBuffer = IntPtr.Zero;
             if (_dxvaActive)
             {
@@ -74,7 +74,7 @@ internal sealed partial class MFVideoDecoder
             }
 
             // 软解拷贝路径：输出数据可能分散在多个 buffer，ConvertToContiguousBuffer 合并并读回系统内存。
-            // IMFSample 槽位：ConvertToContiguousBuffer = 绝对 41 → slotIndex 38
+            // IMFSample 槽位：ConvertToContiguousBuffer = 绝对 41 -> slotIndex 38
             // （IMFAttributes 恰 30 方法，IMFSample 第 9 方法；运行时已验证 slot38 返回有效 buffer）
             var toContig = MfVTable.Get<IMFSample_ConvertToContiguousBuffer>(sample, 38);
             int hr = toContig(sample, out IntPtr outBuffer);
@@ -102,7 +102,7 @@ internal sealed partial class MFVideoDecoder
 
                 // COM 配对原则（与 MFDemuxer.ExtractPacket 同构）：
                 //    IMFMediaBuffer.Unlock 只能与【成功的】Lock 配对，且恰好一次。
-                //    下方「Lock → 拷贝 → Unlock」整体置于【嵌套 try】，所有提前 return
+                //    下方「Lock -> 拷贝 -> Unlock」整体置于【嵌套 try】，所有提前 return
                 //    （currentLength==0 / 尺寸未知 / Lock 失败）都发生在进入该嵌套 try 之前，
                 //    故绝不会触发 Unlock。未 Lock 即 Unlock 在 2D/DXGI 临时拷贝实现里会野指针写，
                 //    滞后至下次 CLR 堆操作才以原生堆损坏暴露。
@@ -121,8 +121,8 @@ internal sealed partial class MFVideoDecoder
 
                     // 首帧布局诊断：把「显示尺寸 / 编码尺寸 / MF 源 buffer 真实长度」一次性摊开。
                     // 关键判据——currentLength 是否等于 codedW*codedH*3/2：
-                    //   相等 → 下方裁剪路径的「源 stride == codedWidth」假定成立；
-                    //   不等 → 假定破产，逐行拷贝会渐进错位（斜条纹/花屏）。
+                    //   相等 -> 下方裁剪路径的「源 stride == codedWidth」假定成立；
+                    //   不等 -> 假定破产，逐行拷贝会渐进错位（斜条纹/花屏）。
                     if (!_loggedLayoutOnce)
                     {
                         _loggedLayoutOnce = true;
@@ -169,7 +169,7 @@ internal sealed partial class MFVideoDecoder
                         // 显示孔径裁剪：NV12 编码布局 = Y[codedWxcodedH] + UV[codedWxcodedH/2]，
                         // 逐行拷贝到紧凑的 display 布局（stride 假定 = codedWidth，MFT 输出 NV12 无额外行距）。
                         // 修正：起点必须用 MFVideoArea.OffsetX/OffsetY，不得臆断为 0。
-                        //    旧注释「H264 裁剪只发生在右/下边」是未经验证的假设——非对称裁剪（如 1920→1906
+                        //    旧注释「H264 裁剪只发生在右/下边」是未经验证的假设——非对称裁剪（如 1920 到 1906
                         //    左右各去 7）会让 (0,0) 起裁的画面整体平移，左边缘吃进编码填充（宏块边缘扩展）。
                         // UV 列偏移须对齐到偶数：NV12 的 UV 是 U,V 交错对，一对覆盖 2 列 Y。
                         int offX = _apertureOffsetX;
@@ -212,8 +212,8 @@ internal sealed partial class MFVideoDecoder
     /// 从 DXVA 输出 buffer 提取 GPU 纹理（零拷贝）。
     /// </summary>
     /// <remarks>
-    /// <para>优先经当前激活渲染器生产者把 D3D11 纹理导入为 <see cref="IGpuTextureResource"/>（MF DXVA → GPU 零拷贝上屏）；
-    /// 导入不可用 / 失败（扩展缺失、纹理非共享、切片不兼容）→ 回落 <see cref="MfD3D11TextureResource"/>（D3D11 零拷贝）。
+    /// <para>优先经当前激活渲染器生产者把 D3D11 纹理导入为 <see cref="IGpuTextureResource"/>（MF DXVA -> GPU 零拷贝上屏）；
+    /// 导入不可用 / 失败（扩展缺失、纹理非共享、切片不兼容）-> 回落 <see cref="MfD3D11TextureResource"/>（D3D11 零拷贝）。
     /// 导入成功与否以行为副作用为准，绝不误报「零拷贝已生效」。</para>
     /// <para>依赖倒置：仅经 <see cref="IGpuFrameProducer"/> 抽象，不引用渲染器模块；
     /// COM 引用计数严守 GetResource 配对（成功导入时释放 tex 的 GetResource 引用，共享句柄由渲染器侧消费）。</para>
@@ -252,13 +252,13 @@ internal sealed partial class MFVideoDecoder
                 return null;
             }
 
-            // GPU 零拷贝：D3D11 纹理 → DXGI 共享 NT 句柄 → 渲染器生产者导入为 GPU 纹理。
+            // GPU 零拷贝：D3D11 纹理 -> DXGI 共享 NT 句柄 -> 渲染器生产者导入为 GPU 纹理。
             if (_gpuProducer is not null)
             {
                 try
                 {
                     // 共享句柄导出统一走 GPUShare.D3D11（仓级互操作事实源）：
-                    // QI IDXGIResource1（失败抛 COMException → catch 回落，与原语义一致）→ CreateSharedHandle 导出 NT 句柄。
+                    // QI IDXGIResource1（失败抛 COMException -> catch 回落，与原语义一致）-> CreateSharedHandle 导出 NT 句柄。
                     IntPtr dxgiRes1 = D3D11Interop.QueryInterface(tex, D3D11Interop.IID_IDXGIResource1);
                     nint sharedHandle;
                     try

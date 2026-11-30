@@ -13,7 +13,7 @@ namespace LingFan.Media.Apple.Shared;
 /// </remarks>
 public static unsafe partial class AppleAvFoundation
 {
-    /// <summary>NSString* → 托管字符串。</summary>
+    /// <summary>NSString* -> 托管字符串。</summary>
     public static string? AsString(nint ns) => AppleRuntime.GetString(ns);
 
     /// <summary>Retain（Cocoa +1）。</summary>
@@ -341,7 +341,7 @@ public static unsafe partial class AppleAvFoundation
 
     /// <summary>
     /// 判定压缩样本是否非同步帧（非关键帧）。
-    /// 路径：CMSampleBufferGetSampleAttachmentsArray(sbuf, 0) → 首 CFDictionary →
+    /// 路径：CMSampleBufferGetSampleAttachmentsArray(sbuf, 0) -> 首 CFDictionary ->
     /// 含 kCMSampleAttachmentKey_NotSync 即非关键帧（与 Mozilla / FFmpeg 判定一致）。
     /// 无附件数组时保守返回 <see langword="true"/>（视为非关键帧）。
     /// </summary>

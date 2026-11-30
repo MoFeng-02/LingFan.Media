@@ -7,7 +7,7 @@ namespace LingFan.Media.Formats.MP4.Demuxer;
 /// 自研 MP4（ISO BMFF）解封装器：非分片 MP4/M4V/MOV 的视频轨解封装。
 /// </summary>
 /// <remarks>
-/// <para><b>职责边界</b>：只做容器→压缩 packet 的拆解，不触碰任何解码器/原生库。
+/// <para><b>职责边界</b>：只做容器->压缩 packet 的拆解，不触碰任何解码器/原生库。
 /// 实现依据 ISO/IEC 14496-12 公开标准；采样字节原样交付（avcC 长度前缀不转 Annex-B，
 /// 解码器按 CodecConfiguration 自判形态）。</para>
 /// <para><b>fail-closed</b>：不支持/损坏的容器形态在 OpenAsync 显式抛

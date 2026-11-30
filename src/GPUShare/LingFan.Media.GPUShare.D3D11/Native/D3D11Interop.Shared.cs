@@ -54,7 +54,7 @@ public static unsafe partial class D3D11Interop
     }
 
     /// <summary>
-    /// 查询设备所属 GPU 适配器的 vendor+描述（设备→IDXGIDevice(QI)→GetAdapter(槽7)→GetDesc1(槽10)）。
+    /// 查询设备所属 GPU 适配器的 vendor+描述（设备->IDXGIDevice(QI)->GetAdapter(槽7)->GetDesc1(槽10)）。
     /// 用于确证「设备实际落在哪张 GPU」。
     /// </summary>
     public static (uint Vendor, string Description) GetDeviceAdapterInfo(IntPtr devicePtr)
@@ -262,9 +262,9 @@ public static unsafe partial class D3D11Interop
 
     /// <summary>
     /// 读 DXGI_ADAPTER_DESC1 关键字段——GetDesc1 绝对槽位 10。
-    /// 布局（308 字节）：Description @0（WCHAR[128]，256B）→ VendorId @256（UINT）→ DeviceId @260 →
-    /// SubSysId @264 → Revision @268 → DedicatedVideoMemory @272（SIZE_T，x64 8B）→
-    /// DedicatedSystemMemory @280 → SharedSystemMemory @288 → AdapterLuid @296（8B）→ Flags @304（UINT）。
+    /// 布局（308 字节）：Description @0（WCHAR[128]，256B）-> VendorId @256（UINT）-> DeviceId @260 ->
+    /// SubSysId @264 -> Revision @268 -> DedicatedVideoMemory @272（SIZE_T，x64 8B）->
+    /// DedicatedSystemMemory @280 -> SharedSystemMemory @288 -> AdapterLuid @296（8B）-> Flags @304（UINT）。
     /// 注：VendorId 不在 @0——@0 是 WCHAR[128] 描述（此布局易误判，已按 ABI 核对）。
     /// </summary>
     private static (uint Vendor, string Description, ulong DedicatedVideoMemory, uint Flags) GetAdapterDesc1Info(IntPtr adapterPtr)
@@ -289,5 +289,5 @@ public static unsafe partial class D3D11Interop
     }
 
 
-    // 运行时扫描校准（槽位错 → 立即可诊断失败，绝不带野指针继续调）
+    // 运行时扫描校准（槽位错 -> 立即可诊断失败，绝不带野指针继续调）
 }

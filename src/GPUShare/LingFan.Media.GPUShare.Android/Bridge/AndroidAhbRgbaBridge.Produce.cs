@@ -11,7 +11,7 @@ using LingFan.Media.GPUShare.Android.Egl; // EglImageInterop.EglImagePreservedKh
 namespace LingFan.Media.GPUShare.Android.Bridge;
 
 // AndroidAhbRgbaBridge 的产帧职责段（部分类，按职责拆分，编译期等价）。
-// GL 线程上 AHB 分配→EGLImage→FBO 绑定→updateTexImage 闩帧→OES 直出 RGBA 的全链；
+// GL 线程上 AHB 分配->EGLImage->FBO 绑定->updateTexImage 闩帧->OES 直出 RGBA 的全链；
 // 线程编排与 GL 环境在主文件及 GlSetup 段。
 public sealed unsafe partial class AndroidAhbRgbaBridge
 {
@@ -44,7 +44,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
             }
             _logger?.LogTrace("[ANDROID-AHB-TRACE] S4AHB 分配成功 ahb=0x{Ahb} 托管线程={Tid}", (ulong)ahb, Environment.CurrentManagedThreadId);
 
-            // 2) AHB → EGLClientBuffer → EGLImage。
+            // 2) AHB -> EGLClientBuffer -> EGLImage。
             nint clientBuf = _eglGetNativeClientBufferAndroid(ahb);
             if (clientBuf == nint.Zero)
             {
@@ -80,7 +80,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
             }
             _logger?.LogTrace("[ANDROID-AHB-TRACE] S8FBO 完整");
 
-            // 4) 闩帧：updateTexImage 阻塞等解码 fence，把最新帧写入 _oesTex（OES 外部纹理，驱动已完成 YUV→RGB）。
+            // 4) 闩帧：updateTexImage 阻塞等解码 fence，把最新帧写入 _oesTex（OES 外部纹理，驱动已完成 YUV->RGB）。
             // 契约：拥有该纹理的 EGL 上下文（本 GL 线程）必须 current —— 专用 GL 线程契约保证恒满足，无跨线程问题。
             try
             {
@@ -95,7 +95,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
             float[] mtx = new float[16];
             _surfaceTexture.GetTransformMatrix(mtx);
 
-            // 5) 渲染 OES→AHB FBO（直出 RGBA）。
+            // 5) 渲染 OES->AHB FBO（直出 RGBA）。
             GlViewport(0, 0, _width, _height);
             GlUseProgram(_program);
             fixed (float* pMtx = mtx)

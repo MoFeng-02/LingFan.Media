@@ -21,11 +21,11 @@ internal sealed partial class MFVideoDecoder
     /// <param name="packet">待判定的包。</param>
     /// <returns>直通帧；非直通包（压缩裸流）返回 <see langword="null"/>，由调用方走原 MFT 路径。</returns>
     /// <remarks>
-    /// <para><b>路径(1)（目标·零拷贝）</b>：<see cref="MediaPacket.HasDecodedFrameResource"/> 为真 ⇒ demuxer 已从
+    /// <para><b>路径(1)（目标·零拷贝）</b>：<see cref="MediaPacket.HasDecodedFrameResource"/> 为真 则 demuxer 已从
     /// <c>IMFDXGIBuffer</c> 取到 <c>ID3D11Texture2D</c>。此处仅调用 <see cref="MediaPacket.TakeDecodedFrameResource"/>
     /// <b>移交所有权</b>给 <see cref="VideoFrame"/>，全程无一字节内存拷贝。
     /// 必须 Take 而非读 <see cref="MediaPacket.DecodedFrameResource"/>：否则 packet 释放时会销毁仍在渲染管线中的纹理。</para>
-    /// <para><b>路径(2)（半 DXVA 回落）</b>：无 GPU 资源但带 <c>Width/Height</c> + NV12 字节 ⇒ 去 stride 紧凑化后
+    /// <para><b>路径(2)（半 DXVA 回落）</b>：无 GPU 资源但带 <c>Width/Height</c> + NV12 字节 则 去 stride 紧凑化后
     /// 包成 <see cref="SoftwareFrameResource"/>，省掉 MFT 的二次解码。</para>
     /// <para><b>硬解自报</b>：仅在拿到 <see cref="IGpuTextureResource"/> 时才把 <see cref="IsHardwareAccelerated"/>
     /// 置真——CPU 直通帧无法证明其是否由硬件解出（驱动可能内部读回），遵守「S_OK不等于被接受，须行为副作用双判据」。</para>

@@ -118,7 +118,7 @@ public static unsafe partial class D3D11Interop
 
     private static void SmokeTestCopySubresourceRegion(IntPtr devicePtr, IntPtr contextPtr)
     {
-        // 1x1 单平面纹理：把 src 拷到 dst，验证槽位 46 解析正确（错槽位会调用无关方法 → AV/异常）。
+        // 1x1 单平面纹理：把 src 拷到 dst，验证槽位 46 解析正确（错槽位会调用无关方法 -> AV/异常）。
         // 目的仅校验 vtable 槽位，不关心像素内容。
         var desc = new D3D11Texture2DDesc
         {
@@ -308,7 +308,7 @@ public struct D3D11VideoProcessorInputViewDesc
 
 /// <summary>
 /// D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW_DESC（16 字节，d3d11.h 权威：ViewDimension@0 + union@4）。
-/// 与 INPUT_VIEW_DESC 不同，本结构<b>没有 FourCC 字段</b>（照抄 Input 会错位 → E_INVALIDARG）。
+/// 与 INPUT_VIEW_DESC 不同，本结构<b>没有 FourCC 字段</b>（照抄 Input 会错位 -> E_INVALIDARG）。
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
 public struct D3D11VideoProcessorOutputViewDesc
@@ -329,7 +329,7 @@ public struct D3D11VideoProcessorOutputViewDesc
 /// <summary>D3D11_VIDEO_PROCESSOR_STREAM（72 字节，x64：9 真实字段 + 2 保留字段防运行时读越界）。</summary>
 /// <remarks>
 /// Win8.1+ 运行时在此结构体末尾读取 <c>pInputSurfaceRight</c> 字段（立体声右眼输入）。
-/// 若结构体缺此字段（仅 48 字节），运行时读到栈垃圾当作 pInputSurfaceRight → 非零 →
+/// 若结构体缺此字段（仅 48 字节），运行时读到栈垃圾当作 pInputSurfaceRight -> 非零 ->
 /// VideoProcessorBlt 返回 E_INVALIDARG（调试层报 <c>VIDEOPROCESSORBLT_RIGHTNOTEXPECTED</c>）。
 /// 修复：加 pInputSurfaceRight（真实字段）+ ppPastFramesRight/ppFutureFramesRight（保留字段）全部恒 Zero。
 /// Win8.1 头文件未公开扩展字段，但 DDI (D3D11_1DDI_VIDEO_PROCESSOR_STREAM) 含 pInputSurfaceRight，
@@ -376,8 +376,8 @@ public struct D3D11VideoProcessorStream
 /// D3D11_VIDEO_PROCESSOR_COLOR_SPACE（4 字节，位域打包进单个 UINT）。
 /// <para>位定义：bit0=Usage(0=播放/1=处理)、bit1=RGB_Range(0=全范围/1=受限)、bit2=YCbCr_Matrix(0=BT.601/1=BT.709)、
 /// bit3-4=Nominal_Range(0=未定义/1=16-235/2=0-255)、bit5-31=保留。</para>
-/// <para>典型取值：NV12 输入(BT.709 演播室范围) = Usage=0|RGB_Range=0|Matrix=1|Nominal=1 → Value=0x0C；
-/// BGRA 输出(全范围 RGB) = Usage=0|RGB_Range=0|Matrix=0|Nominal=2 → Value=0x10。</para>
+/// <para>典型取值：NV12 输入(BT.709 演播室范围) = Usage=0|RGB_Range=0|Matrix=1|Nominal=1 -> Value=0x0C；
+/// BGRA 输出(全范围 RGB) = Usage=0|RGB_Range=0|Matrix=0|Nominal=2 -> Value=0x10。</para>
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
 public struct D3D11VideoProcessorColorSpace

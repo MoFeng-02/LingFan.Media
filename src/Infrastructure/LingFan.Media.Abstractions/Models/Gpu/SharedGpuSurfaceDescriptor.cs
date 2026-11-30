@@ -84,7 +84,7 @@ public enum SharedGpuHandleKind
 /// <summary>
 /// 共享 GPU 表面的像素格式（中立枚举）。
 /// </summary>
-/// <remarks>共享表面统一为 32 位 RGBA/BGRA——YUV→RGB 转换由 GPU 适配器在写入前完成，
+/// <remarks>共享表面统一为 32 位 RGBA/BGRA——YUV->RGB 转换由 GPU 适配器在写入前完成，
 /// 消费侧（UI 合成器）只面对一种可直接采样的格式。</remarks>
 public enum SharedGpuSurfaceFormat
 {

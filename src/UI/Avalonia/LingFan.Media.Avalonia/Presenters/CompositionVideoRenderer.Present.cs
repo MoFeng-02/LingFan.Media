@@ -38,7 +38,7 @@ internal sealed partial class CompositionVideoRenderer
 
         // (2) 导入 + 上屏必须在 UI 线程（Compositor 拥有者）：Avalonia 的 ImportImage /
         //    UpdateWithKeyedMutexAsync / Visual 属性全部要求 UI 线程，否则抛 VerifyAccess 异常
-        //    （之前在管线线程直接调用即暴露为「连续 30 帧无法呈现 → 回退 Skia」）。
+        //    （之前在管线线程直接调用即暴露为「连续 30 帧无法呈现 -> 回退 Skia」）。
         //    desc 为值类型，拷贝后跨线程安全传递到 UI 线程。
         var d = desc;
         Dispatcher.UIThread.Post(() => { _ = PresentUi(d); });
@@ -141,7 +141,7 @@ internal sealed partial class CompositionVideoRenderer
 
             // 上屏任务必须被健康监控观测：任务成功完成才记成功；任务失败/取消记一次跳过，
             // 连续达阈值即触发回退。否则「写入共享纹理成功但合成器从未采样 / 导入失效」会被误判为成功，
-            // 连续成功计数永不归零 → Unhealthy 永不触发 → 永不回退 Skia → 永久空白且无任何日志。
+            // 连续成功计数永不归零 -> Unhealthy 永不触发 -> 永不回退 Skia -> 永久空白且无任何日志。
             _lastPresent = present;
             _ = present.ContinueWith(t =>
             {

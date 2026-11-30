@@ -112,7 +112,7 @@ internal static partial class MFInterop
     /// <para><b>必要性</b>：MFDemuxer 的专用单线程（<see cref="LingFan.Media.Backends.MediaFoundation.Concurrency.SingleThreadTaskScheduler"/>）
     /// 是手动 <c>new Thread</c> 创建，CLR 不会自动 <c>CoInitializeEx</c>。该线程承载 <c>IMFSourceReader</c> 的全部
     /// <b>原始 vtable P/Invoke</b> 调用（ReadSample/OpenCore/SeekAsync）——RCW 才触发 CLR 自动单元初始化，
-    /// 裸线程因此处于「无 COM 单元」状态，MF 原生 COM 调用会间歇踩坏原生堆 →
+    /// 裸线程因此处于「无 COM 单元」状态，MF 原生 COM 调用会间歇踩坏原生堆 ->
     /// <c>COR_E_EXECUTIONENGINE</c>（原生堆损坏，非确定性、常在若干次成功读后才爆发）。
     /// 显式 MTA 初始化消除该竞态。</para>
     /// </summary>

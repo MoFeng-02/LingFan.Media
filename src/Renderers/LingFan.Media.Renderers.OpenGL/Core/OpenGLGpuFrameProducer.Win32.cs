@@ -6,7 +6,7 @@ using Vortice.DXGI;
 namespace LingFan.Media.Renderers.OpenGL;
 
 /// <summary>
-/// Windows 导入分部：WGL_NV_DX_interop2（D3D11 共享 NT 句柄 → GL 纹理），含桥接设备与 GPU 一致性守卫。
+/// Windows 导入分部：WGL_NV_DX_interop2（D3D11 共享 NT 句柄 -> GL 纹理），含桥接设备与 GPU 一致性守卫。
 /// </summary>
 public sealed partial class OpenGLGpuFrameProducer
 {
@@ -114,7 +114,7 @@ public sealed partial class OpenGLGpuFrameProducer
             }
 
             // WGL_NV_DX_interop2 无法可移植地采样 NV12 D3D11 纹理（D3D11 渲染器自身亦确认 NV12 硬解纹理不可绑 SRV、须 CPU 往返）。
-            // 故 NV12/NV21 不进入 WGL 零拷贝路径，回落 CPU NV12 → GL 着色器（已有 NV12 路径、零新增代码、与 D3D11 渲染器一致）。
+            // 故 NV12/NV21 不进入 WGL 零拷贝路径，回落 CPU NV12 -> GL 着色器（已有 NV12 路径、零新增代码、与 D3D11 渲染器一致）。
             if (source.Format is PixelFormat.NV12 or PixelFormat.NV21)
             {
                 _logger?.LogDebug("[OPENGL-ZEROCOPY] D3D11 共享纹理为 NV12/NV21，WGL 不可移植采样 → 回落 CPU NV12 路径（与 D3D11 渲染器一致）。");
@@ -126,8 +126,8 @@ public sealed partial class OpenGLGpuFrameProducer
 
             // GPU 一致性守卫：WGL_NV_DX_interop2 强关联「打开它的 GL 上下文」所在 GPU。
             // 桥接 D3D11 设备（独显优先，与解码器同 GPU）若与 on-screen GL 上下文（窗口所在显示器 GPU）不同卡，
-            // wglDXOpenDeviceNV 返回伪句柄 → wglDXRegisterObjectNV 直接访问违例崩溃。
-            // 必须在导入阶段拦截：厂商不匹配 → 回落 CPU（优雅降级，绝不让 on-screen 绘制崩溃）。
+            // wglDXOpenDeviceNV 返回伪句柄 -> wglDXRegisterObjectNV 直接访问违例崩溃。
+            // 必须在导入阶段拦截：厂商不匹配 -> 回落 CPU（优雅降级，绝不让 on-screen 绘制崩溃）。
             if (!IsBridgeDeviceGpuCompatibleWithGlContext())
             {
                 CloseHandle(source.Handle);

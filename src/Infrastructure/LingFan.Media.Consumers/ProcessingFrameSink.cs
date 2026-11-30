@@ -8,8 +8,8 @@ namespace LingFan.Media.Consumers;
 /// 无头帧处理 Sink：把视频帧以零拷贝 / 零分配方式交给下游计算，不渲染、不显示。
 /// 订阅 <see cref="IMediaPlayer.VideoFrameAvailable"/>，按资源类型分发：
 /// <list type="bullet">
-/// <item>GPU 硬解纹理（<see cref="IGpuTextureResource"/>）→ 原生句柄直给（零拷贝路径），不 Readback。</item>
-/// <item>CPU 软解帧（<see cref="SoftwareFrameResource"/>）→ <see cref="Memory{T}.Span"/> 直读（零分配路径）。</item>
+/// <item>GPU 硬解纹理（<see cref="IGpuTextureResource"/>）-> 原生句柄直给（零拷贝路径），不 Readback。</item>
+/// <item>CPU 软解帧（<see cref="SoftwareFrameResource"/>）-> <see cref="Memory{T}.Span"/> 直读（零分配路径）。</item>
 /// </list>
 /// 帧为只读借用（管线在回调返回后释放），本类不在回调外持有帧引用、不 Dispose 外部帧。
 /// </summary>

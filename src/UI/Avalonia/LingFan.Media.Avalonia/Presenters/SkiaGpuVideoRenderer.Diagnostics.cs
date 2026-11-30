@@ -32,7 +32,7 @@ internal sealed partial class SkiaGpuVideoRenderer
     internal void LogDrawGeometry(string message)
         => _logger.LogTrace("[SKIA-GPU-DRAW] {Message}", message);
 
-    /// <summary>合成 Custom Visual 的诊断通道（渲染线程 handler → ILogger）。</summary>
+    /// <summary>合成 Custom Visual 的诊断通道（渲染线程 handler -> ILogger）。</summary>
     internal void LogCompositionDiagnostic(string message)
         => _logger.LogInformation("[SKIA-GPU] {Message}", message);
 
@@ -62,7 +62,7 @@ internal sealed partial class SkiaGpuVideoRenderer
         if (failures < SourceFailureThreshold)
             return;
 
-        // 源级回退：还有未尝试的源 → 请求切换（Present 在管线线程执行）；穷尽 → Unhealthy。
+        // 源级回退：还有未尝试的源 -> 请求切换（Present 在管线线程执行）；穷尽 -> Unhealthy。
         if (_triedCount < _availableFactories.Count)
         {
             if (Interlocked.Exchange(ref _sourceSwitchPending, 1) == 0)

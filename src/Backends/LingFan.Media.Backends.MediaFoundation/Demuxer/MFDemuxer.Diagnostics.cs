@@ -16,7 +16,7 @@ internal sealed partial class MFDemuxer
     /// <returns>IMFAttributes*（调用方用后 <see cref="Marshal.Release"/>）；不可用返回 <see cref="IntPtr.Zero"/>。</returns>
     /// <remarks>
     /// <para>失败绝不抛异常：任一步不成即返回 <see cref="IntPtr.Zero"/>，
-    /// <c>MFCreateSourceReaderFromURL</c> 以空属性创建 ⇒ 即「压缩裸流 + MFT 自解码」的默认行为。
+    /// <c>MFCreateSourceReaderFromURL</c> 以空属性创建 则 即「压缩裸流 + MFT 自解码」的默认行为。
     /// 这是「硬解优先、软解兜底」设计原则在打开阶段的落点。</para>
     /// <para><b>刻意不设</b> <c>MF_SOURCE_READER_ENABLE_(ADVANCED_)VIDEO_PROCESSING</c>：
     /// 插入 Video Processor MFT 会把样本落回系统内存，直接毁掉零拷贝。</para>
@@ -95,10 +95,10 @@ internal sealed partial class MFDemuxer
     /// 要求此时<b>直接查证拓扑</b>而非继续猜。<c>IMFSourceReaderEx::GetTransformForStream</c>
     /// 是唯一能看穿 SourceReader 黑盒的官方接口。</para>
     /// <para><b>三种判决</b>：
-    /// (1) 链上出现 <c>MFT_CATEGORY_VIDEO_PROCESSOR</c> ⇒ SourceReader 偷插了 VP 做转换，
+    /// (1) 链上出现 <c>MFT_CATEGORY_VIDEO_PROCESSOR</c> 则 SourceReader 偷插了 VP 做转换，
     ///    它会把 DXGI 表面拉回系统内存 —— 零拷贝头号杀手，须调整输出类型协商避免触发；
-    /// (2) 解码 MFT 的 <c>MF_SA_D3D11_AWARE</c>=0 ⇒ SourceReader 选中的是纯软件 MFT，D3D 管理器根本无处可用；
-    /// (3) 解码 MFT aware=1 但 <c>PROVIDES_SAMPLES</c>=0 ⇒ MFT 没进 DXVA 分配模式
+    /// (2) 解码 MFT 的 <c>MF_SA_D3D11_AWARE</c>=0 则 SourceReader 选中的是纯软件 MFT，D3D 管理器根本无处可用；
+    /// (3) 解码 MFT aware=1 但 <c>PROVIDES_SAMPLES</c>=0 则 MFT 没进 DXVA 分配模式
     ///    （即收到了 SET_D3D_MANAGER 却拒绝/回落），问题在驱动或 profile 协商。</para>
     /// <para>纯诊断、零副作用：只读属性、不发消息、不改类型。任何一步失败都只记 Debug 后静默返回，
     /// 绝不影响播放（诊断代码永远不该成为故障源）。所有 COM 引用 COM 配对释放。</para>
@@ -140,7 +140,7 @@ internal sealed partial class MFDemuxer
                     if (category == MFConstants.MFT_CATEGORY_VIDEO_PROCESSOR)
                         sawVideoProcessor = true;
 
-                    // (1) MF_SA_D3D11_AWARE：该 MFT 是否具备 D3D11 视频解码能力（GetAttributes = 绝对槽 8 → slotIndex 5）
+                    // (1) MF_SA_D3D11_AWARE：该 MFT 是否具备 D3D11 视频解码能力（GetAttributes = 绝对槽 8 -> slotIndex 5）
                     //    (2) 同时取 MFT 身份（友好名 / HARDWARE_URL / CLSID）——区分「厂商硬件 MFT」与「微软软件 MFT」。
                     string awareText = "属性不可读";
                     string identityText = "身份不可读";
@@ -179,7 +179,7 @@ internal sealed partial class MFDemuxer
                     }
 
                     // (2) PROVIDES_SAMPLES：MFT 是否自分配输出 sample —— DXVA 纹理输出的必要条件
-                    //    （GetOutputStreamInfo = 绝对槽 7 → slotIndex 4）
+                    //    （GetOutputStreamInfo = 绝对槽 7 -> slotIndex 4）
                     string allocText = "输出流信息不可读";
                     if (MfVTable.Get<IMFTransform_GetOutputStreamInfo>(transform, 4)(transform, 0, out MftOutputStreamInfo info) >= 0)
                     {

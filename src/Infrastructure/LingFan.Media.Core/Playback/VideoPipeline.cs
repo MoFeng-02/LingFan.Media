@@ -5,8 +5,8 @@ using Microsoft.Extensions.Logging;
 namespace LingFan.Media.Core;
 
 /// <summary>
-/// 视频处理管线。从 BufferManager 包队列读取视频包 → Decoder 解码 → FrameQueue →
-/// Synchronizer 同步 → Renderer 呈现。
+/// 视频处理管线。从 BufferManager 包队列读取视频包 -> Decoder 解码 -> FrameQueue ->
+/// Synchronizer 同步 -> Renderer 呈现。
 /// </summary>
 /// <remarks>
 /// <para>Start/Pause/Stop/ResumeAfterSeek 与呈现热路径为同步；ResetForSeekAsync（定位复位）、
@@ -35,7 +35,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     private Task? _pipelineTask;
     private Task? _decodeTask;
     private volatile bool _decodeDone;
-    private volatile bool _eosReached;     // EOS 意图（包源结束）已到达：让 Drop→Present 保护覆盖整个 DRAIN 窗口
+    private volatile bool _eosReached;     // EOS 意图（包源结束）已到达：让 Drop->Present 保护覆盖整个 DRAIN 窗口
     // 自然完成标志：仅当管线因"流末耗尽"正常退出（非 Stop/Dispose 取消）时才置位，
     // 用于区分 Ended（自然结束）与取消退出，避免停止/释放时误触发 Completed 事件。
     private bool _completedNaturally;
@@ -72,7 +72,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     private static readonly bool EosDiagEnabled =
         string.Equals(Environment.GetEnvironmentVariable("LINGFAN_EOS_DIAG"), "1", StringComparison.Ordinal);
     // A/V 同步诊断（LINGFAN_SYNC_DIAG=1）：呈现瞬间记录「视频帧 PTS - 音频主时钟」= 用户实际感知的音画偏差。
-    // delta>0 ⇒ 视频领先音频；delta<0 ⇒ 视频落后；全程单调增长 ⇒ 时钟速率漂移。纯诊断。
+    // delta>0 则 视频领先音频；delta<0 则 视频落后；全程单调增长 则 时钟速率漂移。纯诊断。
     private static readonly bool SyncDiagEnabled =
         string.Equals(Environment.GetEnvironmentVariable("LINGFAN_SYNC_DIAG"), "1", StringComparison.Ordinal);
     private volatile bool _isRunning;
@@ -82,8 +82,8 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     // 重播路径下 SeekAsync 会先 Stop 再重启 demuxer 读取线程、并 Reset 解码器，视频首帧要较长时间才产出；
     // 若音频设备（= 主时钟源 GetPlaybackPositionDirect）先从 0ms 起跑，
     // 起始空窗内的帧会被 Synchronizer 全判 Drop，屏幕停在上一次播放的末帧后突跳。
-    // 因此 MediaPipelineHost.StartAsync 的编排为「视频先起 → 等预滚动 → 放行视频呈现（主时钟约等于0 瞬态）
-    // → 再启动音频设备」，把首帧预热**吸收在 PlayAsync 内部**（主时钟尚未起跑，不计入播放时间线），
+    // 因此 MediaPipelineHost.StartAsync 的编排为「视频先起 -> 等预滚动 -> 放行视频呈现（主时钟约等于0 瞬态）
+    // -> 再启动音频设备」，把首帧预热**吸收在 PlayAsync 内部**（主时钟尚未起跑，不计入播放时间线），
     // 音频就绪后首帧与音频同刻出现。首播时包队列已在 OpenAsync 阶段暖好，预滚动瞬时满足。
     private volatile bool _audioReadySignaled;   // 由 MediaPipelineHost 在音频设备启动后置位（跨线程写）
     private volatile bool _audioGateOpened;      // 呈现线程已通过门控（Start 复位，之后仅呈现线程读写）
@@ -93,7 +93,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     //
     // 预滚动深度与前向缓冲目标对齐（= TargetDepth）：起播瞬间队列即满，
     // 具备抵抗启动期解码产出波动（启动期解码偏慢）的余量。深度过浅（如固定 2 帧）时
-    // 呈现一开跑即吃光预滚动帧、解码来不及补，队列见底 → 呈现线程空等 + 帧 PTS 落后被判 Drop，
+    // 呈现一开跑即吃光预滚动帧、解码来不及补，队列见底 -> 呈现线程空等 + 帧 PTS 落后被判 Drop，
     // 启动期掉帧。代价为约 (TargetDepth-2)x帧间隔 的起播延迟，换来启动期不掉帧。
     private static readonly int VideoPrerollFrames = TargetDepth;
     // 预滚动等待上限：超时即放行启动音频，宁可轻微不同步也绝不卡住播放（解码异常/无视频帧时兜底）。
@@ -106,7 +106,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     // 起播瞬态保持：门控放行后、音频设备起跑前，主时钟（音频游标）设计内冻结——这不是停摆。
     // 保持期内帧年线随当前 master 滑行重算，帧等到 master 追上 PTS 才呈现（首帧海报不前导、
     // 后续帧不提前）；观测到 master 首次真实推进即结束保持，回到 PTS 同步。消除「音频冷启动
-    // 窗口被停摆看门狗降级提前出帧 → 音频起跑后画面冻结追同步」的起播不同步。
+    // 窗口被停摆看门狗降级提前出帧 -> 音频起跑后画面冻结追同步」的起播不同步。
     private bool _masterClockEverAdvanced;
     // 保持预算：音频启动失败且时钟无任何回退源时的兜底（超限进入停摆降级保底出帧）。
     // 须大于最慢的音频设备冷启动（含设备激活/格式协商，可达数秒）。
@@ -133,7 +133,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     // 首段丢帧诊断：Start() 置 3，Drop 分支前 3 次打印帧 PTS 与 master 对照——
     // 帧时间戳上游退化（恒 0/停滞）vs 时钟源异常的直接判别证据。
     private int _dropDiagCount;
-    // 呈现节拍指标（快照上报）：帧间隔与迟到量。呈现节拍抖动（迟到呈现⇒画面重复一拍）
+    // 呈现节拍指标（快照上报）：帧间隔与迟到量。呈现节拍抖动（迟到呈现则画面重复一拍）
     // 不进丢帧计数——缺少本组指标时，此类卡顿在 [SYNC] 快照中完全不可见。
     // 仅呈现线程读写（快照日志同线程），无需 Interlocked。
     private long _lastPresentQpc;
@@ -149,8 +149,8 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     private const double WaitOvershootLogThresholdMs = 15.0;
     private long _lastOvershootLogQpc; // 过调告警节流（呈现线程）
 
-    // 快照发布（呈现线程 → 看门狗线程）
-    // [SYNC] 快照的日志写入（Console/Debug 双 provider → logcat/调试器）在部分设备上单次
+    // 快照发布（呈现线程 -> 看门狗线程）
+    // [SYNC] 快照的日志写入（Console/Debug 双 provider -> logcat/调试器）在部分设备上单次
     // 可达数十 ms；周期性落在呈现线程会制造它自己所度量的迟到帧。故窗口统计由呈现线程
     // 发布（纯内存引用替换，零 I/O），由冻结看门狗线程代为输出。
     private sealed record PacingWindowStats(
@@ -261,7 +261,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
         _frameQueue = frameQueue;
         _synchronizer = synchronizer;
         _clock = clock;
-        // 音画同步：呈现提前量 = 渲染后端真实「Present→上屏」端到端延迟
+        // 音画同步：呈现提前量 = 渲染后端真实「Present->上屏」端到端延迟
         // （IVideoRenderer.PresentationLatency，D3D11约等于40ms@60Hz 含 vsync 相位+Present/消费者管线，无头=0），
         // 不再用 SyncThreshold(50ms) 作呈现偏移。LINGFAN_SYNC_LEAD_MS 仅作为叠加微调（默认 0，
         // 作用于正确的「呈现延迟」变量，而非音频时钟）。
@@ -315,10 +315,10 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     internal Task? PipelineTask => _pipelineTask;
 
     /// <summary>
-    /// 重播（Ended→Playing）修复：<see cref="BufferManager.ResetQueues"/> 在流末 EOF 后
+    /// 重播（Ended->Playing）修复：<see cref="BufferManager.ResetQueues"/> 在流末 EOF 后
     /// <c>StartAsync</c> 会<b>重建全新的包通道实例</b>以恢复可写状态，而本管线在 OpenAsync 构造时
     /// 按值捕获了旧通道引用。若不重指向新通道，重播时解码循环会从已 <c>Complete()</c> 的旧通道
-    /// 一上来就读到 <see cref="ChannelClosedException"/> → 排空 0 帧 → 立即收尾 → 二次播放呈现 0 帧。
+    /// 一上来就读到 <see cref="ChannelClosedException"/> -> 排空 0 帧 -> 立即收尾 -> 二次播放呈现 0 帧。
     /// <see cref="MediaPlayer.SeekAsync"/> 在 <c>BufferManager.StartAsync</c> 之后调用本方法把引用重新指向新通道；
     /// 由于重播的 <c>Start()</c> 会重启解码循环（旧循环已在首播 EOF 时 break），新循环读到新通道即可正常取包。
     /// 非 EOF 重播（播放中 Seek）下 <c>ResetQueues</c> 不触发，本方法重指向的是同一实例，幂等无害。
@@ -336,7 +336,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     /// <summary>
     /// 管线故障事件：解码/呈现循环因异常（非取消）退出时触发，参数为原始异常。
     /// 故障退出与流末自然耗尽严格区分——故障不置自然完成标志、不触发 <see cref="Completed"/>，
-    /// 由消费方（MediaPipelineHost → MediaPlayer）上报错误并收敛状态，不得伪装成播放完毕。
+    /// 由消费方（MediaPipelineHost -> MediaPlayer）上报错误并收敛状态，不得伪装成播放完毕。
     /// </summary>
     public event EventHandler<Exception>? Faulted;
 
@@ -389,7 +389,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
         // 故障标志随每轮启动复位：上一轮的故障不得让新一轮直接拒绝消费。
         _faulted = false;
         // 重播正确性：若本次 Start 是从自然排干(Ended)态重启，必须清零自然完成标志，
-        // 否则残留 true 会在后续 Stop/Dispose 的 finally 中误触发 Completed → 错误发出 Ended。
+        // 否则残留 true 会在后续 Stop/Dispose 的 finally 中误触发 Completed -> 错误发出 Ended。
         _completedNaturally = false;
 
         // A/V 同步诊断：每轮开播重置计数，重新抓取起始帧偏移（重播/恢复也重置）。
@@ -478,7 +478,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     /// </summary>
     /// <remarks>
     /// 线程安全：可在线程池定时器回调上调用。收尾走与流末排干相同的标志与事件路径
-    /// （_completedNaturally → finally 触发 Completed），受运行代号保护——若调用瞬间
+    /// （_completedNaturally -> finally 触发 Completed），受运行代号保护——若调用瞬间
     /// 恰逢 seek 复位/新一轮启动，旧代号不匹配则本次收尾自动作废，不污染新一轮。
     /// 帧队列立即 Complete：呈现循环排空队内残留帧（末帧覆盖规则保证不丢已过判定窗口的帧）后退出。
     /// </remarks>
@@ -496,7 +496,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
             _presentedCount, Interlocked.Read(ref _droppedFrames));
 
         // 只发「收尾意图」，不动运行状态：呈现循环在自己的循环体内执行收尾
-        // （清残留帧→置自然完成标志→退出→finally 触发 Completed），与流末排干同路径。
+        // （清残留帧->置自然完成标志->退出->finally 触发 Completed），与流末排干同路径。
         // 不在此取消 CTS/关队列：那会让呈现循环走取消分支而吞掉自然完成事件。
     }
 

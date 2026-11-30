@@ -14,7 +14,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
     /// <remarks>
     /// <para><b>背景</b>：旧「转换+拷贝」双提交与 Skia 帧提交共用同一 VkQueue（device 仅单一队列族），
     /// 在 Adreno 上以极低频率随机触发 vkQueueSubmit ErrorInitializationFailed（规范外错误码），
-    /// 并殃及同队列的 Skia 提交 → Avalonia 渲染循环停摆 → 画面永久定格（管线侧照常出帧而绘制侧心跳终止）。</para>
+    /// 并殃及同队列的 Skia 提交 -> Avalonia 渲染循环停摆 -> 画面永久定格（管线侧照常出帧而绘制侧心跳终止）。</para>
     /// <para><b>生命周期</b>：导入内存持有驱动侧 AHB 引用（钉住 gralloc 缓冲）——本源侧
     /// AHardwareBuffer_release（ReturnFrame/池回收）不会回收缓冲，ImageReader 无法复用，Skia 采样
     /// 窗口内内容稳定；导入由 <see cref="_ahbDirectRetire"/> 退役环在 <see cref="AhbDirectRetireDepth"/>
@@ -51,7 +51,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         // concrete R8G8B8A8Unorm 存在时 externalFormat 仍报实现定义值 0x1C（规范允许），
         // 判 externalFormat!=0 会恒误退回旧路径。
         // format=UNDEFINED 且 externalFormat!=0 才是 YCbCr 外部格式，需 samplerYcbcrConversion，
-        // Skia 的 GRBackendTexture 无对应包装 → 落回旧 YCbCr 转换路径。
+        // Skia 的 GRBackendTexture 无对应包装 -> 落回旧 YCbCr 转换路径。
         if (formatProps.Format == Format.Undefined)
             return false;
 

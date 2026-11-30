@@ -17,7 +17,7 @@ namespace LingFan.Media.Avalonia;
 /// 不绑定固定 GPU，与「GPU 友好且不固定 GPU」诉求一致。</para>
 /// <para><b>异步策略</b>：全部同步（Present/Clear/Resize/Render 纯内存+GPU 操作；Attach/Detach 同步）。
 /// 绝对无伪异步——void 方法体内无 await。</para>
-/// <para><b>AOT 兼容</b>：sealed 类，无反射；YUV→RGB 等逻辑在 SkiaVideoPresenter 内已实现。</para>
+/// <para><b>AOT 兼容</b>：sealed 类，无反射；YUV->RGB 等逻辑在 SkiaVideoPresenter 内已实现。</para>
 /// </remarks>
 public sealed class SkiaVideoRenderer : IVideoRenderer, IAvaloniaRenderAware
 {

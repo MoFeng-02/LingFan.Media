@@ -1,13 +1,13 @@
 using System.Runtime.InteropServices;
 using Android.Media;
 using Java.Nio;
-// 本后端命名空间段为 ...MediaCodec，会遮蔽类型 Android.Media.MediaCodec → 用不撞名的别名。
+// 本后端命名空间段为 ...MediaCodec，会遮蔽类型 Android.Media.MediaCodec -> 用不撞名的别名。
 using AndroidMediaCodec = Android.Media.MediaCodec;
 
 namespace LingFan.Media.Backends.MediaCodec.Decoders;
 
 /// <summary>
-/// 输入喂入分部：待喂队列 → 解码器输入槽（含排空后补喂），绝不截断/静默丢包。
+/// 输入喂入分部：待喂队列 -> 解码器输入槽（含排空后补喂），绝不截断/静默丢包。
 /// </summary>
 internal sealed partial class AndroidVideoDecoder
 {
@@ -91,7 +91,7 @@ internal sealed partial class AndroidVideoDecoder
     /// <remarks>
     /// <b>为什么必须有这一步</b>：MediaCodec 的输入槽位只有在
     /// 输出缓冲被 <c>ReleaseOutputBuffer</c> 归还后才会腾出来。而调用链原本是
-    /// 「收包 → <see cref="FeedInput"/> → <see cref="ReadOutput"/>」，即<b>先喂、后排空</b>：
+    /// 「收包 -> <see cref="FeedInput"/> -> <see cref="ReadOutput"/>」，即<b>先喂、后排空</b>：
     /// 喂的时候槽位还是满的（必失败），等排空把槽位腾出来了，<b>却再没有人补喂</b>，
     /// 只能干等下一个包到来（30 包/秒）才想起喂。
     /// 更糟的是 <see cref="ReadOutput"/> 与 <see cref="DrainOutput"/> 在

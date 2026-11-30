@@ -4,7 +4,7 @@ namespace LingFan.Media.Abstractions;
 /// 视频帧。实现 <see cref="IDisposableFrame"/>，级联释放 <see cref="Resource"/>。
 /// </summary>
 /// <remarks>
-/// <para>帧所有权转移语义：Decoder → FrameQueue → Renderer。</para>
+/// <para>帧所有权转移语义：Decoder -> FrameQueue -> Renderer。</para>
 /// <para>Dispose 时必须级联释放 IFrameResource（GPU 纹理/CPU 内存），防止资源泄漏。</para>
 /// <para>属性使用 internal set，<see cref="Reset"/> 方法供解码器复用帧实例（帧池化）。</para>
 /// </remarks>
@@ -35,7 +35,7 @@ public sealed class VideoFrame : IDisposableFrame
     /// <summary>是否关键帧。</summary>
     public bool KeyFrame { get; internal set; }
 
-    /// <summary>帧的色彩空间描述（可空；渲染端据此选 YUV→RGB 矩阵，null 时用默认矩阵，见 <see cref="VideoColorInfo"/>）。</summary>
+    /// <summary>帧的色彩空间描述（可空；渲染端据此选 YUV->RGB 矩阵，null 时用默认矩阵，见 <see cref="VideoColorInfo"/>）。</summary>
     public VideoColorInfo? ColorInfo { get; set; }
 
     /// <summary>显示旋转（度，0/90/180/270）。由容器元数据（如 MP4 tkhd 旋转矩阵）给出，

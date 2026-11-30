@@ -30,7 +30,7 @@ internal sealed partial class MFDemuxer
     {
         stride = 0;
 
-        // 未选中的流不会被建管线，SetCurrentMediaType 无从协商（与音频同）。SetStreamSelection = 绝对槽 4 → slotIndex 1。
+        // 未选中的流不会被建管线，SetCurrentMediaType 无从协商（与音频同）。SetStreamSelection = 绝对槽 4 -> slotIndex 1。
         int hr = MfVTable.Get<IMFSourceReader_SetStreamSelection>(readerPtr, 1)(readerPtr, (uint)streamIndex, true);
         if (hr < 0)
         {
@@ -57,7 +57,7 @@ internal sealed partial class MFDemuxer
                 return false;
             }
 
-            // SetCurrentMediaType = 绝对槽 7 → slotIndex 4；第二参数为保留 DWORD*，必须 NULL。
+            // SetCurrentMediaType = 绝对槽 7 -> slotIndex 4；第二参数为保留 DWORD*，必须 NULL。
             hr = MfVTable.Get<IMFSourceReader_SetCurrentMediaType>(readerPtr, 4)(readerPtr, (uint)streamIndex, IntPtr.Zero, nv12Type);
             if (hr < 0)
             {
@@ -73,13 +73,13 @@ internal sealed partial class MFDemuxer
             Marshal.Release(nv12Type);
         }
 
-        // 回读 MF 实际采纳的输出类型：硬件 MFT 常把显示尺寸对齐到编码尺寸（如 1080→1088），
+        // 回读 MF 实际采纳的输出类型：硬件 MFT 常把显示尺寸对齐到编码尺寸（如 1080 到 1088），
         // 且会填 MF_MT_DEFAULT_STRIDE。这两项直接决定 CPU 回落路径的逐行拷贝是否错位。
-        // GetCurrentMediaType = 绝对槽 6 → slotIndex 3。
+        // GetCurrentMediaType = 绝对槽 6 -> slotIndex 3。
         hr = MfVTable.Get<IMFSourceReader_GetCurrentMediaType>(readerPtr, 3)(readerPtr, (uint)streamIndex, out IntPtr actualType);
         if (hr < 0 || actualType == IntPtr.Zero)
         {
-            // 协商本身已成功，只是回读失败：沿用原生尺寸继续（stride=0 ⇒ 按紧凑处理）
+            // 协商本身已成功，只是回读失败：沿用原生尺寸继续（stride=0 则 按紧凑处理）
             _logger.LogWarning("[MF-D3D] 视频流 {Index} GetCurrentMediaType 失败 HRESULT=0x{HR:X8}，沿用原生尺寸 {W}x{H}",
                 streamIndex, hr, width, height);
             return true;
@@ -145,7 +145,7 @@ internal sealed partial class MFDemuxer
         var fallback = ((int)nativeSampleRate, (int)nativeChannels, (int)nativeBits);
 
         // 未选中的流不会被 SourceReader 建管线，SetCurrentMediaType 亦无从协商——先行选中（幂等，
-        // OpenCore 稍后仍会统一再选一次）。SetStreamSelection = 绝对槽 4 → slotIndex 1。
+        // OpenCore 稍后仍会统一再选一次）。SetStreamSelection = 绝对槽 4 -> slotIndex 1。
         int hr = MfVTable.Get<IMFSourceReader_SetStreamSelection>(readerPtr, 1)(readerPtr, (uint)streamIndex, true);
         if (hr < 0)
         {
@@ -176,7 +176,7 @@ internal sealed partial class MFDemuxer
             Guid bitsKey = MFConstants.MF_MT_AUDIO_BITS_PER_SAMPLE;
             MfVTable.Get<IMFAttributes_SetUINT32>(pcmType, 18)(pcmType, ref bitsKey, 16);
 
-            // SetCurrentMediaType = 绝对槽 7 → slotIndex 4（mfreadwrite.h:386 核验）；第二参数为保留 DWORD*，必须 NULL。
+            // SetCurrentMediaType = 绝对槽 7 -> slotIndex 4（mfreadwrite.h:386 核验）；第二参数为保留 DWORD*，必须 NULL。
             var setCurrent = MfVTable.Get<IMFSourceReader_SetCurrentMediaType>(readerPtr, 4);
             hr = setCurrent(readerPtr, (uint)streamIndex, IntPtr.Zero, pcmType);
             if (hr < 0)
@@ -198,7 +198,7 @@ internal sealed partial class MFDemuxer
         }
 
         // 回读 MF 实际采纳的输出类型（采样率/声道通常沿用源，位深为 16）。
-        // GetCurrentMediaType = 绝对槽 6 → slotIndex 3。
+        // GetCurrentMediaType = 绝对槽 6 -> slotIndex 3。
         hr = MfVTable.Get<IMFSourceReader_GetCurrentMediaType>(readerPtr, 3)(readerPtr, (uint)streamIndex, out IntPtr actualType);
         if (hr < 0 || actualType == IntPtr.Zero)
         {

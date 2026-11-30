@@ -11,7 +11,7 @@ namespace LingFan.Media.Renderers.OpenGL.Context;
 // DestroyWindow 跨线程静默失败）；HWND_MESSAGE 纯消息窗口杜绝系统机制意外销毁。
 internal sealed unsafe partial class WglContext
 {
-        // 类过程委托须保活，否则被 GC 后 lpfnWndProc 悬空 ⇒ 野调用崩溃（同 OpenGLHeadfulPlaybackProbe）。
+        // 类过程委托须保活，否则被 GC 后 lpfnWndProc 悬空 则 野调用崩溃（同 OpenGLHeadfulPlaybackProbe）。
     private static WndProcDelegate? _offscreenWndProcKeepAlive;
 
     // 专用常驻 STA 线程：离屏窗口的创建/销毁都必须在同一原生线程上执行——

@@ -123,7 +123,7 @@ public static class SsrfGuard
     /// </summary>
     /// <remarks>
     /// <para>十六进制与十进制整数字面量无点分结构（避免误判标准点分十进制，如 192.168.1.1）；
-    /// 八进制点分仅当某段以 0 开头且长度 &gt; 1 时才按八进制解释（如 0177.0.0.1 → 127.0.0.1），
+    /// 八进制点分仅当某段以 0 开头且长度 &gt; 1 时才按八进制解释（如 0177.0.0.1 到 127.0.0.1），
     /// 标准点分十进制（无前导零）不会误命中。</para>
     /// <para>这些方法与 <see cref="NetworkMediaSource"/> 构造期的字符串检查互补，
     /// 覆盖 DNS 可能不解析、但字面量本身即指向内网的编码形式。</para>
@@ -137,7 +137,7 @@ public static class SsrfGuard
         if (string.IsNullOrEmpty(host))
             return false;
 
-        // 十六进制：0x7f000001 → 127.0.0.1
+        // 十六进制：0x7f000001 到 127.0.0.1
         if (host.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
         {
             if (long.TryParse(host.AsSpan(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var val) &&
@@ -149,7 +149,7 @@ public static class SsrfGuard
             return false;
         }
 
-        // 十进制整数（无点分结构）：2130706433 → 127.0.0.1
+        // 十进制整数（无点分结构）：2130706433 到 127.0.0.1
         if (host.IndexOf('.') < 0 &&
             long.TryParse(host, NumberStyles.None, CultureInfo.InvariantCulture, out var decimalVal) &&
             decimalVal >= 0 && decimalVal <= 0xFFFFFFFF)
@@ -158,7 +158,7 @@ public static class SsrfGuard
             return true;
         }
 
-        // 八进制点分（0177.0.0.1 → 127.0.0.1）：仅当确含前导零段时按八进制解释
+        // 八进制点分（0177.0.0.1 到 127.0.0.1）：仅当确含前导零段时按八进制解释
         if (TryParseDottedOctal(host, out var octalIp))
         {
             ip = octalIp;
@@ -169,7 +169,7 @@ public static class SsrfGuard
     }
 
     /// <summary>
-    /// 解析八进制点分 IP 表示法（如 <c>0177.0.0.1</c> → 127.0.0.1）。
+    /// 解析八进制点分 IP 表示法（如 <c>0177.0.0.1</c> -> 127.0.0.1）。
     /// </summary>
     /// <remarks>
     /// 仅当四段中至少一段以 0 开头且长度 &gt; 1（即确实为八进制）时才解析，
@@ -196,7 +196,7 @@ public static class SsrfGuard
             if (part.Length == 0 || part.Length > 4)
                 return false;
 
-            // 以 0 开头且长度 > 1 → 视为八进制表示法。
+            // 以 0 开头且长度 > 1 -> 视为八进制表示法。
             // 注：.NET 的 NumberStyles 无 Octal 枚举，故手动按 8 进制累加解析。
             if (part.Length > 1 && part[0] == '0')
             {

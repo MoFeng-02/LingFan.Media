@@ -16,7 +16,7 @@ public interface IHeadlessAudioConsumer : IDisposable, IAsyncDisposable
 {
     /// <summary>
     /// 消费一音频帧。音频管线在调用后释放该帧（只读借用）。
-    /// 若需跨调用持有数据，须在方法内同步拷贝（PCM 字节 → 自有 buffer）。
+    /// 若需跨调用持有数据，须在方法内同步拷贝（PCM 字节 -> 自有 buffer）。
     /// </summary>
     /// <param name="frame">当前音频帧（只读借用，回调返回即失效）。</param>
     void Consume(AudioFrame frame);

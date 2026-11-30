@@ -93,7 +93,7 @@ public static unsafe partial class D3D11Interop
     /// <remarks>
     /// GPU 内资源拷贝：把 <paramref name="srcTexture"/> 的 <paramref name="srcSubresource"/> 切片完整拷入
     /// <paramref name="dstTexture"/> 的 <paramref name="dstSubresource"/>。不需要 SRV/RTV 绑定，
-    /// 是「ffmpeg NV12 硬解切片 → 自建可共享 NV12 纹理」零拷贝导出路径的 D3D11 侧动作
+    /// 是「ffmpeg NV12 硬解切片 -> 自建可共享 NV12 纹理」零拷贝导出路径的 D3D11 侧动作
     /// （NV12 硬解纹理不可绑 SRV，但可经 CopySubresourceRegion 拷出）。
     /// <paramref name="pSrcBox"/> 为 <see cref="IntPtr.Zero"/> 表示拷整张资源。
     /// </remarks>

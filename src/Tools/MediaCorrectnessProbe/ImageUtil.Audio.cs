@@ -31,7 +31,7 @@ internal static partial class ImageUtil
         }
     }
 
-    /// <summary>把原始 PCM 写成标准 WAV（S16→PCM(1)，F32→IEEE_FLOAT(3)）。</summary>
+    /// <summary>把原始 PCM 写成标准 WAV（S16->PCM(1)，F32->IEEE_FLOAT(3)）。</summary>
     internal static void WriteWav(string path, byte[] pcm, int sampleRate, int channels, SampleFormat fmt)
     {
         int bps = fmt == SampleFormat.S16 ? 2 : 4;

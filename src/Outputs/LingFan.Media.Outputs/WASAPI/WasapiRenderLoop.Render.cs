@@ -71,7 +71,7 @@ internal sealed partial class WasapiRenderLoop
                 // 无待处理项时等待唤醒（新帧 / 控制消息 / Shutdown 均会 Set _workAvailable）。
                 // AutoResetEvent 保证：若在 TryDequeue 排空后、WaitAny 前发生 Enqueue+Set，等待会立即返回，无丢失唤醒。
                 // 事件驱动模式下必须同时等待引擎缓冲事件(_bufferEvent)，否则引擎欠载时
-                // 发出的缓冲信号被错过 → 引擎暂停拉取 → 缓冲恒满 → 音频饥饿死锁。轮询模式(_bufferEvent==null)仅等新帧。
+                // 发出的缓冲信号被错过 -> 引擎暂停拉取 -> 缓冲恒满 -> 音频饥饿死锁。轮询模式(_bufferEvent==null)仅等新帧。
                 if (_bufferEvent != null)
                     WaitHandle.WaitAny(new WaitHandle[] { _workAvailable, _bufferEvent });
                 else
@@ -124,10 +124,10 @@ internal sealed partial class WasapiRenderLoop
 
         // 分段写入 + 缓冲事件续写，既不丢样本也不死锁。要点：
         //  (1)若要求「整帧连续空间」并硬阻塞，配合 BeginStreamingAsync 在 !_initialized 时 early-return
-        //    （preroll 从未 arm）→ 设备永不 Start → 引擎不消费 → 缓冲恒满 → 每帧超时 → 音频饥饿死锁；
-        //    且启动锚点永不捕获 → 主时钟恒 0 → 视频管线永久 Wait（现象：present=1、dropped=0，画面全程冻结）。
-        //  (2)若改为「只写 available、写不下的直接丢弃」：解了死锁，却把背压变成了采样丢弃 →
-        //    持续跳样 → 电音 / 音频加速（submitted 远小于 played 即此症状）。
+        //    （preroll 从未 arm）-> 设备永不 Start -> 引擎不消费 -> 缓冲恒满 -> 每帧超时 -> 音频饥饿死锁；
+        //    且启动锚点永不捕获 -> 主时钟恒 0 -> 视频管线永久 Wait（现象：present=1、dropped=0，画面全程冻结）。
+        //  (2)若改为「只写 available、写不下的直接丢弃」：解了死锁，却把背压变成了采样丢弃 ->
+        //    持续跳样 -> 电音 / 音频加速（submitted 远小于 played 即此症状）。
         //  (3)本实现：循环分段写入直至整帧写完；空间不足时在渲染线程内等一次引擎缓冲事件后续写。
         //    Submit 本就阻塞等待渲染线程完成，故此举等价于「把音频管线节流到设备实时速率」——正确的背压形态，
         //    一个采样都不丢。等待有 BufferWaitTimeoutMs 上限 + _shutdownEvent 立即放弃，绝不退化为无界阻塞。
@@ -143,7 +143,7 @@ internal sealed partial class WasapiRenderLoop
             if (available == 0)
             {
                 // 缓冲满。先确保引擎已在消费，否则等待必然全部超时：
-                // (1)preroll 已 arm → 正常自动启动路径；(2)调用方未走 BeginStreaming/Resume → 兜底强制启动。
+                // (1)preroll 已 arm -> 正常自动启动路径；(2)调用方未走 BeginStreaming/Resume -> 兜底强制启动。
                 TryStartPreroll();
                 EnsureDeviceStarted();
 
@@ -204,7 +204,7 @@ internal sealed partial class WasapiRenderLoop
     }
 
     /// <summary>
-    /// preroll 阶段的自动启动：首段真实 PCM 写入设备缓冲后立即 Start，引擎抓取真实数据 → 无起播静默窗。
+    /// preroll 阶段的自动启动：首段真实 PCM 写入设备缓冲后立即 Start，引擎抓取真实数据 -> 无起播静默窗。
     /// 幂等（仅首次生效），必须在渲染线程内调用。
     /// </summary>
     private void TryStartPreroll()
@@ -230,7 +230,7 @@ internal sealed partial class WasapiRenderLoop
     /// </summary>
     /// <remarks>
     /// 主时钟（<see cref="GetPlaybackPositionDirect"/>）依赖启动锚点 <c>_startStopwatch</c>；锚点为 null 时
-    /// 恒返回 0，视频管线据此判定「每帧都还没到时间」→ 永久等待 → 画面冻结。三个启动点（Resume /
+    /// 恒返回 0，视频管线据此判定「每帧都还没到时间」-> 永久等待 -> 画面冻结。三个启动点（Resume /
     /// preroll 自动启动 / prime 超时兜底）均会捕获锚点，故 <c>_startStopwatch == null</c> 精确等价于
     /// 「设备从未启动」。仅在缓冲满且无人消费时触发，正常路径永不进入。
     /// </remarks>

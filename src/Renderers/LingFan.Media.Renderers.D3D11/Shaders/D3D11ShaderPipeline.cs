@@ -4,7 +4,7 @@ using Vortice.D3DCompiler;
 namespace LingFan.Media.Renderers.D3D11.Shaders;
 
 /// <summary>
-/// D3D11 Shader 渲染管线：GPU 缩放 + YUV→RGB 转换。
+/// D3D11 Shader 渲染管线：GPU 缩放 + YUV->RGB 转换。
 /// </summary>
 /// <remarks>
 /// <para><b>职责</b>：帧尺寸 不等于 BackBuffer 尺寸（GPU 双线性缩放）或 YUV 像素格式
@@ -12,11 +12,11 @@ namespace LingFan.Media.Renderers.D3D11.Shaders;
 /// 替代 CopyResource 尺寸一致限制。</para>
 /// <para><b>设计（相对示例的简化，均有依据）</b>：</para>
 /// <list type="bullet">
-/// <item>VS 用 <c>SV_VertexID</c> 生成全屏三角形 → 无需 InputLayout / VertexBuffer（少 2 个 COM 对象、零顶点上传）。</item>
-/// <item>RGBA32 直接建 <c>R8G8B8A8_UNorm</c> 纹理由 GPU 采样 → 消除 CPU R/B 通道交换循环。</item>
+/// <item>VS 用 <c>SV_VertexID</c> 生成全屏三角形 -> 无需 InputLayout / VertexBuffer（少 2 个 COM 对象、零顶点上传）。</item>
+/// <item>RGBA32 直接建 <c>R8G8B8A8_UNorm</c> 纹理由 GPU 采样 -> 消除 CPU R/B 通道交换循环。</item>
 /// <item>YUV 每平面一个 <c>R8_UNorm</c>/<c>R8G8_UNorm</c> 纹理 + SRV，PS 内 BT.601 全范围矩阵
 /// （系数 1.402 / -0.344136 / -0.714136 / 1.772，与 SkiaVideoPresenter CPU 转换路径完全一致，双路径色彩不漂移）。</item>
-/// <item>HLSL 运行时编译经 Vortice.D3DCompiler → 系统 <c>d3dcompiler_47.dll</c> 原生 P/Invoke：
+/// <item>HLSL 运行时编译经 Vortice.D3DCompiler -> 系统 <c>d3dcompiler_47.dll</c> 原生 P/Invoke：
 /// 无反射、无 .NET 动态代码生成，NativeAOT 兼容（动态部分发生在原生编译器内）。</item>
 /// </list>
 /// <para><b>异步策略</b>：全部同步（native 分类）——Shader 编译与 GPU 提交均为同步原生调用，无 I/O await；
@@ -168,13 +168,13 @@ internal sealed partial class D3D11ShaderPipeline : IDisposable
         PixelFormat.NV12 or PixelFormat.NV21;
 
     /// <summary>
-    /// 按 <see cref="AspectRatioMode"/> 计算软帧/硬解帧→目标（top-left 原点）的目标视口矩形。
+    /// 按 <see cref="AspectRatioMode"/> 计算软帧/硬解帧->目标（top-left 原点）的目标视口矩形。
     /// <list type="bullet">
     /// <item><see cref="AspectRatioMode.Fill"/>：拉伸填满（整目标）。</item>
     /// <item><see cref="AspectRatioMode.Uniform"/>：保持比例、居中、留黑边（子矩形）。</item>
     /// <item><see cref="AspectRatioMode.UniformToFill"/>：保持比例、居中、溢出裁剪（大于目标的矩形，仅中心可见）。</item>
     /// </list>
-    /// 纯视口数学，无需改动 HLSL（Full→均匀覆盖、溢出→天然裁中心），与 Vulkan/Skia/OpenGL 语义一致。
+    /// 纯视口数学，无需改动 HLSL（Full->均匀覆盖、溢出->天然裁中心），与 Vulkan/Skia/OpenGL 语义一致。
     /// </summary>
     private static void ComputeScaleRects(
         int srcW, int srcH, int dstW, int dstH, AspectRatioMode mode,
@@ -210,7 +210,7 @@ internal sealed partial class D3D11ShaderPipeline : IDisposable
     }
 
     /// <summary>
-    /// 用 Shader 路径呈现软件帧到渲染目标（GPU 缩放 + 可选 YUV→RGB）。
+    /// 用 Shader 路径呈现软件帧到渲染目标（GPU 缩放 + 可选 YUV->RGB）。
     /// </summary>
     /// <remarks>调用方（<see cref="D3D11Renderer"/>）持锁；本方法同步 GPU 提交，无 I/O。</remarks>
     /// <param name="sw">软件帧资源（BGRA32/RGBA32/YUV420P/YUV422P/YUV444P/NV12/NV21）。</param>
@@ -229,7 +229,7 @@ internal sealed partial class D3D11ShaderPipeline : IDisposable
         EnsureShaders();
         EnsureFrameTextures(sw.Width, sw.Height, sw.Format);
         UploadPlanes(sw);
-        RegenerateMips(); // 重建 mip 链 → 硬件自动 LOD 三线性缩小，消摩尔纹
+        RegenerateMips(); // 重建 mip 链 -> 硬件自动 LOD 三线性缩小，消摩尔纹
 
         // 选择 PS（Composition 共享纹理路径需预翻转 Y，抵消合成器 OpenGL 风格采样）
         ID3D11PixelShader ps = sw.Format switch
@@ -338,7 +338,7 @@ internal sealed partial class D3D11ShaderPipeline : IDisposable
     {
         if (_shadersReady) return;
 
-        // Vortice.D3DCompiler.Compiler.Compile → 系统 d3dcompiler_47.dll（原生编译，AOT 安全）
+        // Vortice.D3DCompiler.Compiler.Compile -> 系统 d3dcompiler_47.dll（原生编译，AOT 安全）
         ReadOnlyMemory<byte> vsBlob = Compiler.Compile(HlslSource, "VSMain", "LingFanMedia.VS", "vs_4_0", ShaderFlags.OptimizationLevel3, EffectFlags.None);
         ReadOnlyMemory<byte> psRgbBlob = Compiler.Compile(HlslSource, "PSRgb", "LingFanMedia.PSRgb", "ps_4_0", ShaderFlags.OptimizationLevel3, EffectFlags.None);
         ReadOnlyMemory<byte> psYuvBlob = Compiler.Compile(HlslSource, "PSYuvPlanar", "LingFanMedia.PSYuv", "ps_4_0", ShaderFlags.OptimizationLevel3, EffectFlags.None);

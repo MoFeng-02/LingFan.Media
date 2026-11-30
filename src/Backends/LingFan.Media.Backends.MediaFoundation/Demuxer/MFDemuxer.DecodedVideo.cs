@@ -15,8 +15,8 @@ internal sealed partial class MFDemuxer
     /// <param name="sampleTimeTicks">ReadSample 回填的样本时间（100ns）。</param>
     /// <returns>直通包；提取失败返回 <see langword="null"/>（按流 tick 处理，交由上层重试）。</returns>
     /// <remarks>
-    /// <para><b>路径(1)（目标）</b>：<c>GetBufferByIndex(0)</c> → QI <c>IMFDXGIBuffer</c> → <c>ID3D11Texture2D</c>
-    /// ⇒ 帧全程留在显存，<see cref="MediaPacket.DecodedFrameResource"/> 承载纹理所有权，
+    /// <para><b>路径(1)（目标）</b>：<c>GetBufferByIndex(0)</c> -> QI <c>IMFDXGIBuffer</c> -> <c>ID3D11Texture2D</c>
+    /// 则 帧全程留在显存，<see cref="MediaPacket.DecodedFrameResource"/> 承载纹理所有权，
     /// 一路交到 <c>D3D11Renderer.PresentGpuTexture</c> 做 <c>CopySubresourceRegion</c> 上屏。真·零拷贝。</para>
     /// <para><b>绝不能</b>用 <c>ConvertToContiguousBuffer</c> 取 DXVA buffer：其契约就是「合并并读回连续系统内存」，
     /// 永远返回 CPU buffer，用它做零拷贝在原理上注定失败。</para>
@@ -27,7 +27,7 @@ internal sealed partial class MFDemuxer
     /// </remarks>
     private MediaPacket? ExtractDecodedVideoPacket(IntPtr samplePtr, int streamIndex, long sampleTimeTicks)
     {
-        // 时间戳：ReadSample 已回填（100ns）。时长优先读 sample 自带（IMFSample.GetSampleDuration = 绝对槽 34 → 同 MFVideoDecoder）。
+        // 时间戳：ReadSample 已回填（100ns）。时长优先读 sample 自带（IMFSample.GetSampleDuration = 绝对槽 34 -> 同 MFVideoDecoder）。
         TimeSpan ts = sampleTimeTicks > 0 ? TimeSpan.FromTicks(sampleTimeTicks) : TimeSpan.Zero;
         TimeSpan dur = TimeSpan.Zero;
         if (MfVTable.Get<IMFSample_GetSampleDuration>(samplePtr, 34)(samplePtr, out long rawDur) >= 0 && rawDur > 0)
@@ -50,7 +50,7 @@ internal sealed partial class MFDemuxer
             return null;
         }
 
-        // 路径(1)：DXGI 纹理零拷贝（GetBufferByIndex = 绝对槽 40 → slotIndex 37）
+        // 路径(1)：DXGI 纹理零拷贝（GetBufferByIndex = 绝对槽 40 -> slotIndex 37）
         int hr = MfVTable.Get<IMFSample_GetBufferByIndex>(samplePtr, 37)(samplePtr, 0, out IntPtr rawBuffer);
         if (hr >= 0 && rawBuffer != IntPtr.Zero)
         {
@@ -83,9 +83,9 @@ internal sealed partial class MFDemuxer
 
                 // 路径(1)-A：IMF2DBuffer2 真值行跨度紧凑化（半 DXVA 读回场景）
                 //   IMFDXGIBuffer 失败后，MS H264 MFT 内部把帧读回 Direct3DSurface9-backed 2D 内存，
-                //   实际 pitch 是 16 字节对齐（典型 1080→1088）。ConvertToContiguousBuffer 把整段当 1D 摊平，
+                //   实际 pitch 是 16 字节对齐（典型 1080 到 1088）。ConvertToContiguousBuffer 把整段当 1D 摊平，
                 //   但 IMFMediaBuffer.GetCurrentLength 返回的是 MFT 内部 allocate 的整段长度（含尾部对齐 padding），
-                //   反推 stride/codedH 必错 → 紧凑拷贝时 UV 平面偏移错位 → 画面下半段色度错行/横纹。
+                //   反推 stride/codedH 必错 -> 紧凑拷贝时 UV 平面偏移错位 -> 画面下半段色度错行/横纹。
                 //   正确做法：QI IMF2DBuffer2，Lock2D 取真值 pitch + scanline0，逐行拷成紧凑布局。
                 //   若 Lock2D 失败（极少见：旧版 MFT 不实现 2D 路径），再走路径(2) ConvertToContiguousBuffer 兜底。
                 int hr2d = Marshal.QueryInterface(rawBuffer, in MFConstants.IID_IMF2DBuffer2, out IntPtr b2d);
@@ -94,8 +94,8 @@ internal sealed partial class MFDemuxer
                     InteropTrace.OnAlloc(b2d, "ExtractDecodedVideoPacket:b2d");
                     try
                     {
-                        var lock2d = MfVTable.Get<IMF2DBuffer2_Lock2D>(b2d, 0);  // 槽 3 → slotIndex 0（mfobjects.h:1687）
-                        var unlock2d = MfVTable.Get<IMF2DBuffer2_Unlock2D>(b2d, 1);  // 槽 4 → slotIndex 1（mfobjects.h:1694）
+                        var lock2d = MfVTable.Get<IMF2DBuffer2_Lock2D>(b2d, 0);  // 槽 3 -> slotIndex 0（mfobjects.h:1687）
+                        var unlock2d = MfVTable.Get<IMF2DBuffer2_Unlock2D>(b2d, 1);  // 槽 4 -> slotIndex 1（mfobjects.h:1694）
                         int hrLock = lock2d(b2d, out IntPtr scanline0, out int rawPitch);
                         if (hrLock >= 0 && scanline0 != IntPtr.Zero && rawPitch != 0)
                         {
@@ -104,7 +104,7 @@ internal sealed partial class MFDemuxer
                                 int pitch = rawPitch < 0 ? -rawPitch : rawPitch;   // NV12 顶到底，pitch 应正；防御性取绝对值
                                 if (pitch < width)
                                 {
-                                    // 异常：pitch < display width ⇒ 越界读，必丢帧
+                                    // 异常：pitch < display width 则 越界读，必丢帧
                                     if (!_loggedVideo2DPathOnce)
                                     {
                                         _loggedVideo2DPathOnce = true;
@@ -135,7 +135,7 @@ internal sealed partial class MFDemuxer
                                     {
                                         _loggedVideo2DPathOnce = true;
                                         // 对齐值须运行时推断，不可硬编「16 对齐」：GPU 行距对齐随驱动而异（可能 256B 对齐），
-                                        //    远大于软件 MFT 惯用的 16B 对齐（1080→1088）。pitch 带 GPU 行距对齐痕迹，
+                                        //    远大于软件 MFT 惯用的 16B 对齐（1080 到 1088）。pitch 带 GPU 行距对齐痕迹，
                                         //    本身就是「硬解确已发生、只是最后一步被读回系统内存」的物证。
                                         int alignGuess =
                                             pitch % 256 == 0 ? 256 : pitch % 128 == 0 ? 128 :
@@ -185,7 +185,7 @@ internal sealed partial class MFDemuxer
             _logger.LogWarning("[MF-D3D] GetBufferByIndex(0) 失败 HRESULT=0x{HR:X8}，回落 ConvertToContiguousBuffer", hr);
         }
 
-        // 路径(2)：NV12 CPU 直通（ConvertToContiguousBuffer = 绝对槽 41 → slotIndex 38）
+        // 路径(2)：NV12 CPU 直通（ConvertToContiguousBuffer = 绝对槽 41 -> slotIndex 38）
         hr = MfVTable.Get<IMFSample_ConvertToContiguousBuffer>(samplePtr, 38)(samplePtr, out IntPtr bufferPtr);
         if (hr < 0 || bufferPtr == IntPtr.Zero)
         {
@@ -203,7 +203,7 @@ internal sealed partial class MFDemuxer
                 "ExtractDecodedVideoPacket:IMFMediaBuffer.Lock");
 
             // COM 配对原则：Unlock 只能与【成功的】Lock 配对，且恰好一次。Lock 失败绝不 Unlock
-            //    （2D/DXGI 临时拷贝实现的 Unlock 会回拷+释放临时区 ⇒ 未 Lock 即调用 = 野指针写）。
+            //    （2D/DXGI 临时拷贝实现的 Unlock 会回拷+释放临时区 则 未 Lock 即调用 = 野指针写）。
             if (hr < 0)
             {
                 _logger.LogWarning("[MF-D3D] 已解码视频样本 Lock 失败: HRESULT=0x{HR:X8}（未 Unlock，符合配对规范）", hr);
@@ -229,7 +229,7 @@ internal sealed partial class MFDemuxer
         }
 
         // 行跨度：优先协商期回读的 MF_MT_DEFAULT_STRIDE；缺失时按 buffer 实长反推（NV12 总行数 = height*3/2）。
-        // 反推值 < width 说明布局假定破产 ⇒ 置 0 交由下游按紧凑处理并留证，绝不静默按错误 stride 逐行拷贝。
+        // 反推值 < width 说明布局假定破产 则 置 0 交由下游按紧凑处理并留证，绝不静默按错误 stride 逐行拷贝。
         int stride = _decodedVideoStride;
         if (stride <= 0)
         {

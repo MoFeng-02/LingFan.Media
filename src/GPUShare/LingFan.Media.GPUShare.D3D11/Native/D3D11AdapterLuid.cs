@@ -9,7 +9,7 @@ namespace LingFan.Media.GPUShare.D3D11;
 /// <remarks>
 /// <para>以与 <c>FFmpegVideoDecoder</c> 的 D3D11VA 路径完全相同的
 /// <c>D3D11CreateDevice(DriverType.Hardware, BgraSupport)</c> 创建一次性 D3D11 设备
-/// （不指定适配器 → 默认适配器，即 D3D11VA 共享纹理所在 GPU），
+/// （不指定适配器 -> 默认适配器，即 D3D11VA 共享纹理所在 GPU），
 /// 经 <c>IDXGIDevice</c> 查其所属适配器，返回 <c>DXGI_ADAPTER_DESC1.LUID</c> 的 8 字节小端表示。</para>
 /// <para>为什么需要它：跨 GPU/跨厂商导入 D3D11 共享句柄会被驱动拒绝
 /// （<c>vkAllocateMemory</c> 报 <c>ErrorOutOfDeviceMemory</c>）。把此 LUID 注入
@@ -30,7 +30,7 @@ public static class D3D11AdapterLuid
         try
         {
             // 与 FFmpegVideoDecoder 的 D3D11VA 路径同构：D3D11CreateDevice(DriverType.Hardware) 不指定适配器
-            // → 默认适配器，正是 D3D11VA 共享纹理（NV12→RGBA 转换器）所在 GPU。
+            // -> 默认适配器，正是 D3D11VA 共享纹理（NV12->RGBA 转换器）所在 GPU。
             D3D11Interop.D3D11CreateDevice(out IntPtr dev, out IntPtr ctx);
             try
             {

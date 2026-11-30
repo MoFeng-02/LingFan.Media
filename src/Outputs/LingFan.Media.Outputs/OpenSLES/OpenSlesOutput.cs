@@ -108,8 +108,8 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
 
     // 主时钟记账（ExoPlayer AudioSink 范式：消费帧数 + 首帧媒体 PTS 锚点）
     // SLPlayItf::GetPosition 在部分厂商设备上返回半冻结值：间歇小幅推进后
-    // 长时间停滞 → 主时钟推进速率 远小于 墙钟 → 视频帧永远差"临门一脚"无法呈现；且停摆看门狗
-    // （推进过小判停摆）被间歇推进欺骗 → 全链路冻结（画面停首帧、音频照常播完）。
+    // 长时间停滞 -> 主时钟推进速率 远小于 墙钟 -> 视频帧永远差"临门一脚"无法呈现；且停摆看门狗
+    // （推进过小判停摆）被间歇推进欺骗 -> 全链路冻结（画面停首帧、音频照常播完）。
     // 改为自身记账（等价 AudioTrack.playbackHeadPosition + 锚点）：设备无关、确定单调 1x 实时，
     // 暂停自然冻结、欠载自然停摆——这正是主时钟需要的全部性质。
     private long _framesConsumed;                    // 已播完的采样数（Interlocked）
@@ -135,7 +135,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     private int _underrunCount;         // 窗口内欠载事件数（间隔 > 1.25xcapMs）
     private double _underrunDebtMs;     // 窗口内欠载累计时长（间隔超出 capMs 的部分）
     private int _paceInFlightMin = int.MaxValue; // 窗口内在途缓冲最小值：=0 即设备完全排空（喂帧被饿实锤）；
-                                                 // >0 而间隔仍拉伸 → 回调调度延迟路径
+                                                 // >0 而间隔仍拉伸 -> 回调调度延迟路径
     private volatile bool _clockRunning; // 播放中（Resume 置位；Pause/重播复位清除）
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -192,7 +192,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_initialized || _playItf == IntPtr.Zero) return;
         var setState = GetVTable<SLResult_UintDelegate>(_playItf, SLOT_Play_SetPlayState);
-        // PAUSED 保留播放头（STOPPED 会把 GetPosition 归零 → 恢复后主时钟与媒体时间错位、画面冻结）。
+        // PAUSED 保留播放头（STOPPED 会把 GetPosition 归零 -> 恢复后主时钟与媒体时间错位、画面冻结）。
         setState(_playItf, SL_PLAYSTATE_PAUSED);
         _clockRunning = false; // 暂停期间关闭时钟插值（记账值本身随回调停摆自然冻结）
     }
@@ -216,7 +216,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_initialized || _bqItf == IntPtr.Zero) return;
         // 全程持 _gate：Clear + 排空 + 背压释放必须与完成回调（持 _gate Release）互斥——
-        // 否则 CurrentCount 读取与回调 Release 并发可超发票数 → 后续 Submit 撞
+        // 否则 CurrentCount 读取与回调 Release 并发可超发票数 -> 后续 Submit 撞
         // SL_RESULT_BUFFER_INSUFFICIENT 丢帧 + consumed 缺计。
         lock (_gate)
         {
@@ -242,7 +242,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     /// <remarks>
     /// 主时钟 = 首帧媒体 PTS 锚点 + 已消费采样数/采样率（消费记账，等价 AudioTrack.playbackHeadPosition）。
     /// 不读 SLPlayItf::GetPosition——该 API 在部分厂商设备上返回半冻结值，
-    /// 若读取它，主时钟推进会 远小于 墙钟 → 视频帧永久 Wait、画面冻结而音频照常（详见字段区注释）。
+    /// 若读取它，主时钟推进会 远小于 墙钟 -> 视频帧永久 Wait、画面冻结而音频照常（详见字段区注释）。
     /// 记账时钟的性质：消费严格 1x 实时（单调）、暂停自然冻结、欠载自然停摆——主时钟所需全部性质。
     /// 步进值经 1x 实时插值平滑（封顶一个缓冲时长，见字段区注释），消除呈现时刻的阶梯量化；
     /// 暂停/欠载时封顶使时钟自然冻结，单调性不受影响。
@@ -278,7 +278,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
 
     /// <inheritdoc/>
     /// <remarks>
-    /// 重播（Ended→Playing）主时钟归零：仅重置记账（不动设备状态——SetPlayState(STOPPED) 会重绕
+    /// 重播（Ended->Playing）主时钟归零：仅重置记账（不动设备状态——SetPlayState(STOPPED) 会重绕
     /// BufferQueue 播放头导致残留缓冲重放爆音）。残留缓冲的完成回调因样本队列已清、不再计入新周期。
     /// </remarks>
     public void ResetPlaybackClock()

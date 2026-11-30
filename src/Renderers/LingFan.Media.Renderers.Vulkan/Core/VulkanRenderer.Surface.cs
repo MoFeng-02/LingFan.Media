@@ -67,7 +67,7 @@ internal sealed unsafe partial class VulkanRenderer
                     $"[VULKAN-ATTACH] CreateXlibSurfaceKHR：instance=0x{_instance.Handle:X} dpy=0x{dpy:X} window=0x{x11.Window:X}");
                 // 字段语义：规范 Display* dpy —— Silk.NET 以 IntPtr* 表示「指针值字段」，
                 // 必须把 Display 指针值直填进字段。此前 &dpy 填入栈地址，ICD 解引用栈地址当
-                // Display* → XCB 层 NULL 解引用（segfault at 0 in libX11-xcb，三轮复现）。
+                // Display* -> XCB 层 NULL 解引用（segfault at 0 in libX11-xcb，三轮复现）。
                 var info = new XlibSurfaceCreateInfoKHR
                 {
                     SType = StructureType.XlibSurfaceCreateInfoKhr,

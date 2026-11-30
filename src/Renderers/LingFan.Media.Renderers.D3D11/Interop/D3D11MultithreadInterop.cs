@@ -14,8 +14,8 @@ namespace LingFan.Media.Renderers.D3D11;
 /// </list>
 /// <para>FFmpeg 的 <c>AVD3D11VADeviceContext</c> 在 <c>av_hwdevice_ctx_init</c> 时会创建一把<b>自己的</b>互斥量
 /// （<c>d3d11va_default_lock</c>）来保护它自己的 context 调用——但本渲染器完全不参与那把锁，
-/// 于是两条线程并发操作同一 immediate context ⇒ 命令流交错错乱（呈现出错帧/半写入帧）、
-/// 长时间竞态后驱动状态破坏 ⇒ 原生 AccessViolation。</para>
+/// 于是两条线程并发操作同一 immediate context 则 命令流交错错乱（呈现出错帧/半写入帧）、
+/// 长时间竞态后驱动状态破坏 则 原生 AccessViolation。</para>
 /// <para><c>ID3D11Multithread::SetMultithreadProtected(TRUE)</c> 让 D3D11 运行时对该设备的所有
 /// context 调用加内部临界区，使跨线程共享变为安全——这是共享设备做 DXVA/D3D11VA 零拷贝的<b>硬性前提</b>
 /// （MSDN：<i>"If you use a single device for both video decoding and rendering from multiple threads,
@@ -73,7 +73,7 @@ internal static class D3D11MultithreadInterop
         }
         finally
         {
-            // QueryInterface 成功获取一次 ⇒ 精确配对 Release 一次。
+            // QueryInterface 成功获取一次 则 精确配对 Release 一次。
             Marshal.Release(mt);
         }
     }

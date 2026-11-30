@@ -3,7 +3,7 @@ using System;
 namespace LingFan.Media.GPUShare.D3D11;
 
 /// <summary>
-/// D3D11 纹理 → DXGI 共享 NT 句柄的中性封装（全手写原生 vtable，无 Vortice、无反射）。
+/// D3D11 纹理 -> DXGI 共享 NT 句柄的中性封装（全手写原生 vtable，无 Vortice、无反射）。
 /// </summary>
 /// <remarks>
 /// <para>供解码后端（FFmpeg / MF）与渲染器侧共享纹理导入复用：把 D3D11 纹理经

@@ -140,7 +140,7 @@ internal sealed unsafe partial class OpenSlesOutput
 
         lock (_gate)
         {
-            // 1. 停止旧播放器（不再消费缓冲 → 不再触发完成回调）
+            // 1. 停止旧播放器（不再消费缓冲 -> 不再触发完成回调）
             if (_playItf != IntPtr.Zero)
             {
                 try
@@ -180,7 +180,7 @@ internal sealed unsafe partial class OpenSlesOutput
     private static T GetVTable<T>(IntPtr obj, int slot) where T : Delegate
     {
         // OpenSL ES 对象为 void**：*obj 是方法表指针。OpenSL 接口无 IUnknown 前缀，
-        // SLOT_* 常量为 0 基绝对槽位 → 统一走 ComVTable.GetAbsolute。
+        // SLOT_* 常量为 0 基绝对槽位 -> 统一走 ComVTable.GetAbsolute。
         return ComVTable.GetAbsolute<T>(obj, slot);
     }
 

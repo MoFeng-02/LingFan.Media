@@ -65,11 +65,11 @@ internal sealed partial class D3D11Renderer : IVideoRenderer
     /// <summary>软帧/硬解帧宽高比缩放模式（契约层 <see cref="AspectRatioMode"/>）。默认 <see cref="AspectRatioMode.Uniform"/>（信箱）。</summary>
     private AspectRatioMode _scaleMode = AspectRatioMode.Uniform;
 
-    /// <summary>诊断：源→目标缩放比只在首帧记一次（避免每帧刷屏）。</summary>
+    /// <summary>诊断：源->目标缩放比只在首帧记一次（避免每帧刷屏）。</summary>
     private bool _loggedScaleOnce;
 
     /// <summary>
-    /// 音画同步的呈现提前量：<c>Present→上屏</c> 端到端延迟的估计值，按 60Hz 显示器标定，常量 40ms。
+    /// 音画同步的呈现提前量：<c>Present->上屏</c> 端到端延迟的估计值，按 60Hz 显示器标定，常量 40ms。
     /// 视频帧在音频时钟到达 PTS 前 40ms 调用 Present，像素恰在 PTS 时经 vsync 扫描出。
     /// </summary>
     /// <remarks>
@@ -106,7 +106,7 @@ internal sealed partial class D3D11Renderer : IVideoRenderer
     internal bool IsDisposed => _disposed;
 
     /// <inheritdoc />
-    /// <remarks>真实「Present→上屏」延迟 = 端到端呈现延迟（最坏 vsync 相位 + Present()/消费者管线路径），约 40ms@60Hz。</remarks>
+    /// <remarks>真实「Present->上屏」延迟 = 端到端呈现延迟（最坏 vsync 相位 + Present()/消费者管线路径），约 40ms@60Hz。</remarks>
     public TimeSpan PresentationLatency => _presentationLatency;
 
     /// <summary>软帧/硬解帧宽高比缩放模式（契约层 <see cref="AspectRatioMode"/>）。默认 <see cref="AspectRatioMode.Uniform"/>（保持比例，留黑边）。</summary>
@@ -280,7 +280,7 @@ internal sealed partial class D3D11Renderer : IVideoRenderer
             bool sizeMatches = (uint)frame.Width == backBufferDesc.Width &&
                                (uint)frame.Height == backBufferDesc.Height;
 
-            //  首帧一次性：把「源→目标」缩放比摊开。判定混叠的前置量——
+            //  首帧一次性：把「源->目标」缩放比摊开。判定混叠的前置量——
             //    平面纹理已开 MipLevels=0 + GenerateMips，Present 时 RegenerateMips() 重建 mip 链，
             //    着色器用 Sample（自动 LOD）走硬件三线性缩小；非整数多倍缩小时三线性显著优于纯双线性，
             //    但仍非完美（mip 预滤波会丢部分高频细节）。本日志仅供观察缩放比，摩尔纹已被 mipmap 大幅抑制。
@@ -306,8 +306,8 @@ internal sealed partial class D3D11Renderer : IVideoRenderer
             switch (frame.Resource)
             {
                 case SoftwareFrameResource sw:
-                    // Shader 分支决策：YUV 格式或尺寸不匹配 → Shader 路径（GPU 缩放 + YUV→RGB）；
-                    // BGRA32/RGBA32 且尺寸一致 → CopyResource 快路径（零 Shader 开销）
+                    // Shader 分支决策：YUV 格式或尺寸不匹配 -> Shader 路径（GPU 缩放 + YUV->RGB）；
+                    // BGRA32/RGBA32 且尺寸一致 -> CopyResource 快路径（零 Shader 开销）
                     if (D3D11ShaderPipeline.IsYuvFormat(sw.Format) || !sizeMatches || sw.Format == PixelFormat.RGBA32)
                     {
                         _shaderPipeline ??= new D3D11ShaderPipeline(_device, _context);
@@ -349,8 +349,8 @@ internal sealed partial class D3D11Renderer : IVideoRenderer
 
             //  诊断门控 LINGFAN_D3D11_DUMP=N：在 Present【之前】把已着色完成的 backbuffer 回读落盘。
             //    这是切开问题空间的决定性判据——
-            //      backbuffer 干净 ⇒ 上传 + Shader 无辜，责任在呈现/合成侧（SwapChain/DComp/DWM/节奏）；
-            //      backbuffer 脏   ⇒ 责任在上传/Shader 路径，与合成无关。
+            //      backbuffer 干净 则 上传 + Shader 无辜，责任在呈现/合成侧（SwapChain/DComp/DWM/节奏）；
+            //      backbuffer 脏   则 责任在上传/Shader 路径，与合成无关。
             //    默认 DumpCount=0，此分支完全不执行。
             //    采样偏差防护：DUMP_SKIP 跳过开头 N 次 Present，DUMP_EVERY 拉开样本间隔，
             //    避免全部样本挤在视频头 1 秒内而漏掉中后段才显现的问题。

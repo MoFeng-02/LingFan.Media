@@ -195,7 +195,7 @@ internal sealed unsafe partial class VulkanRenderer
         _shaderPipeline?.Dispose();
         _shaderPipeline = null;
 
-        // NV12→RGBA 转换器：与 Shader 管线同生命周期（Attach 创建），此处对称释放。
+        // NV12->RGBA 转换器：与 Shader 管线同生命周期（Attach 创建），此处对称释放。
         _nv12Converter?.Dispose();
         _nv12Converter = null;
 

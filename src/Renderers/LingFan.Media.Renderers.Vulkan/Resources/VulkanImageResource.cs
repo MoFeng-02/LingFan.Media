@@ -5,7 +5,7 @@ namespace LingFan.Media.Renderers.Vulkan;
 /// </summary>
 /// <remarks>
 /// <para>封装 <c>VkImage</c> + <c>VkDeviceMemory</c>，是 GPU 零拷贝路径的现役交付载体
-///（如 VAAPI/D3D11VA 硬解 → Vulkan 外部内存导入，由 <c>VulkanGpuFrameProducer</c> 构造）。</para>
+///（如 VAAPI/D3D11VA 硬解 -> Vulkan 外部内存导入，由 <c>VulkanGpuFrameProducer</c> 构造）。</para>
 /// <para><b>资源所有权</b>：构造时不 AddRef（Vulkan 句柄无引用计数），
 /// <see cref="Dispose"/> 调用 <c>vk.DestroyImage</c> + <c>vk.FreeMemory</c> 显式释放。</para>
 /// <para><b>异步策略</b>：<see cref="Dispose"/> 为同步（native 分类）——Vulkan 资源释放是同步原生调用，无 I/O await。</para>
@@ -18,7 +18,7 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     private readonly DeviceMemory _memory;
     private readonly ImageLayout _currentLayout;
     private readonly int _subresourceIndex;
-    // GPU→CPU 回读桥（由生产者注入；Android Skia 合成路径经 staging buffer 回读上屏）。
+    // GPU->CPU 回读桥（由生产者注入；Android Skia 合成路径经 staging buffer 回读上屏）。
     // null = 生产者未提供（Windows/Linux 导入路径），ReadbackToCpu 按零拷贝路径约定抛 NotSupported。
     private readonly Func<VulkanImageResource, GpuTextureReadback>? _readback;
     private bool _disposed;
@@ -60,7 +60,7 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     /// <param name="format">像素格式。</param>
     /// <param name="subresourceIndex">子资源 / 切片索引（D3D11 纹理数组时为数组索引）。</param>
     /// <param name="currentLayout">当前图像布局（交付时）。</param>
-    /// <param name="readback">GPU→CPU 回读委托（由创建本资源的生产者注入，如 Android AHB 路径）；缺省 null。</param>
+    /// <param name="readback">GPU->CPU 回读委托（由创建本资源的生产者注入，如 Android AHB 路径）；缺省 null。</param>
     public VulkanImageResource(Device device, Image image, DeviceMemory memory, int width, int height, PixelFormat format, int subresourceIndex = 0, ImageLayout currentLayout = ImageLayout.TransferSrcOptimal, Func<VulkanImageResource, GpuTextureReadback>? readback = null)
     {
         _device = device;

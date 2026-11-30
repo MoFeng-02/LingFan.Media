@@ -16,7 +16,7 @@ internal sealed record ProbeVerdict
     [JsonPropertyName("pass")]
     public required bool Pass { get; init; }
 
-    /// <summary>逐项检查（名称 → 是否通过）。</summary>
+    /// <summary>逐项检查（名称 -> 是否通过）。</summary>
     [JsonPropertyName("checks")]
     public required IReadOnlyDictionary<string, bool> Checks { get; init; }
 

@@ -145,7 +145,7 @@ public static class D3D11TextureReadback
                 {
                     for (int x = 0; x < w; x++)
                     {
-                        // RGBA32 → BGRA32：通道位置交换
+                        // RGBA32 -> BGRA32：通道位置交换
                         dstRow[x * 4 + 0] = srcRow[x * 4 + 2];
                         dstRow[x * 4 + 1] = srcRow[x * 4 + 1];
                         dstRow[x * 4 + 2] = srcRow[x * 4 + 0];

@@ -54,8 +54,8 @@ internal sealed partial class WasapiRenderLoop
         if (clockPtr == IntPtr.Zero || freq == 0 || getPos is null)
             return TimeSpan.Zero;
 
-        // 重播（Ended→Playing）主时钟武装：音频尚未为本遍播放 Start 时返回 0，使视频门控窗口内主时钟恒定=0，
-        // 重播 PTS=0 首帧得以立即呈现（否则沿用上一遍锚点 → 返回陈旧的播放秒数 → 首帧被错判落后 → 整段 Drop 直到解码器推进、首帧追上主时钟才切入）。
+        // 重播（Ended->Playing）主时钟武装：音频尚未为本遍播放 Start 时返回 0，使视频门控窗口内主时钟恒定=0，
+        // 重播 PTS=0 首帧得以立即呈现（否则沿用上一遍锚点 -> 返回陈旧的播放秒数 -> 首帧被错判落后 -> 整段 Drop 直到解码器推进、首帧追上主时钟才切入）。
         if (!_clockArmed)
             return TimeSpan.Zero;
 
@@ -80,16 +80,16 @@ internal sealed partial class WasapiRenderLoop
         // wallElapsed（引擎领先+常偏），主时钟减此值即得真实可闻位置（约等于墙钟，与视频 PTS 同源）。
         // 瞬态期（wallElapsed < CalibMinSec）devicePosition约等于墙钟，直接以墙钟为准，避免相位跳变。
         // 稳态锁定引擎领先：若在「devicePosition 尚未与墙钟锁步」的起播瞬态就捕获 bias 并永久减回，
-        // 此刻 devicePosition 落后墙钟一个瞬态量（bias 为负）→ 减负数 = 变相给主时钟加上该量 →
-        // 音频时钟比真实可闻位置快同一量 → 视频按此时钟提前呈现。因此必须等偏差稳定后再锁定：
-        // 主时钟应反映真实可闻位置。devicePosition→可闻 的延迟（引擎领先 L）在稳态时
+        // 此刻 devicePosition 落后墙钟一个瞬态量（bias 为负）-> 减负数 = 变相给主时钟加上该量 ->
+        // 音频时钟比真实可闻位置快同一量 -> 视频按此时钟提前呈现。因此必须等偏差稳定后再锁定：
+        // 主时钟应反映真实可闻位置。devicePosition->可闻 的延迟（引擎领先 L）在稳态时
         // 等于 (devicePosition - 墙钟) 的锁定值；起播瞬态该值为负且持续收敛，故须等其稳定后再锁定。
         // 稳定判据：连续两次采样偏差 < 1ms，即引擎已与墙钟锁步、L 不再漂移。锁定后 bias 即为稳态 L，
         // 主时钟减此值即得真实可闻位置（与视频 PTS 同源）， skew 归零。
         double wallElapsed = _startStopwatch?.Elapsed.TotalSeconds ?? 0.0;
         const double CalibMinSec = 0.3;       // 过引擎起转瞬态再开始采样
         const double CalibStableEps = 0.001;  // 1ms 内偏差视为已稳态（引擎与墙钟锁步）
-        double cand = rawSec - wallElapsed;   // 稳态时 = 引擎领先 L（devicePosition→可闻的真实延迟）
+        double cand = rawSec - wallElapsed;   // 稳态时 = 引擎领先 L（devicePosition->可闻的真实延迟）
 
         if (wallElapsed < CalibMinSec)
         {
@@ -103,7 +103,7 @@ internal sealed partial class WasapiRenderLoop
         {
             if (Math.Abs(cand - prev) < CalibStableEps)
             {
-                // 引擎领先已稳定 → 锁定（此刻 cand 约等于 稳态 L，主时钟减此值即真实可闻位置）
+                // 引擎领先已稳定 -> 锁定（此刻 cand 约等于 稳态 L，主时钟减此值即真实可闻位置）
                 Volatile.Write(ref _calibratedBias, cand);
                 Volatile.Write(ref _biasLatched, true);
                 _logger.LogInformation("[WASAPI-CALIB] 锁定引擎领先偏移={BiasMs:F1}ms（主时钟将减此值对齐可闻位置）",
@@ -124,7 +124,7 @@ internal sealed partial class WasapiRenderLoop
     /// <summary>
     /// 记录启动墙钟基准：在 <c>IAudioClient.Start()</c> 之后调用（渲染线程内，RunControl 同步执行）。
     /// 用于起播后锁定音频引擎「抓取领先」偏移（<see cref="GetPlaybackPositionDirect"/> 的 bias 校准）。
-    /// 重播（Ended→Playing）时 Stop→Reset→Start 会重新调用本方法，基准与锁定标志随之刷新。
+    /// 重播（Ended->Playing）时 Stop->Reset->Start 会重新调用本方法，基准与锁定标志随之刷新。
     /// </summary>
     private void CaptureStartAnchor()
     {
@@ -142,11 +142,11 @@ internal sealed partial class WasapiRenderLoop
     }
 
     /// <summary>
-    /// 重播（Ended→Playing）主时钟归零：解除武装并清校准，使 <see cref="GetPlaybackPositionDirect"/>
+    /// 重播（Ended->Playing）主时钟归零：解除武装并清校准，使 <see cref="GetPlaybackPositionDirect"/>
     /// 在音频重新 Start 之前恒定返回 0。
     /// <para><b>为什么需要</b>：自然 Ended 时 WASAPI 客户端仍 Running（尾音由设备自然放完），<c>_startStopwatch</c>
     /// 持续累计（未随 Ended 归零）；而重播时视频门控在 MediaPipelineHost.StartAsync 发出音频就绪信号（SignalAudioReady）后即开放，
-    /// 早于音频实际 Start，预滚动窗口内同步器据此读到的主时钟是陈旧值，把 PTS=0 重播首帧判为「落后过多 → Drop」，
+    /// 早于音频实际 Start，预滚动窗口内同步器据此读到的主时钟是陈旧值，把 PTS=0 重播首帧判为「落后过多 -> Drop」，
     /// 直到解码器把流推进、首帧追上主时钟才切入。</para>
     /// <para>本方法在 MediaPlayer 重播分支（SeekAsync 后、StartAsync 前）调用，使该窗口主时钟=0，首帧立即呈现，无缝重播。</para>
     /// </summary>

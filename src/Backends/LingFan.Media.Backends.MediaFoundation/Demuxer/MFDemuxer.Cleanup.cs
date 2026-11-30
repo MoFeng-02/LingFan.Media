@@ -27,7 +27,7 @@ internal sealed partial class MFDemuxer
             if (scheduler is null)
             {
                 // 从未建立专用线程（Open 之前即关闭）。此时不应存在任何 COM 指针；若存在则说明状态异常，
-                // 在未知单元的线程上释放即违反 COM 单元不变量 ⇒ 取安全侧泄漏。
+                // 在未知单元的线程上释放即违反 COM 单元不变量 则 取安全侧泄漏。
                 if (_sourceReader != IntPtr.Zero)
                 {
                     LeakNativeResources("存在 COM 指针但专用单元线程已不可用", schedulerExited: true);
@@ -171,7 +171,7 @@ internal sealed partial class MFDemuxer
         // 不 Release、不置 _sourceReader=Zero、不清 _pendingPackets、不置 _readSample=null。
         // **也不递减 MFPlatform 引用**（_mfStartupAcquired 保持 true）。在途的原生 ReadSample
         // 依赖 MF 平台仍然存活；此处若配对 Shutdown，可能让计数归 0 触发真 MFShutdown，把平台从在途调用
-        // 脚下抽走 ⇒ 恰好制造本协议要避免的原生堆损坏。平台引用与 COM 指针同进退：要么一起释放，要么一起泄漏。
+        // 脚下抽走 则 恰好制造本协议要避免的原生堆损坏。平台引用与 COM 指针同进退：要么一起释放，要么一起泄漏。
         //
         // COM 单元不变量推论：**也绝不 Shutdown 调度器**。让专用线程退出即让它 CoUninitialize，
         // 会拆掉泄漏指针所属的 COM 单元、卸载其 in-proc server——泄漏本是为保住指针可用性，

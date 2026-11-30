@@ -31,7 +31,7 @@ public sealed class OpenGLSharedSurfaceSourceFactory : ISharedGpuSurfaceSourceFa
     {
         get
         {
-            // 宿主已声明优先形态且非 GL 纹理 ⇒ 自报不可用（选型决策在宿主，模块只自报）。
+            // 宿主已声明优先形态且非 GL 纹理 则 自报不可用（选型决策在宿主，模块只自报）。
             var preferred = SharedGpuSourcePolicy.PreferredKind;
             if (preferred.HasValue && preferred.Value != SharedGpuHandleKind.GlTexture)
                 return false;

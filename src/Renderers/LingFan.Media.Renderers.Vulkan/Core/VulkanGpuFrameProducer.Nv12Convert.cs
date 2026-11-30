@@ -296,7 +296,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     }
 
     /// <summary>
-    /// 在一次性命令缓冲内记录 NV12→RGBA 转换，提交并等待 GPU 完成。NV12 平面视图须于提交完成后经
+    /// 在一次性命令缓冲内记录 NV12->RGBA 转换，提交并等待 GPU 完成。NV12 平面视图须于提交完成后经
     /// <see cref="VulkanNv12ToRgbaConverter.DestroyPlaneViews"/> 销毁。
     /// </summary>
     private unsafe bool TryConvertNv12(Image nv12Image, ref (ImageView Y, ImageView UV) planeViews, Image rgbaImage, ImageView rgbaView, uint width, uint height, Format targetFormat)

@@ -125,7 +125,7 @@ public sealed class OpenGLRenderer : IVideoRenderer
                             "Linux GL 渲染器要求 IRenderTarget.NativeHandle 为 X11WindowHandle（Display + Window）。");
                     }
                     // 复用离屏共享组所有者的同一 EGLDisplay（而非 eglGetDisplay(x11.Display)），
-                    // 否则两显示连接 → 不同 EGLDisplay → 共享组无效、eglCreateContext 返回 NULL。
+                    // 否则两显示连接 -> 不同 EGLDisplay -> 共享组无效、eglCreateContext 返回 NULL。
                     nint sharedDisplay = _deviceContext?.OffscreenDisplay ?? nint.Zero;
                     _context = sharedDisplay != nint.Zero
                         ? EglContext.CreateOnSharedDisplay(sharedDisplay, x11.Window, _logger, shareHandle)
@@ -180,7 +180,7 @@ public sealed class OpenGLRenderer : IVideoRenderer
     }
 
     /// <summary>
-    /// 在 GL 共享组串行锁内执行一段「绑定→GL 工作→解绑」操作（Attach/Detach/Clear/Dispose 等非 Present 路径共用）。
+    /// 在 GL 共享组串行锁内执行一段「绑定->GL 工作->解绑」操作（Attach/Detach/Clear/Dispose 等非 Present 路径共用）。
     /// </summary>
     /// <param name="action">在上下文已 current 的前提下执行的 GL 工作。</param>
     /// <remarks>
@@ -255,7 +255,7 @@ public sealed class OpenGLRenderer : IVideoRenderer
                     switch (frame.Resource)
                     {
                         case SoftwareFrameResource sw:
-                            // 统一走 Shader 路径：GPU 缩放（frame→target）+ YUV→RGB / RGB 直通
+                            // 统一走 Shader 路径：GPU 缩放（frame->target）+ YUV->RGB / RGB 直通
                             _shaderPipeline.Present(sw, _attachedWidth, _attachedHeight, _scaleMode);
                             break;
 

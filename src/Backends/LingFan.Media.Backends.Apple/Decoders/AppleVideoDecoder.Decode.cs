@@ -151,7 +151,7 @@ internal sealed unsafe partial class AppleVideoDecoder
     }
 
     /// <summary>
-    /// 零拷贝出帧：retain CVPixelBuffer → 中立帧资源钉扎 → 经 IGpuFrameProducer 导入 IOSurface。
+    /// 零拷贝出帧：retain CVPixelBuffer -> 中立帧资源钉扎 -> 经 IGpuFrameProducer 导入 IOSurface。
     /// 任一步失败返回 null（调用方回落软拷贝）；失败路径已得引用在此回收，不泄漏。
     /// </summary>
     private VideoFrame? TryZeroCopyFrame(nint imageBuffer)

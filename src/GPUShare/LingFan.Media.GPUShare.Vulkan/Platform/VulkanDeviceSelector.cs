@@ -65,7 +65,7 @@ public static unsafe class VulkanDeviceSelector
             };
 
             // Linux VAAPI 零拷贝同设备对齐：解码 GPU 为 Intel（iHD），跨厂商 dma_buf 导入不可行
-            // （Intel tiling modifier 对方无法按其布局采样 → 马赛克花屏）。
+            // （Intel tiling modifier 对方无法按其布局采样 -> 马赛克花屏）。
             // vendor 0x8086 提权压过独显优先启发式；Windows 的 D3D11VA LUID 对齐不受影响。
             if (OperatingSystem.IsLinux() && candProps.VendorID == 0x8086)
                 score += 10;

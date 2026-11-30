@@ -5,7 +5,7 @@ using LingFan.Media.Backends.FFmpeg.SafeHandles;
 namespace LingFan.Media.Backends.FFmpeg.Decoders;
 
 // FFmpegAudioDecoder 的帧构建职责段（部分类，按职责拆分，编译期等价）。
-// AVFrame→AudioFrame（交错/平面逐样本交错、引用计数零拷贝）与 SwrContext 重采样；
+// AVFrame->AudioFrame（交错/平面逐样本交错、引用计数零拷贝）与 SwrContext 重采样；
 // 解码编排在主文件。
 internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAware<AudioFrame>
 {
@@ -76,8 +76,8 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
         {
             // 平面格式（如 FLTP）：必须**逐样本交错**写入，绝不能按平面块拼接。
             // 下游（WASAPI/无头音频）一律按交错语义解释 SampleFormat；若此处留平面块布局
-            // [L0..Ln][R0..Rn]，会被当成 [L0 R0 L1 R1…] 解释 → 每样本前半左声道、后半右声道，
-            // 周期性畸变 → 典型「电音」。原始注释声称"拼接多平面为交错内存布局"但实现从未交错。
+            // [L0..Ln][R0..Rn]，会被当成 [L0 R0 L1 R1…] 解释 -> 每样本前半左声道、后半右声道，
+            // 周期性畸变 -> 典型「电音」。原始注释声称"拼接多平面为交错内存布局"但实现从未交错。
             int dataSize = planeSize * channels;
             if (dataSize < 0)
                 throw new InvalidOperationException($"无效的音频数据大小: {dataSize}（frameCount={frameCount}, channels={channels}）");

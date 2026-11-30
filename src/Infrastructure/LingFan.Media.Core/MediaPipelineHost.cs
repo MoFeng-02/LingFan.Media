@@ -30,7 +30,7 @@ public sealed class MediaPipelineHost
     public long VideoDroppedFrames => _videoPipeline?.DroppedFrames ?? 0;
 
     // 完成门控：仅聚合 video/audio 两条管线（字幕是显示层、由时钟驱动、不参与完成判定）。
-    // 任一管线为 null（纯音频/纯视频媒体）即视为该侧已完成；两侧均完成且未触发过 → 发 PlaybackCompleted。
+    // 任一管线为 null（纯音频/纯视频媒体）即视为该侧已完成；两侧均完成且未触发过 -> 发 PlaybackCompleted。
     private readonly object _completionLock = new();
     private bool _videoCompleted;
     private bool _audioCompleted;
@@ -101,8 +101,8 @@ public sealed class MediaPipelineHost
     }
 
     /// <summary>
-    /// 启动两条管线（异步编排：视频先起 → 预滚动 → 放行首帧门控并等首帧上屏 → 再启动音频，见方法体注释）。
-    /// 同时重置完成门控标志，使重播（Ended → Playing）能再次正确触发 PlaybackCompleted。
+    /// 启动两条管线（异步编排：视频先起 -> 预滚动 -> 放行首帧门控并等首帧上屏 -> 再启动音频，见方法体注释）。
+    /// 同时重置完成门控标志，使重播（Ended -> Playing）能再次正确触发 PlaybackCompleted。
     /// </summary>
     public async Task StartAsync()
     {
@@ -130,7 +130,7 @@ public sealed class MediaPipelineHost
         // 关键时序：WASAPI 主时钟在 audio.StartAsync 的 preroll +
         // 校准锁定期间会从 0 爬到一定值（瞬态期返回 约等于0，之后锁定引擎领先偏移
         // 才跳到可闻位置）。若把 SignalAudioReady 放在 (4) 之后（preroll 跑完、校准已锁定），
-        // 门控放行时主时钟已明显大于 0 → 开头一小段 PTS 靠前的帧被 DropThreshold 全判掉，
+        // 门控放行时主时钟已明显大于 0 -> 开头一小段 PTS 靠前的帧被 DropThreshold 全判掉，
         // 首帧落到较晚位置。
         // 修正：把放行提前到 (3) —— 让首帧 PTS=0 在「主时钟约等于0 的瞬态期」就同刻呈现，完全复刻首播
         // （首帧 delta约等于0）的无缝行为；重播衔接处从「跳到较晚位置」变为「从 0.0 续上」。
@@ -148,7 +148,7 @@ public sealed class MediaPipelineHost
 
         // (3).5 等视频首帧真正上屏后再启动音频：视频首帧经 D3D11 上传 + vsync 上屏
         // 比音频 WASAPI preroll 出声慢；若不在 (4) 前等待，音频会早于视频首帧出声（用户感知「声音比视频先出」）。
-        // 等待期间视频首帧(PTS约等于0)在「主时钟约等于0 瞬态期」已先行呈现，(4) 启动音频时主时钟仍约等于0 → 音画同源对齐。
+        // 等待期间视频首帧(PTS约等于0)在「主时钟约等于0 瞬态期」已先行呈现，(4) 启动音频时主时钟仍约等于0 -> 音画同源对齐。
         // 带超时兜底(1.5s)，绝不阻塞播放（超时则照常启动音频）。
         if (_videoPipeline != null)
             await _videoPipeline.WaitForFirstFramePresentedAsync(TimeSpan.FromMilliseconds(1500));
@@ -246,7 +246,7 @@ public sealed class MediaPipelineHost
             videoToFinish = _videoPipeline;
         }
 
-        // 锁外调用：FinishAtDuration 内部会停解码循环并触发 Completed → OnPipelineCompleted 重入本锁。
+        // 锁外调用：FinishAtDuration 内部会停解码循环并触发 Completed -> OnPipelineCompleted 重入本锁。
         videoToFinish?.FinishAtDuration();
     }
 

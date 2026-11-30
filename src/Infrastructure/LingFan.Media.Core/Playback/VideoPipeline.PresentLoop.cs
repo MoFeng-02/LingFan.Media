@@ -15,7 +15,7 @@ public sealed partial class VideoPipeline
     /// 本循环是唯一读者）。采用 **Peek-then-Dequeue**：队头帧不出队就先判定同步动作，
     /// 仅当判 <see cref="SyncAction.Present"/> 才真正取走呈现；判 <see cref="SyncAction.Wait"/>
     /// 时帧**留队头**等待时钟追近（<c>continue</c> 后下一轮重新判定），绝不把超前帧塞回队尾 ——
-    /// 消除「超前帧塞队尾→取到更超前帧→队列轮转、期间零呈现→卡完突然向前」的队列轮转缺陷。
+    /// 消除「超前帧塞队尾->取到更超前帧->队列轮转、期间零呈现->卡完突然向前」的队列轮转缺陷。
     /// 解码延迟已被 <see cref="DecodeLoop"/> 完全隔离，呈现节拍不受解码抖动污染。
     /// </summary>
     private void PipelineLoop()
@@ -93,7 +93,7 @@ public sealed partial class VideoPipeline
 
                 // 主时钟节拍窗口（每 2s）：master 应以 1x 实时推进、队列应小且流动、呈现耗时应 <10ms。
                 // 窗口统计由呈现线程发布（纯内存引用替换，零 I/O），由冻结看门狗线程读取并输出——
-                // 日志写入（Console/Debug 双 provider → logcat/调试器）单次可达数十 ms，周期性落在
+                // 日志写入（Console/Debug 双 provider -> logcat/调试器）单次可达数十 ms，周期性落在
                 // 呈现线程会制造它自己所度量的迟到帧。
                 long snapQpc = System.Diagnostics.Stopwatch.GetTimestamp();
                 if (System.Diagnostics.Stopwatch.GetElapsedTime(_pacingSnapshotQpc).TotalMilliseconds >= 2000)
@@ -181,9 +181,9 @@ public sealed partial class VideoPipeline
                 var action = _synchronizer.CheckVideoFrame(head);
 
                 // EOS（流末已到）覆盖规则（末帧绝不丢，且不整批爆发呈现）：
-                //   · eos && Drop（音频时钟已越界）→ 改 Present（绝不丢末帧）；
-                //   · eos && Wait（末段缓冲超前的帧）→ 保持 Wait，按各自 PTS 平滑收口；
-                //   · eos && Present → 保持 Present。
+                //   · eos && Drop（音频时钟已越界）-> 改 Present（绝不丢末帧）；
+                //   · eos && Wait（末段缓冲超前的帧）-> 保持 Wait，按各自 PTS 平滑收口；
+                //   · eos && Present -> 保持 Present。
                 // 若在 eos 下把 Wait/Drop 一律改 Present，末段缓冲超前的帧（TargetDepth约等于6 帧 + DRAIN 尾 GOP）
                 // 会被瞬间整批呈现，画面突然变快后骤停。尾冻由 DecodeLoop 的 EOS DRAIN 保证
                 // （末段 GOP 已入队），此处不依赖强制呈现；末帧常驻屏直到音频结束。

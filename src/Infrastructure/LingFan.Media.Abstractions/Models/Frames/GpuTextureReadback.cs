@@ -10,7 +10,7 @@ namespace LingFan.Media.Abstractions;
 /// 调用方以 <c>using</c> 释放即可。设计上不持有原生句柄，避免与 GPU 帧资源双重释放——
 /// 帧所有权始终由 VideoPipeline 的 ReturnFrame 闭环。</para>
 /// <para><b>池化支持</b>：生产者可经池化构造传入 <see cref="System.Buffers.ArrayPool{T}"/> 租借数组，
-/// <see cref="Dispose"/> 时自动归还——消除每帧回读的大数组分配（1080p 约等于 8MB/帧 → LOH 压力）。
+/// <see cref="Dispose"/> 时自动归还——消除每帧回读的大数组分配（1080p 约等于 8MB/帧 -> LOH 压力）。
 /// <see cref="System.Buffers.ArrayPool{T}"/> 为 BCL 中立类型，契约层零外部引用约束不受影响。
 /// 消费方必须在 <c>using</c> 作用域内完成对 <see cref="Data"/> 的读取（归还后数据失效）。</para>
 /// </remarks>

@@ -150,7 +150,7 @@ internal sealed class StaComWorker : IDisposable
                 {
                     if (item.IsShutdown)
                     {
-                        // COM 释放必须同线程且先于 CoUninitialize（由本 return → finally 保证顺序）。
+                        // COM 释放必须同线程且先于 CoUninitialize（由本 return -> finally 保证顺序）。
                         try { item.Action?.Invoke(); } catch { /* 关闭期忽略 */ }
                         item.Done.Set();
                         item.Completion?.TrySetResult();

@@ -5,7 +5,7 @@ namespace LingFan.Media.Abstractions;
 /// </summary>
 /// <remarks>
 /// <para>不叫 IRenderSurface——渲染目标不一定是窗口 Surface。</para>
-/// <para>游戏引擎可渲染到 Texture → Material → Mesh。</para>
+/// <para>游戏引擎可渲染到 Texture -> Material -> Mesh。</para>
 /// <para>NativeHandle 用 object 而非 IntPtr——AOT 安全（非热路径，显式 cast）。</para>
 /// </remarks>
 public interface IRenderTarget

@@ -3,7 +3,7 @@ using System.Threading.Channels;
 namespace LingFan.Media.Core;
 
 /// <summary>
-/// 音频帧队列。Decoder → AudioOutput 之间的有界缓冲区，持有帧的所有权。
+/// 音频帧队列。Decoder -> AudioOutput 之间的有界缓冲区，持有帧的所有权。
 /// </summary>
 /// <remarks>
 /// <para>与 <see cref="FrameQueue"/> 类似，但存放 <see cref="AudioFrame"/>。</para>
@@ -149,7 +149,7 @@ public sealed class SampleQueue
 
     /// <summary>
     /// 重置队列。将已 Complete 的队列恢复为可写入状态。
-    /// 用于 Seek after stream end / 重播（Ended→Playing）场景。
+    /// 用于 Seek after stream end / 重播（Ended->Playing）场景。
     /// </summary>
     /// <param name="pool">帧对象池（可为 null = Dispose 残留帧而非归还）。</param>
     /// <remarks>

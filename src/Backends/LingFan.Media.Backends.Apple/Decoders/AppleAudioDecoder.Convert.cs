@@ -13,7 +13,7 @@ internal sealed unsafe partial class AppleAudioDecoder
     private int _outCapacity;
     private AppleRuntime.AudioBufferList _outList;
 
-    /// <summary>Float32 交错样本 → S16 交错字节（钳位 [-1,1]，小端）。dst 长度 = src 长度 / 2。</summary>
+    /// <summary>Float32 交错样本 -> S16 交错字节（钳位 [-1,1]，小端）。dst 长度 = src 长度 / 2。</summary>
     private static void ConvertF32ToS16(ReadOnlySpan<byte> src, Span<byte> dst)
     {
         var floats = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(src);
@@ -27,7 +27,7 @@ internal sealed unsafe partial class AppleAudioDecoder
     }
 
     // 输入回调（AudioConverterComplexInputDataProc）相关状态
-    private GCHandle _gcHandle;          // refCon → this
+    private GCHandle _gcHandle;          // refCon -> this
     private nint _inputProcPtr;          // 静态回调的函数指针
     private bool _inputHasData;          // 当前包是否仍有未供应的压缩数据
     private nint _inputPtr;              // 当前包数据指针（fixed 块内有效）

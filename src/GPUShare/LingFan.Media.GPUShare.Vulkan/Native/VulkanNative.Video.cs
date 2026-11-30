@@ -72,7 +72,7 @@ public static unsafe partial class VulkanNative
 
     /// <summary>
     /// 查询指定视频 profile 下支持的 DPB/输出图像格式与 usage/flags（VUID-06811 规范要求）。
-    /// 须用返回值构造带 VIDEO_DECODE_* usage 的图像，硬编码组合会被判"profile 无关"→ 解码静默 no-op。
+    /// 须用返回值构造带 VIDEO_DECODE_* usage 的图像，硬编码组合会被判"profile 无关"-> 解码静默 no-op。
     /// </summary>
     public static unsafe Result GetPhysicalDeviceVideoFormatPropertiesKHR(PhysicalDevice physicalDevice, PhysicalDeviceVideoFormatInfoKHR* pVideoFormatInfo, uint* pPropertyCount, VideoFormatPropertiesKHR* pProperties)
     {

@@ -9,7 +9,7 @@ namespace LingFan.Media.Abstractions;
 /// 是 MediaPlayer 初始化音频输出设备（如 WASAPI 以固定采样率开设备）的唯一依据。
 /// 自带解码器上下文的后端（FFmpeg）能从 codec context 直接得知源参数；
 /// 而<b>直通型</b>后端（MediaFoundation：SourceReader 内部完成解码，解码器仅包装 PCM 字节）
-/// 无从得知参数，若硬编码默认值（44100/2）会与真实媒体不符 → 音高/节奏错乱。
+/// 无从得知参数，若硬编码默认值（44100/2）会与真实媒体不符 -> 音高/节奏错乱。
 /// 本接口让调用方把解封装层解析出的真实格式注入进来。</para>
 /// <para><b>不修改既有接口</b>（IAudioDecoder 等），由调用方 pattern matching（<c>is</c>）检测，
 /// 与 <see cref="IFramePoolAware{T}"/> 同一范式；AOT 安全（编译期确定类型，无反射）。</para>

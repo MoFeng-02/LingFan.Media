@@ -97,8 +97,8 @@ internal static partial class Program
         // ---- 音频「内容」观测量（区分「有数据流过」与「数据里真有声音」）----
         // 存在意义：提交计数只能证明「有字节流过」，证明不了「字节里有声音」。
         // 逐窗口 RMS/峰值 + 原样落盘 WAV，可一次性定责：
-        //   WAV 完整有声 ⇒ 解码链路无辜，问题在 WASAPI 渲染侧；
-        //   WAV 后半段静音 ⇒ 责任在解码/源文件，与 WASAPI 无关。
+        //   WAV 完整有声 则 解码链路无辜，问题在 WASAPI 渲染侧；
+        //   WAV 后半段静音 则 责任在解码/源文件，与 WASAPI 无关。
         var dumpLock = new object();
         var dumpBuffer = noDump ? null : new MemoryStream(1 << 23);   // 8MB 起，纯内存零 IO 干扰
         var dumpFormat = SampleFormat.S16;

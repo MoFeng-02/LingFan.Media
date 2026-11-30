@@ -13,13 +13,13 @@ namespace LingFan.Media.Renderers.D3D11;
 /// 只看到 <see cref="SharedGpuSurfaceDescriptor"/>（共享句柄 + 互斥键），<b>不引用任何 GPU 库</b>，
 /// 从而达成「不绑定具体 GPU、低耦合」的架构诉求。</para>
 /// <para><b>零拷贝路径</b>：解码侧 GPU 硬解（FFmpeg D3D11VA / MF DXVA）产出的 NV12/BGRA 纹理，
-/// 经 <see cref="D3D11ShaderPipeline"/> 做 YUV→RGB + GPU 缩放后写入共享纹理 RTV；
+/// 经 <see cref="D3D11ShaderPipeline"/> 做 YUV->RGB + GPU 缩放后写入共享纹理 RTV；
 /// 共享纹理由宿主 Avalonia 合成器直接采样上屏，<b>无 CPU 回读、无独占 HWND/空域</b>。</para>
 /// <para><b>keyed mutex 握手（与 Avalonia GpuInterop 官方样例 D3DDemo 完全一致）</b>：</para>
 /// <list type="bullet">
-/// <item>生产者：<c>AcquireSync(0)</c> → 写 → <c>ReleaseSync(1)</c>；</item>
+/// <item>生产者：<c>AcquireSync(0)</c> -> 写 -> <c>ReleaseSync(1)</c>；</item>
 /// <item>消费者（Avalonia）：<c>UpdateWithKeyedMutexAsync(img, acquire=1, release=0)</c>
-/// → <c>AcquireSync(1)</c> 采样 → <c>ReleaseSync(0)</c>。</item>
+/// -> <c>AcquireSync(1)</c> 采样 -> <c>ReleaseSync(0)</c>。</item>
 /// </list>
 /// <para>故 <see cref="ConsumerAcquireKey"/>=<c>1</c>、<see cref="ConsumerReleaseKey"/>=<c>0</c>；
 /// 生产者固定以 <c>0</c> 取锁、以 <c>1</c> 释放。互斥键恒 小于等于 UInt32.MaxValue，适配
@@ -36,7 +36,7 @@ internal sealed class D3D11SharedSurfaceSource : ISharedGpuSurfaceSource
     // 生产者取锁键 = 消费者释放键 = 0；生产者释放键 = 消费者取锁键 = 1。
     private const ulong ProducerAcquireKey = 0;
     private const ulong ProducerReleaseKey = 1;
-    // 生产者取锁超时（毫秒）。有限超时 → 消费方未及时归还时丢帧而非阻塞管线。
+    // 生产者取锁超时（毫秒）。有限超时 -> 消费方未及时归还时丢帧而非阻塞管线。
     private const int AcquireTimeoutMs = 16;
 
     private readonly ID3D11Device _device;
@@ -184,7 +184,7 @@ internal sealed class D3D11SharedSurfaceSource : ISharedGpuSurfaceSource
             return false;
         }
 
-        // 生产者取锁（有限超时，超时=消费方未归还 → 丢帧）。
+        // 生产者取锁（有限超时，超时=消费方未归还 -> 丢帧）。
         int hr = _acquire(_kmPtr, ProducerAcquireKey, AcquireTimeoutMs);
         if (hr != 0)
         {
@@ -204,7 +204,7 @@ internal sealed class D3D11SharedSurfaceSource : ISharedGpuSurfaceSource
                 else if (fmt is PixelFormat.BGRA32 or PixelFormat.RGBA32)
                     _pipeline.PresentFromBgraGpuTexture(srcGpu, subresource, w, h, fmt, _renderTargetView!, w, h, _scaleMode, flipY: true);
                 else
-                    return false; // 不支持的 GPU 格式 → 交回回退
+                    return false; // 不支持的 GPU 格式 -> 交回回退
             }
             else // SoftwareFrameResource
             {
@@ -263,7 +263,7 @@ internal sealed class D3D11SharedSurfaceSource : ISharedGpuSurfaceSource
             Usage = ResourceUsage.Default,
             BindFlags = BindFlags.RenderTarget | BindFlags.ShaderResource,
             CPUAccessFlags = CpuAccessFlags.None,
-            // 关键：SharedKeyedMutex → 产生可被跨 D3D11 设备经 IDXGIResource.GetSharedHandle
+            // 关键：SharedKeyedMutex -> 产生可被跨 D3D11 设备经 IDXGIResource.GetSharedHandle
             // 取出的 legacy 全局共享句柄，并启用 keyed mutex 跨设备同步。
             MiscFlags = ResourceOptionFlags.SharedKeyedMutex,
         };

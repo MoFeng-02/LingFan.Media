@@ -6,7 +6,7 @@ namespace LingFan.Media.Formats.MP4.Tracks;
 /// 单条 trak 走读：tkhd / edts(elst) / mdia(mdhd/hdlr/minf/stbl)，逐 box 回填 <see cref="TrackModel"/>。
 /// </summary>
 /// <remarks>
-/// trak 内 box 顺序按规范固定（tkhd → edts? → mdia），但本走读不依赖顺序，
+/// trak 内 box 顺序按规范固定（tkhd -> edts? -> mdia），但本走读不依赖顺序，
 /// 未知 box（tref/udta/meta 等）一律跳过。
 /// </remarks>
 internal static class TrackWalker

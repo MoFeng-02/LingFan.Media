@@ -31,7 +31,7 @@ internal sealed partial class MP4Demuxer
 
         // 采样字节租自共享池（ArrayPool）：高码率素材单包可达大对象堆阈值，逐包
         // new byte[] 会触发高频 Gen2 GC，停顿与解码/呈现线程争抢造成供帧抖动。
-        // 所有权经 dataOwner 归还：MediaPacket.Dispose → Return。
+        // 所有权经 dataOwner 归还：MediaPacket.Dispose -> Return。
         int sampleSize = checked((int)sample.Size);
         var data = System.Buffers.ArrayPool<byte>.Shared.Rent(sampleSize);
         stream.Seek(sample.FileOffset, SeekOrigin.Begin);
@@ -70,7 +70,7 @@ internal sealed partial class MP4Demuxer
         }
     }
 
-    /// <summary>媒体时间单位 → TimeSpan ticks（double 中转防长时长乘法溢出）。</summary>
+    /// <summary>媒体时间单位 -> TimeSpan ticks（double 中转防长时长乘法溢出）。</summary>
     /// <param name="units">媒体时间单位数。</param>
     /// <param name="timescale">轨道 timescale（单位/秒）。</param>
     private static long ToTicks(long units, uint timescale)

@@ -78,7 +78,7 @@ internal static partial class Program
         bool doAudio = !HasFlag(args, "--no-audio");
         bool visible = HasFlag(args, "--visible");
         bool enableCategory = HasFlag(args, "--category");
-        // OpenGL 默认消费 SoftwareFrameResource（CPU 帧）；--hw 时 ffmpeg 经 D3D11VA→NV12→RGBA 共享句柄
+        // OpenGL 默认消费 SoftwareFrameResource（CPU 帧）；--hw 时 ffmpeg 经 D3D11VA->NV12->RGBA 共享句柄
         // 由 OpenGLGpuFrameProducer 导入为 GL 纹理零拷贝上屏（与 Vulkan 同源机制）。--software-decode 等价保留为同源对照。
         bool softwareDecode = HasFlag(args, "--software-decode");
         // --hw：开启硬解零拷贝验收。默认（不带 --hw）强制软件解码以隔离上屏路径；
@@ -204,7 +204,7 @@ internal static partial class Program
         long gpuServed = 0, cpuServed = 0;   // 零拷贝验收：出餐端 IGpuTextureResource 计数
         bool videoPass = !doVideo;
         bool audioPass = !doAudio;
-        // 重播 Ended→Playing 判定（外层声明，使 try 内的重播块与 try 外的 overall 共享作用域）。
+        // 重播 Ended->Playing 判定（外层声明，使 try 内的重播块与 try 外的 overall 共享作用域）。
         bool replayPass = !replayTest;
 
         try

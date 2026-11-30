@@ -27,7 +27,7 @@ namespace LingFan.Media.Avalonia;
 /// Present 完成后由管线 ReturnFrame，本类绝不 Dispose 帧）。无伪异步——void 方法体内无 await。</para>
 /// <para><b>容错</b>：单帧异常（如 GPU 纹理回读失败）在 Present 内吞掉，绝不向上抛到管线线程击杀播放；
 /// 不支持的帧格式跳过该帧。</para>
-/// <para><b>AOT 兼容</b>：sealed 类，无反射；YUV→BGRA 用预计算只读 LUT（short[]，类型初始化期构造）。</para>
+/// <para><b>AOT 兼容</b>：sealed 类，无反射；YUV->BGRA 用预计算只读 LUT（short[]，类型初始化期构造）。</para>
 /// </remarks>
 public sealed partial class SkiaVideoPresenter : IVideoPresenter
 {
@@ -77,20 +77,20 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
     private float _scale = 1.0f;
     private bool _disposed;
 
-    // 分体计时（仅诊断，不影响算法）：累计 YUV→BGRA 转换耗时，周期报平均，定位卡顿瓶颈。
+    // 分体计时（仅诊断，不影响算法）：累计 YUV->BGRA 转换耗时，周期报平均，定位卡顿瓶颈。
     private int _convertSamples;
     private long _convertTicks;
     // 转换性能采样间隔。取小值 8：呈现帧率极低的场景（CPU 软渲）下大阈值永远达不到，
     // 诊断形同虚设；小间隔使早期即可
-    // 拿到 YUV→BGRA 真实耗时（用于区分「转换慢」vs「等时钟/等队列」）。
+    // 拿到 YUV->BGRA 真实耗时（用于区分「转换慢」vs「等时钟/等队列」）。
     private const int ConvertLogInterval = 8;
     // 位图 Lock+拷贝耗时诊断（区分「像素转换慢」与「位图上传/等 vsync 慢」）。
     private int _uploadSamples;
     private long _uploadTicks;
     private const int UploadLogInterval = 30;
     // 渲染线程整帧计时：Render() 自身的耗时、DrawImage 耗时，以及两次 Render 的调用间隔。
-    // 三者的关系直接回答「上屏 fps 是谁限的」：间隔大而自身耗时小 ⇒ 合成器/调度在等；
-    // 自身耗时长 ⇒ 渲染线程自己就是瓶颈。
+    // 三者的关系直接回答「上屏 fps 是谁限的」：间隔大而自身耗时小 则 合成器/调度在等；
+    // 自身耗时长 则 渲染线程自己就是瓶颈。
     private int _renderSamples;
     private long _renderTicks;
     private long _drawTicks;
@@ -99,7 +99,7 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
     private const int RenderLogInterval = 30;
     private static bool _diagOnce;
     private static ILogger? _diagLogger;
-    /// <summary>首帧渲染输出 BGRA 统计一次性标志（验证 YUV→BGRA 转换结果）。</summary>
+    /// <summary>首帧渲染输出 BGRA 统计一次性标志（验证 YUV->BGRA 转换结果）。</summary>
     private static bool _renderDiagLogged;
     private readonly ILogger? _logger;
 
@@ -112,10 +112,10 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
 
     // 帧水印诊断
     // 用途：把「帧序号 + 色标条 + 竖条纹」直接烧进 staging 左上角，肉眼截屏即可判定花屏归属：
-    //   · 序号连续递增      ⇒ 时序正常，问题在**像素内容本身**
-    //   · 序号回跳/重复/跳号 ⇒ 时序错乱（丢帧、乱序、缓冲轮转）
-    //   · 色标条偏色        ⇒ YUV→RGB 矩阵或色彩区间错误
-    //   · 竖条纹变斜/错位   ⇒ 行距（stride）处理错误
+    //   · 序号连续递增      则 时序正常，问题在**像素内容本身**
+    //   · 序号回跳/重复/跳号 则 时序错乱（丢帧、乱序、缓冲轮转）
+    //   · 色标条偏色        则 YUV->RGB 矩阵或色彩区间错误
+    //   · 竖条纹变斜/错位   则 行距（stride）处理错误
     // 诊断开关默认关闭 —— 水印会遮挡画面且每帧多写大量像素。
     // static readonly 而非 const：调用点保留完整分支（false 时运行时跳过），避免 const 折叠
     // 产生 CS0162 不可达代码（TreatWarningsAsErrors 下即编译错误），重开诊断只改这一处。
@@ -221,8 +221,8 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
         if (snapshot is not null)
         {
             // FP-RENDER：渲染线程实际拷进位图的 snapshot 字节。与同帧 [FP-PRESENT] 的 stg 逐字节比对：
-            // 一致 ⇒ 渲染线程拿到的就是本帧刚写出的内容（缓冲所有权独占，未被任何人覆写）；
-            // 不一致 ⇒ 该缓冲在渲染线程取走前已被后续 Present 顶掉（渲染线程落后于管线，表现为跳帧）。
+            // 一致 则 渲染线程拿到的就是本帧刚写出的内容（缓冲所有权独占，未被任何人覆写）；
+            // 不一致 则 该缓冲在渲染线程取走前已被后续 Present 顶掉（渲染线程落后于管线，表现为跳帧）。
             // 注意：在新模型下失配只可能是「跳帧」，绝不再是「拷贝到一半被覆写」——后者已由
             // 归还式所有权从结构上消除。
             if (FpDue(_fpRenderSeq))
@@ -260,7 +260,7 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
                     }
                     else
                     {
-                        // 行距不一致（位图含对齐填充）：必须按行拷贝，否则每行累积错位 → 画面块状破碎。
+                        // 行距不一致（位图含对齐填充）：必须按行拷贝，否则每行累积错位 -> 画面块状破碎。
                         // 用 Span 逐行拷贝而非逐行 Marshal.Copy —— 纯托管内存复制，规避逐行 P/Invoke 开销。
                         int copyBytes = Math.Min(srcStride, dstStride);
                         unsafe
@@ -301,7 +301,7 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
                 }
             }
 
-            // 首帧渲染输出统计：验证 YUV→BGRA 转换结果。与解码侧 Y 均值对照，
+            // 首帧渲染输出统计：验证 YUV->BGRA 转换结果。与解码侧 Y 均值对照，
             // 中性灰/正常画面下 B/G/R 均值应彼此接近且 约等于Y；若显著偏色（R 远大于 G/B 或整体过暗/过亮）
             // 即转换缺陷在渲染侧；若 RGB 正常则问题在解码输出（需 dump 解码 YUV 对比）。
             if (!_renderDiagLogged)
@@ -333,7 +333,7 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
             //   即 _bitmapW/_bitmapH 可直接当作 DIP 帧尺寸参与布局计算。
             // - _targetW/_targetH 来自 OnSizeChanged 的 e.NewSize（DIP），无需再乘 scale。
             // 禁止把「物理像素帧」与「DIP target」混算、或把 bitmap DPI 设为 96*scale：
-            // DrawImage 会再按 DPI 缩放一次 → 实际绘制放大 scale 倍、只显示左上角局部（溢出）。
+            // DrawImage 会再按 DPI 缩放一次 -> 实际绘制放大 scale 倍、只显示左上角局部（溢出）。
             var destRect = CalculateDestRect(_bitmapW, _bitmapH, _targetW, _targetH, AspectRatioMode);
 
             // 一次性诊断（溢出定位）：目标区/位图/目标矩形/模式/scale。destRect 必须落在
@@ -363,7 +363,7 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
         }
 
         // 渲染线程整帧诊断：区分「渲染线程自己慢」与「合成器调用频率低」。
-        // 未渲染被顶掉的计数持续为正 ⇒ 上屏 fps 低于管线 fps，须结合本组计时定位瓶颈归属。
+        // 未渲染被顶掉的计数持续为正 则 上屏 fps 低于管线 fps，须结合本组计时定位瓶颈归属。
         _renderSamples++;
         _renderTicks += Stopwatch.GetElapsedTime(renderStart).Ticks;
         _renderGapTicks += gap;
@@ -412,7 +412,7 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
         }
     }
 
-    // YUV → BGRA 转换（BT.601 全范围 JFIF 矩阵，预计算 LUT）
+    // YUV -> BGRA 转换（BT.601 全范围 JFIF 矩阵，预计算 LUT）
 
     private static readonly short[] Rv = BuildYuvLut(d => (float)Bt601FullRange.Rv * d);
     private static readonly short[] Gu = BuildYuvLut(d => (float)-Bt601FullRange.Gu * d);

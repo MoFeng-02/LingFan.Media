@@ -17,7 +17,7 @@ internal sealed partial class MFVideoDecoder
     //    IVideoDecoder 契约是「一次调用最多返回一帧」，故多产出的帧暂存于此队列，由后续调用
     //    依次取走 —— 保证「入包数 == 出帧数」，绝不丢帧。
     //    须排空 MFT 的全部输出并重投被拒输入，否则按比例静默丢弃压缩包：
-    //    表现为帧率下降（参考帧缺失 ⇒ 花屏）+ PTS 缺口（卡顿/回弹）。
+    //    表现为帧率下降（参考帧缺失 则 花屏）+ PTS 缺口（卡顿/回弹）。
     private readonly Queue<VideoFrame> _pendingOutputs = new();
     private bool _warnedPendingBacklog;   // 积压异常告警只打一次
     private int _pendingBacklogOverCount;  // 连续超过高水位的 DrainAvailableOutputs 次数（区分瞬态突发 vs 持续积压）
@@ -26,7 +26,7 @@ internal sealed partial class MFVideoDecoder
     // 稳态背压：_pendingOutputs 硬上限（EOS/DRAIN 模式豁免）。
     // 仅限稳态 decode-ahead，防止个别大 GOP/重排瞬间把内部缓冲无界堆高（内存尖峰）；
     // 超限即停止继续从 MFT 取帧，未取走的帧留在 MFT 内部（绝不丢），下一次 DecodeAsync 借
-    // NOTACCEPTING→Drain 路径自然取回。EOS 必须排空 DPB 残留以救尾帧，故 DRAIN 路径不受此限。
+    // NOTACCEPTING->Drain 路径自然取回。EOS 必须排空 DPB 残留以救尾帧，故 DRAIN 路径不受此限。
     private const int PendingOutputHardCeiling = 32;    // 高于正常 DPB 深度(小于等于16)，为 EOS 排空突发留余量
     private const int MaxOutputsPerDrain = 64;     // 单轮最多取帧数，防异常 MFT 无限吐帧
 
@@ -36,7 +36,7 @@ internal sealed partial class MFVideoDecoder
     /// <remarks>
     /// 每次 ProcessInput 之后必须循环 ProcessOutput 直到 <c>MF_E_TRANSFORM_NEED_MORE_INPUT</c>。
     /// 只取一帧会让输出在 MFT 内部积压，进而使后续 ProcessInput 持续返回
-    /// <c>MF_E_NOTACCEPTING</c> ⇒ 输入包被拒 ⇒ 按比例丢帧（帧率下降 + PTS 缺口）。
+    /// <c>MF_E_NOTACCEPTING</c> 则 输入包被拒 则 按比例丢帧（帧率下降 + PTS 缺口）。
     /// </remarks>
     private int DrainAvailableOutputs(MediaPacket sourcePacket)
     {
@@ -52,7 +52,7 @@ internal sealed partial class MFVideoDecoder
             if (frame != null)
             {
                 // 稳态背压：仅稳态限制内部缓冲上限，超界即停止继续从 MFT 取帧；
-                // 未取走的帧留在 MFT 内部（绝不丢），下一次 DecodeAsync 借 NOTACCEPTING→Drain 自然取回。
+                // 未取走的帧留在 MFT 内部（绝不丢），下一次 DecodeAsync 借 NOTACCEPTING->Drain 自然取回。
                 // EOS/DRAIN 模式豁免（isEos），否则尾段 DPB 残留帧无法排空（尾帧丢失）。
                 if (!isEos && _pendingOutputs.Count >= PendingOutputHardCeiling)
                     break;
@@ -70,8 +70,8 @@ internal sealed partial class MFVideoDecoder
         }
 
         // 积压告警：区分「瞬态突发」与「持续积压」。
-        //  - 瞬态：EOS 排空 DPB 残留 / 单帧大 GOP 导致 _pendingOutputs 一次性冲高，但消费侧随后追平（dropped=0，队列回落至低位）→ 良性，不告警。
-        //  - 持续：消费侧真卡死，队列长期高于高水位不回落 → 内存增长真缺陷。
+        //  - 瞬态：EOS 排空 DPB 残留 / 单帧大 GOP 导致 _pendingOutputs 一次性冲高，但消费侧随后追平（dropped=0，队列回落至低位）-> 良性，不告警。
+        //  - 持续：消费侧真卡死，队列长期高于高水位不回落 -> 内存增长真缺陷。
         // 仅当「连续多次 DrainAvailableOutputs 超标」才视为持续积压，单次突发自愈不会触发（未达连续上限时计数被 else 分支重置）。
         if (_pendingOutputs.Count > PendingBacklogHighWater)
         {
@@ -83,7 +83,7 @@ internal sealed partial class MFVideoDecoder
         }
         else
         {
-            // 已回落至高水位以下 → 视为瞬态自愈，重置连续计数（不告警）
+            // 已回落至高水位以下 -> 视为瞬态自愈，重置连续计数（不告警）
             _pendingBacklogOverCount = 0;
         }
         return produced;

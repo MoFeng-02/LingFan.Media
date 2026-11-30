@@ -13,7 +13,7 @@ namespace GpuPresenterProbe;
 
 /// <summary>
 /// GPU Presenter 生命周期探针：验证 Vulkan/OpenGL 原生 Presenter 的
-/// Initialize → Present（合成彩条帧）→ Resize → Clear → Dispose 全链路。
+/// Initialize -> Present（合成彩条帧）-> Resize -> Clear -> Dispose 全链路。
 /// 不走解码管线——直接构造软件帧喂 Presenter，隔离验证「Presenter + 渲染器 + 窗口」段。
 /// </summary>
 /// <remarks>

@@ -9,7 +9,7 @@ namespace AppleHeadlessProbe.Evidence;
 /// </summary>
 /// <remarks>
 /// <para>状态事件来自 <see cref="IMediaPlayer.StateChanged"/>，逐条追加 states.jsonl（一行一事件，
-/// 含墙钟毫秒），供证据包内完整还原「启动→播放→结束」的状态轨迹。</para>
+/// 含墙钟毫秒），供证据包内完整还原「启动->播放->结束」的状态轨迹。</para>
 /// <para>周期指标由主循环调用 <see cref="Sample"/> 写入 metrics.csv（位置/状态/累计帧数），
 /// 帧率不在此推算——由 frames.csv 的 PTS 与墙钟离线计算，避免观测口径混淆。</para>
 /// <para>事件回调在管线线程触发，文件追加用轻量锁串行化；写为同步诊断 I/O，不引入异步生命周期。</para>

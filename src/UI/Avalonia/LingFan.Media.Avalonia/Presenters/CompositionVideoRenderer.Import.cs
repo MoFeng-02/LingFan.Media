@@ -57,7 +57,7 @@ internal sealed partial class CompositionVideoRenderer
             // 【必须透传】OPAQUE_FD 不携带内存元数据，Avalonia 的
             // VulkanExternalObjectsFeature.ImportedImage.CreateMemory 会拿这两个值与它自己
             // vkGetImageMemoryRequirements(导入图像) 的结果做严格相等校验，不符即抛
-            // "Invalid memory size"（漏传 → 每帧导入失败 → 整段播放不出画）。
+            // "Invalid memory size"（漏传 -> 每帧导入失败 -> 整段播放不出画）。
             // MemorySize 必须是生产者侧 vkGetImageMemoryRequirements().size（含驱动 tile/对齐扩容），
             // 不是 w*h*4；MemoryOffset 恒为 0。
             MemorySize = desc.MemorySize,
@@ -92,8 +92,8 @@ internal sealed partial class CompositionVideoRenderer
 
     /// <summary>
     /// 确保导入图像可用，处理两类重建场景：
-    /// (1) 共享纹理重建（生产者 <see cref="SharedGpuSurfaceDescriptor.Version"/> 变化）→ 丢弃旧导入，按新句柄/尺寸重导；
-    /// (2) 合成器 GPU 上下文重建（Android 初始化期 RenderInterface 被重建）→ 旧 interop 在创建时捕获的 Context 快照
+    /// (1) 共享纹理重建（生产者 <see cref="SharedGpuSurfaceDescriptor.Version"/> 变化）-> 丢弃旧导入，按新句柄/尺寸重导；
+    /// (2) 合成器 GPU 上下文重建（Android 初始化期 RenderInterface 被重建）-> 旧 interop 在创建时捕获的 Context 快照
     ///    与当前 <c>compositor.Server.RenderInterface.Value</c> 不再是同一实例，其导入图像
     ///    <c>IsUsable</c> 永久 false、<c>UpdateAsync</c> 抛 <see cref="PlatformGraphicsContextLostException"/>。
     ///    此时须重新 <c>TryGetCompositionGpuInterop()</c>（其构造函数会重新捕获当前 RenderInterface.Value 作为新 Context），
@@ -169,7 +169,7 @@ internal sealed partial class CompositionVideoRenderer
     }
 
     /// <summary>
-    /// 挂载期导入能力自检：用 1x1 软件探针帧走完整「写入共享纹理 → 合成器导入」路径，
+    /// 挂载期导入能力自检：用 1x1 软件探针帧走完整「写入共享纹理 -> 合成器导入」路径，
     /// 验证本共享 D3D11 设备纹理能被 Avalonia 合成器跨设备导入。
     /// </summary>
     /// <returns>自检通过返回 <see langword="true"/>；任一环节失败返回 <see langword="false"/>。</returns>
@@ -205,7 +205,7 @@ internal sealed partial class CompositionVideoRenderer
             if (imported is null)
                 return false;
 
-            // Semaphores 模型：同步导入信号量，验证完整「写入 → 信号量 → 合成器导入」路径。
+            // Semaphores 模型：同步导入信号量，验证完整「写入 -> 信号量 -> 合成器导入」路径。
             if (_source.SyncMode == SharedGpuSyncMode.Semaphores)
             {
                 var sem = _source.Semaphores;

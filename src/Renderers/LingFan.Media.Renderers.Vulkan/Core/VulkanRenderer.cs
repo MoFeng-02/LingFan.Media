@@ -40,7 +40,7 @@ public interface IRendererProfiler
 /// <c>VulkanNative.CreateXlibSurfaceKHR</c> / <c>CreateWaylandSurfaceKHR</c> 创建 Surface；
 /// 对应 WSI 扩展由 <c>VulkanRendererFactory.GetPlatformExtensions</c> 经 <c>AddIfAvailable</c> 注册。</para>
 /// <para><b>软帧 YUV 平面格式</b>（NV12/NV21/YUV420P/YUV422P/YUV444P）走 GPU Shader 路径：由 Fragment Shader
-/// 采样 Y/U/V 平面并完成 YUV→RGB（与 D3D11 Shader 路径共用 BT.601 全范围矩阵），CPU 仅做原始平面搬运；
+/// 采样 Y/U/V 平面并完成 YUV->RGB（与 D3D11 Shader 路径共用 BT.601 全范围矩阵），CPU 仅做原始平面搬运；
 /// 缩放支持三种 <see cref="AspectRatioMode"/>（见 <see cref="ScaleMode"/>）。</para>
 /// <para>ErrorOutOfDateKhr 已由 <c>RecreateSwapchain</c> 就地重建（含信号量重建，消除 signaled 残留）；
 /// 其余 QueuePresent 硬失败仍抛异常，由会话层重新 Attach 恢复（信号量在重 Attach 时重建，无 double-signal 风险）。</para>
@@ -59,7 +59,7 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
     // GPU Shader 管线（软帧 YUV 路径）
     private VulkanShaderPipeline? _shaderPipeline;
 
-    // 中性 NV12→RGBA 转换器（GPUShare.Vulkan）：把硬解 DPB 的 NV12 VkImage 转 RGBA 后交 BlitVulkanImageResource 上屏。
+    // 中性 NV12->RGBA 转换器（GPUShare.Vulkan）：把硬解 DPB 的 NV12 VkImage 转 RGBA 后交 BlitVulkanImageResource 上屏。
     // 与 _shaderPipeline 同生命周期（Attach 创建 / ReleaseSessionResources 释放）。
     private VulkanNv12ToRgbaConverter? _nv12Converter;
 
@@ -196,7 +196,7 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
                 CreateShaderPipeline();
                 Console.Error.WriteLine("[VULKAN-ATTACH] → CommandPool");
                 CreateCommandPoolAndBuffer();
-                // NV12→RGBA 转换器：与 Shader 管线同生命周期；Present 时把硬解 DPB 的 NV12 图像转 RGBA。
+                // NV12->RGBA 转换器：与 Shader 管线同生命周期；Present 时把硬解 DPB 的 NV12 图像转 RGBA。
                 _nv12Converter = new VulkanNv12ToRgbaConverter(_device, _physicalDevice, _logger);
                 Console.Error.WriteLine("[VULKAN-ATTACH] → Semaphores");
                 CreateSemaphores();

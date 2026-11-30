@@ -64,7 +64,7 @@ internal sealed partial class SkiaGpuVideoRenderer
             _consecutiveFailures = 0;
 
             // 交付到渲染线程的入口心跳（不依赖合成循环）：证明帧确实抵达渲染器输入端。
-            // 若本条出现而下游无绘制 ⇒ 卡在 Avalonia 渲染循环/合成调度，而非解码或导入链。
+            // 若本条出现而下游无绘制 则 卡在 Avalonia 渲染循环/合成调度，而非解码或导入链。
             // Trace 级（每 300 帧）：呈现线程为实时线程，Information 写 logcat（双 provider）
             // 单次开销显著，不应周期性落在呈现线程；[SKIA-GPU-STALL] 与 [SYNC] 承担异常可见性。
             _deliveredFrames++;
@@ -73,7 +73,7 @@ internal sealed partial class SkiaGpuVideoRenderer
                     "[SKIA-GPU] 已交付渲染线程 #{N} v={Version} kind={Kind} {W}x{H}",
                     _deliveredFrames, desc.Version, desc.Kind, desc.Width, desc.Height);
 
-            // 渲染线程消费心跳检查：管线持续写入而渲染线程长时间未绘制 ⇒ 画面可能定格。
+            // 渲染线程消费心跳检查：管线持续写入而渲染线程长时间未绘制 则 画面可能定格。
             // 仅告警不干预——真实修复取决于渲染线程侧状态（包装失败已有 OnDrawFailure 通道）。
             var lastDraw = Volatile.Read(ref _lastDrawQpc);
             // 从未成功绘制（lastDraw==0）也算停滞，避免掩盖「渲染线程从未上屏」。
@@ -99,7 +99,7 @@ internal sealed partial class SkiaGpuVideoRenderer
                     Interlocked.Exchange(ref _framesSinceLastDraw, 0);
 
                     // 合成帧循环看门狗：已挂 CompositionCustomVisual 却从未收到帧回调
-                    // （render loop 未驱动）⇒ 卸载并回退 DrawOp 路径，避免新上屏路径拖死既有路线。
+                    // （render loop 未驱动）则 卸载并回退 DrawOp 路径，避免新上屏路径拖死既有路线。
                     if (_compositionVisual is not null && (_compositionHandler?.FrameLoopCount ?? 0) == 0)
                     {
                         _logger.LogWarning(

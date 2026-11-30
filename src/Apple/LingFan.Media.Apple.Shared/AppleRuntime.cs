@@ -41,7 +41,7 @@ namespace LingFan.Media.Apple.Shared;
 /// </remarks>
 public static unsafe partial class AppleRuntime
 {
-    // 中性库名 → Apple framework 全路径（非 Apple 返回 Zero，fail-fast）
+    // 中性库名 -> Apple framework 全路径（非 Apple 返回 Zero，fail-fast）
     static AppleRuntime()
     {
         NativeLibrary.SetDllImportResolver(typeof(AppleRuntime).Assembly, ResolveLoader);
@@ -55,7 +55,7 @@ public static unsafe partial class AppleRuntime
         }
     }
 
-    /// <summary>中性库名 → Apple framework 全路径（与 <see cref="ResolveAppleFramework"/> 共用同一张映射表）。</summary>
+    /// <summary>中性库名 -> Apple framework 全路径（与 <see cref="ResolveAppleFramework"/> 共用同一张映射表）。</summary>
     private static string? _FrameworkPath(string libraryName) => libraryName switch
     {
         "libobjc" => "/usr/lib/libobjc.dylib",
@@ -192,7 +192,7 @@ public static unsafe partial class AppleRuntime
     /// <remarks>
     /// <b>arm64 ABI 关键</b>：Apple arm64 的 objc_msgSend 对「全整数/指针参数」按标准寄存器约定传参，
     /// 但此前本层缺少 (id,id,id) 重载——initWithURL:options: 被迫落入 (nint,nint,double,double) HFA 重载
-    /// （nint→double 隐式转换），指针位模式被当作浮点送入 SIMD 寄存器，原生侧读到垃圾指针 → SIGSEGV。
+    /// （nint->double 隐式转换），指针位模式被当作浮点送入 SIMD 寄存器，原生侧读到垃圾指针 -> SIGSEGV。
     /// 本重载补齐纯 id 签名，消除隐式转换歧义。
     /// </remarks>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
@@ -269,7 +269,7 @@ public static unsafe partial class AppleRuntime
 
     // CoreVideo 与 Metal 之间零拷贝桥（CVMetalTextureCache）
 
-    /// <summary>CVMetalTextureCacheCreate——创建 IOSurface→MTLTexture 映射缓存（返回 +1 cache）。</summary>
+    /// <summary>CVMetalTextureCacheCreate——创建 IOSurface->MTLTexture 映射缓存（返回 +1 cache）。</summary>
     /// <param name="allocator">CFAllocator（kCFAllocatorDefault 传 Zero）。</param>
     /// <param name="cacheAttributes">缓存属性字典（可空传 Zero）。</param>
     /// <param name="metalDevice">MTLDevice*。</param>
@@ -400,7 +400,7 @@ public static unsafe partial class AppleRuntime
         fixed (byte* p = withNull)
             cf = CFStringCreateWithCString(nint.Zero, p, kCFStringEncodingUTF8);
         if (cf == nint.Zero) return nint.Zero;
-        // +1 → autoreleased（保持既有调用方所有权语义不变）
+        // +1 -> autoreleased（保持既有调用方所有权语义不变）
         return objc_msgSend(cf, Sel("autorelease"));
     }
 

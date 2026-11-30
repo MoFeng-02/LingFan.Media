@@ -1,11 +1,11 @@
 using Android.Media;
-// Android.Media 亦含 MediaMetadata，与 Abstractions 全局冲突 → 别名锁定契约层类型。
+// Android.Media 亦含 MediaMetadata，与 Abstractions 全局冲突 -> 别名锁定契约层类型。
 using MediaMetadata = LingFan.Media.Abstractions.MediaMetadata;
 
 namespace LingFan.Media.Backends.MediaCodec.Demuxer;
 
 /// <summary>
-/// 轨道解析分部：容器格式 → 元数据 + 轨道详情（一次性遍历各轨 MediaFormat）。
+/// 轨道解析分部：容器格式 -> 元数据 + 轨道详情（一次性遍历各轨 MediaFormat）。
 /// </summary>
 internal sealed partial class AndroidDemuxer
 {
@@ -94,7 +94,7 @@ internal sealed partial class AndroidDemuxer
                     BitsPerSample = enc == (int)Encoding.PcmFloat ? 32
                         : enc == (int)Encoding.Pcm16bit ? 16 : 0,
                     Duration = adurUs > 0 ? TimeSpan.FromTicks(adurUs * 10) : TimeSpan.Zero,
-                    CodecConfiguration = acsd0, // byte[]? → ReadOnlyMemory<byte>
+                    CodecConfiguration = acsd0, // byte[]? -> ReadOnlyMemory<byte>
                 };
                 break;
             }

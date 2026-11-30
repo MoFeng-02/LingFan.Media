@@ -9,7 +9,7 @@ namespace LingFan.Media.Abstractions;
 /// <para><b>异步策略</b>：<see cref="InitializeAsync"/> 为接口契约——当底层共享 GPU 设备已由
 /// 工厂（如 <c>D3D11RendererFactory</c>）创建、本方法仅做能力查询（同步 COM 调用）<b>无真实 I/O await</b> 时，
 /// 实现返回 <see cref="Task.CompletedTask"/>（非伪异步，因无隐藏阻塞）。若某后端实现中确需异步初始化，
-/// 则一路 <c>await</c> 实现真异步。判断口诀：方法体有无真实 await → 有则 async，无则 Task.CompletedTask。</para>
+/// 则一路 <c>await</c> 实现真异步。判断口诀：方法体有无真实 await -> 有则 async，无则 Task.CompletedTask。</para>
 /// </remarks>
 public interface IGpuDeviceContext
 {

@@ -77,7 +77,7 @@ public sealed class SkiaGlTexturePresenter : IHostSurfacePresenter
         };
 
         // TopLeft：本链路图像行 0 = 画面顶部（GPU 四边形渲染 + 行对齐拷贝），Skia 画布同 y 向下；
-        // 视频帧无透明通道 → Opaque。
+        // 视频帧无透明通道 -> Opaque。
         var backendTexture = new GRBackendTexture(descriptor.Width, descriptor.Height, false, glInfo);
         var image = SKImage.FromTexture(
             grContext, backendTexture, GRSurfaceOrigin.TopLeft,

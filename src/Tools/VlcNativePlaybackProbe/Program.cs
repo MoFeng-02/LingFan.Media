@@ -69,8 +69,8 @@ try
     Console.WriteLine("      OK（UTF-8 argv 封送 ABI 正确）");
 
     step = 5;
-    // 构造 VLCNativeBackend，确认真实 VLCOptions → args 注入路径与单例化生命周期。
-    // 默认 VLCOptions：Headless=true → --vout=dummy，EnableHardwareDecoding=true → --avcodec-hw=any。
+    // 构造 VLCNativeBackend，确认真实 VLCOptions -> args 注入路径与单例化生命周期。
+    // 默认 VLCOptions：Headless=true -> --vout=dummy，EnableHardwareDecoding=true -> --avcodec-hw=any。
     Console.WriteLine("[5/6] VLCNativeBackend 构造（真实 VLCOptions args 路径）...");
     var backendOptions = new VLCOptions();
     using (var backend = new VLCNativeBackend(new NullLogger<VLCNativeBackend>(), backendOptions))

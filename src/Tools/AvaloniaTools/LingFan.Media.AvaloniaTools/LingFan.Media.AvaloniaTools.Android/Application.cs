@@ -37,7 +37,7 @@ namespace LingFan.Media.AvaloniaTools.Android
 
         protected override AppBuilder CustomizeAppBuilder(AppBuilder builder)
         {
-            // Release AOT 下 Console 可能不经 stdout→logcat，启动期锚点一律用 Android.Util.Log 直写。
+            // Release AOT 下 Console 可能不经 stdout->logcat，启动期锚点一律用 Android.Util.Log 直写。
             Marker("mark_customize.txt");
             global::Android.Util.Log.WriteLine(global::Android.Util.LogPriority.Info, "DOTNET",
                 "[ANDROID-VULKAN] Application.CustomizeAppBuilder 进入");
@@ -72,7 +72,7 @@ namespace LingFan.Media.AvaloniaTools.Android
                 }
 
                 // 选型策略：回 Vulkan 后端基线（EGL 后端的合成循环在此设备不驱动上屏，GL 路线挂起）——
-                // 声明优先 VulkanNativeImage 形态。GL 导入链路（AHB→EGLImage→GL 纹理，已全通验证）
+                // 声明优先 VulkanNativeImage 形态。GL 导入链路（AHB->EGLImage->GL 纹理，已全通验证）
                 // 作为可移植资产保留：PreferredKind 改 GlTexture 即可重新插拔启用。
                 //
                 // 引导失败时改选 GL 纹理形态：没有共享 VkDevice 就没有 dma_buf 导入通道，

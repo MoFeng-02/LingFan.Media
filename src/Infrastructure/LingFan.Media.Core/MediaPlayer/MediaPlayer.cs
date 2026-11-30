@@ -271,7 +271,7 @@ public sealed partial class MediaPlayer : IMediaPlayer
     /// </summary>
     /// <remarks>
     /// 此方法运行于管线线程，所有被调用成员（MediaClock.Pause / WinMm / PlaybackController）均线程安全。
-    /// 若当前状态非 Playing（如用户在末尾刚好 Paused），状态机会忽略该转换（Paused→Ended 非法），属可接受的边界情形。
+    /// 若当前状态非 Playing（如用户在末尾刚好 Paused），状态机会忽略该转换（Paused->Ended 非法），属可接受的边界情形。
     /// </remarks>
     private void OnPlaybackCompleted(object? sender, EventArgs e)
     {

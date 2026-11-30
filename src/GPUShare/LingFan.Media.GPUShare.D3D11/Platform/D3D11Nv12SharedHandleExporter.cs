@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace LingFan.Media.GPUShare.D3D11;
 
 /// <summary>
-/// ffmpeg D3D11VA 硬解 NV12 切片 → 自建可共享 NV12 纹理 → DXGI 共享 NT 句柄（NV12 零拷贝导出器）。
+/// ffmpeg D3D11VA 硬解 NV12 切片 -> 自建可共享 NV12 纹理 -> DXGI 共享 NT 句柄（NV12 零拷贝导出器）。
 /// </summary>
 /// <remarks>
 /// <para>背景：Vulkan 渲染器可经互操作直接导入 NV12 共享纹理并在 shader 内转 RGBA（见
@@ -14,7 +14,7 @@ namespace LingFan.Media.GPUShare.D3D11;
 /// 把某一帧切片拷入<b>自建</b>的可共享 NV12 纹理（按可能性顺序探测 MiscFlags/BindFlags 组合，取首个 CT2D+CSH 均成功者；
 /// 首选镜像 RGBA 零拷贝路径的 <c>SharedKeyedMutex|SharedNTHandle</c>+<c>BindShaderResource</c>，末位兜底纯 <c>SharedNTHandle</c>），
 /// 再经 <c>D3D11SharedHandle.GetSharedHandle</c> 导出 NT 句柄交给 Vulkan 导入。</para>
-/// <para>零拷贝性质：硬解 NV12 → 自建 NV12 全程 GPU 内拷贝，无 CPU 回读；NV12→RGBA 由 Vulkan shader 完成。</para>
+/// <para>零拷贝性质：硬解 NV12 -> 自建 NV12 全程 GPU 内拷贝，无 CPU 回读；NV12->RGBA 由 Vulkan shader 完成。</para>
 /// <para>归属：位于中性互操作模块 <c>LingFan.Media.GPUShare.D3D11</c>，解码后端（FFmpeg/MF）与渲染器
 /// （Vulkan/OpenGL/D3D11）均可引用，不引 Platforms / Renderers / Backends，符合依赖倒置。</para>
 /// <para>生命周期：持有的 <see cref="_devicePtr"/> / <see cref="_contextPtr"/> 为共享设备裸指针
@@ -47,7 +47,7 @@ public sealed class D3D11Nv12SharedHandleExporter : IDisposable
         _devicePtr = deviceHandle;
         _contextPtr = contextHandle;
 
-        // vtable 运行时校准：槽位错 → 立即可诊断失败，绝不带野指针继续调（调用方捕获后回落软解）。
+        // vtable 运行时校准：槽位错 -> 立即可诊断失败，绝不带野指针继续调（调用方捕获后回落软解）。
         D3D11Interop.VerifyVtableLayout(_devicePtr, _contextPtr);
     }
 
@@ -78,7 +78,7 @@ public sealed class D3D11Nv12SharedHandleExporter : IDisposable
 
         // 自建可共享 NV12 纹理。NV12 视频格式对「共享纹理 MiscFlags/BindFlags 组合」极其敏感（驱动差异），
         // 故按可能性顺序运行时探测，取首个在 CreateTexture2D 与 CreateSharedHandle 两处均成功的组合：
-        //  (1) SharedKeyedMutex|SharedNTHandle + ShaderResource：镜像已验证的 RGBA 零拷贝组合（仅 BindFlags RTV→SRV，NV12 不可渲染）。
+        //  (1) SharedKeyedMutex|SharedNTHandle + ShaderResource：镜像已验证的 RGBA 零拷贝组合（仅 BindFlags RTV->SRV，NV12 不可渲染）。
         //  (2) 同 (1) 但 BindFlags=0：兜底个别驱动拒绝 NV12 带任何绑定的情形。
         //  (3) 仅 SharedNTHandle + ShaderResource：去 keyed mutex（Vulkan 不经 keyed mutex 同步），个别环境要求此组合（作末位兜底）。
         var combos = new (uint Misc, uint Bind)[]
@@ -122,7 +122,7 @@ public sealed class D3D11Nv12SharedHandleExporter : IDisposable
                         acquired = true;
                     }
 
-                    // GPU 内拷贝：ffmpeg NV12 切片（srcSubresource=subresourceIndex）→ 自建 NV12（dstSubresource=0）。
+                    // GPU 内拷贝：ffmpeg NV12 切片（srcSubresource=subresourceIndex）-> 自建 NV12（dstSubresource=0）。
                     // 绝对槽位 46，不需 SRV/RTV 绑定（NV12 硬解纹理不可绑 SRV，但可经此拷出）。
                     D3D11Interop.CopySubresourceRegion(
                         _contextPtr, output, 0, 0, 0, 0, nv12TexturePtr, (uint)subresourceIndex, IntPtr.Zero);
@@ -154,7 +154,7 @@ public sealed class D3D11Nv12SharedHandleExporter : IDisposable
             }
             catch (Exception ex)
             {
-                // 本组合失败（CT2D / 拷贝 / CSH）→ 释放本组合创建的 output，尝试下一组合。
+                // 本组合失败（CT2D / 拷贝 / CSH）-> 释放本组合创建的 output，尝试下一组合。
                 lastError = ex;
                 if (output != IntPtr.Zero)
                 {
@@ -164,7 +164,7 @@ public sealed class D3D11Nv12SharedHandleExporter : IDisposable
             }
         }
 
-        // 所有组合均失败 → 回落 CPU 传输。
+        // 所有组合均失败 -> 回落 CPU 传输。
         if (!_failDiagnosed)
         {
             _failDiagnosed = true;

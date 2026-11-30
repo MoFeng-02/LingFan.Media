@@ -17,7 +17,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
 {
     /// <summary>
     /// 在 GL 线程上建 EGL 上下文与全部 GL/SurfaceTexture 资源；末尾保持上下文 current（不释放）。
-    /// 任何一步失败抛异常 → 由 <see cref="GlThreadEntry"/> 捕获并回退。
+    /// 任何一步失败抛异常 -> 由 <see cref="GlThreadEntry"/> 捕获并回退。
     /// </summary>
     private void SetupGlOnThisThread()
     {
@@ -75,7 +75,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
         _surfaceTexture.SetDefaultBufferSize(_width, _height);
         _surface = new Surface(_surfaceTexture);
 
-        // 编译直通 shader（OES 外部纹理 → RGBA 输出）。
+        // 编译直通 shader（OES 外部纹理 -> RGBA 输出）。
         BuildProgram();
 
         // 复用纹理/FBO（每帧仅重绑 EGLImage）。
@@ -170,7 +170,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
     }
 
     /// <summary>在 GL 线程上销毁全部 GL 对象并终止 EGL（上下文此时 current）。</summary>
-    /// <remarks><b>幂等</b>：每项销毁后立即清零字段——异常路径可能二次进入（stop 分支清理中抛异常 →
+    /// <remarks><b>幂等</b>：每项销毁后立即清零字段——异常路径可能二次进入（stop 分支清理中抛异常 ->
     /// GlThreadEntry catch 再次调用），重入时不得重复 EglTerminate（display 引用计数会多减）。</remarks>
     private void TeardownGlOnThisThread()
     {

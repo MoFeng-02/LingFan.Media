@@ -12,7 +12,7 @@ namespace LingFan.Media.Renderers.Vulkan;
 /// 只看到 <see cref="SharedGpuSurfaceDescriptor"/>（外部内存句柄 + 信号量对），<b>不引用任何 GPU 库</b>，
 /// 从而达成「不绑定具体 GPU、低耦合」的架构诉求，严守「各 Renderer 管好自身（无头/有头/无空域）」架构原则。</para>
 /// <para><b>零拷贝路径</b>：软帧（NV12/NV21/YUV420P/YUV422P/YUV444P/BGRA/RGBA）的 Y/U/V 平面上传到 GPU 纹理后
-/// 由 <see cref="VulkanShaderPipeline"/> 完成 YUV→RGB + 缩放，写入可导出离屏图像；该图像由宿主合成器
+/// 由 <see cref="VulkanShaderPipeline"/> 完成 YUV->RGB + 缩放，写入可导出离屏图像；该图像由宿主合成器
 /// 经 <c>VkImportMemoryWin32HandleInfoKHR</c> / <c>VkImportMemoryFdInfoKHR</c> 直接导入采样，无 CPU 回读、无独占 HWND。</para>
 /// <para><b>同步模型（Semaphores，Vulkan 原生机制）</b>：</para>
 /// <list type="bullet">
@@ -36,7 +36,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
 
     // Android 零拷贝稳健层：解码侧 AHB 仅作 SOURCE——经 YCbCr 转换渲进 plain 内部 RGBA 图像
     // （_convertImage，用法与 VulkanGpuFrameProducer.TryCreateRgbaTarget 完全同款），再 vkCmdCopyImage
-    // 拷进普通 Vulkan 外部图像 _sharedImage（OpaqueFd 导出交合成器）。此 GPU→GPU 拷贝为零 CPU 像素拷贝；
+    // 拷进普通 Vulkan 外部图像 _sharedImage（OpaqueFd 导出交合成器）。此 GPU->GPU 拷贝为零 CPU 像素拷贝；
     // _sharedImage 现为普通 Vulkan 图像（与 Linux 完全一致），规避 AHB gralloc fd 经 OPAQUE_FD 重导入的
     // stride 失配（VK_ERROR_INVALID_EXTERNAL_HANDLE_KHR）。仅 Android 启用内部 _convertImage。
     private Image _convertImage;
@@ -65,7 +65,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
     /// 把像素转进共享离屏表面（<c>_sharedImage</c>），全程零 CPU 像素拷贝、零跨队列竞态
     /// （与生产者自身 <c>_queue</c> 同一提交）。按 AHB 是否含外部格式分两条路径：
     /// <list type="bullet">
-    /// <item><description>外部格式（YUV）：经 <see cref="VulkanYcbcrToRgbaConverter"/> 做 YUV→RGB。</description></item>
+    /// <item><description>外部格式（YUV）：经 <see cref="VulkanYcbcrToRgbaConverter"/> 做 YUV->RGB。</description></item>
     /// <item><description>非外部格式（RGBA，ImageReader 以 Rgba8888 产出）：经 <see cref="VulkanRgbaToRgbaConverter"/>
     /// 普通采样直渲，绕开 Adreno 对「外部格式 YUV AHB + YCbCr 采样」的原生空指针崩溃。</description></item>
     /// </list>
@@ -112,7 +112,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
         }
         // 2) 分支：按 AHB 是否真·YUV 外部格式选择转换路径。
         //    判别权威信号 = SuggestedYcbcrModel（vkGetAndroidHardwareBufferPropertiesANDROID 返回）：
-        //    - RgbIdentity：concrete RGBA AHB。GLES 桥接以 R8G8B8A8 产出 RGBA AHB，已把 YUV→RGB 留在 GLES 阶段完成，
+        //    - RgbIdentity：concrete RGBA AHB。GLES 桥接以 R8G8B8A8 产出 RGBA AHB，已把 YUV->RGB 留在 GLES 阶段完成，
         //      Vulkan 侧只需普通 RGBA 采样直渲（TryRecordAhbConversionRgba），绝不能再做 YCbCr 转换。
         //      注意 RGBA AHB 的 ExternalFormat 也非零，故 ExternalFormat==0 不足以判别 RGBA。
         //    - 其余 Ycbcr* 模型：真 YUV AHB，才走 YCbCr 转换路径。
@@ -162,7 +162,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
         try
         {
             // 3) dedicated 内存导入：Buffer 须存 AHardwareBuffer* 的【值】=(nint*)ahb.AhbHandle
-            //    （防回归：误传 &localVar 会致驱动解引用栈地址 → 对齐错误的原生崩溃）。
+            //    （防回归：误传 &localVar 会致驱动解引用栈地址 -> 对齐错误的原生崩溃）。
             var dedicated = new MemoryDedicatedAllocateInfo
             {
                 SType = StructureType.MemoryDedicatedAllocateInfo,
@@ -218,7 +218,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
                     (ulong)formatProps.FormatFeatures);
             }
 
-            // 5) AHB 源 → 渲染进【plain 内部 RGBA 目标】_convertImage（Android）/ _sharedImage（Win/Linux）。
+            // 5) AHB 源 -> 渲染进【plain 内部 RGBA 目标】_convertImage（Android）/ _sharedImage（Win/Linux）。
             //    Android 走「分步提交」以隔离 Mali DEVICE_LOST 的发生步：先单独提交转换（AHB YCbCr 采样），
             //    再单独提交拷贝（写入共享离屏 _sharedImage）。任一步 DEVICE_LOST 即在日志定位。
             Image convertTarget = _isAndroid ? _convertImage : _sharedImages[0];
@@ -228,7 +228,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
                 _surfaceVkFormat, convertTarget, convertView);
             _logger.LogTrace("[AHB-DIAG] Convert 记录完成，准备分步提交");
 
-            // 6) Android：分步提交。先提交并等待转换（AHB→_convertImage），隔离 AHB 采样是否触发设备级错误。
+            // 6) Android：分步提交。先提交并等待转换（AHB->_convertImage），隔离 AHB 采样是否触发设备级错误。
             if (_isAndroid)
             {
                 if (!SubmitAhbStep("AHB-YCbCr采样转换", w, h))
@@ -245,7 +245,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
                 VulkanNative.DestroyImage(_device, ahbImage, null);
                 VulkanNative.FreeMemory(_device, ahbMemory, null);
 
-                // 7) 拷贝：_convertImage(TransferSrcOptimal) → 共享离屏 _sharedImage（仅 TRANSFER_DST）。
+                // 7) 拷贝：_convertImage(TransferSrcOptimal) -> 共享离屏 _sharedImage（仅 TRANSFER_DST）。
                 VulkanNative.ResetCommandBuffer(_commandBuffer, 0);
                 CommandBufferBeginInfo begin2 = new()
                 {

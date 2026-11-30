@@ -16,8 +16,8 @@ namespace LingFan.Media.Renderers.OpenGLES;
 /// GLES 2.0+/3.0 core 全部符号——无分层，故本绑定<b>全部</b>以 <c>[LibraryImport]</c> 在加载期解析，
 /// 无 GetProcAddress 中转、无 delegate* 字段缓存，更简洁且 AOT 更干净。</para>
 /// <para><b>跨平台库名</b>：经 <see cref="NativeLibrary.SetDllImportResolver"/> 把中性名重定向——
-/// <c>"GLES"</c> → Android <c>libGLESv2.so</c>（GLES 库名，桌面 GL 不叫这个）；
-/// <c>"EGL"</c> → Linux <c>libEGL.so.1</c> / Android 裸 <c>libEGL.so</c>（EGL 引导符号）。
+/// <c>"GLES"</c> -> Android <c>libGLESv2.so</c>（GLES 库名，桌面 GL 不叫这个）；
+/// <c>"EGL"</c> -> Linux <c>libEGL.so.1</c> / Android 裸 <c>libEGL.so</c>（EGL 引导符号）。
 /// 本绑定仅覆盖 Android（GLES 上屏）；桌面 GL 由 <c>LingFan.Media.Renderers.OpenGL</c> 的 GLNative 覆盖、
 /// Apple 由 Metal 后端覆盖。非 Android 调用方以 <see cref="OperatingSystem.IsAndroid"/> 守卫，永不被触发。</para>
 /// <para><b>调用约定</b>：EGL / GLES 在 Android 为 C 默认（cdecl）；<c>[LibraryImport]</c> 默认 <c>Winapi</c> 在

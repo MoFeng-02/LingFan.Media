@@ -62,7 +62,7 @@ internal static unsafe partial class GLNative
     [LibraryImport("gdi32", EntryPoint = "SetPixelFormat")]
     public static partial int SetPixelFormat(nint hdc, int pixelFormat, void* ppfd);
 
-    // USER32：取/释放窗口 DC（HWND → HDC）
+    // USER32：取/释放窗口 DC（HWND -> HDC）
     [LibraryImport("user32", EntryPoint = "GetDC")]
     public static partial nint GetDC(nint hWnd);
 

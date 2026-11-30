@@ -7,10 +7,10 @@ using LingFan.Media.Abstractions;
 namespace LingFan.Media.GPUShare.Vulkan;
 
 /// <summary>
-/// 中性「外部格式 YCbCr → RGBA」转换器（GPUShare.Vulkan，零反射 AOT 友好）。
+/// 中性「外部格式 YCbCr -> RGBA」转换器（GPUShare.Vulkan，零反射 AOT 友好）。
 /// 把 Android AHardwareBuffer 经 <c>VK_ANDROID_external_memory_android_hardware_buffer</c> 导入的
 /// 外部格式（UNDEFINED + externalFormat）VkImage，用带 <c>VkSamplerYcbcrConversion</c> 的采样器
-/// 在片元着色器内单次采样完成 YUV→RGB（转换由采样器在采样时执行，零 CPU 回读），
+/// 在片元着色器内单次采样完成 YUV->RGB（转换由采样器在采样时执行，零 CPU 回读），
 /// 输出 RGBA 目标图像供任意渲染器零拷贝 blit 上屏。
 /// </summary>
 /// <remarks>
@@ -55,7 +55,7 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
     private SamplerYcbcrRange _pipelineYcbcrRange;
 
     // 帧缓冲缓存：须<b>存活至引用它的命令缓冲执行完毕</b>。记录后立即销毁会让命令缓冲悬挂引用
-    // 已释放对象，Adreno 在 vkEndCommandBuffer 收拢时解引用它 → 进程级原生崩溃（空指针解引用）。
+    // 已释放对象，Adreno 在 vkEndCommandBuffer 收拢时解引用它 -> 进程级原生崩溃（空指针解引用）。
     // 按（目标视图, 尺寸）惰性复用；管线/RenderPass 重建或 Dispose 时释放。
     private Framebuffer _framebuffer;
     private ImageView _framebufferView;
@@ -63,7 +63,7 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
 
     private bool _disposed;
 
-    /// <summary>创建 YCbCr（AHB 外部格式）→RGBA 转换器（YCbCr 转换/管线等 GPU 资源在首次使用时惰性创建）。</summary>
+    /// <summary>创建 YCbCr（AHB 外部格式）->RGBA 转换器（YCbCr 转换/管线等 GPU 资源在首次使用时惰性创建）。</summary>
     /// <param name="device">借用的 VkDevice（Dispose 不销毁，生命周期归外部共享设备）。</param>
     /// <param name="physicalDevice">借用的 VkPhysicalDevice（Dispose 不销毁）。</param>
     /// <param name="logger">可选日志器。</param>
@@ -192,7 +192,7 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
         RenderInto(cmd, ahbSource, ahbView, width, height, rgbaTarget, _framebuffer);
     }
 
-    /// <summary>核心绘制：AHB 源 → ShaderReadOnlyOptimal（采样），渲染进 RGBA 目标并置于 TransferSrcOptimal。</summary>
+    /// <summary>核心绘制：AHB 源 -> ShaderReadOnlyOptimal（采样），渲染进 RGBA 目标并置于 TransferSrcOptimal。</summary>
     private void RenderInto(CommandBuffer cmd, Image ahbSource, ImageView ahbView, uint width, uint height, Image rgbaImage, Framebuffer framebuffer)
         => RenderIntoCore(cmd, ahbSource, ahbView, ImageLayout.Undefined, 0, width, height, rgbaImage, framebuffer);
 
@@ -221,14 +221,14 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
     private void RenderIntoCore(CommandBuffer cmd, Image source, ImageView sourceView, ImageLayout srcLayout,
         uint baseArrayLayer, uint width, uint height, Image rgbaImage, Framebuffer framebuffer)
     {
-        // 源 → ShaderReadOnlyOptimal：写入方（外部解码器 / Vulkan video 队列）的写入
+        // 源 -> ShaderReadOnlyOptimal：写入方（外部解码器 / Vulkan video 队列）的写入
         // 用「全屏障」等价覆盖（src=AllCommands+MemoryWrite），与硬解 DPB 路径同源手法。
         TransitionImageLayout(cmd, source, srcLayout, ImageLayout.ShaderReadOnlyOptimal,
             AccessFlags.MemoryWriteBit, AccessFlags.ShaderReadBit,
             PipelineStageFlags.AllCommandsBit, PipelineStageFlags.FragmentShaderBit,
             ImageAspectFlags.ColorBit, baseArrayLayer);
 
-        // RGBA 目标 → ColorAttachmentOptimal（render pass loadOp=Clear）
+        // RGBA 目标 -> ColorAttachmentOptimal（render pass loadOp=Clear）
         TransitionImageLayout(cmd, rgbaImage, ImageLayout.Undefined, ImageLayout.ColorAttachmentOptimal,
             AccessFlags.None, AccessFlags.ColorAttachmentWriteBit,
             PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.ColorAttachmentOutputBit,
@@ -261,7 +261,7 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
         VulkanNative.CmdDraw(cmd, 3, 1, 0, 0);
         VulkanNative.CmdEndRenderPass(cmd);
 
-        // RGBA 目标 → TransferSrcOptimal（供调用方 blit 到 SwapChain）
+        // RGBA 目标 -> TransferSrcOptimal（供调用方 blit 到 SwapChain）
         TransitionImageLayout(cmd, rgbaImage, ImageLayout.ColorAttachmentOptimal, ImageLayout.TransferSrcOptimal,
             AccessFlags.ColorAttachmentWriteBit, AccessFlags.TransferReadBit,
             PipelineStageFlags.ColorAttachmentOutputBit, PipelineStageFlags.TransferBit,
@@ -318,7 +318,7 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
         VulkanNative.CmdPipelineBarrier(cmd, srcStage, dstStage, 0, 0, null, 0, null, 1, &barrier);
     }
 
-    /// <summary>externalFormat 变化时的全量重建：按「管线 → 布局 → 描述符 → 采样器/转换」依赖逆序释放。</summary>
+    /// <summary>externalFormat 变化时的全量重建：按「管线 -> 布局 -> 描述符 -> 采样器/转换」依赖逆序释放。</summary>
     private void ReleaseAll()
     {
         if (_device.Handle == 0) return;

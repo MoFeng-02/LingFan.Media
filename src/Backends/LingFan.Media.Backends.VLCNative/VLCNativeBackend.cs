@@ -11,7 +11,7 @@ namespace LingFan.Media.Backends.VLCNative;
     /// <para>本后端同是<b>回调式 CPU 帧</b>模型
     /// （<c>libvlc_video_set_callbacks</c> 经 lock/unlock 拿 BGRA 内存）。<c>EnableHardwareDecoding</c> 时注入
     /// <c>--avcodec-hw=any</c>（「可用就硬解」）：<b>有头</b>（真实显示设备）走 D3D11VA 真硬解 + 回拷 CPU BGRA；
-    /// <b>无头</b>（<c>--vout=dummy</c>，无显示设备）下 GPU 表面无法映射回 CPU → ffmpeg
+    /// <b>无头</b>（<c>--vout=dummy</c>，无显示设备）下 GPU 表面无法映射回 CPU -> ffmpeg
     /// 报 <c>get_buffer() failed</c>，但 VLC 自动回退软解（帧仍以 CPU BGRA 交付，功能无损，仅日志有噪声）。
     /// VLC 后端在此架构里是「开箱即用回退中间件」，零拷贝硬解由 MF/ffmpeg 主路径承担。</para>
     /// <para>引擎绑定：用自写 <c>LibVlcInstance</c>（Apache-2.0）而非 LGPL 的 <c>LibVLC</c> 绑定，

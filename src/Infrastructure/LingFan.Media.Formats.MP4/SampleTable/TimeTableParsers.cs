@@ -67,7 +67,7 @@ internal static class TimeTableParsers
         return entries;
     }
 
-    /// <summary>解析 stsc（采样→chunk 映射表）。</summary>
+    /// <summary>解析 stsc（采样->chunk 映射表）。</summary>
     /// <param name="payload">stsc box 载荷。</param>
     /// <exception cref="NotSupportedException">截断、空表或 FirstChunk 非严格递增。</exception>
     public static StscEntry[] ParseStsc(ReadOnlySpan<byte> payload)

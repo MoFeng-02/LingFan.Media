@@ -4,13 +4,13 @@ using System.Runtime.InteropServices;
 namespace LingFan.Media.GPUShare.D3D11;
 
 /// <summary>
-/// D3D11VA 硬解输出的 NV12 纹理 → RGBA32 纹理的 GPU 转换（ID3D11VideoProcessor.VideoProcessorBlt）。
+/// D3D11VA 硬解输出的 NV12 纹理 -> RGBA32 纹理的 GPU 转换（ID3D11VideoProcessor.VideoProcessorBlt）。
 /// </summary>
 /// <remarks>
 /// <para>背景：Vulkan / OpenGL 渲染器经互操作导入 D3D11 共享纹理时，WGL_NV_DX_interop2 无法可移植地采样
 /// NV12 双平面纹理，Vulkan 导入 NV12 也需双平面着色器支持。故在解码侧把 NV12 硬解帧经
 /// GPU 视频处理器（硬件）转成 RGBA32，三渲染器统一收 RGBA 走零拷贝，达成 Windows「全通」。</para>
-/// <para>零拷贝性质：NV12 纹理 → VideoProcessorBlt → RGBA 纹理全程在 GPU 内完成，无 CPU 回读。</para>
+/// <para>零拷贝性质：NV12 纹理 -> VideoProcessorBlt -> RGBA 纹理全程在 GPU 内完成，无 CPU 回读。</para>
 /// <para>归属：本类位于中性互操作模块 <c>LingFan.Media.GPUShare.D3D11</c>，解码后端（FFmpeg/MF）与
 /// 渲染器（Vulkan/OpenGL/D3D11）均可引用，不引 Platforms / Renderers / Backends，符合依赖倒置。</para>
 /// <para>生命周期：本类持有的 <see cref="_devicePtr"/> / <see cref="_contextPtr"/> 仅为共享设备的裸指针
@@ -53,7 +53,7 @@ public sealed partial class D3D11Nv12ToRgbaConverter : IDisposable
         _videoDevicePtr = D3D11Interop.QueryInterface(deviceHandle, D3D11Interop.IID_ID3D11VideoDevice);
         _videoContextPtr = D3D11Interop.QueryInterface(contextHandle, D3D11Interop.IID_ID3D11VideoContext);
 
-        // vtable 运行时校准：槽位错 → 立即可诊断失败，绝不带野指针继续调（调用方捕获后回落软解）。
+        // vtable 运行时校准：槽位错 -> 立即可诊断失败，绝不带野指针继续调（调用方捕获后回落软解）。
         // 调试层（D3D11_CREATE_DEVICE_DEBUG）启用时，vtable 被调试层包装——函数指针指向
         // 调试层模块而非 d3d11.dll，CheckSlotModule 会判越界。槽位本身仍正确（调试层透明转发），
         // 故此处 catch 跳过校验，继续初始化（Blt 失败后 DumpDebugMessages 会看到驱动精确拒绝原因）。
@@ -96,7 +96,7 @@ public sealed partial class D3D11Nv12ToRgbaConverter : IDisposable
         IntPtr output = IntPtr.Zero;
         // 输入 NV12 纹理 DESC（内容描述 Input 尺寸 + 诊断用；GetTexture2DDesc 为只读方法，不影响 ffmpeg 所有权）。
         // 须在 EnsureProcessor 之前读：内容描述的 InputWidth/InputHeight 用纹理实际尺寸（含宏块对齐填充），
-        // 用帧尺寸会让驱动在 Blt 校验维度不匹配 → E_INVALIDARG。
+        // 用帧尺寸会让驱动在 Blt 校验维度不匹配 -> E_INVALIDARG。
         D3D11Texture2DDesc inputTexDesc = default;
         try
         {
@@ -136,10 +136,10 @@ public sealed partial class D3D11Nv12ToRgbaConverter : IDisposable
                 // 2) 把 ffmpeg 硬解切片的两个平面（Y + UV）拷到普通纹理。
                 // NV12 Texture2DArray 的子资源布局：Y 面 sub=S，UV 面 sub=S+ArraySize（MipLevels=1 时）。
                 uint srcArraySize = inputTexDesc.ArraySize;
-                // Y 面：解码器切片 subresourceIndex → 普通 sub 0
+                // Y 面：解码器切片 subresourceIndex -> 普通 sub 0
                 D3D11Interop.CopySubresourceRegion(
                     _contextPtr, _singleNv12Ptr, 0, 0, 0, 0, nv12TexturePtr, (uint)subresourceIndex, IntPtr.Zero);
-                // UV 面：解码器切片 subresourceIndex+ArraySize → 普通 sub 1
+                // UV 面：解码器切片 subresourceIndex+ArraySize -> 普通 sub 1
                 D3D11Interop.CopySubresourceRegion(
                     _contextPtr, _singleNv12Ptr, 1, 0, 0, 0, nv12TexturePtr,
                     (uint)subresourceIndex + srcArraySize, IntPtr.Zero);
@@ -169,9 +169,9 @@ public sealed partial class D3D11Nv12ToRgbaConverter : IDisposable
                     acquired = true;
                 }
 
-                // 3. VideoProcessorBlt：NV12 → BGRA。先试直写共享输出纹理；
+                // 3. VideoProcessorBlt：NV12 -> BGRA。先试直写共享输出纹理；
                 //    部分驱动上 VP 拒绝直写 SharedKeyedMutex|SharedNTHandle 纹理（E_INVALIDARG），
-                //    失败则自动切换 staging 中转：Blt→非共享纹理→CopySubresourceRegion→共享纹理
+                //    失败则自动切换 staging 中转：Blt->非共享纹理->CopySubresourceRegion->共享纹理
                 //    （全程 GPU 内，零 CPU 回读，仅多一次 GPU 内 BGRA 拷贝）。
                 var stream = new D3D11VideoProcessorStream
                 {
@@ -207,7 +207,7 @@ public sealed partial class D3D11Nv12ToRgbaConverter : IDisposable
                         stagingView = D3D11Interop.CreateVideoProcessorOutputView(
                             _videoDevicePtr, _stagingPtr, _enumeratorPtr, outputDesc);
                         D3D11Interop.VideoProcessorBlt(_videoContextPtr, _processorPtr, stagingView, 0, stream);
-                        // staging 写入成功 → GPU 内拷入共享输出纹理（CopySubresourceRegion，绝对槽位 46）。
+                        // staging 写入成功 -> GPU 内拷入共享输出纹理（CopySubresourceRegion，绝对槽位 46）。
                         D3D11Interop.CopySubresourceRegion(
                             _contextPtr, output, 0, 0, 0, 0, _stagingPtr, 0, IntPtr.Zero);
                         if (!_stagingAnnounced)
@@ -267,7 +267,7 @@ public sealed partial class D3D11Nv12ToRgbaConverter : IDisposable
         }
         catch (Exception ex)
         {
-            // 任意失败（VideoProcessorBlt / 视图创建 / 共享句柄等）→ 释放本方法创建的 output，回落 CPU 传输。
+            // 任意失败（VideoProcessorBlt / 视图创建 / 共享句柄等）-> 释放本方法创建的 output，回落 CPU 传输。
             failure = DiagnoseFailure(ex, output, nv12TexturePtr, subresourceIndex, width, height, inputTexDesc);
             if (output != IntPtr.Zero)
                 D3D11Interop.Release(output);

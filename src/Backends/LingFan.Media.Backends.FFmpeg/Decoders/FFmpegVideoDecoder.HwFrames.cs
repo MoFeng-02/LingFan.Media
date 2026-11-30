@@ -53,7 +53,7 @@ internal sealed partial class FFmpegVideoDecoder
     /// <para>输出 PixelFormat.NV12（D3D11VA 标准输出格式）。</para>
     /// <para><b>切片保活</b>：必须 <c>av_frame_clone</c> 持有 <c>buf[0]</c> 引用，
     /// 否则调用方 <c>DecodeCore</c> 的 <c>finally { av_frame_free }</c> 会让切片立即回池，
-    /// 解码器随后把新图像写进同一切片 ⇒ 渲染时拷到错帧（画面抽帧后跳场景）。
+    /// 解码器随后把新图像写进同一切片 则 渲染时拷到错帧（画面抽帧后跳场景）。
     /// 与软解 BGRA 零拷贝路径、MediaCodec 表面路径保持同一所有权模型。</para>
     /// <para>同步操作（hot 路径）：av_frame_clone（仅引用计数，不拷贝像素）+ COM AddRef + 对象构造，无 I/O。</para>
     /// </remarks>
@@ -73,7 +73,7 @@ internal sealed partial class FFmpegVideoDecoder
             : TimeSpan.Zero;
         bool keyFrame = (avFrame->flags & FF.AV_FRAME_FLAG_KEY) != 0;
 
-        // GPU 零拷贝：D3D11VA 纹理 → DXGI 共享句柄 → 渲染器生产者（Vulkan/OpenGL）导入为 GPU 纹理上屏。
+        // GPU 零拷贝：D3D11VA 纹理 -> DXGI 共享句柄 -> 渲染器生产者（Vulkan/OpenGL）导入为 GPU 纹理上屏。
         if (_gpuImportMode && _gpuProducer is not null)
             return CreateGpuImportFrame(avFrame, width, height, timestamp, duration, keyFrame);
 
@@ -110,7 +110,7 @@ internal sealed partial class FFmpegVideoDecoder
     /// <para>解码侧先经 GPUShare.D3D11 的 D3D11Nv12ToRgbaConverter 把 NV12 硬解帧 GPU 转 RGBA32
     /// （VideoProcessorBlt，无 CPU 回读），再以 DXGI 共享 NT 句柄交给渲染器生产者导入；三渲染器统一收 RGBA 走零拷贝。
     /// 单纹理、ArrayLayers=1（转换器产出即 RGBA 单平面）。</para>
-    /// <para>导入失败（扩展不可用 / 句柄无效 / 切片不兼容）→ 回落 CPU 传输（<see cref="TransferHardwareFrameToCpu"/>），
+    /// <para>导入失败（扩展不可用 / 句柄无效 / 切片不兼容）-> 回落 CPU 传输（<see cref="TransferHardwareFrameToCpu"/>），
     /// 计入 CPU 拷贝计数，绝不误报「零拷贝已生效」（导入成功与否以行为副作用为准）。</para>
     /// </remarks>
     private unsafe VideoFrame CreateGpuImportFrame(
@@ -174,7 +174,7 @@ internal sealed partial class FFmpegVideoDecoder
             }
         }
 
-        // 回落：硬解帧 → CPU（av_hwframe_transfer_data），计入 CPU 拷贝。
+        // 回落：硬解帧 -> CPU（av_hwframe_transfer_data），计入 CPU 拷贝。
         System.Threading.Interlocked.Increment(ref _cpuFallbackFrames);
         return TransferHardwareFrameToCpu(avFrame);
     }
@@ -189,7 +189,7 @@ internal sealed partial class FFmpegVideoDecoder
         if (sw == null)
             throw new InvalidOperationException("av_frame_alloc 失败（GPU 零拷贝回落 CPU）");
         // av_hwframe_transfer_data 的 D3D11VA 传输实现只拷像素、不透传元数据（dst 为裸分配帧）——
-        // 必须手动透传源帧 pts，否则回落帧 pts=0 → 全部被判落后丢弃 → 呈现冻结。
+        // 必须手动透传源帧 pts，否则回落帧 pts=0 -> 全部被判落后丢弃 -> 呈现冻结。
         // 帧属性是否被复制取决于 hwcontext 实现（VAAPI/DXVA2 等会调用 av_frame_copy_props；D3D11VA 不会）。
         sw->pts = avFrame->pts;
         try
@@ -217,7 +217,7 @@ internal sealed partial class FFmpegVideoDecoder
     /// （GL/Vulkan）导入为 GPU 纹理上屏（零 CPU 回读）。</para>
     /// <para>切片保活：av_frame_clone 持有 VA Surface 引用，解码器 DecodeCore 的 finally 会 av_frame_free 原帧；
     /// dma_buf 导出后由 EGL/Vulkan 纹理持有独立引用，surface 回收安全。</para>
-    /// <para>无匹配生产者 / 导出或导入失败 → 回落 av_hwframe_transfer_data CPU 传输（仍属硬解，仅非零拷贝），计入 CPU 拷贝。</para>
+    /// <para>无匹配生产者 / 导出或导入失败 -> 回落 av_hwframe_transfer_data CPU 传输（仍属硬解，仅非零拷贝），计入 CPU 拷贝。</para>
     /// </remarks>
     private unsafe VideoFrame CreateVaApiFrame(AVFrame* avFrame)
     {
@@ -235,7 +235,7 @@ internal sealed partial class FFmpegVideoDecoder
             : TimeSpan.Zero;
         bool keyFrame = (avFrame->flags & FF.AV_FRAME_FLAG_KEY) != 0;
 
-        // 未初始化 VAAPI / 无导出能力 → 硬解帧回读 CPU（仍属硬解，仅非零拷贝）
+        // 未初始化 VAAPI / 无导出能力 -> 硬解帧回读 CPU（仍属硬解，仅非零拷贝）
         if (_vaDisplay == nint.Zero || _vaApiExport is null)
             return TransferHardwareFrameToCpu(avFrame);
 
@@ -287,7 +287,7 @@ internal sealed partial class FFmpegVideoDecoder
                 _logger.LogWarning("VAAPI 表面导出 dma_buf 失败，本次会话回落 CPU 传输（零拷贝已锁定关闭）。");
             }
 
-            // 回落 CPU 传输（硬解帧 → CPU 像素帧）；TransferHardwareFrameToCpu 内部计入 CPU 拷贝。
+            // 回落 CPU 传输（硬解帧 -> CPU 像素帧）；TransferHardwareFrameToCpu 内部计入 CPU 拷贝。
             return TransferHardwareFrameToCpu(clone);
         }
         catch (Exception ex)

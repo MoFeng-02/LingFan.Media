@@ -15,8 +15,8 @@ public sealed partial class MediaPlayer
     public async Task PlayAsync()
     {
         // 状态前置守卫（先于任何管线/时钟动作）：
-        //   Playing → 幂等早退（重复 Play 不重启管线、不重走启动编排）；
-        //   Opening/Buffering/Error/未打开 → 抛 InvalidOperationException，不得静默启动管线
+        //   Playing -> 幂等早退（重复 Play 不重启管线、不重走启动编排）；
+        //   Opening/Buffering/Error/未打开 -> 抛 InvalidOperationException，不得静默启动管线
         //   造成「状态标签与管线真实状况相反」的半态。
         var state = _controller.CurrentState;
         if (state == MediaState.Playing)
@@ -28,25 +28,25 @@ public sealed partial class MediaPlayer
         {
             if (_controller.CurrentState == MediaState.Ended)
             {
-                // 重播（Ended → Playing 无缝从头）：流已自然排干，解码/呈现双管线循环已退出
+                // 重播（Ended -> Playing 无缝从头）：流已自然排干，解码/呈现双管线循环已退出
                 // （PipelineLoop/DecodeLoop break，_isRunning=false）。重播需：
                 //   1) SeekAsync(0) 回绕 demuxer 到起点、重填缓冲通道、重置解码器/时钟基准；
                 //   2) 时钟先归零并启动（用归零后的基准做同步判定，避免首帧被判「过去太久」被 Drop）；
                 //   3) _pipelineHost.StartAsync() 因 _isRunning==false 会重建 CTS 并重启双管线循环
                 //      （VideoPipeline/AudioPipeline 的 Start 已支持从排干态重启）。
                 await SeekAsync(TimeSpan.Zero);
-                // 重播（Ended→Playing）主时钟武装归零：自然 Ended 时 WASAPI 客户端仍 Running（尾音由设备自然放完），
+                // 重播（Ended->Playing）主时钟武装归零：自然 Ended 时 WASAPI 客户端仍 Running（尾音由设备自然放完），
                 // _startStopwatch 持续累计（数值不随重播归零）；而重播视频门控（MediaPipelineHost.StartAsync 内 SignalAudioReady 放行）
                 // 早于音频启动，若不在此解除武装，预滚动/门控窗口内同步器读到的主时钟是上一遍的陈旧值，
-                // 会把 PTS=0 重播首帧判为「落后过多 → Drop」，画面冻结较长时间才切入。此处解除武装后，该窗口主时钟恒为 0，
+                // 会把 PTS=0 重播首帧判为「落后过多 -> Drop」，画面冻结较长时间才切入。此处解除武装后，该窗口主时钟恒为 0，
                 // 首帧立即呈现；音频 Start（CaptureStartAnchor）会重新武装。
                 _audioOutput?.ResetPlaybackClock();
                 // 归零必须先于 StartAsync：新启动编排会在 StartAsync 内部等视频预滚动，
                 // 门控放行瞬间就已有帧可判定。若此时 _clock 仍停在上一次播放的结束位置，
-                // 无音频轨场景（主时钟回退到 _clock.Position）会把 PTS=0 的首帧判成落后过多 → 全部 Drop。
-                // SeekAsync 内 OnSeek→SeekTo(0) 已归零，此处为显式不变量加固（幂等）。
+                // 无音频轨场景（主时钟回退到 _clock.Position）会把 PTS=0 的首帧判成落后过多 -> 全部 Drop。
+                // SeekAsync 内 OnSeek->SeekTo(0) 已归零，此处为显式不变量加固（幂等）。
                 _clock?.Reset();
-                if (_pipelineHost != null) await _pipelineHost.StartAsync();   // 视频预滚动 → 启动音频 → 放行呈现
+                if (_pipelineHost != null) await _pipelineHost.StartAsync();   // 视频预滚动 -> 启动音频 -> 放行呈现
                 _clock?.Start();                     // 时钟在音频就绪后启动，避免起播前空走导致首帧被判过期 Drop
             }
             else
@@ -138,7 +138,7 @@ public sealed partial class MediaPlayer
                 _synchronizer?.OnSeek(position);
                 // 无音频轨场景：主时钟回退到 _clock.Position（墙钟自走）。SeekTo 只设基准，
                 // 若时钟此前被 Pause/Stop（_isRunning=false），Position 将恒停在定位点不推进，
-                // 呈现侧 WaitUntilDue 永远等不到主时钟追近 PTS → 画面冻结后提前 EOS。
+                // 呈现侧 WaitUntilDue 永远等不到主时钟追近 PTS -> 画面冻结后提前 EOS。
                 // 定位后显式 Start 使墙钟从定位点继续自走（有音频轨时音频游标接管，Start 幂等无害）。
                 if (_controller.CurrentState == MediaState.Playing)
                     _clock.Start();
@@ -157,7 +157,7 @@ public sealed partial class MediaPlayer
                 _bufferManager.PrepareForSeek();
                 await _bufferManager.StartAsync(ct);
 
-                // 重播（Ended→Playing）修复：流末 EOF 后 BufferManager.StartAsync 会
+                // 重播（Ended->Playing）修复：流末 EOF 后 BufferManager.StartAsync 会
                 // 经 ResetQueues() 重建全新的包通道实例（旧通道已 Complete 不可重开）。两条管线在 OpenAsync
                 // 构造时按值捕获了旧通道引用，此处必须把其内部 _packetQueue 重新指向新通道——
                 // 否则重播的解码循环会从已 Complete 的旧通道瞬间 EOF，排空 0 帧，二次播放呈现 0 帧。

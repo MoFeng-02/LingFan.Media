@@ -31,7 +31,7 @@ public sealed class FFmpegVideoDecoderFactory : IVideoDecoderFactory
     /// <param name="gpuContext">可选 GPU 设备上下文（注册了 D3D11 渲染器时由 DI 注入，启用 D3D11VA 硬解）。</param>
     /// <param name="options">可选 FFmpeg 配置（AddFFmpeg 注册的 Singleton；含 MediaCodec Surface 注入点）。</param>
     /// <param name="frameProducers">可选零拷贝帧生产者（GL/Vulkan 渲染器注册，供 ffmpeg 自有 D3D11 设备场景下的 GPU 零拷贝导入）。</param>
-    /// <param name="vaApiExport">可选 VAAPI 导出器（Linux 真实零拷贝：VA Surface → dma_buf；由 Platforms.Linux 注册）。</param>
+    /// <param name="vaApiExport">可选 VAAPI 导出器（Linux 真实零拷贝：VA Surface -> dma_buf；由 Platforms.Linux 注册）。</param>
     public FFmpegVideoDecoderFactory(ILoggerFactory loggerFactory, IGpuDeviceContext? gpuContext = null, FFmpegOptions? options = null, IEnumerable<IGpuFrameProducer>? frameProducers = null, IVaApiExport? vaApiExport = null)
     {
         _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));

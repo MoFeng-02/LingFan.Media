@@ -6,7 +6,7 @@ using Silk.NET.Vulkan;
 namespace LingFan.Media.GPUShare.Vulkan;
 
 /// <summary>
-/// 中性「普通 RGBA → RGBA」转换器（GPUShare.Vulkan，零反射 AOT 友好）。
+/// 中性「普通 RGBA -> RGBA」转换器（GPUShare.Vulkan，零反射 AOT 友好）。
 /// 把经 <c>VK_ANDROID_external_memory_android_hardware_buffer</c> 导入的
 /// <b>非外部格式</b> RGBA AHardwareBuffer（如 ImageReader 以 HardwareBufferFormat.Rgba8888 产出的 AHB）
 /// 用普通（无 <c>VkSamplerYcbcrConversion</c>）采样器采样，片元着色器一次 <c>texture()</c> 直出 RGBA。
@@ -39,7 +39,7 @@ public sealed unsafe partial class VulkanRgbaToRgbaConverter : IDisposable
     private Format _pipelineTargetFormat = (Format)0;
 
     // 帧缓冲缓存：须<b>存活至引用它的命令缓冲执行完毕</b>。记录后立即销毁会让命令缓冲悬挂引用
-    // 已释放对象，Adreno 在 vkEndCommandBuffer 收拢时解引用它 → 进程级原生崩溃（空指针解引用）。
+    // 已释放对象，Adreno 在 vkEndCommandBuffer 收拢时解引用它 -> 进程级原生崩溃（空指针解引用）。
     // 按（目标视图, 尺寸）惰性复用；管线/RenderPass 重建或 Dispose 时释放。
     private Framebuffer _framebuffer;
     private ImageView _framebufferView;
@@ -47,7 +47,7 @@ public sealed unsafe partial class VulkanRgbaToRgbaConverter : IDisposable
 
     private bool _disposed;
 
-    /// <summary>创建 RGBA→RGBA（格式/翻转）转换器（管线等 GPU 资源在首次使用时惰性创建）。</summary>
+    /// <summary>创建 RGBA->RGBA（格式/翻转）转换器（管线等 GPU 资源在首次使用时惰性创建）。</summary>
     /// <param name="device">借用的 VkDevice（Dispose 不销毁，生命周期归外部共享设备）。</param>
     /// <param name="physicalDevice">借用的 VkPhysicalDevice（Dispose 不销毁）。</param>
     /// <param name="logger">可选日志器。</param>

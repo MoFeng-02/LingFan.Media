@@ -32,7 +32,7 @@ public interface IVideoRenderer : IMediaComponent
     void Clear();
 
     /// <summary>
-    /// 端到端「调用 <see cref="Present"/> → 画面真正可见」的延迟（即 Present 到像素上屏的真实耗时）。
+    /// 端到端「调用 <see cref="Present"/> -> 画面真正可见」的延迟（即 Present 到像素上屏的真实耗时）。
     /// <para>视频同步据此决定<b>提前多少调用 Present</b>，使画面恰好在音频到达该帧 PTS 时可见 ——
     /// 这是音画对齐的真正物理依据，绝非任意同步容差。</para>
     /// <para>有头 GPU 路径（D3D11/Vulkan 等，vsync 呈现）应返回显示器<b>刷新周期</b>

@@ -28,19 +28,19 @@ internal delegate int IMFSourceReader_SetStreamSelection(IntPtr self, uint dwStr
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFSourceReader_GetNativeMediaType(IntPtr self, uint dwStreamIndex, int dwMediaTypeIndex, out IntPtr ppMediaType);
 
-/// <summary>IMFSourceReader::GetCurrentMediaType（绝对槽 6 → slotIndex 3）。
+/// <summary>IMFSourceReader::GetCurrentMediaType（绝对槽 6 -> slotIndex 3）。
 /// 此声明原本完全没有 [UnmanagedFunctionPointer] 特性（走默认约定，x64 侥幸可用）。
 /// 现已按本文件头的调用约定补为 Winapi。所有 COM vtable 委托必须显式标注，勿再遗漏。</summary>
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFSourceReader_GetCurrentMediaType(IntPtr self, uint dwStreamIndex, out IntPtr ppMediaType);
 
-/// <summary>IMFSourceReader::SetCurrentMediaType（绝对槽 7 → slotIndex 4，已比对 Windows SDK 10.0.26100.0
+/// <summary>IMFSourceReader::SetCurrentMediaType（绝对槽 7 -> slotIndex 4，已比对 Windows SDK 10.0.26100.0
 /// mfreadwrite.h:386 原型）。pdwReserved 为 <c>DWORD*</c> 保留参数，必须传 <see cref="IntPtr.Zero"/>。
 /// 为音频流设置部分 PCM 媒体类型可令 SourceReader 自动加载解码器 + 重采样器，直接输出解码后 PCM。</summary>
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFSourceReader_SetCurrentMediaType(IntPtr self, uint dwStreamIndex, IntPtr pdwReserved, IntPtr pMediaType);
 
-/// <summary>IMFSourceReader::SetCurrentPosition（绝对槽 8 → slotIndex 5，槽位表已核验）。
+/// <summary>IMFSourceReader::SetCurrentPosition（绝对槽 8 -> slotIndex 5，槽位表已核验）。
 /// guidTimeFormat 传 GUID_NULL 表示 100ns 单位；varPosition 为 PROPVARIANT(VT_I8)。</summary>
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFSourceReader_SetCurrentPosition(IntPtr self, ref Guid guidTimeFormat, ref MfPropVariant varPosition);
@@ -66,14 +66,14 @@ internal struct MfPropVariant
 internal delegate int IMFSourceReader_ReadSample(IntPtr self, uint dwStreamIndex, int dwControlFlags,
     out int pdwActualStreamIndex, out int pdwStreamFlags, out long pllTimestamp, out IntPtr ppSample);
 
-/// <summary>IMFSourceReader::GetPresentationAttribute（绝对槽 12 → slotIndex 9，槽位表见本文件头注释）。
+/// <summary>IMFSourceReader::GetPresentationAttribute（绝对槽 12 -> slotIndex 9，槽位表见本文件头注释）。
 /// dwStreamIndex 传 <see cref="MFConstants.MF_SOURCE_READER_MEDIASOURCE"/>(0xFFFFFFFF) 可取 presentation descriptor 属性；
 /// 取 <see cref="MFConstants.MF_PD_DURATION"/> 得容器时长（VT_UI8，100ns 单位）。VT_UI8 为标量、无指针成员，输出 PROPVARIANT 无需 PropVariantClear。</summary>
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFSourceReader_GetPresentationAttribute(IntPtr self, uint dwStreamIndex, ref Guid guidAttribute, ref MfPropVariant pvarAttribute);
 
 /// <summary>
-/// IMFSourceReaderEx::GetTransformForStream（<b>绝对槽 16 → slotIndex 13</b>）。
+/// IMFSourceReaderEx::GetTransformForStream（<b>绝对槽 16 -> slotIndex 13</b>）。
 /// </summary>
 /// <remarks>
 /// <para><b>槽位推导</b>（mfreadwrite.h:681-833 <c>IMFSourceReaderExVtbl</c> 实物顺序，逐条核对）：
@@ -81,7 +81,7 @@ internal delegate int IMFSourceReader_GetPresentationAttribute(IntPtr self, uint
 /// GetCurrentMediaType=6, SetCurrentMediaType=7, SetCurrentPosition=8, ReadSample=9, Flush=10,
 /// GetServiceForStream=11, GetPresentationAttribute=12；Ex 自有 SetNativeMediaType=13,
 /// AddTransformForStream=14, RemoveAllTransformsForStream=15, <b>GetTransformForStream=16</b>。
-/// <c>MfVTable.Get</c> 的 slotIndex = 绝对槽 - 3 ⇒ 13。</para>
+/// <c>MfVTable.Get</c> 的 slotIndex = 绝对槽 - 3 则 13。</para>
 /// <para><b>用途</b>：枚举 SourceReader 为某条流实际建立的 MFT 链（dwTransformIndex 从 0 递增，
 /// 越界返回 <c>MF_E_INVALIDINDEX</c>）。这是唯一能证伪「D3D_MANAGER 设了但没被采纳」的手段。</para>
 /// <para><c>ppTransform</c> 为 out 引用，调用方必须 <see cref="Marshal.Release"/> 配对（COM 配对原则）。</para>
@@ -124,7 +124,7 @@ internal delegate int IMFMediaBuffer_SetCurrentLength(IntPtr self, uint cbCurren
 // IMF2DBuffer2（mfobjects.h:1667 vtable 顺序：QI/AddRef/Release + Lock2D(3)/Unlock2D(4)/GetScanline0AndPitch(5)/
 //     IsContiguousFormat(6)/GetContiguousLength(7)/ContiguousCopyTo(8)/ContiguousCopyFrom(9)/Lock2DSize(10)/Copy2DTo(11)）
 //   注：IMF2DBuffer 自身继承 IUnknown（不继承 IMFMediaBuffer！），故 vtable 头 3 槽仍是 IUnknown 自身方法。
-//   Lock2D 是 IMF2DBuffer 第一方法（槽 3 → slotIndex 0），Unlock2D 第二（槽 4 → slotIndex 1）。
+//   Lock2D 是 IMF2DBuffer 第一方法（槽 3 -> slotIndex 0），Unlock2D 第二（槽 4 -> slotIndex 1）。
 //   半 DXVA 场景：MS H264 MFT 把帧读回 Direct3DSurface9-backed 2D 内存（实际 pitch 16 对齐），
 //   必须 Lock2D 取真值 pitch + scanline0 逐行拷贝，否则按紧凑 stride 拷贝出现横纹错位。
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
@@ -174,7 +174,7 @@ internal delegate int IMFAttributes_GetGUID(IntPtr self, ref Guid guidKey, out G
 /// <summary>IMFActivate::ActivateObject（slotIndex 28，绝对槽 31；mfobjects.h IMFActivateVtbl：IUnknown(3)+IMFAttributes(28)+ActivateObject）。
 /// 经 <c>MFTEnumEx</c> 得到的 <c>IMFActivate</c> 必须调本方法获取 <c>IMFTransform</c>——Store/异步 MFT 的
 /// <c>IMFActivate</c> 不设 <c>MFT_TRANSFORM_CLSID_Attribute</c>、亦不可 <c>CoCreateInstance</c>，只能 ActivateObject。
-/// （已用 DumpAll 中 GetGUID@slot7 成功反证 IMFAttributes 数法正确 ⇒ ActivateObject 绝对槽 = 3+28 = 31 ⇒ slotIndex 28。）</summary>
+/// （已用 DumpAll 中 GetGUID@slot7 成功反证 IMFAttributes 数法正确 则 ActivateObject 绝对槽 = 3+28 = 31 则 slotIndex 28。）</summary>
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFActivate_ActivateObject(IntPtr self, ref Guid riid, out IntPtr ppv);
 

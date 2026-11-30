@@ -5,7 +5,7 @@ namespace LingFan.Media.GPUShare.Vulkan;
 /// </summary>
 /// <remarks>
 /// <para><c>vkCmdPipelineBarrier2</c> 是 Vulkan 1.3 核心函数（源自 VK_KHR_synchronization2），
-/// 经 <c>vkGetDeviceProcAddr</c> 解析（核心名→KHR 别名回退由派发层统一处理）。
+/// 经 <c>vkGetDeviceProcAddr</c> 解析（核心名->KHR 别名回退由派发层统一处理）。
 /// 相比核心 <c>vkCmdPipelineBarrier</c>，其阶段/访问掩码为 64 位（<see cref="PipelineStageFlags2"/> /
 /// <see cref="AccessFlags2"/>），可精确表达 video-decode 阶段位与访问位——
 /// 核心 32 位掩码不含这些位，通用 AllCommands 屏障对视频解码引擎的缓存可见性不保证等价。</para>

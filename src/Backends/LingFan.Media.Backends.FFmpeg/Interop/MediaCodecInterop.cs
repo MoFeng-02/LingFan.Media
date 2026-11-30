@@ -7,7 +7,7 @@ namespace LingFan.Media.Backends.FFmpeg.Interop;
 /// </summary>
 /// <remarks>
 /// <para>FFmpeg 未随核心库暴露 <c>libavcodec/jni.h</c> / <c>mediacodec.h</c> 的包装
-/// （Android 专属头文件）→ 此处直接 <c>LibraryImport("avcodec")</c> 经加载器已解析句柄调用。</para>
+/// （Android 专属头文件）-> 此处直接 <c>LibraryImport("avcodec")</c> 经加载器已解析句柄调用。</para>
 /// <para><b>平台边界</b>：仅 Android 运行时调用（调用点均有 <c>OperatingSystem.IsAndroid()</c> 守卫）；
 /// 非 Android 平台仅编译不执行，不触发原生库加载。</para>
 /// <para><b>AOT 兼容</b>：纯 P/Invoke，零反射、零动态代码。</para>

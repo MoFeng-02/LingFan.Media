@@ -47,7 +47,7 @@ public sealed partial class MediaPlayer
                 catch (TimeoutException)
                 {
                     // 诊断：精确记录是哪个任务没退出，避免盲猜，便于复现时直接定位。
-                    // 超时即潜在泄漏（管线线程未退出→原生资源未释放），按 NativeCallGate 协议以 LogError 上报。
+                    // 超时即潜在泄漏（管线线程未退出->原生资源未释放），按 NativeCallGate 协议以 LogError 上报。
                     var pending = new List<string>();
                     if (_bufferManager?.ReaderTask is { } bt && !bt.IsCompleted) pending.Add("BufferManager.ReaderTask");
                     if (_videoPipeline?.PipelineTask is { } vt && !vt.IsCompleted) pending.Add("VideoPipeline.PipelineTask");

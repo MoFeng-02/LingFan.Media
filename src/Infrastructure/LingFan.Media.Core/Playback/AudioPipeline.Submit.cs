@@ -15,7 +15,7 @@ public sealed partial class AudioPipeline
     /// <summary>
     /// 提交阶段单步：从采样队列出队至多一小量子（~<see cref="MaxSubmitChunkMs"/>）并提交。
     /// 管线主循环与解码前瞻阶段共用——前瞻解码中穿插提交，保证设备在途缓冲持续补货
-    /// （消除"解码阶段零提交 → 水库抽干 → 欠载"窗口）。
+    /// （消除"解码阶段零提交 -> 水库抽干 -> 欠载"窗口）。
     /// </summary>
     /// <returns>false = 已取消且队列已清空（调用方应退出循环）。</returns>
     /// <param name="ct">本轮消费循环的令牌（循环入口固化）。用参数而不是现读 <see cref="_cts"/>，
@@ -23,7 +23,7 @@ public sealed partial class AudioPipeline
     private bool TrySubmitChunk(CancellationToken ct)
     {
         // 关闭/停止：不再向渲染线程阻塞提交，直接归还剩余帧。
-        // 避免 Stop/Dispose 时 SubmitBatch 卡在 WaitForBufferSpace 2s 超时累加 → 退出挂起 5s。
+        // 避免 Stop/Dispose 时 SubmitBatch 卡在 WaitForBufferSpace 2s 超时累加 -> 退出挂起 5s。
         if (ct.IsCancellationRequested)
         {
             while (_sampleQueue.TryDequeue(out var f) && f != null)
@@ -65,8 +65,8 @@ public sealed partial class AudioPipeline
         }
 
         // 供给速率仪表窗口（5s）：提交采样数 除以 墙钟 = 实时百分比。均匀吞吐亏损（调度延迟摊进
-        // 每个提交周期）不产生离散缺口，唯此指标显形——速率 <100% → 本循环上游（包供给/解码）不足；
-        // 约等于100% 而设备仍欠载 → 消费/记账侧。与 [OPENSLES-pace] 欠载占比对表。
+        // 每个提交周期）不产生离散缺口，唯此指标显形——速率 <100% -> 本循环上游（包供给/解码）不足；
+        // 约等于100% 而设备仍欠载 -> 消费/记账侧。与 [OPENSLES-pace] 欠载占比对表。
         _supplySubmittedSamples += chunkSamples;
         int sqNow = _sampleQueue.Count;
         if (sqNow < _supplyQueueMin) _supplyQueueMin = sqNow;
@@ -133,7 +133,7 @@ public sealed partial class AudioPipeline
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // 提交失败是设备/后端故障，必须上抛给消费循环按故障路径收敛（Faulted → Error 态），
+            // 提交失败是设备/后端故障，必须上抛给消费循环按故障路径收敛（Faulted -> Error 态），
             // 不得吞错后继续空转：主时钟已停走而循环仍在读包，会表现为无限假播放。
             // 取消（Stop/Dispose）时 WasapiRenderLoop 已静默中断提交，被 when 过滤属正常路径。
             _logger.LogError(ex, "音频批提交失败");

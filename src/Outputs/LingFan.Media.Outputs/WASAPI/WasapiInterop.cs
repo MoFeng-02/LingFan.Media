@@ -154,7 +154,7 @@ internal static partial class WasapiInterop
     //   IUnknown(0..2) + IAudioClient 12 方法(3..14)
     //   + IAudioClient2: IsOffloadCapable(15) / SetClientProperties(16) / GetBufferSizeLimits(17)
     // 即 SetClientProperties 是绝对槽 16（ComVTable slotIndex 13），不是 15。
-    // 写成 15 会实际调到 IsOffloadCapable（多一个 BOOL* 出参）⇒ 野指针写 ⇒ 原生访问违规。
+    // 写成 15 会实际调到 IsOffloadCapable（多一个 BOOL* 出参）则 野指针写 则 原生访问违规。
     // 用于把音频会话分类为媒体类，避免 Windows 对后台/非前台会话施加节流或挂起策略。
     public static readonly Guid IID_IAudioClient2 =
         new("726778CD-F60A-4eda-82DE-E47610CD78AA");
@@ -265,7 +265,7 @@ internal delegate int IAudioClient_GetCurrentPadding(IntPtr self, out uint pNumP
 /// ppClosestMatch 按值传 <c>IntPtr</c> 而非 <c>out</c>：
 /// 1) <c>out</c> 总是传递非 NULL 指针，违反独占模式 ppClosestMatch 必须为 NULL 的 API 约定；
 /// 2) 共享模式返回 S_FALSE 时 WASAPI 通过非 NULL 的 ppClosestMatch 分配 CoTaskMem 内存，
-/// 丢弃该指针将无法释放→内存泄漏。传 IntPtr.Zero 则 WASAPI 不分配内存。
+/// 丢弃该指针将无法释放->内存泄漏。传 IntPtr.Zero 则 WASAPI 不分配内存。
 /// </remarks>
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IAudioClient_IsFormatSupported(IntPtr self, int shareMode, IntPtr pFormat, IntPtr ppClosestMatch);

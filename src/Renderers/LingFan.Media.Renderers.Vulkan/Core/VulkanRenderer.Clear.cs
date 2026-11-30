@@ -4,7 +4,7 @@ using LingFan.Media.GPUShare.Vulkan;
 namespace LingFan.Media.Renderers.Vulkan;
 
 // VulkanRenderer 的清屏职责段（部分类，按职责拆分，编译期等价）。
-// Clear 的 acquire→清色→present 全链与设备丢失类型化上抛；Attach/Present/Dispose 在主文件。
+// Clear 的 acquire->清色->present 全链与设备丢失类型化上抛；Attach/Present/Dispose 在主文件。
 internal sealed unsafe partial class VulkanRenderer
 {
     /// <inheritdoc/>
@@ -55,7 +55,7 @@ internal sealed unsafe partial class VulkanRenderer
                 if (result != Result.Success)
                     throw new InvalidOperationException($"vkBeginCommandBuffer 失败: {result}");
 
-                // Undefined→TransferDst，srcStage=TransferBit 与信号量 waitDstStageMask 对齐——同 RecordAndSubmitFrame
+                // Undefined->TransferDst，srcStage=TransferBit 与信号量 waitDstStageMask 对齐——同 RecordAndSubmitFrame
                 TransitionImageLayout(swapchainImage, ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
                     AccessFlags.None, AccessFlags.TransferWriteBit,
                     PipelineStageFlags.TransferBit, PipelineStageFlags.TransferBit);
@@ -73,7 +73,7 @@ internal sealed unsafe partial class VulkanRenderer
                 VulkanNative.CmdClearColorImage(_commandBuffer, swapchainImage,
                     ImageLayout.TransferDstOptimal, &clearColor, 1, &range);
 
-                // TransferDst→PresentSrc
+                // TransferDst->PresentSrc
                 TransitionImageLayout(swapchainImage, ImageLayout.TransferDstOptimal, ImageLayout.PresentSrcKhr,
                     AccessFlags.TransferWriteBit, AccessFlags.MemoryReadBit,
                     PipelineStageFlags.TransferBit, PipelineStageFlags.BottomOfPipeBit);

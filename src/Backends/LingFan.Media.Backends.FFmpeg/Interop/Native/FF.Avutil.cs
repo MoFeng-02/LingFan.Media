@@ -23,7 +23,7 @@ internal static partial class FF
     internal static unsafe partial void av_buffer_unref(AVBufferRef** buf);
 
     /// <summary>
-    /// AVRational → double。等价于 FFmpeg 头文件（libavutil/rational.h）中的
+    /// AVRational -> double。等价于 FFmpeg 头文件（libavutil/rational.h）中的
     /// <c>static inline double av_q2d(AVRational a) { return a.den ? a.num / (double)a.den : 0.0; }</c>。
     /// <para><b>注意</b>：该函数在 FFmpeg 中是 <c>static inline</c>，<u>不导出</u>到 DLL 符号表，
     /// 绝不能以 <c>[LibraryImport]</c> 声明（否则首次调用抛 EntryPointNotFoundException）。

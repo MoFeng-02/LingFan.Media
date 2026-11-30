@@ -78,7 +78,7 @@ internal sealed partial class FFmpegVideoDecoder
         // extradata 才能解析参数集；并需 hevc_mp4toannexb/h264_mp4toannexb 比特流过滤器将包转为 Annex-B。
         ApplyCodecConfiguration(ctx, codec, codecId, settings.CodecConfiguration);
 
-        // 重入/重播清理：释放上一轮 ffmpeg 自有 D3D11 设备与 NV12→RGBA 转换器（避免泄漏/双重初始化）。
+        // 重入/重播清理：释放上一轮 ffmpeg 自有 D3D11 设备与 NV12->RGBA 转换器（避免泄漏/双重初始化）。
         // 首次 Initialize 时下述字段均为默认空值，调用无副作用；Reset 全量重建时会先到这里释放旧设备。
         _nv12ToRgbaConverter?.Dispose();
         _nv12ToRgbaConverter = null;
@@ -93,8 +93,8 @@ internal sealed partial class FFmpegVideoDecoder
         // 配置硬件加速
         if (useMediaCodec)
         {
-            // MediaCodec 硬解。宿主注入 Surface → 表面直渲染（零拷贝）；
-            // 未注入 → 缓冲模式（ByteBuffer 输出 NV12 软件帧，仍为硬解）
+            // MediaCodec 硬解。宿主注入 Surface -> 表面直渲染（零拷贝）；
+            // 未注入 -> 缓冲模式（ByteBuffer 输出 NV12 软件帧，仍为硬解）
             try
             {
                 InitializeMediaCodec(ctx);
@@ -109,7 +109,7 @@ internal sealed partial class FFmpegVideoDecoder
             else if (hwEnabled && _gpuContext is not null && _gpuContext.ApiType == GPUApiType.D3D11)
             {
                 // D3D11VA 硬件解码——使用渲染器共享的 D3D11 设备
-                // 零拷贝链路：硬解输出 ID3D11Texture2D → D3D11HardwareFrameResource → D3D11Renderer
+                // 零拷贝链路：硬解输出 ID3D11Texture2D -> D3D11HardwareFrameResource -> D3D11Renderer
                 try
                 {
                     // 渲染器共享设备场景用渲染器共享 D3D11 设备（InitializeD3D11VA 统一读 _vaDeviceHandle/_vaContextHandle）。
@@ -118,7 +118,7 @@ internal sealed partial class FFmpegVideoDecoder
                 // 配套：硬解帧现在由 D3D11HardwareFrameResource 持引用保活切片（详见该类注释），
                 //    管线在途帧数 = VideoPipeline 有界队列(5) + 渲染中(1) + 呈现完成待回收(1) 约等于 7。
                 //    若不给 hw frames pool 留余量，解码器会因取不到空闲切片而 av_hwframe_get_buffer 失败
-                //    → 解码停摆（表现为 present 计数卡死、画面冻结而音频照常前进）。
+                //    -> 解码停摆（表现为 present 计数卡死、画面冻结而音频照常前进）。
                 //    extra_hw_frames 语义即「在解码器自身 DPB 需求之外，额外分配供调用方长期持有的帧数」。
                 ctx->extra_hw_frames = D3D11VAExtraHwFrames;
 
@@ -140,8 +140,8 @@ internal sealed partial class FFmpegVideoDecoder
         else if (hwEnabled && OperatingSystem.IsLinux() && _vaApiExport is not null)
         {
             // Linux VAAPI 硬件解码（真实零拷贝路径）：
-            // 有匹配 GPU 生产者(_gpuProducer) → VA Surface 经 dma_buf 零拷贝导入 GL/Vulkan；
-            // 无生产者（如无头探针）→ 硬解 + CPU 回读（仍属硬解，仅非零拷贝）。
+            // 有匹配 GPU 生产者(_gpuProducer) -> VA Surface 经 dma_buf 零拷贝导入 GL/Vulkan；
+            // 无生产者（如无头探针）-> 硬解 + CPU 回读（仍属硬解，仅非零拷贝）。
             try
             {
                 InitializeVAAPI(ctx);
@@ -166,9 +166,9 @@ internal sealed partial class FFmpegVideoDecoder
                     // 同 D3D11 分支：纹理数组须留余量供管线长期持有切片（见 D3D11VA 注释）。
                     ctx->extra_hw_frames = D3D11VAExtraHwFrames;
                     // ffmpeg 自有设备场景：渲染器为 GL/Vulkan，其 IGpuDeviceContext.DeviceHandle 是 GL/Vk 设备（非 ID3D11Device），
-                    // 不可喂给 ffmpeg D3D11VA。故 ffmpeg 须【自有独立 D3D11 设备】做 D3D11VA→NV12，
+                    // 不可喂给 ffmpeg D3D11VA。故 ffmpeg 须【自有独立 D3D11 设备】做 D3D11VA->NV12，
                     // 转换/导出共享句柄亦用此同一设备；该设备由本解码器创建并持有（_vaOwnedDevice），Dispose 释放。
-                    // 必须带 VideoSupport：NV12→RGBA 的 VideoProcessor 输出视图要求设备具视频能力，
+                    // 必须带 VideoSupport：NV12->RGBA 的 VideoProcessor 输出视图要求设备具视频能力，
                     //    缺该标志 CreateVideoProcessorOutputView 报 E_INVALIDARG。
                     // 选卡策略（两级）：
                     // 1) 生产者对齐提示（IGpuFrameProducer.DecodeAdapterLuidHint）：渲染上下文被平台钉在
@@ -240,7 +240,7 @@ internal sealed partial class FFmpegVideoDecoder
                     // 用 ffmpeg 自有 D3D11 设备（非 _gpuContext），与 InitializeD3D11VA 同源。
                     // 构造失败会抛到下方 catch，回落软件解码（_gpuImportMode 保持 false）。
                     // 注：部分驱动/硬件拒绝「NV12 + 共享标志」纹理（NV12 共享导出不可移植），
-                    // 故统一走 blt→RGBA 的共享 BGRA 路径（该组合已验证可用）。
+                    // 故统一走 blt->RGBA 的共享 BGRA 路径（该组合已验证可用）。
                     _nv12ToRgbaConverter = new LingFan.Media.GPUShare.D3D11.D3D11Nv12ToRgbaConverter(
                         _vaDeviceHandle, _vaContextHandle);
                     _gpuImportMode = true;
@@ -255,8 +255,8 @@ internal sealed partial class FFmpegVideoDecoder
             else
             {
                 // 非 Windows 且未命中上方 VAAPI 分支（Linux 未注册 AddVaApi()，或 macOS 无 VAAPI）：
-                // 本分支的 D3D11VA→共享句柄互操作仅 Windows 可用 → 软解。
-                // （Linux 的 VAAPI→GL/Vulkan 零拷贝由上方 VAAPI 分支承担，VaApiInterop 已实现，不在此处。）
+                // 本分支的 D3D11VA->共享句柄互操作仅 Windows 可用 -> 软解。
+                // （Linux 的 VAAPI->GL/Vulkan 零拷贝由上方 VAAPI 分支承担，VaApiInterop 已实现，不在此处。）
                 // 不进入 _gpuImportMode，避免运行时每帧都尝试不可用的导入。
                 IsHardwareAccelerated = false;
                 _logger.LogWarning(
@@ -266,7 +266,7 @@ internal sealed partial class FFmpegVideoDecoder
         }
         else if (hwEnabled)
         {
-            // 硬解已请求但拿不到可用 GPU 设备上下文 → 只能软解。
+            // 硬解已请求但拿不到可用 GPU 设备上下文 -> 只能软解。
             // 此处**必须出声**：静默回落会让宿主以为「硬解优先」已生效，实则全程 CPU 解码 + CPU 拷贝，
             // 硬件彻底成摆设，且日志上毫无痕迹（与「带默认实现的接口成员漏转发=静默失效」同类反模式）。
             // 典型成因：只注册了 AddFFmpeg() + AddHeadlessRenderer()，而 IGpuDeviceContext 由
@@ -287,7 +287,7 @@ internal sealed partial class FFmpegVideoDecoder
         int ret = FF.avcodec_open2(ctx, avCodec, null);
         if (ret < 0 && useMediaCodec)
         {
-            // MediaCodec 打开失败（如宿主未调 MediaCodecInterop.SetJavaVM）→ 回退软件解码
+            // MediaCodec 打开失败（如宿主未调 MediaCodecInterop.SetJavaVM）-> 回退软件解码
             _logger.LogWarning("MediaCodec 解码器打开失败 ({Error})，回退到软件解码。" +
                 "提示：宿主须先调用 MediaCodecInterop.SetJavaVM 注入 JavaVM", GetErrorString(ret));
             _hwDeviceCtx?.Dispose();
@@ -340,7 +340,7 @@ internal sealed partial class FFmpegVideoDecoder
     }
 
     /// <summary>
-    /// 在候选适配器上创建临时 D3D11 设备并验证真实解码能力（profile→NV12 表面分配）。
+    /// 在候选适配器上创建临时 D3D11 设备并验证真实解码能力（profile->NV12 表面分配）。
     /// 供「渲染侧对齐提示」采纳前把关：提示卡无解码引擎时返回 false，调用方回落自身选卡策略。
     /// </summary>
     /// <param name="adapterPtr">候选 DXGI 适配器指针（所有权不变，本方法不释放）。</param>

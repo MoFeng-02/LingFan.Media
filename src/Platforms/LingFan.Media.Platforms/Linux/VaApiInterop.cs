@@ -11,7 +11,7 @@ namespace LingFan.Media.Platforms.Linux;
 /// <para>职责：把 FFmpeg VAAPI 硬解产出的 VA Surface 经 libva
 /// <c>vaExportSurfaceHandle(DRM_PRIME_2)</c> 导出为 dma_buf fd + 多平面布局，供 GL/Vulkan 零拷贝导入上屏。</para>
 /// <para><b>GPU 零拷贝路径</b>：
-/// VAAPI → VA Surface → dma_buf(DRM_PRIME_2) → GL/VK 纹理 → 渲染器上屏（无 CPU 回读）。</para>
+/// VAAPI -> VA Surface -> dma_buf(DRM_PRIME_2) -> GL/VK 纹理 -> 渲染器上屏（无 CPU 回读）。</para>
 /// <para><b>实现</b>：libva 原生 P/Invoke（<c>libva.so.2</c>），[LibraryImport] 源生成、零反射、AOT 友好；
 /// 调用约定默认 Winapi（x64 下与 libva 的 C 调用约定等价）。</para>
 /// <para>VA-API 硬解为 Linux（Intel/AMD GPU + mesa + libva）真实零拷贝路径。</para>

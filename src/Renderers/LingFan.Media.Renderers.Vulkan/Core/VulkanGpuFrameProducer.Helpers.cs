@@ -74,12 +74,12 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     }
 
     /// <summary>
-    /// 外部内存导入专用内存类型选择（D3D11/dma_buf 共享纹理 → Vulkan VkImage）。
+    /// 外部内存导入专用内存类型选择（D3D11/dma_buf 共享纹理 -> Vulkan VkImage）。
     /// <para><b>为何不能复用 <see cref="FindMemoryType"/> 的 DeviceLocalBit 过滤</b>：外部导入纹理的
     /// <c>memoryTypeBits</c> 已由驱动编码「与导入句柄真正兼容」的类型集合；NVIDIA 上该集合内的类型未必带
     /// <c>VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT</c> 标志位（其 heapIndex 虽指向设备本地堆）。若再按
     /// DeviceLocalBit 过滤会漏掉唯一兼容类型、兜底选到不兼容类型，导致 vkAllocateMemory 把导入误判为真实分配
-    /// → <c>VK_ERROR_OUT_OF_DEVICE_MEMORY</c>（Khronos 论坛同名案例）。</para>
+    /// -> <c>VK_ERROR_OUT_OF_DEVICE_MEMORY</c>（Khronos 论坛同名案例）。</para>
     /// <para>策略：优先 memoryTypeBits 中带 DeviceLocalBit 的置位（若设备本地堆确实带标志位），否则直接取
     /// 最低置位（驱动已保证兼容）。绝不再附加 DeviceLocalBit 硬过滤。</para>
     /// </summary>

@@ -11,7 +11,7 @@ namespace LingFan.Media.Backends.MediaFoundation;
 /// </summary>
 /// <remarks>
 /// <para><b>用途</b>：无头模式下渲染器不注册 <c>IGpuDeviceContext</c>，MF 解码器需自备一个 D3D11 设备以驱动 DXVA 硬解。
-/// 有头模式由 <c>AddD3D11Renderer</c> / GPU Presenter 注册的 <c>IGpuDeviceContext</c> 经 DI 胜出（同设备 → 零拷贝），
+/// 有头模式由 <c>AddD3D11Renderer</c> / GPU Presenter 注册的 <c>IGpuDeviceContext</c> 经 DI 胜出（同设备 -> 零拷贝），
 /// 本实现不被解析。</para>
 /// <para><b>依赖倒置</b>：MF 与渲染器互不引用，仅经 <see cref="IGpuDeviceContext"/> 契约协作；本类是该契约在 MF 层的内部实现。</para>
 /// <para><b>生命周期</b>：Singleton（由 <c>AddMediaFoundation</c> 经 <c>TryAddSingleton</c> 注册）。设备延迟创建，仅在 DXVA 实际启用时解析；
@@ -132,7 +132,7 @@ internal sealed class MfGpuDeviceContext : IGpuDeviceContext
 
     /// <inheritdoc/>
     /// <remarks>整个释放序列（置已释放标志 + 释放两个句柄）在同一临界区内完成，与 <see cref="EnsureCreated"/>
-    /// 的锁内「判标志 → 建设备 → 赋句柄」互斥。若把置位留在锁外，创建线程可能已通过标志检查、随后把新建设备
+    /// 的锁内「判标志 -> 建设备 -> 赋句柄」互斥。若把置位留在锁外，创建线程可能已通过标志检查、随后把新建设备
     /// 写入 <c>_device</c>，而此时 <c>_disposed</c> 已为真、再无调用方释放它——设备句柄永久泄漏。</remarks>
     public void Dispose()
     {

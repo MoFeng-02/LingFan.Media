@@ -10,7 +10,7 @@ namespace LingFan.Media.Avalonia;
 /// <remarks>
 /// <para>首次成功选定某个 <see cref="ISharedGpuSurfaceSourceFactory"/> 后，将其按合成器上下文键缓存；
 /// 后续 <see cref="CompositionVideoRenderer.Attach"/> 直接优先命中缓存，不再每次从注册序头部逐个探测
-/// （Vulkan→D3D11→…→软渲），消除"回退一个一个试"的重复开销。</para>
+/// （Vulkan->D3D11->…->软渲），消除"回退一个一个试"的重复开销。</para>
 /// <para>对标后端 demuxer 工厂持 <c>Lazy&lt;*Backend&gt;</c> 的"解析一次、记忆复用"模式：昂贵的后端
 /// 解析只发生一次，之后直接复用已验证结果。</para>
 /// <para>缓存项在尝试时失败会被 <see cref="Invalidate"/> 清除，强制下次全扫描，避免"记住了坏结果"；

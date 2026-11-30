@@ -24,7 +24,7 @@ public sealed partial class VideoView
     /// <see cref="IRenderTarget.HandleType"/> 为 <see cref="RenderHandleType.None"/>（无子 HWND 宿主）。
     /// GPU 原生 SwapChain 渲染器（D3D11/Vulkan/Metal/OpenGL）的 <c>Attach</c> 要求
     /// <see cref="RenderHandleType.Pointer"/>（HWND），在控件内必抛 <see cref="NotSupportedException"/>
-    /// → 自动回退到 Skia 软渲染。解码仍走 GPU（FFmpeg D3D11VA / MF DXVA），仅最终 blit 到位图，
+    /// -> 自动回退到 Skia 软渲染。解码仍走 GPU（FFmpeg D3D11VA / MF DXVA），仅最终 blit 到位图，
     /// 与「GPU 友好且不固定 GPU」诉求一致。原生零拷贝上屏留作独立任务。</para>
     /// <para><b>无空域合成</b>：Skia 路径将帧写入 Avalonia 的 WriteableBitmap，由
     /// <see cref="Render(DrawingContext)"/> 经 <see cref="IAvaloniaRenderAware"/> 绘入合成树，
@@ -75,7 +75,7 @@ public sealed partial class VideoView
         factories.Add(new SkiaVideoRendererFactory(_logger));
 
         // 异常驱动回退：依次尝试 Create() + Attach(this)。
-        // GPU 渲染器在 Avalonia 控件内 Attach（需 Pointer/HWND）抛 NotSupportedException → 安全落入下一个；
+        // GPU 渲染器在 Avalonia 控件内 Attach（需 Pointer/HWND）抛 NotSupportedException -> 安全落入下一个；
         // 不 Dispose 失败的 GPU 单例渲染器——其共享 GPU 设备由工厂持有，部分 Attach 失败无资源泄漏。
         foreach (var factory in factories)
         {

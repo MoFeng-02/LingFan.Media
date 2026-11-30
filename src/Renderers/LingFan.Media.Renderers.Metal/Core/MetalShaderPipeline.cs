@@ -7,14 +7,14 @@ using Microsoft.Extensions.Logging;
 namespace LingFan.Media.Renderers.Metal;
 
 /// <summary>
-/// Metal Shader 渲染管线：GPU 缩放（信箱/裁剪）+ YUV→RGB（BT.601 全范围）转换。
+/// Metal Shader 渲染管线：GPU 缩放（信箱/裁剪）+ YUV->RGB（BT.601 全范围）转换。
 /// </summary>
 /// <remarks>
 /// <para><b>职责</b>：与 D3D11/Vulkan/桌面 OpenGL/GLES 同源 Shader 管线一致——帧尺寸 不等于 渲染目标（GPU 缩放）或 YUV 像素格式
 /// （YUV420P/YUV422P/YUV444P/NV12/NV21）时，走全屏 quad + 片元着色器采样呈现。</para>
 /// <para><b>与 OpenGL ES（<c>LingFan.Media.Renderers.OpenGLES.Core.GlesShaderPipeline</c>）的差异</b>：</para>
 /// <list type="bullet">
-/// <item>着色器语言为 Metal Shading Language（MSL），而非 GLSL；YUV→RGB 系数（BT.601 全范围）完全同源，色彩不漂移。</item>
+/// <item>着色器语言为 Metal Shading Language（MSL），而非 GLSL；YUV->RGB 系数（BT.601 全范围）完全同源，色彩不漂移。</item>
 /// <item>MSL 经 <c>newLibraryWithSource:options:error:</c> <b>运行期编译</b>——避免引入 .metal 编译工具链依赖（对本机仅 Windows 构建环境尤其关键）。</item>
 /// <item>顶点缩放（信箱/裁剪）在顶点着色器内以 scale/offset 实现，规避 setViewport/setScissorRect 的结构体按值传参（跨架构 ABI 风险）。</item>
 /// <item>源纹理上传走 <c>replaceRegion:mipmapLevel:withBytes:bytesPerRow:</c>；逐行上传以支持非零 stride 的零拷贝帧。</item>
@@ -259,7 +259,7 @@ internal sealed unsafe partial class MetalShaderPipeline : IDisposable
         AppleRuntime.objc_release(cb); // newCommandBuffer +1；commit 后队列接管，释放本类持有的 +1
     }
 
-    /// <summary>按 <see cref="AspectRatioMode"/> 计算软帧→目标（裁剪空间中心）的缩放因子（offset 恒为 0，居中）。
+    /// <summary>按 <see cref="AspectRatioMode"/> 计算软帧->目标（裁剪空间中心）的缩放因子（offset 恒为 0，居中）。
     /// 纯视口数学，无需改动着色器（与 GLES/Vulkan/Skia 语义一致）。</summary>
     private static void ComputeScale(int srcW, int srcH, int dstW, int dstH, AspectRatioMode mode,
         out float sx, out float sy)

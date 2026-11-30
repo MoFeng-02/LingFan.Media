@@ -45,14 +45,14 @@ internal static partial class Program
         // AddHeadlessRenderer / AddWasapiOutput / AddSilentAudioOutput 都是 MediaBuilder 的扩展，
         // 必须接在 builder 链上调用，不能对 ServiceCollection 直接调用。
         // 后端选择由 --backend 决定（mf/ffmpeg/vlc）。默认（无 --hw）三者强制软件解码，使帧恒为 CPU SoftwareFrameResource，
-        // Vulkan 渲染器走「CPU 软解帧 → VkImage 上传 → SwapChain 上屏」路径（GPU shader 做 YUV→RGB + 缩放）。
-        // --hw 时：ffmpeg 经 D3D11VA 产 NV12 → 共享句柄由 VulkanGpuFrameProducer 导入零拷贝上屏；
+        // Vulkan 渲染器走「CPU 软解帧 -> VkImage 上传 -> SwapChain 上屏」路径（GPU shader 做 YUV->RGB + 缩放）。
+        // --hw 时：ffmpeg 经 D3D11VA 产 NV12 -> 共享句柄由 VulkanGpuFrameProducer 导入零拷贝上屏；
         // VLC 恒回拷 CPU / MF 半 DXVA 不走零拷贝（仅作 GPU/CPU 计数参考，不判 PASS）。
         MediaBuilder builder = backendArg switch
         {
             "ffmpeg" => services.AddLingFanMedia().AddFFmpeg(o =>
             {
-                // --hw 时开启 D3D11VA 硬解：产 NV12 → 共享句柄由 VulkanGpuFrameProducer 导入零拷贝上屏；
+                // --hw 时开启 D3D11VA 硬解：产 NV12 -> 共享句柄由 VulkanGpuFrameProducer 导入零拷贝上屏；
                 // 无 --hw 则强制软解，帧恒为 CPU SoftwareFrameResource，Vulkan 走「VkImage 上传」路径上屏。
                 o.FFmpegLibraryPath = AppContext.BaseDirectory;
                 o.LogLevel = verbose ? 32 /* AV_LOG_DEBUG */ : 16 /* AV_LOG_ERROR */;
@@ -83,7 +83,7 @@ internal static partial class Program
             // 必须显式注册 Vulkan 工厂（装饰器包裹）。AddLingFanMedia 只注册契约骨架，
             // 不注册具体渲染器；缺失会在解析 IMediaPlayer 时抛 "No service for type 'IVideoRendererFactory'"。
             // 装饰器包裹真实 VulkanRendererFactory 以精确统计 Present 调用。
-            // Vulkan 走「CPU 软解帧 → VkImage 上传 → SwapChain 上屏」，无法消费 D3D11 DXVA 纹理，
+            // Vulkan 走「CPU 软解帧 -> VkImage 上传 -> SwapChain 上屏」，无法消费 D3D11 DXVA 纹理，
             // 故本探针恒强制软件解码（见下方 AddMediaFoundation 的 EnableHardwareDecoding/EnableDxva=false）。
             var vulkanFactory = new VulkanRendererFactory(loggerFactory);
             vulkanFactory.ScaleMode = scaleMode;
@@ -111,7 +111,7 @@ internal static partial class Program
             // 保住 IGpuDeviceContext 注册：AddVulkanRenderer() 原本会注册它（cast 回 VulkanRendererFactory），
             // 手动装饰时必须补回，否则依赖它的层拿不到 GPU 能力上下文。
             builder.Services.AddSingleton<IGpuDeviceContext>(sp => vulkanFactory.Context);
-            // 零拷贝关键：注册 IGpuFrameProducer，否则 ffmpeg 的 _gpuProducer 为 null → --hw 回落软解。
+            // 零拷贝关键：注册 IGpuFrameProducer，否则 ffmpeg 的 _gpuProducer 为 null -> --hw 回落软解。
             // 这与 AddVulkanRenderer()/OpenGLExtensions 的注册同源（vulkanFactory.CreateFrameProducer()）。
             builder.Services.AddSingleton<IGpuFrameProducer>(sp => vulkanFactory.CreateFrameProducer());
         }

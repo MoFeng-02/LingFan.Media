@@ -30,7 +30,7 @@ internal sealed unsafe partial class OpenGLShaderPipeline
         GLNative.glClearColor(0f, 0f, 0f, 1f);
         GLNative.glClear(GlColorBufferBit);
 
-        // GL 视口原点在左下 → 翻转 Y 使 top-left 矩形映射到正确位置
+        // GL 视口原点在左下 -> 翻转 Y 使 top-left 矩形映射到正确位置
         GLNative.glViewport(vx, dstHeight - vy - vh, vw, vh);
         GLNative.BindVertexArray(_vao);
 
@@ -149,7 +149,7 @@ internal sealed unsafe partial class OpenGLShaderPipeline
         GLNative.glViewport(vx, dstHeight - vy - vh, vw, vh);
         GLNative.BindVertexArray(_vao);
 
-        // Y 平面（R8）→ unit0；UV 平面（GR88）→ unit1；NV12 半平面 shader（uSwap=0：U=R、V=G）
+        // Y 平面（R8）-> unit0；UV 平面（GR88）-> unit1；NV12 半平面 shader（uSwap=0：U=R、V=G）
         GLNative.UseProgram(_nvProgram);
         BindPlane(0, nvTex.YTexture, _nvUY);
         BindPlane(1, nvTex.UVTexture, _nvUUV);
@@ -159,7 +159,7 @@ internal sealed unsafe partial class OpenGLShaderPipeline
 
     /// <summary>
     /// WGL_NV_DX_interop2 零拷贝绘制：在当前 on-screen GL 上下文上把每帧 D3D11 共享纹理注册为 GL 纹理，
-    /// lock → 绘制 → unlock → unregister/delete，全程单帧内完成。
+    /// lock -> 绘制 -> unlock -> unregister/delete，全程单帧内完成。
     /// </summary>
     private unsafe void PresentWglInteropTexture(GLD3D11InteropTexture tex, int dstWidth, int dstHeight, AspectRatioMode mode)
     {
@@ -265,13 +265,13 @@ internal sealed unsafe partial class OpenGLShaderPipeline
     }
 
     /// <summary>
-    /// 按 <see cref="AspectRatioMode"/> 计算软帧→目标（top-left 原点）的目标视口矩形。
+    /// 按 <see cref="AspectRatioMode"/> 计算软帧->目标（top-left 原点）的目标视口矩形。
     /// <list type="bullet">
     /// <item><see cref="AspectRatioMode.Fill"/>：拉伸填满（整目标）。</item>
     /// <item><see cref="AspectRatioMode.Uniform"/>：保持比例、居中、留黑边（子矩形）。</item>
     /// <item><see cref="AspectRatioMode.UniformToFill"/>：保持比例、居中、溢出裁剪（大于目标的矩形，仅中心可见）。</item>
     /// </list>
-    /// 纯视口数学，无需改动 Shader（Full→均匀覆盖、溢出→天然裁中心），与 Vulkan/Skia 语义一致。
+    /// 纯视口数学，无需改动 Shader（Full->均匀覆盖、溢出->天然裁中心），与 Vulkan/Skia 语义一致。
     /// </summary>
     private static void ComputeScaleRects(
         int srcW, int srcH, int dstW, int dstH, AspectRatioMode mode,

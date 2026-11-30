@@ -121,7 +121,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
                     formatProps.Format, formatProps.ExternalFormat, formatProps.SuggestedYcbcrModel);
             }
 
-            // 5) AHB 源（普通 RGBA）→ 渲染进内部 _convertImage（Android）/ _sharedImages[0]（非 Android）。
+            // 5) AHB 源（普通 RGBA）-> 渲染进内部 _convertImage（Android）/ _sharedImages[0]（非 Android）。
             Image convertTarget = _isAndroid ? _convertImage : _sharedImages[0];
             ImageView convertView = _isAndroid ? _convertView : _sharedImageViews[0];
             _logger.LogTrace("[AHB-DIAG] 进入 Convert（RGBA AHB→_convertImage 普通采样）{W}x{H}", w, h);
@@ -144,7 +144,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
                 VulkanNative.DestroyImage(_device, ahbImage, null);
                 VulkanNative.FreeMemory(_device, ahbMemory, null);
 
-                // 7) 拷贝：_convertImage(TransferSrcOptimal) → 共享离屏 _sharedImage（仅 TRANSFER_DST）。
+                // 7) 拷贝：_convertImage(TransferSrcOptimal) -> 共享离屏 _sharedImage（仅 TRANSFER_DST）。
                 VulkanNative.ResetCommandBuffer(_commandBuffer, 0);
                 CommandBufferBeginInfo begin2 = new()
                 {

@@ -25,7 +25,7 @@ internal sealed partial class MFVideoDecoder
             Marshal.ThrowExceptionForHR(hr);
             InteropTrace.OnAlloc(buffer, "CreateSampleWithData:buffer");
 
-            // Lock → 拷贝 → Unlock → 标记有效长度（IMFMediaBuffer：Lock=0, Unlock=1, GetCurrentLength=2, SetCurrentLength=3）
+            // Lock -> 拷贝 -> Unlock -> 标记有效长度（IMFMediaBuffer：Lock=0, Unlock=1, GetCurrentLength=2, SetCurrentLength=3）
             var lockDel = MfVTable.Get<IMFMediaBuffer_Lock>(buffer, 0);
             var unlockDel = MfVTable.Get<IMFMediaBuffer_Unlock>(buffer, 1);
             var setLenDel = MfVTable.Get<IMFMediaBuffer_SetCurrentLength>(buffer, 3);

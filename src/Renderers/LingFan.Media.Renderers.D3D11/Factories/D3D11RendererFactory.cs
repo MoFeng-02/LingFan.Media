@@ -101,9 +101,9 @@ public sealed class D3D11RendererFactory : IVideoRendererFactory, IDisposable
             // 共享设备必须开启多线程保护。
             //    本设备同时被「硬解线程（FFmpeg D3D11VA / MF DXVA 写解码纹理）」与
             //    「呈现线程（CopySubresourceRegion + Present）」使用，而 ID3D11DeviceContext 非线程安全。
-            //    FFmpeg 内部那把 d3d11va_default_lock 只保护它自己的调用，渲染器不参与 ⇒ 并发操作同一
-            //    immediate context ⇒ 命令流交错（呈现错帧/半写入帧，表现为画面抽帧后跳场景）+ 驱动状态
-            //    破坏 ⇒ 原生 AccessViolation。SetMultithreadProtected(TRUE) 由运行时对 context 调用加
+            //    FFmpeg 内部那把 d3d11va_default_lock 只保护它自己的调用，渲染器不参与 则 并发操作同一
+            //    immediate context 则 命令流交错（呈现错帧/半写入帧，表现为画面抽帧后跳场景）+ 驱动状态
+            //    破坏 则 原生 AccessViolation。SetMultithreadProtected(TRUE) 由运行时对 context 调用加
             //    内部临界区，是共享设备做零拷贝硬解的硬性前提。
             //    QI 目标：ID3D11Multithread 实现在 immediate context 上（MSDN 明示经
             //    ID3D11DeviceContext::QueryInterface 获取）；部分驱动/运行时亦允许从 device 取到，
@@ -165,7 +165,7 @@ public sealed class D3D11RendererFactory : IVideoRendererFactory, IDisposable
     /// <summary>
     /// 查询 D3D11 设备能力（FeatureLevel / 显存 / 名称等）。
     /// </summary>
-    /// <remarks>同步 native 查询（DXGI 适配器枚举），无 I/O await → 同步（sync 分类）。</remarks>
+    /// <remarks>同步 native 查询（DXGI 适配器枚举），无 I/O await -> 同步（sync 分类）。</remarks>
     private GpuDeviceCapabilities BuildCapabilities()
     {
         var device = _device!;

@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace LingFan.Media.Renderers.OpenGL;
 
 /// <summary>
-/// Linux 导入分部：EGL_EXT_image_dma_buf_import（VAAPI dma_buf → GL 纹理），含平面属性表与纹理参数。
+/// Linux 导入分部：EGL_EXT_image_dma_buf_import（VAAPI dma_buf -> GL 纹理），含平面属性表与纹理参数。
 /// </summary>
 public sealed partial class OpenGLGpuFrameProducer
 {
@@ -61,7 +61,7 @@ public sealed partial class OpenGLGpuFrameProducer
                 eglImageY = CreateDmaBufPlaneImage(display, fd, source.Width, source.Height, yOffset, yPitch, 0x20203852, hasModifier, source.DrmModifier);
                 if (eglImageY == nint.Zero && hasModifier)
                 {
-                    // tiling 源（Y_TILED 等）按 linear 导入是定义性错误（数据布局不匹配 → 马赛克）——不降级。
+                    // tiling 源（Y_TILED 等）按 linear 导入是定义性错误（数据布局不匹配 -> 马赛克）——不降级。
                     // 显示侧 modifiers 列表不支持该组合时，正确出路是 CPU 传输（画面正确，无零拷贝）。
                     _logger?.LogWarning(
                         "[OPENGL-ZEROCOPY] Y 平面带 modifier 导入被拒（eglErr=0x{Err:X8}，modifier=0x{Mod:X16}）——本显示不支持该 tiling 组合，回落 CPU 传输（画面正确，无零拷贝）。",
@@ -217,7 +217,7 @@ public sealed partial class OpenGLGpuFrameProducer
     }
 
     // 单平面 R8 / 双通道 GR88 EGLImage 纹理须显式设过滤/环绕参数：默认 MIN_FILTER 为 NEAREST_MIPMAP_LINEAR
-    // 且无 mipmap → 纹理「不完整」，采样恒返回 (0,0,0,1)。必须置 LINEAR + CLAMP_TO_EDGE 才能正常采样。
+    // 且无 mipmap -> 纹理「不完整」，采样恒返回 (0,0,0,1)。必须置 LINEAR + CLAMP_TO_EDGE 才能正常采样。
     private const int GlTexMinFilter = 0x2801;
     private const int GlTexMagFilter = 0x2800;
     private const int GlTexWrapS = 0x2802;

@@ -10,7 +10,7 @@ namespace LingFan.Media.Backends.MediaFoundation.Decoders;
 /// 诊断工具：把 MFT 输出的<b>裁剪之前</b>的完整 coded NV12 帧落盘，并做「边缘列/行填充检测」。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么需要它</b>：显示孔径裁剪（coded 1920x1088 → display 1906x1080）一旦起点猜错，
+/// <para><b>为什么需要它</b>：显示孔径裁剪（coded 1920x1088 -> display 1906x1080）一旦起点猜错，
 /// 画面会整体平移、边缘吃进编码填充区，而这种错误对
 /// 「行间错位检测（SKEW）」和「方向性频域检测（FREQ）」<b>都是不可见的</b>——
 /// 前者只看相邻行相对位移（整体平移不改变），后者被 7/1906 = 0.37% 的占比平均抹平。

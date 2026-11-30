@@ -21,16 +21,16 @@ namespace LingFan.Media.Extensions;
 /// <para>使用模式：<code>services.AddLingFanMedia().AddFFmpeg().AddD3D11Renderer().AddWasapiOutput();</code></para>
 /// <para><b>生命周期模型</b>：</para>
 /// <para>Infrastructure（Singleton）：无状态工厂 / 共享资源。</para>
-/// <para>- <see cref="IMediaStreamFactory"/> → <see cref="MediaStreamFactory"/>（持有 <c>IHttpClientFactory</c>）</para>
-/// <para>- <see cref="IMediaDemuxerFactory"/> → 由各后端 <c>AddXxx()</c> 经 TryAddEnumerable 集合注册（不再默认注册，支持多后端并存回退）</para>
-/// <para>- <see cref="IMediaPlayerFactory"/> → <see cref="BackendFallbackMediaPlayerFactory"/>（运行时回退调度；
+/// <para>- <see cref="IMediaStreamFactory"/> -> <see cref="MediaStreamFactory"/>（持有 <c>IHttpClientFactory</c>）</para>
+/// <para>- <see cref="IMediaDemuxerFactory"/> -> 由各后端 <c>AddXxx()</c> 经 TryAddEnumerable 集合注册（不再默认注册，支持多后端并存回退）</para>
+/// <para>- <see cref="IMediaPlayerFactory"/> -> <see cref="BackendFallbackMediaPlayerFactory"/>（运行时回退调度；
 /// 同一实例同时以 <see cref="IBackendRegistry"/> 对外。核心组装工厂 <see cref="MediaPlayerFactory"/> 以 keyed <c>"composer"</c> 注册，供回退调度器选定后端组后建 Session）</para>
 /// <para>Session（Transient）：仅注册 <see cref="IMediaPlayer"/>，内部组件由 Factory 手动 new 不走 DI。</para>
 /// <para><b>以下工厂由各子模块扩展方法注册（不在 AddLingFanMedia 中）</b>：</para>
-/// <para>- <c>AddFFmpeg()</c> / <c>AddMediaFoundation()</c> / <c>AddVLCNative()</c> → 各以 TryAddEnumerable 集合注册
+/// <para>- <c>AddFFmpeg()</c> / <c>AddMediaFoundation()</c> / <c>AddVLCNative()</c> -> 各以 TryAddEnumerable 集合注册
 /// <see cref="IMediaDemuxerFactory"/> / <see cref="IVideoDecoderFactory"/> / <see cref="IAudioDecoderFactory"/> / <see cref="ISubtitleDecoderFactory"/>（可多后端并存，按注册顺序回退）</para>
-/// <para>- <c>AddD3D11Renderer()</c> → <see cref="IVideoRendererFactory"/></para>
-/// <para>- <c>AddWasapiOutput()</c> → <see cref="IAudioOutputFactory"/></para>
+/// <para>- <c>AddD3D11Renderer()</c> -> <see cref="IVideoRendererFactory"/></para>
+/// <para>- <c>AddWasapiOutput()</c> -> <see cref="IAudioOutputFactory"/></para>
 /// <para>此方法为同步配置，无 I/O、无异步。</para>
 /// </remarks>
 public static class ServiceCollectionExtensions
@@ -43,10 +43,10 @@ public static class ServiceCollectionExtensions
     /// <returns>媒体构建器，用于链式调用 <c>AddFFmpeg()</c> / <c>AddD3D11Renderer()</c> 等。</returns>
     /// <remarks>
     /// <para>注册 Infrastructure Lifetime（Singleton）服务：</para>
-    /// <para>- <see cref="IMediaStreamFactory"/> → <see cref="MediaStreamFactory"/></para>
-    /// <para>- <see cref="IFormatDetector"/> → <see cref="FormatDetector"/>（回退调度器 Open 前轻量探测格式）</para>
-    /// <para>- <see cref="ICodecRegistry"/> → <see cref="CodecRegistry"/>（静态映射表，纯内存）</para>
-    /// <para>- <see cref="IMediaPlayerFactory"/> → <see cref="BackendFallbackMediaPlayerFactory"/>（同一实例兼以 <see cref="IBackendRegistry"/> 对外）；
+    /// <para>- <see cref="IMediaStreamFactory"/> -> <see cref="MediaStreamFactory"/></para>
+    /// <para>- <see cref="IFormatDetector"/> -> <see cref="FormatDetector"/>（回退调度器 Open 前轻量探测格式）</para>
+    /// <para>- <see cref="ICodecRegistry"/> -> <see cref="CodecRegistry"/>（静态映射表，纯内存）</para>
+    /// <para>- <see cref="IMediaPlayerFactory"/> -> <see cref="BackendFallbackMediaPlayerFactory"/>（同一实例兼以 <see cref="IBackendRegistry"/> 对外）；
     /// 核心组装工厂 <see cref="MediaPlayerFactory"/> 以 keyed <c>"composer"</c> 注册</para>
     /// <para>- <see cref="IMediaDemuxerFactory"/> <b>不在此注册</b>：由各后端 <c>AddXxx()</c> 经 TryAddEnumerable 集合注册；
     /// 未注册任何后端时 Open 抛 <see cref="MediaBackendUnsupportedException"/></para>
@@ -109,7 +109,7 @@ public static class ServiceCollectionExtensions
         // 媒体流工厂（Singleton，持有 IHttpClientFactory 引用）
         services.AddSingleton<IMediaStreamFactory, MediaStreamFactory>();
 
-        // 格式探测器（契约 IFormatDetector → 具体 FormatDetector，位于 LingFan.Media.Formats）：
+        // 格式探测器（契约 IFormatDetector -> 具体 FormatDetector，位于 LingFan.Media.Formats）：
         // 供回退调度器在 Open 前轻量探测 (容器, 视频编码) 以提前命中「格式级记忆」、跳过已知坏后端。
         // 高层中间件（LingFan.Media.Playback）仅依赖 IFormatDetector 契约，不引用具体实现，严守依赖倒置。
         services.AddSingleton<IFormatDetector, FormatDetector>();

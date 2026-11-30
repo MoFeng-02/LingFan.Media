@@ -8,7 +8,7 @@ namespace LingFan.Media.GPUShare.D3D11;
 public sealed partial class D3D11Nv12ToRgbaConverter
 {
     // 非共享 BGRA 中转纹理（staging）：直写共享纹理的 Blt 失败时启用（部分驱动上 VP 拒绝直写
-    // SharedKeyedMutex|SharedNTHandle 纹理 → E_INVALIDARG）。Blt 先写 staging，再
+    // SharedKeyedMutex|SharedNTHandle 纹理 -> E_INVALIDARG）。Blt 先写 staging，再
     // CopySubresourceRegion 拷入共享输出纹理——全程 GPU 内，零 CPU 回读。跨帧复用（尺寸变了才重建）。
     private IntPtr _stagingPtr;
     private int _stagingWidth = -1;

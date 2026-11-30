@@ -25,7 +25,7 @@ internal static class AppleCodecMaps
     private const uint kCMVideoCodecType_MPEG4Video = 0x6D703476u; // 'mp4v'
     private const uint kCMVideoCodecType_MPEG4VideoAlt = 0x6D347620u; // 'm4v '
 
-    /// <summary>FourCharCode → <see cref="VideoCodec"/>（未知返回 <see cref="VideoCodec.Unknown"/>）。</summary>
+    /// <summary>FourCharCode -> <see cref="VideoCodec"/>（未知返回 <see cref="VideoCodec.Unknown"/>）。</summary>
     public static VideoCodec FourCharToVideoCodec(uint fourChar)
         => fourChar switch
         {
@@ -44,7 +44,7 @@ internal static class AppleCodecMaps
     private const uint kCMAudioFormatType_FLAC = 0x666C6163u; // 'flac'
     private const uint kCMAudioFormatType_AC3 = 0x61632D33u; // 'ac-3'
 
-    /// <summary>FourCharCode → <see cref="AudioCodec"/>（未知返回 <see cref="AudioCodec.Unknown"/>）。</summary>
+    /// <summary>FourCharCode -> <see cref="AudioCodec"/>（未知返回 <see cref="AudioCodec.Unknown"/>）。</summary>
     public static AudioCodec FourCharToAudioCodec(uint fourChar)
         => fourChar switch
         {

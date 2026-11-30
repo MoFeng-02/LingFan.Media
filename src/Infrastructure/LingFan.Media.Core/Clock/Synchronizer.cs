@@ -15,7 +15,7 @@ public sealed class Synchronizer
     private readonly TimeSpan _audioLatency;
     private bool _realTimeSync = true;
 
-    // 音画同步：视频帧「提前多少调用 Present」= 渲染后端真实「Present→上屏」延迟，
+    // 音画同步：视频帧「提前多少调用 Present」= 渲染后端真实「Present->上屏」延迟，
     // 由 VideoPipeline 按 IVideoRenderer.PresentationLatency 注入（D3D11=刷新周期，无头=0）。
     // 不再用时钟的 SyncThreshold(50ms) 作呈现偏移——那只是同步门限，错当提前量会让视频系统性提前。
     private TimeSpan _presentationLatency = TimeSpan.FromMilliseconds(1000.0 / 60.0);
@@ -51,7 +51,7 @@ public sealed class Synchronizer
     }
 
     /// <summary>
-    /// 视频帧「提前多少调用 Present」的偏移量 = 渲染后端真实「Present→上屏」延迟
+    /// 视频帧「提前多少调用 Present」的偏移量 = 渲染后端真实「Present->上屏」延迟
     /// （详见 <see cref="IVideoRenderer.PresentationLatency"/>）。默认一个刷新周期(60Hz)，由视频管线注入真实值。
     /// <para><b>这是音画对齐的真正依据</b>：帧在 audioClock 到达 PTS 前「本延迟」时刻调用 Present，
     /// 像素恰在 PTS 时可见。与 <see cref="MediaClock.SyncThreshold"/>（同步门限）无关。</para>
@@ -116,17 +116,17 @@ public sealed class Synchronizer
 
         if (delta > _presentationLatency)
         {
-            // 视频超前时钟超过「真实上屏延迟」→ 等待（帧留队头，待时钟追近到 PTS-上屏延迟再呈现）
+            // 视频超前时钟超过「真实上屏延迟」-> 等待（帧留队头，待时钟追近到 PTS-上屏延迟再呈现）
             return SyncAction.Wait;
         }
 
         if (delta < -_clock.DropThreshold)
         {
-            // 视频严重落后 → 丢帧
+            // 视频严重落后 -> 丢帧
             return SyncAction.Drop;
         }
 
-        // 在阈值内 → 立即呈现
+        // 在阈值内 -> 立即呈现
         return SyncAction.Present;
     }
 

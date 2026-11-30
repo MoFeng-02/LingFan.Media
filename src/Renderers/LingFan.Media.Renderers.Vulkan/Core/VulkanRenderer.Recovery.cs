@@ -37,7 +37,7 @@ internal sealed unsafe partial class VulkanRenderer
             // 命令缓冲处于 recording 状态。Vulkan 规范规定 vkResetCommandBuffer 不能用于
             // recording 状态的命令缓冲——会返回 VK_NOT_READY，后续 BeginCommandBuffer 也失败，
             // 信号量永久泄漏。先调用 EndCommandBuffer（忽略错误）将其移出 recording 状态：
-            // 成功→executable 状态；失败→invalid 状态。两种状态均可被 ResetCommandBuffer 重置。
+            // 成功->executable 状态；失败->invalid 状态。两种状态均可被 ResetCommandBuffer 重置。
             VulkanNative.EndCommandBuffer(_commandBuffer);
             VulkanNative.ResetCommandBuffer(_commandBuffer, CommandBufferResetFlags.None);
 

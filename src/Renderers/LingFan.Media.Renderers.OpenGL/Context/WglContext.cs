@@ -7,9 +7,9 @@ namespace LingFan.Media.Renderers.OpenGL.Context;
 /// Windows WGL（opengl32 + gdi32 + user32）GL 上下文。
 /// </summary>
 /// <remarks>
-/// <para>创建流程：<c>GetDC</c> → <c>ChoosePixelFormat</c> / <c>SetPixelFormat</c>（含双缓冲 RGBA32）→
-/// 建临时 2.1 兼容上下文以解析扩展 <c>wglCreateContextAttribsARB</c> →
-/// 创建 3.3 核心 Profile 上下文并切换、释放临时上下文 → <see cref="GLNative.LoadModern"/> 解析 GL 现代函数。</para>
+/// <para>创建流程：<c>GetDC</c> -> <c>ChoosePixelFormat</c> / <c>SetPixelFormat</c>（含双缓冲 RGBA32）->
+/// 建临时 2.1 兼容上下文以解析扩展 <c>wglCreateContextAttribsARB</c> ->
+/// 创建 3.3 核心 Profile 上下文并切换、释放临时上下文 -> <see cref="GLNative.LoadModern"/> 解析 GL 现代函数。</para>
 /// <para>所有 Win32 绑定经 <see cref="GLNative"/>（零反射 <c>[LibraryImport]</c>），无 Silk.NET 依赖。</para>
 /// </remarks>
 internal sealed unsafe partial class WglContext : IGlContext

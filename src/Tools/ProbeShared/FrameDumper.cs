@@ -171,7 +171,7 @@ public static class FrameDumper
         if (pct < 1.0)
             Console.WriteLine($"  [HEADFUL-SAVE]   → DPB 内容疑似为空（解码静默失败 / 起始码 / SPS / 参考帧配置问题）");
         else if (meanR == 0 && meanG == 135 && meanB == 0)
-            // 均值(0,135,0) = YuvToRgb(0,0,0) = NV12 全零 → 解码器一个像素都没写进去（绿屏成因，非显示/采样路径问题）
+            // 均值(0,135,0) = YuvToRgb(0,0,0) = NV12 全零 -> 解码器一个像素都没写进去（绿屏成因，非显示/采样路径问题）
             Console.WriteLine($"  [HEADFUL-SAVE]   → DPB 仍为全零 NV12（均值(0,135,0)=YUV(0,0,0)），解码未写入真实像素");
         else
             Console.WriteLine($"  [HEADFUL-SAVE]   → DPB 含真实像素（解码有输出），绿屏在显示/采样/布局路径");

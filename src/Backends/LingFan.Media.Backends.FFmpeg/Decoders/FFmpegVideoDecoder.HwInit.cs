@@ -18,7 +18,7 @@ internal sealed partial class FFmpegVideoDecoder
     /// </summary>
     /// <remarks>
     /// <para>同步操作（sync 分类）：FFmpeg hwdevice_ctx API 和 COM 操作均为同步原生调用，无 I/O await。</para>
-    /// <para>共享设备零拷贝链路：渲染器 ID3D11Device → FFmpeg D3D11VA → 硬解纹理 → D3D11Renderer CopySubresourceRegion。</para>
+    /// <para>共享设备零拷贝链路：渲染器 ID3D11Device -> FFmpeg D3D11VA -> 硬解纹理 -> D3D11Renderer CopySubresourceRegion。</para>
     /// <para><b>引用计数所有权</b>：FFmpeg 在销毁 AVHWDeviceContext 时<b>必定</b> Release
     /// <c>device</c> 与 <c>device_context</c>（官方文档明示，与是否用户提供无关）。因本方法借用的是
     /// 渲染器工厂持有的共享设备，故写入 hwctx 前对两者各 <c>Marshal.AddRef</c> 一次；否则工厂
@@ -42,7 +42,7 @@ internal sealed partial class FFmpegVideoDecoder
         try
         {
             // 2. 设置共享 D3D11 设备（通过原始指针操作 AVD3D11VADeviceContext）
-            // AVBufferRef.data → AVHWDeviceContext → hwctx → AVD3D11VADeviceContext
+            // AVBufferRef.data -> AVHWDeviceContext -> hwctx -> AVD3D11VADeviceContext
             // AVD3D11VADeviceContext 布局：device(void*), device_context(void*), lock_ctx(uint), lock(fn*), unlock(fn*)
             AVHWDeviceContext* hwCtx = (AVHWDeviceContext*)hwRef->data;
             IntPtr* hwctxPtrs = (IntPtr*)hwCtx->hwctx;
@@ -56,10 +56,10 @@ internal sealed partial class FFmpegVideoDecoder
             //   渲染器共享设备场景：这里塞的是渲染器工厂（D3D11RendererFactory，Singleton）持有的共享设备，工厂自己
             //   在 Dispose 时还要 Release 一次。ffmpeg 自有设备场景：这里塞的是本解码器 _vaOwnedDevice（ffmpeg 自有，
             //   我方 Dispose 时 Release 一次）。两种情形若不补 AddRef，ffmpeg 那次 Release 会吃掉那份引用
-            //   ⇒ 设备/上下文提前销毁 ⇒ 确定性 AccessViolation。故写入 hwctx 前各 AddRef 一次。
+            //   则 设备/上下文提前销毁 则 确定性 AccessViolation。故写入 hwctx 前各 AddRef 一次。
             //
             //   配对性：AddRef 紧贴写入（其间无抛出点）。此后任何失败路径都走 catch 内的
-            //   av_buffer_unref(hwRef) → free 回调 Release 两者，与本处 AddRef 精确配对，不泄漏、不多释放。
+            //   av_buffer_unref(hwRef) -> free 回调 Release 两者，与本处 AddRef 精确配对，不泄漏、不多释放。
             //   video_device / video_context 由 ffmpeg 在 init 内自行 QI（自带 AddRef），无需我方干预。
             Marshal.AddRef(_vaDeviceHandle);
             Marshal.AddRef(_vaContextHandle);
@@ -67,7 +67,7 @@ internal sealed partial class FFmpegVideoDecoder
             hwctxPtrs[0] = _vaDeviceHandle;    // device (ID3D11Device*)
             hwctxPtrs[1] = _vaContextHandle;    // device_context (ID3D11DeviceContext*)
 
-            // 3. 初始化设备上下文（FFmpeg 检测 device 已设 → 使用共享设备，创建默认 lock/unlock）
+            // 3. 初始化设备上下文（FFmpeg 检测 device 已设 -> 使用共享设备，创建默认 lock/unlock）
             int ret = FF.av_hwdevice_ctx_init(hwRef);
             if (ret < 0)
                 throw new InvalidOperationException($"av_hwdevice_ctx_init 失败: {GetErrorString(ret)} (code={ret})");
@@ -154,7 +154,7 @@ internal sealed partial class FFmpegVideoDecoder
     }
 
     /// <summary>
-    /// 初始化 MediaCodec 硬件设备上下文（宿主注入 Surface → 表面直渲染；未注入 → 缓冲模式）。
+    /// 初始化 MediaCodec 硬件设备上下文（宿主注入 Surface -> 表面直渲染；未注入 -> 缓冲模式）。
     /// </summary>
     /// <remarks>
     /// <para>同步操作（sync 分类）：FFmpeg hwdevice_ctx API 均为同步原生调用，无 I/O await。</para>

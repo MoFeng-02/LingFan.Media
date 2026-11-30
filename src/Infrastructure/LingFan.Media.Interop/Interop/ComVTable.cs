@@ -21,7 +21,7 @@ namespace LingFan.Media.Interop;
 /// </remarks>
 public static class ComVTable
 {
-    /// <summary>读取指定<b>绝对</b>槽位的原始方法指针（不构造委托）：comPtr → vtable → vtable[slot]。</summary>
+    /// <summary>读取指定<b>绝对</b>槽位的原始方法指针（不构造委托）：comPtr -> vtable -> vtable[slot]。</summary>
     public static IntPtr ReadSlot(IntPtr comPtr, int absoluteSlot)
     {
         IntPtr vtable = Marshal.ReadIntPtr(comPtr);

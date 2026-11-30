@@ -4,13 +4,13 @@ using Silk.NET.Vulkan;
 namespace LingFan.Media.GPUShare.Vulkan;
 
 /// <summary>
-/// Vulkan 视频解码 DPB 帧 GPU→CPU 回读助手（<c>ReadbackToCpu</c> 真实现）。
+/// Vulkan 视频解码 DPB 帧 GPU->CPU 回读助手（<c>ReadbackToCpu</c> 真实现）。
 /// </summary>
 /// <remarks>
 /// <para><b>用途</b>：把硬解 NV12 DPB 图像从 GPU 读回为紧凑 BGRA32 CPU 字节，仅作诊断/取证路径，
 /// 不影响零拷贝上屏主流。Vulkan 视频 Decode 命令的输出（DPB 图像）原生支持 <c>vkCmdCopyImageToBuffer</c>
 /// 转 TransferSrcOptimal 后拷到 host-visible buffer，再 map 出来供 CPU 读。</para>
-/// <para><b>布局不变性</b>：内部两条屏障 —— 解码布局 → TransferSrcOptimal（拷贝）→ VideoDecodeDpbKhr（还原）。
+/// <para><b>布局不变性</b>：内部两条屏障 —— 解码布局 -> TransferSrcOptimal（拷贝）-> VideoDecodeDpbKhr（还原）。
 /// 不破坏渲染器后续经 <see cref="VulkanNv12ToRgbaConverter.Convert(CommandBuffer, Image, ImageLayout, uint, uint, uint, Format, out Image)"/> 自 VideoDecodeDpbKhr 起的 transition 链。</para>
 /// <para><b>异步策略</b>：<see cref="ReadbackNv12AsBgra32"/> 同步 —— 同帧 fence 自等，CPU 阻塞拿结果，与诊断路径的同步调用场景一致。</para>
 /// <para><b>AOT</b>：零反射、零 Silk.NET 运行期依赖（走 <see cref="VulkanNative"/> 零反射绑定）；dispose 释放所有 Vk 句柄。</para>
@@ -118,7 +118,7 @@ public sealed unsafe partial class VulkanVideoGpuReadbackContext : IDisposable
         if (VulkanNative.BeginCommandBuffer(_commandBuffer, ref beginInfo) != Result.Success)
             throw new InvalidOperationException("readback: BeginCommandBuffer 失败");
 
-        // Barrier A: srcLayout → TransferSrcOptimal
+        // Barrier A: srcLayout -> TransferSrcOptimal
         // CONCURRENT 共享下 SrcQueueFamilyIndex = DstQueueFamilyIndex = ~0u（合法，无所有权转移）。
         // srcAccess=MemoryWrite + srcStage=AllCommands 是 Silk.NET 2.23.0 在 synchronization2 缺失下覆盖 video-decode 阶段/访问位的对称做法
         // （与解码器 EnsureSlotDecodeLayout / 转换器 RenderInto 一致）。
@@ -146,7 +146,7 @@ public sealed unsafe partial class VulkanVideoGpuReadbackContext : IDisposable
             PipelineStageFlags.AllCommandsBit, PipelineStageFlags.TransferBit,
             0, 0, null, 0, null, 1, &toTransferBarrier);
 
-        // 官方口径：OPTIMAL 解码图（src layer）→ LINEAR 中转图（layer 0）两平面拷贝。
+        // 官方口径：OPTIMAL 解码图（src layer）-> LINEAR 中转图（layer 0）两平面拷贝。
         ImageCopy* copyRegions = stackalloc ImageCopy[2];
         copyRegions[0] = new ImageCopy
         {
@@ -164,7 +164,7 @@ public sealed unsafe partial class VulkanVideoGpuReadbackContext : IDisposable
             DstOffset = new Offset3D(0, 0, 0),
             Extent = new Extent3D(w / 2, h / 2, 1),
         };
-        // LINEAR 中转图 Undefined → TransferDstOptimal
+        // LINEAR 中转图 Undefined -> TransferDstOptimal
         ImageSubresourceRange linRange = new()
         {
             AspectMask = ImageAspectFlags.Plane0BitKhr | ImageAspectFlags.Plane1BitKhr,
@@ -186,7 +186,7 @@ public sealed unsafe partial class VulkanVideoGpuReadbackContext : IDisposable
             0, 0, null, 0, null, 1, &linToDst);
         VulkanNative.CmdCopyImage(_commandBuffer, src, ImageLayout.TransferSrcOptimal,
             _linearImage, ImageLayout.TransferDstOptimal, 2, copyRegions);
-        // LINEAR 中转图 TransferDst → TransferSrc
+        // LINEAR 中转图 TransferDst -> TransferSrc
         ImageMemoryBarrier linToSrc = new()
         {
             SType = StructureType.ImageMemoryBarrier,
@@ -202,7 +202,7 @@ public sealed unsafe partial class VulkanVideoGpuReadbackContext : IDisposable
             PipelineStageFlags.TransferBit, PipelineStageFlags.TransferBit,
             0, 0, null, 0, null, 1, &linToSrc);
 
-        // LINEAR 中转图 → staging buffer（按 LINEAR rowPitch 线性化，无 tiling 歧义）。
+        // LINEAR 中转图 -> staging buffer（按 LINEAR rowPitch 线性化，无 tiling 歧义）。
         // UV 在 staging 的偏移用 LINEAR 布局报告的 plane1 offset（含对齐填充），不可用 yPitch*h 推算。
         ulong yPlaneSize = _linearUvOffset;
         BufferImageCopy yCopy = new()
@@ -239,7 +239,7 @@ public sealed unsafe partial class VulkanVideoGpuReadbackContext : IDisposable
         };
         VulkanNative.CmdCopyImageToBuffer(_commandBuffer, _linearImage, ImageLayout.TransferSrcOptimal, _stagingBuffer, 1, &uvCopy);
 
-        // Barrier B: TransferSrcOptimal → VideoDecodeDpbKhr（还原为解码器/渲染器约定的交付布局）
+        // Barrier B: TransferSrcOptimal -> VideoDecodeDpbKhr（还原为解码器/渲染器约定的交付布局）
         ImageMemoryBarrier backBarrier = new()
         {
             SType = StructureType.ImageMemoryBarrier,
@@ -270,7 +270,7 @@ public sealed unsafe partial class VulkanVideoGpuReadbackContext : IDisposable
         fixed (Fence* pFence = &_fence)
         {
             // 第 4 参是 VkFence *句柄值*（64 位不透明句柄），不是 Fence 结构指针。
-            // 误传 &_fence（栈地址）作句柄会被驱动解引用 → 原生访问违规。须与解码器一致传 _fence.Handle。
+            // 误传 &_fence（栈地址）作句柄会被驱动解引用 -> 原生访问违规。须与解码器一致传 _fence.Handle。
             if (VulkanNative.QueueSubmit(_readbackQueue, 1, &submitInfo, (nint)_fence.Handle) != Result.Success)
                 throw new InvalidOperationException("readback: QueueSubmit 失败");
             if (VulkanNative.WaitForFences(_device, 1, pFence, 1, 5_000_000_000UL) != Result.Success)
@@ -279,7 +279,7 @@ public sealed unsafe partial class VulkanVideoGpuReadbackContext : IDisposable
                 throw new InvalidOperationException("readback: ResetFences 失败");
         }
 
-        // map + NV12→BGRA32（CPU 软转；诊断用，几帧够看）
+        // map + NV12->BGRA32（CPU 软转；诊断用，几帧够看）
         int wInt = (int)w;
         int hInt = (int)h;
         byte[] bgra = new byte[wInt * hInt * 4];
@@ -293,7 +293,7 @@ public sealed unsafe partial class VulkanVideoGpuReadbackContext : IDisposable
                 int Y = pStaging[yi], U = pStaging[ui], V = pStaging[ui + 1];
                 int c = Y - 16, d = U - 128, e = V - 128;
                 int o = (y * wInt + x) * 4; // 输出紧凑 BGRA，索引用紧凑行距（staging 行距含对齐填充）
-                // BT.601 full range → BGRA 字节顺序
+                // BT.601 full range -> BGRA 字节顺序
                 bgra[o]     = (byte)Clamp8((298 * c + 516 * d + 128) >> 8);
                 bgra[o + 1] = (byte)Clamp8((298 * c - 100 * d - 208 * e + 128) >> 8);
                 bgra[o + 2] = (byte)Clamp8((298 * c + 409 * e + 128) >> 8);

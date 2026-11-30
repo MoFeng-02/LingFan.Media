@@ -51,9 +51,9 @@ public sealed class WasapiOptions
     /// 仅在 <see cref="EnableBackgroundCapableSession"/> 为 <c>true</c> 时生效（该开关默认关闭）。</summary>
     /// <remarks>
     /// <para>需在 IAudioClient.Initialize 之前通过 IAudioClient2 设置；不支持 IAudioClient2 的旧系统自动跳过。</para>
-    /// <para>设置失败（负 HRESULT）时自动降级到同族候选（BackgroundCapableMedia → Movie → Media），全部失败则静默跳过。</para>
+    /// <para>设置失败（负 HRESULT）时自动降级到同族候选（BackgroundCapableMedia -> Movie -> Media），全部失败则静默跳过。</para>
     /// <para>防回归：若 vtable 槽位算错一格（误调 <c>IsOffloadCapable</c>，它比 SetClientProperties 多一个
-    /// <c>BOOL*</c> 出参），会向未初始化寄存器指向的野地址写入 → <c>原生访问违规</c>。正确槽位为 slotIndex 13（绝对槽 16）。</para>
+    /// <c>BOOL*</c> 出参），会向未初始化寄存器指向的野地址写入 -> <c>原生访问违规</c>。正确槽位为 slotIndex 13（绝对槽 16）。</para>
     /// </remarks>
     public AudioClientCategory SessionCategory { get; set; } = AudioClientCategory.Movie;
 

@@ -20,7 +20,7 @@ namespace LinuxHeadlessOpenGlProbe;
 /// <summary>
 /// Linux/WSL2 无头 OpenGL 渲染探针：在 Xvfb 虚拟显示提供的 X11 窗口上，
 /// 用 OpenGLRenderer(EGL X11) 真上屏 present，统计 glPresentCount / GPU 纹理帧 / CPU 帧 / 丢帧。
-/// 证明「ffmpeg 解码 → OpenGL 渲染 present」在 Linux 无头环境（无物理显示器、非 WSLg GUI）可闭环。
+/// 证明「ffmpeg 解码 -> OpenGL 渲染 present」在 Linux 无头环境（无物理显示器、非 WSLg GUI）可闭环。
 /// 注意：渲染器 Linux Attach 要求 X11WindowHandle（窗口表面）；Xvfb 提供虚拟 X 显示，不是 WSLg。
 /// </summary>
 internal static class Program
@@ -57,7 +57,7 @@ internal static class Program
         // ffmpeg 原生库目录：优先 env LF_FFMPEG_LIB，否则应用目录（配合 LD_LIBRARY_PATH）。
         string ffmpegLib = Environment.GetEnvironmentVariable("LF_FFMPEG_LIB") ?? AppContext.BaseDirectory;
 
-        // 音频输出选择：--audio openal（默认，真实出声，经 libopenal → Pulse/ALSA）/ silent（仅数据出餐）。
+        // 音频输出选择：--audio openal（默认，真实出声，经 libopenal -> Pulse/ALSA）/ silent（仅数据出餐）。
         string audioMode = (ParseOption(args, "--audio") ?? "openal").ToLowerInvariant();
         bool openalAvailable = audioMode != "silent" &&
             (NativeLibrary.TryLoad("libopenal.so.1", out _) || NativeLibrary.TryLoad("libopenal.so", out _));
@@ -95,7 +95,7 @@ internal static class Program
             mediaBuilder.AddOpenALOutput();
         else
             mediaBuilder.AddSilentAudioOutput();
-        // Linux 显式注册 VAAPI 零拷贝导出（IVaApiExport → VaApiInterop）；--hw 时启用真实零拷贝硬解。
+        // Linux 显式注册 VAAPI 零拷贝导出（IVaApiExport -> VaApiInterop）；--hw 时启用真实零拷贝硬解。
         services.AddVaApi();
 
         await using var sp = services.BuildServiceProvider();

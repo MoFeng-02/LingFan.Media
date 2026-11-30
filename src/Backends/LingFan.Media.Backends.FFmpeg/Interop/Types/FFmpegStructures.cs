@@ -78,7 +78,7 @@ internal unsafe struct AVPacket
     public long pts;
     public long dts;
     public byte* data;          // uint8_t*（offset 24）
-    public int size;            //（offset 32，权威布局为 int 4 字节；误用 ulong 会使 stream_index/flags 整体后移 4 字节→包路由错乱）
+    public int size;            //（offset 32，权威布局为 int 4 字节；误用 ulong 会使 stream_index/flags 整体后移 4 字节->包路由错乱）
     public int stream_index;
     public int flags;
     public IntPtr side_data;    // AVPacketSideData*

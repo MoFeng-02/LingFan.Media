@@ -11,9 +11,9 @@ namespace LingFan.Media.Renderers.D3D11;
 /// <para><b>用途</b>：把「GPU 着色完成、但尚未 Present」的 backbuffer 回读落盘，
 /// 用于一刀切开问题空间——</para>
 /// <list type="bullet">
-/// <item>backbuffer <b>干净</b> ⇒ 上传 + Shader 路径无辜，责任在<b>呈现/合成侧</b>
+/// <item>backbuffer <b>干净</b> 则 上传 + Shader 路径无辜，责任在<b>呈现/合成侧</b>
 /// （SwapChain / DirectComposition / DWM / 帧节奏）。</item>
-/// <item>backbuffer <b>脏</b> ⇒ 责任在<b>上传/Shader 路径</b>，与合成无关。</item>
+/// <item>backbuffer <b>脏</b> 则 责任在<b>上传/Shader 路径</b>，与合成无关。</item>
 /// </list>
 /// <para><b>开关</b>（均为环境变量，未设置即关闭）：</para>
 /// <list type="table">
@@ -154,9 +154,9 @@ internal static partial class D3D11Diagnostics
     /// 水平/垂直相邻像素平均绝对差 + 奇偶列/奇偶行均值差。
     /// </summary>
     /// <remarks>
-    /// H/V &gt; 1.6 ⇒ 竖条纹；&lt; 0.6 ⇒ 横条纹/隔行；奇偶列差 &gt; 2.0 ⇒ 1px 竖向交替。
+    /// H/V &gt; 1.6 则 竖条纹；&lt; 0.6 则 横条纹/隔行；奇偶列差 &gt; 2.0 则 1px 竖向交替。
     /// 用途：b2（解码输出）与 b3（backbuffer）跑同一把尺子，
-    /// 数值接近 ⇒ 脏是从解码带进来的；b3 显著变差 ⇒ 脏是渲染引入的。
+    /// 数值接近 则 脏是从解码带进来的；b3 显著变差 则 脏是渲染引入的。
     /// </remarks>
     private static string DirectionalFreq(byte[] p, int w, int h)
     {
@@ -231,7 +231,7 @@ internal static partial class D3D11Diagnostics
     /// 行间水平错位检测（与 b2 <c>[SKEW-CHK]</c> 同算法，眼睛无关）。
     /// </summary>
     /// <remarks>
-    /// 自然图像相邻两行高度相关 ⇒ 把下一行水平平移 d 去匹配上一行，最佳 d 必为 0。
+    /// 自然图像相邻两行高度相关 则 把下一行水平平移 d 去匹配上一行，最佳 d 必为 0。
     /// 若 stride / rowPitch 假定错误，每行会恒定平移 <c>d = 假定stride - 真实stride</c>。
     /// </remarks>
     private static (int Skew, int Agree, int Total, double Ratio) RowSkew(byte[] luma, int w, int h)

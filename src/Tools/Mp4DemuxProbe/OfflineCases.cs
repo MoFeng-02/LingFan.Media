@@ -63,7 +63,7 @@ internal static class OfflineCases
             Check("逐包字节与时间戳真值", readOk, readDetail);
             Check("流末返回null", await demux.ReadPacketAsync() == null);
 
-            // 4) Seek：目标 350ms → 之前最近关键帧 = 采样 3（PTS 300-50=250ms）
+            // 4) Seek：目标 350ms -> 之前最近关键帧 = 采样 3（PTS 300-50=250ms）
             bool seekAccepted = await demux.SeekAsync(TimeSpan.FromMilliseconds(350));
             var afterSeek = await demux.ReadPacketAsync();
             Check("Seek落最近前关键帧",
@@ -91,7 +91,7 @@ internal static class OfflineCases
             await demux.DisposeAsync();
         }
 
-        // 6) elst media_time=100：PTS 整体平移 -100ms（采样 0：50→-50ms）
+        // 6) elst media_time=100：PTS 整体平移 -100ms（采样 0：50->-50ms）
         {
             var demux = new MP4Demuxer(NullLogger<MP4Demuxer>.Instance);
             await demux.OpenAsync(new MemoryStreamAdapter(MinimalMp4.Build(new MinimalMp4.Options(EditMediaTime: 100))));
@@ -151,7 +151,7 @@ internal static class OfflineCases
             Check("largesize头解析", header.PayloadLength == 24 && header.TotalLength == 40);
         }
 
-        // 9) 采样表交叉校验：stts 总数与 stsz 不一致 → 拒绝
+        // 9) 采样表交叉校验：stts 总数与 stsz 不一致 -> 拒绝
         {
             bool threw = false;
             try
@@ -166,7 +166,7 @@ internal static class OfflineCases
             Check("stts与stsz不一致拒绝", threw);
         }
 
-        // 10) stsc 展开与 stsz 不一致 → 拒绝
+        // 10) stsc 展开与 stsz 不一致 -> 拒绝
         {
             bool threw = false;
             try
@@ -181,7 +181,7 @@ internal static class OfflineCases
             Check("stsc与stsz不一致拒绝", threw);
         }
 
-        // 11) stss 序号越界 → 拒绝
+        // 11) stss 序号越界 -> 拒绝
         {
             bool threw = false;
             try

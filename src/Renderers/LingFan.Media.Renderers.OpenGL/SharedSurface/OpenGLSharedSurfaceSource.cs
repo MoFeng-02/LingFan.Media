@@ -7,7 +7,7 @@ using LingFan.Media.Renderers.OpenGL.Context;
 namespace LingFan.Media.Renderers.OpenGL.SharedSurface;
 
 /// <summary>
-/// OpenGL / GL ES 共享表面源（AHB → EGLImage 零拷贝直采）。
+/// OpenGL / GL ES 共享表面源（AHB -> EGLImage 零拷贝直采）。
 /// 解码侧产出的 <c>AHardwareBuffer</c> 经 EGLImage 导入为普通 GL_TEXTURE_2D 采样，
 /// 以 <see cref="SharedGpuHandleKind.GlTexture"/> 交付渲染器宿主呈现适配器直采上屏。
 /// </summary>
@@ -114,7 +114,7 @@ internal sealed unsafe class OpenGLSharedSurfaceSource : ISharedGpuSurfaceSource
             }
 
             _version++;
-            // 交付心跳（不依赖宿主渲染循环）：直接证明 AHB→EGLImage 真的成功、描述符真的产出。
+            // 交付心跳（不依赖宿主渲染循环）：直接证明 AHB->EGLImage 真的成功、描述符真的产出。
             // 每 60 帧一条——「路径锁定」只证明收到 AHB 帧类型，本条才证明导入成功。
             if ((_version % 60) == 1)
                 _logger.LogInformation(

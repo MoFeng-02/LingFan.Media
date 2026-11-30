@@ -48,7 +48,7 @@ internal static partial class Program
                               $"{(videoPass ? "PASS" : "FAIL (present<5)")}");
             // 诊断：视频丢帧数。与 present 计数对照可判断尾帧是被 Synchronizer 判定丢弃还是已呈现。
             Console.WriteLine($"[HEADFUL-VIDEO-DROP] droppedFrames={player.VideoDroppedFrames} present={presentCount}");
-            // 零拷贝验收（仅 --hw 打印）：ffmpeg 经 D3D11VA→NV12→RGBA 共享句柄由 VulkanGpuFrameProducer
+            // 零拷贝验收（仅 --hw 打印）：ffmpeg 经 D3D11VA->NV12->RGBA 共享句柄由 VulkanGpuFrameProducer
             // 导入零拷贝上屏，GPU 纹理帧>0 才算真零拷贝；VLC 恒回拷 CPU / MF 半 DXVA 仅作计数参考，不判 PASS。
             if (hwMode)
             {
@@ -59,8 +59,8 @@ internal static partial class Program
                     Console.WriteLine($"[HEADFUL-ZEROCOPY] 注：--backend {backendArg} 设计上不走零拷贝（VLC 恒回拷 CPU / MF 半 DXVA），仅作计数参考");
             }
             // 诊断：分相计时——定位每帧开销归属（CPU 转换 vs GPU 同步 QueueWaitIdle）。
-            // 若 GPU 同步占比极高 → 瓶颈在每帧全队列同步，需改 fence 环消除串行；
-            // 若 CPU 转换占比极高 → 瓶颈在软解 NV12→BGRA，需 SIMD/降分辨率上传等。
+            // 若 GPU 同步占比极高 -> 瓶颈在每帧全队列同步，需改 fence 环消除串行；
+            // 若 CPU 转换占比极高 -> 瓶颈在软解 NV12->BGRA，需 SIMD/降分辨率上传等。
             string? prof = countingFactory?.Last?.InnerAs<LingFan.Media.Renderers.Vulkan.IRendererProfiler>()?.GetProfile();
             if (prof is not null) Console.WriteLine($"[HEADFUL-VIDEO-PROFILE] {prof}");
         }

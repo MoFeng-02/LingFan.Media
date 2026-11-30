@@ -89,15 +89,15 @@ public static unsafe partial class VulkanNative
     public static unsafe void CmdPipelineBarrier(CommandBuffer commandBuffer, PipelineStageFlags srcStageMask, PipelineStageFlags dstStageMask, uint dependencyFlags, uint memoryBarrierCount, MemoryBarrier* pMemoryBarriers, uint bufferMemoryBarrierCount, BufferMemoryBarrier* pBufferMemoryBarriers, uint imageMemoryBarrierCount, ImageMemoryBarrier* pImageMemoryBarriers)
         => _cmdPipelineBarrier(commandBuffer, srcStageMask, dstStageMask, dependencyFlags, memoryBarrierCount, pMemoryBarriers, bufferMemoryBarrierCount, pBufferMemoryBarriers, imageMemoryBarrierCount, pImageMemoryBarriers);
 
-    /// <summary>录制「缓冲→图像拷贝」（vkCmdCopyBufferToImage；CPU 上传像素到纹理）。</summary>
+    /// <summary>录制「缓冲->图像拷贝」（vkCmdCopyBufferToImage；CPU 上传像素到纹理）。</summary>
     public static unsafe void CmdCopyBufferToImage(CommandBuffer commandBuffer, Buffer srcBuffer, Image dstImage, ImageLayout dstImageLayout, uint regionCount, BufferImageCopy* pRegions)
         => _cmdCopyBufferToImage(commandBuffer, srcBuffer, dstImage, dstImageLayout, regionCount, pRegions);
 
-    /// <summary>录制「图像→缓冲拷贝」（vkCmdCopyImageToBuffer；GPU 回读像素）。</summary>
+    /// <summary>录制「图像->缓冲拷贝」（vkCmdCopyImageToBuffer；GPU 回读像素）。</summary>
     public static unsafe void CmdCopyImageToBuffer(CommandBuffer commandBuffer, Image srcImage, ImageLayout srcImageLayout, Buffer dstBuffer, uint regionCount, BufferImageCopy* pRegions)
         => _cmdCopyImageToBuffer(commandBuffer, srcImage, srcImageLayout, dstBuffer, regionCount, pRegions);
 
-    /// <summary>录制「图像→图像拷贝」（vkCmdCopyImage；格式兼容、无缩放）。</summary>
+    /// <summary>录制「图像->图像拷贝」（vkCmdCopyImage；格式兼容、无缩放）。</summary>
     public static unsafe void CmdCopyImage(CommandBuffer commandBuffer, Image srcImage, ImageLayout srcImageLayout, Image dstImage, ImageLayout dstImageLayout, uint regionCount, ImageCopy* pRegions)
         => _cmdCopyImage(commandBuffer, srcImage, srcImageLayout, dstImage, dstImageLayout, regionCount, pRegions);
 

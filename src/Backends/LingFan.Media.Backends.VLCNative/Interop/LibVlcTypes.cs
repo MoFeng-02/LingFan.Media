@@ -8,9 +8,9 @@ namespace LingFan.Media.Backends.VLCNative.Interop;
 /// libvlc 是纯 C ABI，调用约定为 Cdecl，而非 COM 接口（如 MF）所用的 Winapi。</para>
 /// <para>回调 ABI 要点（与 libvlc 原生声明对齐）：</para>
 /// <list type="bullet">
-/// <item>A 音频 <c>format</c> 原生是 <c>char*</c>（按值）→ 声明 <c>IntPtr</c>，<b>绝不可</b> <c>ref IntPtr</c>。</item>
-/// <item>B 视频 <c>pitches</c>/<c>lines</c> 原生是数组（每平面一项）→ 声明 <c>IntPtr</c>，自行 <c>Marshal.ReadUInt32</c> 读出。</item>
-/// <item>C 视频 <c>cleanup</c> 的 <c>opaque</c> 原生是 <c>void*</c>（按值）→ 声明 <c>IntPtr</c>。</item>
+/// <item>A 音频 <c>format</c> 原生是 <c>char*</c>（按值）-> 声明 <c>IntPtr</c>，<b>绝不可</b> <c>ref IntPtr</c>。</item>
+/// <item>B 视频 <c>pitches</c>/<c>lines</c> 原生是数组（每平面一项）-> 声明 <c>IntPtr</c>，自行 <c>Marshal.ReadUInt32</c> 读出。</item>
+/// <item>C 视频 <c>cleanup</c> 的 <c>opaque</c> 原生是 <c>void*</c>（按值）-> 声明 <c>IntPtr</c>。</item>
 /// </list>
 /// <para>结构体只读头部稳定字段，尾部（如 <c>i_multiview</c>）跨版本增减，不声明以免 Pack 错位。</para>
 /// </remarks>
@@ -111,7 +111,7 @@ public static class LibVlcTypes
     /// <param name="opaque">open 回调交出的上下文指针。</param>
     /// <param name="buf">目标缓冲。</param>
     /// <param name="len">请求字节数。</param>
-    // read_cb 返回 ssize_t → C# 用 nint（非 long/intmax_t）
+    // read_cb 返回 ssize_t -> C# 用 nint（非 long/intmax_t）
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate nint MediaReadCb(IntPtr opaque, IntPtr buf, nint len);
 
@@ -188,7 +188,7 @@ public static class LibVlcTypes
         public uint i_frame_rate_num;
         /// <summary>帧率分母。</summary>
         public uint i_frame_rate_den;
-        // 尾部 i_orientation/i_projection/pose/i_multiview 跨版本增减 → 不声明
+        // 尾部 i_orientation/i_projection/pose/i_multiview 跨版本增减 -> 不声明
     }
 
     // 常量

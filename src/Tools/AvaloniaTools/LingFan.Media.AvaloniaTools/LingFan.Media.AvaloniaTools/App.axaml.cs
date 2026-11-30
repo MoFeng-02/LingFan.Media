@@ -53,7 +53,7 @@ public partial class App : Application
         // Windows 专属扩展用 OperatingSystem.IsWindows 守卫，保证同一份代码在 Android/iOS 也能编译/运行。
         // VideoView 通过已注册的 IVideoRendererFactory 集合自动回退：
         //   D3D11RendererFactory（GPU 原生 SwapChain，Avalonia 控件内因需 Pointer/HWND 而失败）
-        //   → SkiaVideoRendererFactory（末级兜底，软渲染，解码仍走 GPU）。
+        //   -> SkiaVideoRendererFactory（末级兜底，软渲染，解码仍走 GPU）。
         var services = new ServiceCollection();
         var builder = services
             .AddLingFanMedia()
@@ -63,9 +63,9 @@ public partial class App : Application
 
         // 无空域 GPU 合成上屏（CompositionVideoRenderer）：跨平台零拷贝首选路径，Skia 末级兜底。
         // 须先存在 ISharedGpuSurfaceSourceFactory——Windows=AddD3D11Renderer 注册 D3D11 源；
-        // Android/iOS=AddVulkanRenderer 已注册 VulkanSharedSurfaceSourceFactory（承载 AHB→GPU 导入）。
+        // Android/iOS=AddVulkanRenderer 已注册 VulkanSharedSurfaceSourceFactory（承载 AHB->GPU 导入）。
         // 此前此注册被误锁在 IsWindows() 内，导致 Android 的零拷贝渲染器工厂根本未进入 DI 集合，
-        // EnsurePresenter 仅尝试 Vulkan 直连（控件内无 Pointer 句柄必抛）→ 直接落到 Skia。
+        // EnsurePresenter 仅尝试 Vulkan 直连（控件内无 Pointer 句柄必抛）-> 直接落到 Skia。
         // 合成器不支持或导入自检失败时，VideoView 经异常驱动回退链干净落到 Skia——本注册不依赖任何平台专属 API。
         //if (OperatingSystem.IsWindows() || OperatingSystem.IsAndroid())
         //{
@@ -106,7 +106,7 @@ public partial class App : Application
         services.AddLogging(options =>
         {
             options.AddConsole();
-            // Debug provider 走 System.Diagnostics.Debug → .NET Android 转发 logcat DOTNET tag，
+            // Debug provider 走 System.Diagnostics.Debug -> .NET Android 转发 logcat DOTNET tag，
             // 不经 stdout——Fast Deployment（xamarin.sync）模式下 Console 的 stdout 重定向失效，
             // Android 设备上的托管日志只有这条通道可见。
             options.AddDebug();

@@ -46,24 +46,24 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
     private bool _opened;
     private bool _disposed;
 
-    // 两阶段关闭协议构件：关闸 → 排空在途原生调用 → 独占释放或意泄漏。
+    // 两阶段关闭协议构件：关闸 -> 排空在途原生调用 -> 独占释放或意泄漏。
     private readonly NativeCallGate _readerGate = new();
     private bool _leakedOnClose;   // drain 失败标记：已有意泄漏，禁止任何后续释放尝试
 
     // 本类必须**自己**持有一份 MF 平台引用，不能只靠构造注入的
     // MFBackend「活着」。持有对象引用只防 GC，不防它被 Dispose——MFStartup/MFShutdown 是进程级的。
     // 缺这份引用时，泄漏路径只护住了 COM 指针、没护住平台：drain 超时后读取线程仍卡在原生
-    // ReadSample 内，随后 MFBackend.Dispose() 把引用计数打到 0 ⇒ 真正的 MFShutdown 拆掉整个 MF 平台
-    // ⇒ 在途调用的内部状态被抽走 ⇒ 访问违规 ⇒ 原生堆损坏。测试进程里尤其致命：每个用例都新建/释放
+    // ReadSample 内，随后 MFBackend.Dispose() 把引用计数打到 0 则 真正的 MFShutdown 拆掉整个 MF 平台
+    // 则 在途调用的内部状态被抽走 则 访问违规 则 原生堆损坏。测试进程里尤其致命：每个用例都新建/释放
     // 一个 MFBackend（计数在 0 与 1 之间摆动，反复真启停平台），上一用例泄漏的在途线程会被下一次 MFShutdown 踩死，
-    // 表现为"冷启动偶发崩溃"。持有自身引用后，泄漏路径永不递减 ⇒ 平台永不拆除 ⇒ 在途调用始终有效，
+    // 表现为"冷启动偶发崩溃"。持有自身引用后，泄漏路径永不递减 则 平台永不拆除 则 在途调用始终有效，
     // 这正是「宁可泄漏也绝不释放」语义在平台层的自然延伸。
     private bool _mfStartupAcquired;
 
     // 防止 Close/Dispose/DisposeAsync 重入。0=未开始，1=已开始。
     // 必须是 Interlocked 原子量而非普通 bool：Dispose(sync) 与 DisposeAsync 若在不同线程并发，
-    // 普通 bool 的「读-判-写」非原子，两者可同时通过守卫 ⇒ 对同一 IMFSourceReader 执行两次 Marshal.Release
-    // ⇒ 引用计数下溢 / 访问违例——正是要根除的原生堆损坏故障族。
+    // 普通 bool 的「读-判-写」非原子，两者可同时通过守卫 则 对同一 IMFSourceReader 执行两次 Marshal.Release
+    // 则 引用计数下溢 / 访问违例——正是要根除的原生堆损坏故障族。
     private int _closeStarted;
     private IReadOnlyList<MediaTrack> _tracks = Array.Empty<MediaTrack>();
     private MediaMetadata _metadata = new();
@@ -76,7 +76,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
 
     // SourceReader 自带硬解 + DXGI 出样（零拷贝直通）状态
     // 命中时本 demuxer 变成「解封装 + 解码一体」：ReadSample 直接吐已解码帧
-    // （GPU 纹理 → MediaPacket.DecodedFrameResource；退化时 NV12 CPU 字节 → Data+Width/Height/Stride），
+    // （GPU 纹理 -> MediaPacket.DecodedFrameResource；退化时 NV12 CPU 字节 -> Data+Width/Height/Stride），
     // 下游 MFVideoDecoder 退化为直通适配器，不再跑自己的 MFT。
     // -1 = 未启用（视频流仍输出压缩裸流，走 MFVideoDecoder MFT 路径）。
     private int _decodedVideoStreamIndex = -1;
@@ -99,7 +99,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
     /// <param name="backend">MF 后端入口（Singleton）。</param>
     /// <param name="dxgiManagerProvider">
     /// DXGI 设备管理器提供者（Singleton）。用于在 SourceReader 上挂 <c>MF_SOURCE_READER_D3D_MANAGER</c>，
-    /// 令其内部解码 MFT 在共享 D3D11 设备上分配输出表面 ⇒ ReadSample 直接吐 GPU 纹理。
+    /// 令其内部解码 MFT 在共享 D3D11 设备上分配输出表面 则 ReadSample 直接吐 GPU 纹理。
     /// 传 <see langword="null"/> 或其返回 <see cref="IntPtr.Zero"/> 时静默回落「压缩裸流 + MFVideoDecoder 自解码」路径。
     /// </param>
     /// <param name="logger">日志器。</param>
@@ -142,7 +142,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         // 关闭是**不可逆**的（gate 一旦 BeginClose 便永久关闸，见 NativeCallGate 关闭不变量）。
-        // 若允许在已关闭实例上重开，OpenCore 的 TryEnter 会失败 ⇒ 出现「_opened=true 但 _sourceReader==Zero」的半开状态。
+        // 若允许在已关闭实例上重开，OpenCore 的 TryEnter 会失败 则 出现「_opened=true 但 _sourceReader==Zero」的半开状态。
         // Session 级对象按约定为 Transient（MediaPlayer.OpenAsync 内新建），故此处直接快速失败而非静默降级。
         if (Volatile.Read(ref _closeStarted) != 0)
             throw new InvalidOperationException("该 MFDemuxer 实例已关闭，不可重复打开；请新建实例。");
@@ -172,7 +172,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
         // IMFSourceReader 触发原生堆损坏（COR_E_EXECUTIONENGINE，非确定性崩溃）。
         // 持本地引用后再发布到字段。并发的 Close 可能在下面 await 期间跑完整套关闭协议，
         // 其 ReleaseNativeResources 会把 _readerScheduler 置 null；届时 catch 里的 CloseSync 又因
-        // _closeStarted 已置位而空转 ⇒ 本方法刚创建的调度器无人关闭 ⇒ 后台线程 + 队列泄漏。
+        // _closeStarted 已置位而空转 则 本方法刚创建的调度器无人关闭 则 后台线程 + 队列泄漏。
         var scheduler = new SingleThreadTaskScheduler("MFDemuxer-Reader");
         var factory = new TaskFactory(scheduler);
         _readerScheduler = scheduler;
@@ -194,7 +194,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
             // 任何同步阻塞；Shutdown 内部 Interlocked 幂等，与 CloseSync 中的调用重复无副作用。
             //
             // COM 单元不变量守卫：仅在**未走泄漏路径**时才兜底关闭。放行专用线程退出即放行其
-            // CoUninitialize，会拆掉泄漏中的 COM 指针所属单元、卸载其 in-proc server ⇒ 泄漏保护失效。
+            // CoUninitialize，会拆掉泄漏中的 COM 指针所属单元、卸载其 in-proc server 则 泄漏保护失效。
             if (!_leakedOnClose)
                 scheduler.Shutdown(TimeSpan.Zero);
             throw;
@@ -211,7 +211,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
     {
         // 整个 OpenCore 处于 gate 内，使 _sourceReader/_readSample 的建立受关闭协议保护。
         // 关闸期进入失败必须**显式抛出**（而非静默 return）：静默返回会让 OpenAsync 把 _opened 置 true，
-        // 却没有 _sourceReader ⇒ 半开状态。抛出后由 OpenAsync 的 catch 走 CloseSync 并向上传播。
+        // 却没有 _sourceReader 则 半开状态。抛出后由 OpenAsync 的 catch 走 CloseSync 并向上传播。
         if (!_readerGate.TryEnter())
             throw new InvalidOperationException("MFDemuxer 正在关闭，无法打开媒体源。");
         try
@@ -229,9 +229,9 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
             }
 
             // 把 IMFDXGIDeviceManager 挂到 SourceReader 的创建属性上
-            // SourceReader 拿到管理器后会自行完成「选硬件 MFT → 发 MFT_MESSAGE_SET_D3D_MANAGER →
+            // SourceReader 拿到管理器后会自行完成「选硬件 MFT -> 发 MFT_MESSAGE_SET_D3D_MANAGER ->
             // 分配 DXGI 输出表面池」的全套编排（这正是直连 MFT 时会静默回落软件的那一段）。
-            // 失败语义：任何一步不成都返回 IntPtr.Zero，等价「无属性」创建 ⇒ 压缩裸流 + MFVideoDecoder 自解码。
+            // 失败语义：任何一步不成都返回 IntPtr.Zero，等价「无属性」创建 则 压缩裸流 + MFVideoDecoder 自解码。
             IntPtr readerAttributes = TryCreateHardwareReaderAttributes(out bool hardwareRequested);
             _hardwareReaderRequested = hardwareRequested;
 
@@ -252,10 +252,10 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
                 throw new InvalidOperationException($"MFCreateSourceReaderFromURL 失败: HRESULT=0x{hr:X8}");
             }
             _sourceReader = readerPtr;
-            // 热路径缓存 ReadSample vtable 委托（绝对槽 9 → index 6；mfreadwrite.idl 顺序：
+            // 热路径缓存 ReadSample vtable 委托（绝对槽 9 -> index 6；mfreadwrite.idl 顺序：
             // GetStreamSelection=3, SetStreamSelection=4, GetNativeMediaType=5, GetCurrentMediaType=6,
             // SetCurrentMediaType=7, SetCurrentPosition=8, ReadSample=9, Flush=10, GetServiceForStream=11, GetPresentationAttribute=12）
-            // 核验：原 index 5 命中 SetCurrentPosition、误改 index 7 命中 Flush（签名不符→栈破坏崩溃），
+            // 核验：原 index 5 命中 SetCurrentPosition、误改 index 7 命中 Flush（签名不符->栈破坏崩溃），
             // 正确值恒为 index 6（绝对槽 9）。以 Wine/ReactOS 镜像的 Windows SDK idl 为权威。
             _readSample = MfVTable.Get<IMFSourceReader_ReadSample>(_sourceReader, 6);
             _logger.LogInformation("[OPEN-DIAG] 创建 SourceReader+缓存vtable 耗时 {Ms}ms", sw.ElapsedMilliseconds);
@@ -270,7 +270,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
             _logger.LogInformation("[OPEN-DIAG] ParseTracks(含音频PCM协商/AAC激活) 耗时 {Ms}ms", sw.ElapsedMilliseconds);
             sw.Restart();
 
-            // 选择所有流（让 SourceReader 输出所有轨道的采样）；SetStreamSelection = 槽 4 → index 1
+            // 选择所有流（让 SourceReader 输出所有轨道的采样）；SetStreamSelection = 槽 4 -> index 1
             foreach (var track in _tracks)
             {
                 hr = MfVTable.Get<IMFSourceReader_SetStreamSelection>(_sourceReader, 1)(_sourceReader, (uint)track.Index, true);
@@ -322,7 +322,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
         // 关闸后任何新读请求立即以 EOS（null）返回，让 BufferManager.ReaderLoopAsync 走正常 Complete() 收尾，
         // 避免把正常关闭变成 ObjectDisposedException / InvalidOperationException 异常路径。
         // 本短路**必须先于**下面的 _disposed / _opened 抛出检查，否则形同虚设。
-        // 关闭协议的写入顺序是 BeginClose → … → ReleaseNativeResources(_sourceReader=Zero) → _opened=false，
+        // 关闭协议的写入顺序是 BeginClose -> … -> ReleaseNativeResources(_sourceReader=Zero) -> _opened=false，
         // 因此关闭完成后再进来的调用会**确定性**命中「解封装器尚未打开」抛出 InvalidOperationException，
         // 被 BufferManager.ReaderLoopAsync 的兜底 catch 记成 LogError("缓冲管理器读取异常")——
         // 把一次正常关闭伪装成读取故障。Dispose() 路径同理会先命中 _disposed 抛 ObjectDisposedException。
@@ -336,7 +336,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
 
         // 必须先取本地快照再用。ReleaseNativeResources 会把 _readerFactory 置 null，
         // 而本方法通过 IsClosing 检查到 StartNew 之间存在窗口（此刻尚未进 gate，drain 可在此期间成功完成）
-        // ⇒ 直接 `_readerFactory!` 解引用会 NullReferenceException。快照 + null 短路 ⇒ 按 EOS 收尾。
+        // 则 直接 `_readerFactory!` 解引用会 NullReferenceException。快照 + null 短路 则 按 EOS 收尾。
         var factory = _readerFactory;
         if (factory is null) return null;
 
@@ -383,8 +383,8 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
                 if (!_readerGate.TryEnter()) return false;
                 try
                 {
-                    // IMFSourceReader::SetCurrentPosition（绝对槽 8 → slotIndex 5，槽位表已核验）。
-                    // guidTimeFormat = GUID_NULL → varPosition 为 100ns 单位（VT_I8）；
+                    // IMFSourceReader::SetCurrentPosition（绝对槽 8 -> slotIndex 5，槽位表已核验）。
+                    // guidTimeFormat = GUID_NULL -> varPosition 为 100ns 单位（VT_I8）；
                     // SourceReader 会定位到 小于等于 目标位置的最近关键帧起读。
                     Guid timeFormat = Guid.Empty;
                     var pos = new MfPropVariant { vt = MfPropVariant.VT_I8, hVal = position.Ticks };
@@ -435,16 +435,16 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
     }
 
     // 两阶段关闭协议
-    // (1) BeginClose 关闸 → (2) WaitDrain 排空在途原生调用 → (3)【在专用 COM 单元线程上】释放 COM 指针
-    // → (4) 之后才 Shutdown 调度器（放行 CoUninitialize）→ (5) 托管收尾。任一环节失败即有意泄漏。
+    // (1) BeginClose 关闸 -> (2) WaitDrain 排空在途原生调用 -> (3)【在专用 COM 单元线程上】释放 COM 指针
+    // -> (4) 之后才 Shutdown 调度器（放行 CoUninitialize）-> (5) 托管收尾。任一环节失败即有意泄漏。
     //
     // 步骤顺序原则（**勿把 (2) 与 (4) 换回来**）：
     //    若先让专用线程退出（其 Loop 的 finally 执行 CoUninitialize）再在关闭线程上 Marshal.Release：
     //    _sourceReader 是 OpenCore 在专用线程上经 MFCreateSourceReaderFromURL 创建的，
     //    CoUninitialize 会关闭该线程的 COM 库、卸载它加载的 in-proc
     //    server（mfreadwrite/mfplat 等），并在它是最后一个 MTA 成员时拆除整个 MTA。此后那次 Release 跳进
-    //    已失效的 vtable ⇒ 原生访问违例 ⇒ 确定性的原生堆损坏（关闭顺序固定，非 flaky 竞态）。
-    //    ⇒ 不变量（COM 单元）：**在专用单元线程上创建的 COM 对象，其 Release 必须在同一线程、且先于该线程 CoUninitialize。**
+    //    已失效的 vtable 则 原生访问违例 则 确定性的原生堆损坏（关闭顺序固定，非 flaky 竞态）。
+    //    则 不变量（COM 单元）：**在专用单元线程上创建的 COM 对象，其 Release 必须在同一线程、且先于该线程 CoUninitialize。**
     //
     // 重入互斥：CloseSync / CloseAsync 共用 _closeStarted 这一 Interlocked 令牌，
     //    「先到者执行完整协议、后到者立即返回」。后到者不会等待协议完成——这是刻意取舍：

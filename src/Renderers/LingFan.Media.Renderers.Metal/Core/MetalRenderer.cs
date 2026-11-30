@@ -13,7 +13,7 @@ namespace LingFan.Media.Renderers.Metal;
 /// <remarks>
 /// <para><b>跨平台边界（重要）</b>：本渲染器仅覆盖 <b>Apple</b>（macOS / iOS），作为 Apple 平台的上屏后端。
 /// 其余平台不属本渲染器范畴，分别由对应后端覆盖：
-/// Windows→D3D11 / Linux→Vulkan 或 OpenGL 桌面 / Android→OpenGL ES（Vulkan 现代 Android 上屏）。</para>
+/// Windows->D3D11 / Linux->Vulkan 或 OpenGL 桌面 / Android->OpenGL ES（Vulkan 现代 Android 上屏）。</para>
 /// <para><see cref="Attach"/> 对非 Apple 平台抛 <see cref="PlatformNotSupportedException"/> 并指明替代后端，fail-fast。
 /// 句柄契约：<see cref="RenderHandleType.Surface"/>（宿主提供的 CAMetalLayer*，macOS/iOS 均支持）或
 /// <see cref="RenderHandleType.Pointer"/>（macOS NSView*，自动创建并挂载 CAMetalLayer）；iOS 的 Pointer(UIView) 路径因

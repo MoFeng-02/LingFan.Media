@@ -19,12 +19,12 @@ internal sealed partial class AndroidVideoDecoder
     private const int DrainTimeoutSeconds = 5;
     // 单次 DrainOutput 最多提取的帧数。开播期解码器积压时，无上限的排空会把全部就绪帧
     // 一次性灌进 _pendingFrames，使 in-flight 帧数远超帧池每桶容量（16）；超额帧每帧都要
-    // 新分配大数组、归还即弃 ⇒ 开播期垃圾风暴 ⇒ GC 停顿渲染线程，进而放大呈现侧抖动。
+    // 新分配大数组、归还即弃 则 开播期垃圾风暴 则 GC 停顿渲染线程，进而放大呈现侧抖动。
     // 加上限把 in-flight 峰值压回池容量内（未取完的帧留待下一轮，不丢帧）。
     /// <summary>单次排空最多提取的帧数上限（由 4 放宽到 12）。
     /// 原值 4 是为压制开播期 LOH GC 风暴（无上限排空会让 in-flight 帧数远超帧池每桶容量）。
     /// 但它同时把帧堵在解码器输出队列里、延缓缓冲归还，在 DPB 压力下会让解码器静默丢弃参考帧
-    /// ⇒ 宏块 garbage。取 12：仍远低于帧池每桶 16 的上限（GC 风险可控），但排空吞吐翻三倍。</summary>
+    /// 则 宏块 garbage。取 12：仍远低于帧池每桶 16 的上限（GC 风险可控），但排空吞吐翻三倍。</summary>
     private const int MaxFramesPerDrain = 12;
 
     /// <summary>Surface 桥接（AHB/GL 路径）常规排空的 dequeue 阻塞超时（us）。

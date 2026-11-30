@@ -1,6 +1,6 @@
 using Android.Media;
 using Java.IO;
-// Android.Media 亦含 MediaMetadata，与 Abstractions 全局冲突 → 别名锁定契约层类型。
+// Android.Media 亦含 MediaMetadata，与 Abstractions 全局冲突 -> 别名锁定契约层类型。
 using MediaMetadata = LingFan.Media.Abstractions.MediaMetadata;
 
 namespace LingFan.Media.Backends.MediaCodec.Demuxer;
@@ -20,10 +20,10 @@ namespace LingFan.Media.Backends.MediaCodec.Demuxer;
 /// <para><b>仅 Android 可用</b>：非 Android 运行时 <see cref="OpenAsync"/> 抛 <see cref="PlatformNotSupportedException"/>。</para>
 /// <para><b>数据源选择</b>：</para>
 /// <list type="bullet">
-/// <item>本地文件 → <see cref="MediaExtractor.SetDataSource(Java.IO.FileDescriptor, long, long)"/>（<c>FileInputStream.FD</c>），
+/// <item>本地文件 -> <see cref="MediaExtractor.SetDataSource(Java.IO.FileDescriptor, long, long)"/>（<c>FileInputStream.FD</c>），
 /// 经 fd 直读，规避路径/URI 解析差异（部分 ROM 对裸路径返回 MALFORMED）。</item>
-/// <item>http(s) URL → <c>MediaExtractor.SetDataSource(url, headers)</c>（托管原生网络读取；随附建议打开头）。</item>
-/// <item>无地址流 → <see cref="AndroidManagedDataSource"/> 桥接 <see cref="IMediaStream"/>（API 23+，走 Java 绑定规避 CFI SIGTRAP）。</item>
+/// <item>http(s) URL -> <c>MediaExtractor.SetDataSource(url, headers)</c>（托管原生网络读取；随附建议打开头）。</item>
+/// <item>无地址流 -> <see cref="AndroidManagedDataSource"/> 桥接 <see cref="IMediaStream"/>（API 23+，走 Java 绑定规避 CFI SIGTRAP）。</item>
 /// </list>
 /// <para><b>多轨交织</b>：选中全部轨道后，extractor 按 PTS 自动交错返回各轨采样，<see cref="ReadPacketAsync"/> 直接透传，
 /// 调用方按 <see cref="MediaPacket.TrackIndex"/> 路由至对应解码器。</para>
@@ -146,7 +146,7 @@ internal sealed partial class AndroidDemuxer : IMediaDemuxer
                 extractor.SetDataSource(_dataSource);
             }
 
-            // 容器级格式 → 元数据 + 轨道解析（一次性遍历各轨 MediaFormat）
+            // 容器级格式 -> 元数据 + 轨道解析（一次性遍历各轨 MediaFormat）
             (_tracks, _metadata) = ParseTracksAndMetadata(extractor);
 
             // 选中全部轨道（按 PTS 自动交错返回各轨采样）
@@ -190,7 +190,7 @@ internal sealed partial class AndroidDemuxer : IMediaDemuxer
 
         return await Task.Run(() =>
         {
-            long us = position.Ticks / 10; // ticks → 微秒
+            long us = position.Ticks / 10; // ticks -> 微秒
             _extractor!.SeekTo(us, MediaExtractorSeekTo.ClosestSync);
             return true;
         }, ct).ConfigureAwait(false);

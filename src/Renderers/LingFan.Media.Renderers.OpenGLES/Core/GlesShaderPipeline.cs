@@ -6,17 +6,17 @@ using Microsoft.Extensions.Logging;
 namespace LingFan.Media.Renderers.OpenGLES;
 
 /// <summary>
-/// OpenGL ES Shader 渲染管线：GPU 双线性缩放 + YUV→RGB（BT.601 全范围）转换。
+/// OpenGL ES Shader 渲染管线：GPU 双线性缩放 + YUV->RGB（BT.601 全范围）转换。
 /// </summary>
 /// <remarks>
 /// <para><b>职责</b>：与 D3D11/Vulkan/桌面 OpenGL 同源 Shader 管线一致——帧尺寸 不等于 渲染目标（GPU 缩放）或 YUV 像素格式
 /// （YUV420P/YUV422P/YUV444P/NV12/NV21）时，走全屏 quad + 片元着色器采样呈现，替代纯纹理拷贝的路径限制。</para>
 /// <para><b>与桌面 OpenGL（<c>LingFan.Media.Renderers.OpenGL</c> 的 OpenGLShaderPipeline）的差异</b>：
 /// 仅 GLSL 版本（<c>#version 300 es</c> 替代 <c>#version 330 core</c>、片元着色器加 <c>precision highp float;</c>）。
-/// 着色器逻辑（YUV→RGB BT.601 系数、双线性采样、视口缩放）完全同源——GLES 3.0 与桌面 GL 3.3 的
+/// 着色器逻辑（YUV->RGB BT.601 系数、双线性采样、视口缩放）完全同源——GLES 3.0 与桌面 GL 3.3 的
 /// GLSL 核心语法（layout location、in/out、texture()、clamp()）一致，色彩不漂移。</para>
 /// <para><b>平面布局</b>：与 <c>D3D11ShaderPipeline</c>（及桌面 OpenGL）完全同源（FFmpeg 紧凑打包语义）：
-/// Y 平面 wxh，色度平面按子采样推导，顺序 Y→U→V（或 Y→UV）；BGRA32/RGBA32 考虑 <see cref="SoftwareFrameResource.Stride"/>。</para>
+/// Y 平面 wxh，色度平面按子采样推导，顺序 Y->U->V（或 Y->UV）；BGRA32/RGBA32 考虑 <see cref="SoftwareFrameResource.Stride"/>。</para>
 /// <para><b>异步策略</b>：全部同步——Shader 编译与 GPU 提交均为同步原生调用，无 I/O await；
 /// 包 async/Task.Run 即伪异步，禁止。</para>
 /// <para><b>线程安全</b>：所有方法由 <see cref="OpenGLESRenderer"/> 在其 <c>_gate</c> 锁内调用，本类不再加锁。</para>
@@ -131,7 +131,7 @@ internal sealed unsafe partial class GlesShaderPipeline : IDisposable
     private bool _disposed;
     private bool _initialized;
 
-    // 全屏 quad（triangle strip）：pos.xy + uv.xy；uv 已翻转使「图像顶 → 屏幕顶」（GL 纹理原点在左下）
+    // 全屏 quad（triangle strip）：pos.xy + uv.xy；uv 已翻转使「图像顶 -> 屏幕顶」（GL 纹理原点在左下）
     private static readonly float[] Quad =
     {
         -1f, -1f, 0f, 1f,
@@ -211,7 +211,7 @@ internal sealed unsafe partial class GlesShaderPipeline : IDisposable
         GlesNative.glClearColor(0f, 0f, 0f, 1f);
         GlesNative.glClear(GlColorBufferBit);
 
-        // GL 视口原点在左下 → 翻转 Y 使 top-left 矩形映射到正确位置
+        // GL 视口原点在左下 -> 翻转 Y 使 top-left 矩形映射到正确位置
         GlesNative.glViewport(vx, dstHeight - vy - vh, vw, vh);
         GlesNative.glBindVertexArray(_vao);
 
@@ -262,13 +262,13 @@ internal sealed unsafe partial class GlesShaderPipeline : IDisposable
     }
 
     /// <summary>
-    /// 按 <see cref="AspectRatioMode"/> 计算软帧→目标（top-left 原点）的目标视口矩形。
+    /// 按 <see cref="AspectRatioMode"/> 计算软帧->目标（top-left 原点）的目标视口矩形。
     /// <list type="bullet">
     /// <item><see cref="AspectRatioMode.Fill"/>：拉伸填满（整目标）。</item>
     /// <item><see cref="AspectRatioMode.Uniform"/>：保持比例、居中、留黑边（子矩形）。</item>
     /// <item><see cref="AspectRatioMode.UniformToFill"/>：保持比例、居中、溢出裁剪（大于目标的矩形，仅中心可见）。</item>
     /// </list>
-    /// 纯视口数学，无需改动 Shader（Full→均匀覆盖、溢出→天然裁中心），与 Vulkan/桌面 OpenGL/Skia 语义一致。
+    /// 纯视口数学，无需改动 Shader（Full->均匀覆盖、溢出->天然裁中心），与 Vulkan/桌面 OpenGL/Skia 语义一致。
     /// </summary>
     private static void ComputeScaleRects(
         int srcW, int srcH, int dstW, int dstH, AspectRatioMode mode,

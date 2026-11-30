@@ -5,9 +5,9 @@ namespace LingFan.Media.Platforms.MacOS;
 /// </summary>
 /// <remarks>
 /// <para>桩——<see cref="CreateHardwareDecoder"/> 和 <see cref="GetGPUContext"/> 抛出 <see cref="NotSupportedException"/>。
-/// 实际 macOS 硬解由 Apple 后端提供（VideoToolbox），不经本接口；IOSurface → Metal 零拷贝路径尚未接线。</para>
+/// 实际 macOS 硬解由 Apple 后端提供（VideoToolbox），不经本接口；IOSurface -> Metal 零拷贝路径尚未接线。</para>
 /// <para><b>GPU 零拷贝路径</b>：
-/// VideoToolbox → CVPixelBuffer → IOSurface → MTLTexture → MetalRenderer → CAMetalLayer → Display</para>
+/// VideoToolbox -> CVPixelBuffer -> IOSurface -> MTLTexture -> MetalRenderer -> CAMetalLayer -> Display</para>
 /// <para><b>异步策略</b>：全部同步——属性为纯读取，方法为桩抛异常，无 I/O。
 /// 若改为 <c>async</c> 方法体内无 <c>await</c> 则为伪异步。</para>
 /// <para>AOT 兼容：sealed 类，无反射。</para>

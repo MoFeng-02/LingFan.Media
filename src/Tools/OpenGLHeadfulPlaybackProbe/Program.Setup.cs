@@ -38,12 +38,12 @@ internal static partial class Program
         // AddHeadlessRenderer / AddWasapiOutput / AddSilentAudioOutput 都是 MediaBuilder 的扩展，
         // 必须接在 builder 链上调用，不能对 ServiceCollection 直接调用。
         // 后端选择由 --backend 决定（mf/ffmpeg/vlc），三者均强制软件解码，使帧恒为 CPU SoftwareFrameResource，
-        // OpenGL 渲染器走「CPU 软解帧 → GL 纹理上传 → 着色器上屏」路径。
+        // OpenGL 渲染器走「CPU 软解帧 -> GL 纹理上传 -> 着色器上屏」路径。
         MediaBuilder builder = (backendArg switch
         {
             "ffmpeg" => services.AddLingFanMedia().AddFFmpeg(o =>
             {
-                // --hw 时开启 D3D11VA 零拷贝：ffmpeg 产 NV12→RGBA 共享句柄，OpenGLGpuFrameProducer 导入为 GL 纹理零拷贝上屏；
+                // --hw 时开启 D3D11VA 零拷贝：ffmpeg 产 NV12->RGBA 共享句柄，OpenGLGpuFrameProducer 导入为 GL 纹理零拷贝上屏；
                 // 默认关闭硬件加速使帧恒为 CPU SoftwareFrameResource。
                 o.FFmpegLibraryPath = AppContext.BaseDirectory;
                 o.LogLevel = verbose ? 32 /* AV_LOG_DEBUG */ : 16 /* AV_LOG_ERROR */;
@@ -73,7 +73,7 @@ internal static partial class Program
             // 以 CountingVideoRendererFactory 装饰器包裹注册为 IVideoRendererFactory。
             // 关键：生产者(IGpuFrameProducer)与 on-screen 渲染器必须共享【同一】OpenGLOffscreenDeviceContext
             // （GL 共享组所有者），零拷贝导入的 GL 纹理才对渲染器可见。若此处另 new 一个 OpenGLRendererFactory，
-            // 会产生第二个离屏上下文 → (1) RegisterClassExW 同名类重复注册报 1410；(2) 两个 GL 共享组互不连通 → 黑屏。
+            // 会产生第二个离屏上下文 -> (1) RegisterClassExW 同名类重复注册报 1410；(2) 两个 GL 共享组互不连通 -> 黑屏。
             // 故此处经 DI 单例解析同一工厂，仅用装饰器加计数（countingFactory 引用在 BuildServiceProvider 后取出）。
             builder.Services.AddSingleton<IVideoRendererFactory>(sp =>
             {

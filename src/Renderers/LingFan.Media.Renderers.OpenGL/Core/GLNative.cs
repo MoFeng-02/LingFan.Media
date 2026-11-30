@@ -14,7 +14,7 @@ namespace LingFan.Media.Renderers.OpenGL;
 /// Windows 解析为 <c>opengl32.dll</c>（系统 OpenGL 1.1 thunk，运行期派发到 GPU 厂商 ICD）；
 /// Linux（EGL 桌面 GL）解析为 <c>libGL.so.1</c>（Mesa 派发）。
 /// WGL 引导符号（<c>wglGetProcAddress</c> 等）直接走 <c>[LibraryImport("opengl32")]</c>（Windows 默认解析）；
-/// EGL 引导符号收敛至 GPUShare.EGL 的 <c>EglNative</c>（中性名 <c>"EGL"</c> → Linux <c>libEGL.so.1</c> / Android 裸 <c>libEGL.so</c>）。
+/// EGL 引导符号收敛至 GPUShare.EGL 的 <c>EglNative</c>（中性名 <c>"EGL"</c> -> Linux <c>libEGL.so.1</c> / Android 裸 <c>libEGL.so</c>）。
 /// 本绑定仅覆盖 Windows/Linux（桌面 GL）与 Android（GLES EGL），不含任何 Apple 平台——Apple 不使用 OpenGL，由 Metal 后端覆盖。</para>
 /// <para><b>调用约定</b>：GL 使用平台默认 ABI——Windows 上 <c>WINAPI</c>（__stdcall），
 /// Linux 上 C 默认（cdecl）。故函数指针统一 <c>delegate* unmanaged&lt;...&gt;</c>（即 Winapi 默认），

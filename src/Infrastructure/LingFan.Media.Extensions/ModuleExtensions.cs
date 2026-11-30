@@ -16,9 +16,9 @@ public static class ModuleExtensions
     // 不需要在此添加方法。
     //
     // 各模块的注册位置：
-    //   后端（FFmpeg/VLC/MF）→ 各 Backends 项目的 *Extensions.cs
-    //   不支持后端桩（GStreamer/WebRTC）→ 本层 BackendStubs.cs（注册期 fail-fast）
-    //   渲染器（D3D11/Vulkan/Metal/OpenGL）   → 各 Renderers 项目的 *Extensions.cs
-    //   输出（WASAPI/ALSA/CoreAudio/...）      → 各 Outputs 项目的 *Extensions.cs
-    //   UI（Avalonia）                          → LingFan.Media.Avalonia/Extensions/
+    //   后端（FFmpeg/VLC/MF）-> 各 Backends 项目的 *Extensions.cs
+    //   不支持后端桩（GStreamer/WebRTC）-> 本层 BackendStubs.cs（注册期 fail-fast）
+    //   渲染器（D3D11/Vulkan/Metal/OpenGL）   -> 各 Renderers 项目的 *Extensions.cs
+    //   输出（WASAPI/ALSA/CoreAudio/...）      -> 各 Outputs 项目的 *Extensions.cs
+    //   UI（Avalonia）                          -> LingFan.Media.Avalonia/Extensions/
 }

@@ -200,7 +200,7 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_initialized || _stream == IntPtr.Zero) return;
-        // AAudio 约束：requestFlush 仅在 PAUSED 状态有效 → 先暂停再冲刷；恢复播放由 Resume() 负责
+        // AAudio 约束：requestFlush 仅在 PAUSED 状态有效 -> 先暂停再冲刷；恢复播放由 Resume() 负责
         _ = AAudioStream_requestPause(_stream);
         _ = AAudioStream_requestFlush(_stream);
     }

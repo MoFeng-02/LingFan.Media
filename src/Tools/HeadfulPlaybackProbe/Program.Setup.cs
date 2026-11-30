@@ -45,12 +45,12 @@ internal static partial class Program
         services.AddSingleton<ILoggerFactory>(loggerFactory);
         // AddHeadlessRenderer / AddWasapiOutput / AddSilentAudioOutput 都是 MediaBuilder 的扩展，
         // 必须接在 builder 链上调用，不能对 ServiceCollection 直接调用。
-        // 后端注册：--backend 指定 → 只注册该后端；未指定（null）→ 全部注册（mf+ffmpeg+vlc 链式，
+        // 后端注册：--backend 指定 -> 只注册该后端；未指定（null）-> 全部注册（mf+ffmpeg+vlc 链式，
         // BackendFallbackMediaPlayerFactory 按序自动回退，选首个能打开媒体源的后端）。
         // 三者默认强制软件解码（帧恒为 CPU SoftwareFrameResource，渲染器上传上屏）；--hw 时按后端能力开启硬解：
-        //   ffmpeg → D3D11VA 零拷贝（D3D11 直连 / Vulkan·OpenGL 经 D3D11 共享句柄导入，走 GPUShare.D3D11）；
-        //   mf     → DXVA（半硬解，MFT 读回系统内存，非真零拷贝）；
-        //   vlc    → 硬解回拷 CPU BGRA32（设计上恒非零拷贝）。
+        //   ffmpeg -> D3D11VA 零拷贝（D3D11 直连 / Vulkan·OpenGL 经 D3D11 共享句柄导入，走 GPUShare.D3D11）；
+        //   mf     -> DXVA（半硬解，MFT 读回系统内存，非真零拷贝）；
+        //   vlc    -> 硬解回拷 CPU BGRA32（设计上恒非零拷贝）。
         MediaBuilder builder = backendArg switch
         {
             null => services.AddLingFanMedia()
@@ -104,7 +104,7 @@ internal static partial class Program
                 countingFactory = new CountingVideoRendererFactory(vulkanFactory, saveFrames, saveDir);
                 builder.Services.AddSingleton<IVideoRendererFactory>(countingFactory);
                 builder.Services.AddSingleton<IGpuDeviceContext>(sp => vulkanFactory.Context);
-                // 零拷贝关键：注册 IGpuFrameProducer，否则 ffmpeg 的 _gpuProducer 为 null → --hw 回落软解。
+                // 零拷贝关键：注册 IGpuFrameProducer，否则 ffmpeg 的 _gpuProducer 为 null -> --hw 回落软解。
                 builder.Services.AddSingleton<IGpuFrameProducer>(sp => vulkanFactory.CreateFrameProducer());
             }
             else if (rendererArg == "opengl")

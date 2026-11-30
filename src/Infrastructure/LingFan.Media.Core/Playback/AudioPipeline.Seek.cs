@@ -15,8 +15,8 @@ public sealed partial class AudioPipeline
     /// 定位复位：把管线带回「可继续消费新包」的状态，是 seek 的唯一复位入口。
     /// </summary>
     /// <remarks>
-    /// <para>顺序：暂停确认（50ms）→ 递增运行代号并终止旧消费循环（<see cref="LoopStopTimeout"/> 有界等待）
-    /// → 解码锁内复位（2s）。任一步超时只记日志并继续，不会阻塞调用方。</para>
+    /// <para>顺序：暂停确认（50ms）-> 递增运行代号并终止旧消费循环（<see cref="LoopStopTimeout"/> 有界等待）
+    /// -> 解码锁内复位（2s）。任一步超时只记日志并继续，不会阻塞调用方。</para>
     /// <para>必须在缓冲重填之前调用：旧解码器若还在消费，会先吃掉定位后的关键帧与首段样本。</para>
     /// <para>返回后保持暂停且 <see cref="IsRunning"/> 为 false，完成标志已清除；旧循环的完成上报与
     /// 运行状态写入都被运行代号阻断。调用方须在缓冲重填完成后调用 <see cref="ResumeAfterSeekAsync"/>

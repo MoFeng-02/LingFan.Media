@@ -48,7 +48,7 @@ public static unsafe partial class AppleAvFoundation
         }
     }
 
-    /// <summary>把 cookie 字节按形态解析为裸 ASC：esds 封装（0x03 起或 FullBox+0x03）→ 解析；裸 ASC → 直用。</summary>
+    /// <summary>把 cookie 字节按形态解析为裸 ASC：esds 封装（0x03 起或 FullBox+0x03）-> 解析；裸 ASC -> 直用。</summary>
     private static byte[] TryParseCookieAsAsc(byte[] data)
     {
         if (data.Length == 0) return Array.Empty<byte>();
@@ -102,7 +102,7 @@ public static unsafe partial class AppleAvFoundation
     }
 
     /// <summary>
-    /// 解析 ES_Descriptor（ISO 14496-1）→ DecoderConfigDescriptor → DecoderSpecificInfo（tag 0x05）。
+    /// 解析 ES_Descriptor（ISO 14496-1）-> DecoderConfigDescriptor -> DecoderSpecificInfo（tag 0x05）。
     /// esds 原子 = FullBox 头（version/flags 4 字节）+ ES_Descriptor；cookie 可能无 FullBox 前缀。
     /// </summary>
     private static byte[] ParseEsdsForAsc(byte[] esds)
@@ -209,7 +209,7 @@ public static unsafe partial class AppleAvFoundation
     /// <summary>
     /// 提取轨道的编解码器私有配置（标准 avcC / hvcC 字节），供解码器作为 <c>VideoSettings.CodecConfiguration</c> / <c>AudioSettings.CodecConfiguration</c>。
     /// 路径：CMFormatDescriptionGetExtension(desc, kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms)
-    /// → CFDictionary → "avcC"（或 "hvcC"）CFData → 字节。
+    /// -> CFDictionary -> "avcC"（或 "hvcC"）CFData -> 字节。
     /// </summary>
     public static byte[] GetTrackExtraData(nint track)
     {
@@ -343,7 +343,7 @@ public static unsafe partial class AppleAvFoundation
         header[16] = 0xFC | 1; // chromaFormatIdc = 1（4:2:0）
         header[17] = 0xF8 | 0; // bitDepthLumaMinus8 = 0
         header[18] = 0xF8 | 0; // bitDepthChromaMinus8 = 0
-        header[21] = 0x0F;     // constantFrameRate=0 numTemporalLayers=1 temporalIdNested=0 lengthSizeMinusOne=3 → 0b00_001_0_11? 见下
+        header[21] = 0x0F;     // constantFrameRate=0 numTemporalLayers=1 temporalIdNested=0 lengthSizeMinusOne=3 即 0b00_001_0_11? 见下
         // 正确位布局：constantFrameRate(2b)=0 | numTemporalLayers(3b)=1 | temporalIdNested(1b)=1 | lengthSizeMinusOne(2b)=3
         header[21] = (0 << 6) | (1 << 3) | (1 << 2) | 3;
         int arrays = (vps.Count > 0 ? 1 : 0) + 1 + 1;

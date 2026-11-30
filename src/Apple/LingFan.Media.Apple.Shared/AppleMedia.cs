@@ -236,7 +236,7 @@ public static unsafe partial class AppleRuntime
 
     /// <summary>CoreMedia：<c>CMVideoFormatDescriptionGetH264ParameterSetAtIndex</c>——按下标取 H.264 参数集（SPS/PPS，借入指针）。</summary>
     /// <remarks>官方签名 6 参：末参 nalUnitHeaderLength（int*，可 NULL）。漏声明该参时
-    /// 原生侧向未传参的寄存器垃圾地址写 4 字节 → SIGBUS。可空出参以 out int 传址。</remarks>
+    /// 原生侧向未传参的寄存器垃圾地址写 4 字节 -> SIGBUS。可空出参以 out int 传址。</remarks>
     [LibraryImport("CoreMedia", EntryPoint = "CMVideoFormatDescriptionGetH264ParameterSetAtIndex")]
     public static partial int CMVideoFormatDescriptionGetH264ParameterSetAtIndex(
         nint formatDescription, nuint parameterSetIndex, out nint parameterSetPointer,
@@ -496,7 +496,7 @@ public static unsafe partial class AppleRuntime
     /// <remarks>
     /// <b>arm64 ABI 关键</b>：Apple arm64 对 &gt;16 字节非 HFA 结构返回<b>不使用</b>标准 AAPCS64 的 x8 间接结果寄存器，
     /// 而是把结果指针作为<b>最后一个参数</b>经普通寄存器传递（objc_msgSend_stret 语义并入统一入口）。
-    /// 按标准 ABI 声明 out 首参（x8 传址）会使原生侧读垃圾指针写入 → SIGSEGV。
+    /// 按标准 ABI 声明 out 首参（x8 传址）会使原生侧读垃圾指针写入 -> SIGSEGV。
     /// x86_64 macOS 同样走 stret 末参约定（System V 的内存返回类经首参，但 Apple 变体统一为末参——
     /// 本仓 Apple 目标仅 arm64 runner 与 Apple Silicon 真机，按 arm64 约定声明）。
     /// </remarks>
@@ -518,7 +518,7 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSend(nint receiver, nint selector, nint arg1, ref nint arg2);
 
-    /// <summary>NSString* → C# 字符串（UTF8String 选择器返回 const char*，立即读取）。</summary>
+    /// <summary>NSString* -> C# 字符串（UTF8String 选择器返回 const char*，立即读取）。</summary>
     public static string? GetString(nint nsString)
     {
         if (nsString == nint.Zero) return null;

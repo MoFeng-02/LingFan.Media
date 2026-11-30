@@ -1,7 +1,7 @@
 namespace LingFan.Media.Abstractions;
 
 /// <summary>
-/// 视频分量的取值区间（Full 或 Limited），决定 YUV→RGB 转换前是否需要偏移/缩放补偿。
+/// 视频分量的取值区间（Full 或 Limited），决定 YUV->RGB 转换前是否需要偏移/缩放补偿。
 /// </summary>
 /// <remarks>
 /// Limited（TV 区间）：Y 在 16 到 235 区间、色差在 16 到 240 区间，转换前须做偏移与缩放补偿；

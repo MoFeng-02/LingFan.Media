@@ -31,7 +31,7 @@ public sealed class AvaloniaVulkanInstanceAdapter : global::Avalonia.Vulkan.IVul
     /// <summary>解析实例级函数地址；NULL 实例解析未命中时用共享 device 二次解析兜底。</summary>
     /// <remarks>全局派发（instance=NULL）按 Vulkan 规范只保证返回引导子集；Avalonia 的 Skia getProc
     /// 在 device/instance 两路都未命中时以 NULL 实例解析设备级函数，Android loader 对此返回
-    /// NULL（并打 invalid call 日志）→ GrContext 创建失败。本应用仅一个共享 device，此处
+    /// NULL（并打 invalid call 日志）-> GrContext 创建失败。本应用仅一个共享 device，此处
     /// 以其二次解析。核心名提升函数的 KHR 别名回退统一在 VulkanNative 解析层实现
     ///（实例/设备两路共用，媒体管线同享此兼容）。</remarks>
     public nint GetInstanceProcAddress(nint instance, string name)

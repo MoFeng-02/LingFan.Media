@@ -69,7 +69,7 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
                 detectedVideo = profile.Video;
             }
             catch (OperationCanceledException) { throw; }
-            catch { /* 探测失败 → 退回全试，不阻断播放 */ }
+            catch { /* 探测失败 -> 退回全试，不阻断播放 */ }
             finally { if (probe is not null) { try { probe.Close(); } catch { } } }
         }
 
@@ -100,7 +100,7 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
             IMediaPlayer? inner = null;
             try
             {
-                // 用命中的 factory 接口组建 Session（lookup→instance，经核心 composer）。
+                // 用命中的 factory 接口组建 Session（lookup->instance，经核心 composer）。
                 inner = _owner.Create(g.Demuxer, g.VideoDecoder, g.AudioDecoder, g.SubtitleDecoder);
                 await inner.OpenAsync(source, ct).ConfigureAwait(false);
                 _active = inner;
@@ -116,7 +116,7 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
                 catch { /* 读轨道失败不阻断记忆写入 */ }
                 if (detectedContainer != ContainerFormat.Unknown && realVideo != VideoCodec.Unknown)
                     _owner.FormatCache[new FormatKey(detectedContainer, realVideo)] = i;
-                _owner.Cache[key] = i;          // 单次标记 → 后续同样源直接命中
+                _owner.Cache[key] = i;          // 单次标记 -> 后续同样源直接命中
                 _logger?.LogInformation("[Playback] 已用后端 {Backend} 打开 {Source}（格式 {Container}/{Video}）", g.Name, key, detectedContainer, realVideo);
                 ApplyLocalSettings(inner);
                 AttachEvents(inner);

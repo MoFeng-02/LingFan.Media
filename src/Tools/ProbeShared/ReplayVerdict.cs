@@ -4,11 +4,11 @@ using LingFan.Media.Abstractions;
 namespace ProbeShared;
 
 /// <summary>
-/// 重播验收：Ended→Playing 无缝从头（状态机转换 / 时钟归零 / 双管线重启呈现计数）。
+/// 重播验收：Ended->Playing 无缝从头（状态机转换 / 时钟归零 / 双管线重启呈现计数）。
 /// </summary>
 /// <remarks>
 /// 第一次自然结束后立即二次 PlayAsync，验证：
-/// (a) 状态机 Ended→Playing 的合法转换；
+/// (a) 状态机 Ended->Playing 的合法转换；
 /// (b) 时钟归零、位置回绕到 0（PlayAsync 在 Ended 态走 SeekAsync(0) + 时钟重置分支）；
 /// (c) 双管线从排干态重启，present 从 0 重新开始累计。
 /// </remarks>

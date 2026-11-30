@@ -43,7 +43,7 @@ public sealed partial class MediaPlayer
                 _synchronizer.SetMasterClockProvider(() => _audioOutput?.GetPlaybackPositionDirect() ?? TimeSpan.Zero);
             _bufferManager = new BufferManager(_demuxer, _loggerFactory.CreateLogger<BufferManager>());
 
-            // 读取线程故障上报：缓冲读取异常（网络中断/读超时/容器损坏）→ 错误事件 + Error 状态。
+            // 读取线程故障上报：缓冲读取异常（网络中断/读超时/容器损坏）-> 错误事件 + Error 状态。
             // 队列已由 BufferManager 在故障时 Complete，管线自然收场，不在此重复干预。
             // 处理器整体防抛：此处处于读循环异常路径，事件订阅者的异常若逃逸，
             // 会令 ReaderTask 进入 faulted 且 Error 状态未置——故吞入日志，绝不抛回读线程。
@@ -74,7 +74,7 @@ public sealed partial class MediaPlayer
 
             if (videoTrack != null && videoTrack.VideoCodec.HasValue)
             {
-                // 透传解封装器提取的编解码器私有配置（H264/H265 的 SPS+PPS）→ 解码器输入类型
+                // 透传解封装器提取的编解码器私有配置（H264/H265 的 SPS+PPS）-> 解码器输入类型
                 // 同时透传公开开关 EnableHardwareAcceleration：用户显式关闭硬解时须真实生效，
                 // 否则两级与（会话级 VideoSettings x 后端级 FFmpegOptions）的会话级恒为 true 而失效。
                 var videoInfo = videoTrack.VideoInfo;
@@ -129,7 +129,7 @@ public sealed partial class MediaPlayer
                 // 直通型解码器（MediaFoundation：真正的解码由 SourceReader 内部完成，解码器只包装 PCM 字节）
                 // 无从自知输出格式，须由此注入解封装层实测的 PCM 参数。
                 // 关键性：下方 _audioOutput.Initialize 以 OutputSampleRate/OutputChannels 打开 WASAPI 设备，
-                // 参数错误 → 音高/节奏错乱（早期 MF 解码器硬编码 44100/2，遇 48kHz 媒体即失真）。
+                // 参数错误 -> 音高/节奏错乱（早期 MF 解码器硬编码 44100/2，遇 48kHz 媒体即失真）。
                 // FFmpeg 解码器不实现此接口（自带 codec context，参数自知），pattern matching 自动跳过。
                 if (_audioDecoder is IAudioSourceFormatAware audioFormatAware
                     && audioTrack.AudioInfo is { SampleRate: > 0, Channels: > 0 } audioInfo)

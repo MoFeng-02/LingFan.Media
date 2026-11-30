@@ -15,7 +15,7 @@ internal sealed partial class FFmpegVideoDecoder
     /// <para>MP4 容器中的 HEVC/H264 样本为长度前缀格式，ffmpeg 解码器需 Annex-B（起始码）才能解析 NAL 单元；
     /// 缺少 extradata 与转换会报「No start code is found. Error splitting the input into NAL units.」。</para>
     /// <para>par_in->extradata 用 ffmpeg 分配器（<c>av_malloc</c>）分配，因 <c>av_bsf_free</c> 经
-    /// <c>avcodec_parameters_free→av_freep</c> 释放，须与分配器匹配，避免 <c>Marshal.AllocHGlobal</c> 堆损坏。</para>
+    /// <c>avcodec_parameters_free->av_freep</c> 释放，须与分配器匹配，避免 <c>Marshal.AllocHGlobal</c> 堆损坏。</para>
     /// </remarks>
     private unsafe void ApplyCodecConfiguration(AVCodecContext* ctx, VideoCodec codec, AVCodecID codecId, ReadOnlyMemory<byte> cfg)
     {
@@ -82,7 +82,7 @@ internal sealed partial class FFmpegVideoDecoder
         // 解码器 extradata 必须与「经 BSF 转换后的包格式」配套，绝不能沿用原始 hvcC/avcC：
         //   ffmpeg 的 hevc/h264 解码器按 extradata 首字节判定码流格式 —— hvcC/avcC（首字节 0x01）
         //   会令 is_nalff / is_avc = 1，解码器随后调用 ff_h2645_packet_split 按「长度前缀」拆 NAL；
-        //   而包经 mp4toannexb 之后已是 Annex-B 起始码格式 ⇒ 两者矛盾，解码依旧失败
+        //   而包经 mp4toannexb 之后已是 Annex-B 起始码格式 则 两者矛盾，解码依旧失败
         //   （表现仍是 "No start code is found. / Error splitting the input into NAL units."）。
         //   av_bsf_init 之后 par_out->extradata 即为 BSF 产出的 Annex-B 参数集（VPS/SPS/PPS），
         //   用它设置解码器才自洽。par_out 为空属理论异常，回退原始 cfg 并告警。
@@ -109,7 +109,7 @@ internal sealed partial class FFmpegVideoDecoder
     /// <para>缓冲必须用 <c>av_malloc</c> 分配：<c>avcodec_free_context</c> 经
     /// <c>av_freep(&amp;avctx->extradata)</c> 释放，须与分配器匹配。勿改用
     /// <see cref="Marshal.AllocHGlobal(nint)"/> + <see cref="Marshal.FreeHGlobal"/>——与 av_freep 分配器错配，
-    /// 且退出时双重释放（先 HGlobal 释放、av_freep 再释放）→ 原生访问违例。</para>
+    /// 且退出时双重释放（先 HGlobal 释放、av_freep 再释放）-> 原生访问违例。</para>
     /// <para>重播重建 BSF 时先经 <c>av_free</c> 释放旧缓冲（同分配器）。</para>
     /// </remarks>
     private unsafe void SetExtradata(AVCodecContext* ctx, ReadOnlyMemory<byte> cfg)

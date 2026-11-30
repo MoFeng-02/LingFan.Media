@@ -3,11 +3,11 @@ using LingFan.Media.Abstractions;
 namespace AppleHeadlessProbe.Evidence;
 
 /// <summary>
-/// CPU 软帧 → RGBA32 转换（帧录制与像素统计共用的唯一转换点）。
+/// CPU 软帧 -> RGBA32 转换（帧录制与像素统计共用的唯一转换点）。
 /// </summary>
 /// <remarks>
 /// 支持 Apple 后端实际产出的 NV12 / BGRA32，以及探针家族常见的 YUV420P / NV21 / RGBA32。
-/// YUV→RGB 用 BT.601 limited-range 整数近似（与 <see cref="ProbeShared.FrameDumper"/> 落盘口径一致）：
+/// YUV->RGB 用 BT.601 limited-range 整数近似（与 <see cref="ProbeShared.FrameDumper"/> 落盘口径一致）：
 /// 录像与统计仅供「画面是否正常」判断，不作色彩基准。
 /// </remarks>
 internal static class RgbaConverter
@@ -54,7 +54,7 @@ internal static class RgbaConverter
         }
     }
 
-    /// <summary>BGRA32 → RGBA32 通道重排（GPU 回读结果统一为 BGRA 契约口径）。</summary>
+    /// <summary>BGRA32 -> RGBA32 通道重排（GPU 回读结果统一为 BGRA 契约口径）。</summary>
     /// <param name="bgra">BGRA32 像素。</param>
     /// <param name="pixels">像素数。</param>
     /// <returns>RGBA32 像素数组。</returns>

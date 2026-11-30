@@ -8,8 +8,8 @@ namespace LingFan.Media.Core;
 /// <remarks>
 /// <para>字幕频率低、无 GPU 资源、显示时机由 Start/End 时间戳决定，</para>
 /// <para>无需帧队列和同步器。</para>
-/// <para>从 SubtitlePacketQueue 读取字幕包 → SubtitleDecoder 解码 → 缓存 SubtitleFrame →</para>
-/// <para>按 clock.Position 检查当前应显示的字幕 → 触发 SubtitleReceived 事件。</para>
+/// <para>从 SubtitlePacketQueue 读取字幕包 -> SubtitleDecoder 解码 -> 缓存 SubtitleFrame -></para>
+/// <para>按 clock.Position 检查当前应显示的字幕 -> 触发 SubtitleReceived 事件。</para>
 /// <para>SubtitleFrame 不实现 IDisposableFrame（仅含 string + TimeSpan，无原生资源）。</para>
 /// <para>Start/Pause/Stop 与显示检查为同步；ClearAsync（两阶段清空）为真异步 Task；
 /// DisposeAsync 为契约兼容，内部走同步清理路径。</para>

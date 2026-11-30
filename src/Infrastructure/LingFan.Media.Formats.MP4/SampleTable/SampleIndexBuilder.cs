@@ -1,7 +1,7 @@
 namespace LingFan.Media.Formats.MP4.SampleTable;
 
 /// <summary>
-/// 采样表交叉展开与一致性校验：sttsxcttsxstscxstszxstco → <see cref="SampleIndex"/>。
+/// 采样表交叉展开与一致性校验：sttsxcttsxstscxstszxstco -> <see cref="SampleIndex"/>。
 /// </summary>
 /// <remarks>
 /// <para><b>校验先行（fail-closed）</b>：stts 采样总数 = ctts 覆盖数（存在时）= stsz 条目数
@@ -14,7 +14,7 @@ internal static class SampleIndexBuilder
     /// <summary>交叉校验并展开为统一索引。</summary>
     /// <param name="stts">解码时间步进表（必需）。</param>
     /// <param name="ctts">合成偏移表（可为 null：PTS=DTS）。</param>
-    /// <param name="stsc">采样→chunk 映射（必需）。</param>
+    /// <param name="stsc">采样->chunk 映射（必需）。</param>
     /// <param name="sizes">stsz 展开的逐采样大小（必需）。</param>
     /// <param name="chunkOffsets">stco/co64 chunk 偏移（必需）。</param>
     /// <param name="syncNumbers">stss 同步采样序号（1 起；null=全部同步）。</param>
@@ -84,7 +84,7 @@ internal static class SampleIndexBuilder
         return total;
     }
 
-    /// <summary>stss 序号 → 逐采样同步标志（null=全同步；序号越界拒绝）。</summary>
+    /// <summary>stss 序号 -> 逐采样同步标志（null=全同步；序号越界拒绝）。</summary>
     private static bool[] BuildSyncFlags(uint[]? syncNumbers, int sampleCount)
     {
         var flags = new bool[sampleCount];

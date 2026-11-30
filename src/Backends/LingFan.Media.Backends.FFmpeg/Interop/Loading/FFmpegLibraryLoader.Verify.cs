@@ -99,7 +99,7 @@ internal static partial class FF
             throw new InvalidOperationException($"结构自测失败：av_opt_set_int(\"{fieldName}\") 返回 {ret}。");
 
         // 按【自绑定镜像】的字段偏移读回 4 字节（int）。若镜像偏移与真实原生布局不符，
-        // 此处读到的将是相邻字段的字节 → 与哨兵不符 → 立即 fail-fast，而非解码期静默内存损坏。
+        // 此处读到的将是相邻字段的字节 -> 与哨兵不符 -> 立即 fail-fast，而非解码期静默内存损坏。
         int offset = (int)Marshal.OffsetOf<AVCodecContext>(fieldName);
         int actual = Marshal.ReadInt32((IntPtr)ctx + offset);
         if (actual != sentinel)
@@ -119,7 +119,7 @@ internal static partial class FF
             if (stream == null) return;
 
             // codecpar 由 ffmpeg 在 new_stream 时真实分配；若镜像的 codecpar 偏移错误，
-            // 读到的将是垃圾指针（0 或未对齐）→ fail-fast。
+            // 读到的将是垃圾指针（0 或未对齐）-> fail-fast。
             if ((IntPtr)stream->codecpar == IntPtr.Zero || ((long)(IntPtr)stream->codecpar & 7) != 0)
                 throw new InvalidOperationException(
                     "FFmpeg 结构镜像偏移错误：AVStream.codecpar 经镜像读回无效指针。" +

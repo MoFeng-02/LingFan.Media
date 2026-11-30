@@ -84,7 +84,7 @@ public sealed unsafe class GLD3D11InteropTexture : IFrameResource, IGpuTextureRe
     /// <inheritdoc/>
     public GpuTextureReadback ReadbackToCpu()
     {
-        // 回读唯一实现收敛于 GPUShare.D3D11.D3D11TextureReadback（staging + Map + NV12→BGRA）。
+        // 回读唯一实现收敛于 GPUShare.D3D11.D3D11TextureReadback（staging + Map + NV12->BGRA）。
         // 纹理 COM 引用归本类所有（构造 AddRef / Dispose Release），共享实现不改变引用计数。
         return LingFan.Media.GPUShare.D3D11.Readback.D3D11TextureReadback.Read(_d3dTexture.NativePointer, _subresourceIndex, Format);
     }

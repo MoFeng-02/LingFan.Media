@@ -22,7 +22,7 @@ public static unsafe partial class VulkanNative
     public static unsafe void DestroySemaphore(Device device, Semaphore semaphore, AllocationCallbacks* pAllocator)
         => _destroySemaphore(device, semaphore, pAllocator);
 
-    /// <summary>创建围栏（vkCreateFence；GPU→CPU 完成通知）。</summary>
+    /// <summary>创建围栏（vkCreateFence；GPU->CPU 完成通知）。</summary>
     public static unsafe Result CreateFence(Device device, FenceCreateInfo* pCreateInfo, AllocationCallbacks* pAllocator, out Fence pFence)
     {
         Fence tmp;

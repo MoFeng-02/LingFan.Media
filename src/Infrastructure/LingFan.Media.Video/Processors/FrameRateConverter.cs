@@ -9,7 +9,7 @@ namespace LingFan.Media.Video.Processors;
 /// <para>升帧率：每隔一帧插入一个上一帧副本，输出约为输入的 1.5 倍；
 /// 降帧率：每两帧丢弃一帧（返回 null，由管线丢弃已 Dispose 的帧），输出约为输入的一半。</para>
 /// <para><see cref="TargetFrameRate"/> 仅用于判定升/降方向；与输入帧率匹配（正负 0.01fps）时透传。
-/// 不做任意比例换算（如 24→60 需其他实现）。</para>
+/// 不做任意比例换算（如 24 到 60 需其他实现）。</para>
 /// <para>仅处理打包软件帧；其余格式透传。同步热路径。</para>
 /// </remarks>
 public sealed class FrameRateConverter : IVideoProcessor
@@ -106,11 +106,11 @@ public sealed class FrameRateConverter : IVideoProcessor
     {
         if (src.Resource is not SoftwareFrameResource s)
             // 防御：TryGetPackedSoftware 已保证为打包软件帧，理论不可达；若违反则显式抛错，
-            // 避免返回 src 导致 _held 与下游持有同一帧 → 双重 Dispose。
+            // 避免返回 src 导致 _held 与下游持有同一帧 -> 双重 Dispose。
             throw new InvalidOperationException("CopyFrame 期望打包软件帧（FrameUtil.TryGetPackedSoftware 已保证），但收到非 SoftwareFrameResource 资源。");
         int bpp = FrameUtil.BytesPerPixel(s.Format);
         if (bpp == 0)
-            // 防御：未知格式同样不可返回 src——否则 _held 与下游持有同一帧 → 双重 Dispose。
+            // 防御：未知格式同样不可返回 src——否则 _held 与下游持有同一帧 -> 双重 Dispose。
             throw new InvalidOperationException($"CopyFrame 收到未知像素格式 {s.Format}（BytesPerPixel=0），无法复制帧。");
         int len = s.Data.Length;
         var dst = new SoftwareFrameResource(s.Width, s.Height, s.Format, len);

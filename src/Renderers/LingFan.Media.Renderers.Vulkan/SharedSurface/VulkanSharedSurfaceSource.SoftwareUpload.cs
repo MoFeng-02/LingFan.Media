@@ -8,7 +8,7 @@ namespace LingFan.Media.Renderers.Vulkan;
 // 软帧 YUV/RGBA 平面上传与向共享离屏图像的拷贝；帧写入编排在 Write 主段。
 internal sealed unsafe partial class VulkanSharedSurfaceSource
 {
-    /// <summary>记录软帧上传（CPU YUV 平面 → GPU 纹理 → YUV→RGB shader 写入共享离屏表面）。返回是否成功记录。</summary>
+    /// <summary>记录软帧上传（CPU YUV 平面 -> GPU 纹理 -> YUV->RGB shader 写入共享离屏表面）。返回是否成功记录。</summary>
     private bool TryRecordSoftwareUpload(SoftwareFrameResource sw, int w, int h)
     {
         CommandBufferBeginInfo beginInfo = new()
@@ -49,7 +49,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
     /// </summary>
     private void CopyToSharedImage(CommandBuffer cmd, ImageLayout srcLayout, int w, int h)
     {
-        // 1) _convertImage → TransferSrcOptimal（软帧路径需转；AHB 路径已是，跳过）。
+        // 1) _convertImage -> TransferSrcOptimal（软帧路径需转；AHB 路径已是，跳过）。
         if (srcLayout != ImageLayout.TransferSrcOptimal)
         {
             ImageMemoryBarrier srcBarrier = new()
@@ -75,9 +75,9 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
                 PipelineStageFlags.TransferBit, 0, 0, null, 0, null, 1, &srcBarrier);
         }
 
-        // 2) _sharedImage → TransferDstOptimal（首帧 Undefined，后续帧已是 TransferDstOptimal）。
+        // 2) _sharedImage -> TransferDstOptimal（首帧 Undefined，后续帧已是 TransferDstOptimal）。
         //    首帧无前序写入可等（TopOfPipe + 0 访问）；后续帧须等上一帧 TRANSFER 写入完成再覆盖。
-        //    Android（VulkanNativeImage→Skia 直采样）：上一帧图像已按 ShaderReadOnlyOptimal 交付给
+        //    Android（VulkanNativeImage->Skia 直采样）：上一帧图像已按 ShaderReadOnlyOptimal 交付给
         //    消费方采样（采样不改布局），本帧覆盖屏障的旧布局统一用 Undefined——规范允许的
         //    「不保留旧内容」语义（与图像实际状态无关恒合法），整幅重写故无内容损失；
         //    执行序由同队列（生产/消费共用同一 VkQueue）隐式按提交序串行保证。
@@ -108,7 +108,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         VulkanNative.CmdPipelineBarrier(cmd, dstSrcStage,
             PipelineStageFlags.TransferBit, 0, 0, null, 0, null, 1, &dstBarrier);
 
-        // 3) vkCmdCopyImage：_convertImage(TransferSrcOptimal) → _sharedImage(TransferDstOptimal)。
+        // 3) vkCmdCopyImage：_convertImage(TransferSrcOptimal) -> _sharedImage(TransferDstOptimal)。
         ImageCopy region = new()
         {
             SrcSubresource = new ImageSubresourceLayers
@@ -132,7 +132,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         VulkanNative.CmdCopyImage(cmd, _convertImage, ImageLayout.TransferSrcOptimal,
             _sharedImages[_sharedActive], ImageLayout.TransferDstOptimal, 1, &region);
 
-        // 4) Android（VulkanNativeImage→Skia 直采样）：交付前把 _sharedImage 转入
+        // 4) Android（VulkanNativeImage->Skia 直采样）：交付前把 _sharedImage 转入
         //    ShaderReadOnlyOptimal 并使拷贝写入对后续采样可见（dstStage 覆盖片元/计算着色器读取）。
         //    消费方按 GRVkImageInfo.ImageLayout 认定布局——采样 ShaderReadOnlyOptimal 无需再转换；
         //    同一 VkQueue 上晚于此提交的采样命令（Skia 帧绘制）自动落入本屏障的可视性作用域。

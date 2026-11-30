@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace LingFan.Media.Renderers.Vulkan;
 
 /// <summary>
-/// Vulkan GPU 渲染管线：全屏三角形 + Fragment Shader 完成 YUV→RGB 转换与缩放。
+/// Vulkan GPU 渲染管线：全屏三角形 + Fragment Shader 完成 YUV->RGB 转换与缩放。
 /// </summary>
 /// <remarks>
 /// <para>职责：替代 <see cref="VulkanRenderer"/> 中软帧 YUV 格式的 CPU 逐像素转换，

@@ -13,13 +13,13 @@ using Vortice.Direct3D11;
 namespace DecodeGuardProbe;
 
 /// <summary>
-/// 解码设备对齐守卫全链路探针：验证 FFmpeg 解码器「渲染侧对齐提示 → 能力探测 → 采纳/回落」完整选卡路径。
+/// 解码设备对齐守卫全链路探针：验证 FFmpeg 解码器「渲染侧对齐提示 -> 能力探测 -> 采纳/回落」完整选卡路径。
 /// 用 WARP（软件适配器，无硬件解码引擎）构造「提示指向无引擎设备」场景——此前仅探测函数被单测过，
 /// 本探针把守卫放进真实解码器初始化链路验证。
 /// </summary>
 /// <remarks>
-/// 场景 A（守卫拒绝）：假生产者提示 WARP LUID → 解码器应拒绝采纳、回落独显优先、硬解仍激活。
-/// 场景 B（守卫采纳）：假生产者提示独显 LUID → 解码器应采纳提示、硬解激活。
+/// 场景 A（守卫拒绝）：假生产者提示 WARP LUID -> 解码器应拒绝采纳、回落独显优先、硬解仍激活。
+/// 场景 B（守卫采纳）：假生产者提示独显 LUID -> 解码器应采纳提示、硬解激活。
 /// 判据：日志选卡分支 + IsHardwareAccelerated + 无异常。
 /// </remarks>
 internal static class Program
@@ -63,7 +63,7 @@ internal static class Program
         int failures = 0;
         var options = new FFmpegOptions { FFmpegLibraryPath = AppContext.BaseDirectory, HardwareAcceleration = true };
 
-        // 场景 A：提示指向 WARP（无解码引擎）→ 守卫应拒绝，回落独显
+        // 场景 A：提示指向 WARP（无解码引擎）-> 守卫应拒绝，回落独显
         if (warpLuid != null)
         {
             Console.WriteLine("[GUARD-PROBE] === 场景 A：提示=WARP（无引擎），期望拒绝采纳回落独显 ===");
@@ -84,7 +84,7 @@ internal static class Program
             finally { decoder.Dispose(); }
         }
 
-        // 场景 B：提示指向独显（有引擎）→ 守卫应采纳
+        // 场景 B：提示指向独显（有引擎）-> 守卫应采纳
         Console.WriteLine("[GUARD-PROBE] === 场景 B：提示=独显（有引擎），期望采纳 ===");
         var producerB = new FakeProducer(GPUApiType.OpenGL, preferred.Value.Luid);
         var factoryB = new FFmpegVideoDecoderFactory(loggerFactory, new FakeGpuContext(GPUApiType.OpenGL), options, new[] { (IGpuFrameProducer)producerB });

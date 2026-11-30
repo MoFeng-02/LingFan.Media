@@ -70,14 +70,14 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
     // 引用计数只增不减，MF 平台常驻进程永不释放（内存/句柄泄漏）。
     private bool _mfStartupAcquired;
 
-    // 两阶段关闭协议构件：关闸 → 排空在途原生调用 → 独占释放或有意泄漏。
+    // 两阶段关闭协议构件：关闸 -> 排空在途原生调用 -> 独占释放或有意泄漏。
     private readonly NativeCallGate _transformGate = new();
     private bool _leakedOnClose;   // drain 失败标记：已有意泄漏，禁止任何后续释放尝试
 
     // 防止 Dispose/DisposeAsync 重入。0=未关闭，1=已发起关闭。
     // 必须是 Interlocked 原子量而非普通 bool：并发的 Dispose 与 DisposeAsync
-    // 在普通 bool 上「读-判-写」非原子，可同时通过守卫 ⇒ 对同一 IMFTransform 二次 Marshal.Release
-    // ⇒ 引用计数下溢 / 访问违例（原生堆损坏故障族）。
+    // 在普通 bool 上「读-判-写」非原子，可同时通过守卫 则 对同一 IMFTransform 二次 Marshal.Release
+    // 则 引用计数下溢 / 访问违例（原生堆损坏故障族）。
     private int _closed;
 
     private Guid _inputSubtype;
@@ -94,7 +94,7 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
     private bool _drainSent;              // MFT_MESSAGE_COMMAND_DRAIN 只发一次
     private TimeSpan _lastFramePts;       // 上一成功帧 PTS（DRAIN/重排帧时间戳缺失时递增外推，禁用 0）
     private TimeSpan _lastFrameDur;       // 上一成功帧 Duration
-    private const int MaxNotAcceptingRetries = 8;  // 「排空→重投」最大轮数，防活锁
+    private const int MaxNotAcceptingRetries = 8;  // 「排空->重投」最大轮数，防活锁
 
     // 显示孔径偏移（MFVideoArea.OffsetX/OffsetY）
     // 读取 Area.cx/cy 之外还必须读 OffsetX/OffsetY：若 OffsetX != 0，从 (0,0) 起裁会使画面整体平移，
@@ -107,10 +107,10 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
 
     // DXVA 硬件解码零拷贝
     // 依赖契约层 IGpuDeviceContext（共享 D3D11 设备），不引用任何渲染器模块，严守依赖倒置。
-    // 有头：设备由 D3D11 渲染器注册（同设备 → 零拷贝）；无头：由 MF 自备（MfGpuDeviceContext），均经同一契约。
+    // 有头：设备由 D3D11 渲染器注册（同设备 -> 零拷贝）；无头：由 MF 自备（MfGpuDeviceContext），均经同一契约。
     private readonly IGpuDeviceContext? _gpuContext;
     // GPU 零拷贝生产者（中立桥，ApiType==激活渲染器）：DXVA 产出的 D3D11 纹理经其导入为渲染器 GPU 纹理上屏。
-    // 仅当宿主同时注册 D3D11 设备上下文（DXVA 必需）与匹配 ApiType 的生产者时启用；否则为 null → 走 D3D11 零拷贝。
+    // 仅当宿主同时注册 D3D11 设备上下文（DXVA 必需）与匹配 ApiType 的生产者时启用；否则为 null -> 走 D3D11 零拷贝。
     private readonly IGpuFrameProducer? _gpuProducer;
     private bool _dxvaActive;        // DXVA 是否成功激活（决定 ExtractFrame 走 GPU 纹理还是软解拷贝）
     private IntPtr _dxvaManager;     // IMFDXGIDeviceManager*（DXVA 必需；Dispose 时 Release）
@@ -123,9 +123,9 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
 
     // SourceReader 自带硬解「直通包」路径
     // MFDemuxer 建 SourceReader 时挂 MF_SOURCE_READER_D3D_MANAGER + ENABLE_HARDWARE_TRANSFORMS，
-    // 并把视频流输出协商为 NV12 ⇒ ReadSample 直接吐【已解码】样本。此时 packet 携带：
-    //   (1) DecodedFrameResource（DXGI 纹理）  → 真·零拷贝，本类只做所有权移交，绝不再过 MFT；
-    //   (2) Width/Height/Stride + NV12 字节    → 「半 DXVA」回落，本类只做去 stride 紧凑化，仍省掉二次解码。
+    // 并把视频流输出协商为 NV12 则 ReadSample 直接吐【已解码】样本。此时 packet 携带：
+    //   (1) DecodedFrameResource（DXGI 纹理）  -> 真·零拷贝，本类只做所有权移交，绝不再过 MFT；
+    //   (2) Width/Height/Stride + NV12 字节    -> 「半 DXVA」回落，本类只做去 stride 紧凑化，仍省掉二次解码。
     // 未命中直通（属性挂载失败/流未协商成功）时 packet 仍是压缩裸流，走原 MFT 路径 —— 行为完全不变。
     private long _passthroughGpuFrames;   // 直通 GPU 纹理帧（零拷贝验证计数）
     private long _passthroughCpuFrames;   // 直通 NV12 CPU 帧（半 DXVA 回落）
@@ -179,10 +179,10 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
             return new ValueTask<VideoFrame?>((VideoFrame?)null);
         try
         {
-            // 0. 【直通分支】SourceReader 已在 demuxer 内完成硬解 ⇒ 本类不得再过一遍 MFT。
+            // 0. 【直通分支】SourceReader 已在 demuxer 内完成硬解 则 本类不得再过一遍 MFT。
             //    必须置于下方 `packet.Data.Length == 0` 守卫【之前】：GPU 纹理直通包的 Data 恰是
             //       ReadOnlyMemory<byte>.Empty（帧全程在显存，没有系统内存副本），落到那条守卫上会被
-            //       整帧静默丢弃 ⇒ 画面全黑而日志无任何异常（正是设计原则明令禁止的静默失效）。
+            //       整帧静默丢弃 则 画面全黑而日志无任何异常（正是设计原则明令禁止的静默失效）。
             //    未命中直通的压缩包（Width<=0 且无 DecodedFrameResource）原样落到下方 MFT 路径。
             var passthrough = TryBuildPassthroughFrame(packet);
             if (passthrough is not null)
@@ -203,7 +203,7 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
                 // MFT 契约：MF_E_NOTACCEPTING 意为「**本包未被接收**」——MFT 内部尚有
                 //    未取走的输出占着位置，必须先 ProcessOutput 排空、再**重投同一 sample**。
                 //    它绝不是「非致命可忽略」：旧实现吞掉该码后 finally 直接 Release(sample)，
-                //    压缩包就此蒸发 ⇒ 参考帧缺失（花屏）+ PTS 缺口（卡顿/回弹）。
+                //    压缩包就此蒸发 则 参考帧缺失（花屏）+ PTS 缺口（卡顿/回弹）。
                 //    MFT 未接收时不会 AddRef，我方引用仍然有效，故可安全重投。
                 int hr = _processInput!(_transform, 0, sample, 0);
                 for (int attempt = 0;

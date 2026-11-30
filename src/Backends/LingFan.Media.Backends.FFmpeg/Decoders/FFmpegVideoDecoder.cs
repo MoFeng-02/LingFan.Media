@@ -48,16 +48,16 @@ internal sealed partial class FFmpegVideoDecoder : IVideoDecoder, IFramePoolAwar
     // VAAPI 零拷贝会话级锁定：首次导出/导入失败即置位（环境不支持导入），后续帧直接 CPU 传输。
     // 环境级能力而非时间线状态，Reset() 重建不复位。
     private bool _vaZeroCopyUnavailable;
-    private nint _vaDisplay; // VAAPI VADisplay（VA Surface → dma_buf 导出所需）
-    // D3D11VA NV12 硬解帧 → RGBA32 的 GPU 转换器（位于中性互操作模块 LingFan.Media.GPUShare.D3D11）。
+    private nint _vaDisplay; // VAAPI VADisplay（VA Surface -> dma_buf 导出所需）
+    // D3D11VA NV12 硬解帧 -> RGBA32 的 GPU 转换器（位于中性互操作模块 LingFan.Media.GPUShare.D3D11）。
     // 仅 GPU 零拷贝路径（Windows）使用；其持有的共享设备包装不 Dispose（见转换器注释）。
     private LingFan.Media.GPUShare.D3D11.D3D11Nv12ToRgbaConverter? _nv12ToRgbaConverter;
-    // NV12→RGBA 转换失败详情已打印标志（仅首帧打印完整异常，后续静默防刷屏；重播时重置）。
+    // NV12->RGBA 转换失败详情已打印标志（仅首帧打印完整异常，后续静默防刷屏；重播时重置）。
     private bool _nv12ConvertFailureLogged;
     // D3D11VA 所用 D3D11 设备（渲染器共享设备场景 / ffmpeg 自有设备场景）。
     // ffmpeg 自有设备零拷贝：渲染器为 GL/Vulkan 时，ffmpeg 须拥有【独立 D3D11 设备】做 D3D11VA
     // （GL/VK 的 IGpuDeviceContext.DeviceHandle 是 GL/Vk 设备，非 ID3D11Device，绝不可喂给 D3D11VA），
-    // 经 NV12→RGBA 转换 + 共享句柄导出，再由 GL/VK 生产者导入零拷贝。
+    // 经 NV12->RGBA 转换 + 共享句柄导出，再由 GL/VK 生产者导入零拷贝。
     private IntPtr _vaDeviceHandle;
     private IntPtr _vaContextHandle;
     private Vortice.Direct3D11.ID3D11Device? _vaOwnedDevice;        // 仅 ffmpeg 自有设备场景（非 D3D11 渲染器）时非空（ffmpeg 自有，须我方 Dispose）
@@ -75,7 +75,7 @@ internal sealed partial class FFmpegVideoDecoder : IVideoDecoder, IFramePoolAwar
 
     // 流时间基：解码帧 pts/dts 以「流 time_base」为单位。由 demuxer 透传，用于建立 ctx->pkt_timebase
     // 并做时间戳换算（入向 pkt->pts、出向 frame.Timestamp）。解码后 avFrame->time_base / ctx->time_base
-    // 常为 0，直接换算会使帧时间戳全 0（→ 视频不节流突发提交、主时钟 SyncTo(0) 钉死、pos 不前进）。
+    // 常为 0，直接换算会使帧时间戳全 0（-> 视频不节流突发提交、主时钟 SyncTo(0) 钉死、pos 不前进）。
     private Rational _timeBase;
     private double _tbSeconds;
     private bool _disposed;
@@ -115,7 +115,7 @@ internal sealed partial class FFmpegVideoDecoder : IVideoDecoder, IFramePoolAwar
     /// <param name="gpuContext">可选 GPU 设备上下文（D3D11VA 硬解需要，null=软件解码）。</param>
     /// <param name="options">可选 FFmpeg 配置（含 MediaCodec Surface 注入点）。</param>
     /// <param name="frameProducers">可选 GPU 帧生产者集合（按激活渲染器 ApiType 匹配，零拷贝导入用；null=无零拷贝路径）。</param>
-    /// <param name="vaApiExport">可选 Linux VAAPI 导出桥（VA Surface → dma_buf；null=非 VAAPI 平台）。</param>
+    /// <param name="vaApiExport">可选 Linux VAAPI 导出桥（VA Surface -> dma_buf；null=非 VAAPI 平台）。</param>
     public FFmpegVideoDecoder(ILogger<FFmpegVideoDecoder> logger, IGpuDeviceContext? gpuContext = null, FFmpegOptions? options = null, IEnumerable<IGpuFrameProducer>? frameProducers = null, IVaApiExport? vaApiExport = null)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));

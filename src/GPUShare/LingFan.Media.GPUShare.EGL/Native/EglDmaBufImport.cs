@@ -1,7 +1,7 @@
 namespace LingFan.Media.GPUShare.EGL;
 
 /// <summary>
-/// EGL_EXT_image_dma_buf_import 零拷贝导入互操作（Linux 路径：dmabuf → EGLImage → GL 纹理）。
+/// EGL_EXT_image_dma_buf_import 零拷贝导入互操作（Linux 路径：dmabuf -> EGLImage -> GL 纹理）。
 /// </summary>
 /// <remarks>
 /// <para><b>归属</b>：GPU 胶水层（GPUShare.EGL）——dma_buf 导入常量与扩展符号唯一真源，

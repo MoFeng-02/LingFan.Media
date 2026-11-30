@@ -4,7 +4,7 @@ namespace LingFan.Media.Abstractions;
 /// 光电传输特性（OETF/EOTF 曲线），用于标识内容是否为 HDR。
 /// </summary>
 /// <remarks>
-/// 主要为 SDR 内容提供标准 YUV→RGB；HDR 内容（PQ / HLG）暂不在本层做色调映射。
+/// 主要为 SDR 内容提供标准 YUV->RGB；HDR 内容（PQ / HLG）暂不在本层做色调映射。
 /// 各后端应将自身的传输特性字段映射到本枚举；未指定（<see cref="ColorTransfer.Unspecified"/>）时渲染端回退默认。
 /// </remarks>
 public enum ColorTransfer : int

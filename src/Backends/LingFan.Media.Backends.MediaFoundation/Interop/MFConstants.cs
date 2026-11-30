@@ -47,7 +47,7 @@ internal static class MFConstants
     internal static readonly Guid MF_MT_SUBTYPE = new(0xf7e34c9a, 0x42e8, 0x4714, 0xb7, 0x4b, 0xcb, 0x29, 0xd7, 0x2c, 0x35, 0xe5);
     // H264/H265 解码必需：out-of-band SPS+PPS（Annex-B 序列头），设到输入媒体类型。
     // mfapi.h 权威值 {3C036DE7-3AD0-4C9E-9216-EE6D6AC21CB3}（对照 Windows SDK 头文件原文）。
-    // 防回归：GUID 写错时 SetBlob 写到 MFT 完全不认识的键 → 序列头形同虚设，
+    // 防回归：GUID 写错时 SetBlob 写到 MFT 完全不认识的键 -> 序列头形同虚设，
     //    且 TryGetBlob 恒 MF_E_ATTRIBUTENOTFOUND（勿据此误判「MF 媒体源不填此属性」）。
     internal static readonly Guid MF_MT_MPEG_SEQUENCE_HEADER = new(0x3c036de7, 0x3ad0, 0x4c9e, 0x92, 0x16, 0xee, 0x6d, 0x6a, 0xc2, 0x1c, 0xb3);
 
@@ -99,8 +99,8 @@ internal static class MFConstants
     internal const int MF_E_NOTACCEPTING = unchecked((int)0xC00D36B5); // ProcessInput：MFT 当前不接受更多输入（须先取输出）
 
     // MFT 枚举分类 GUID（MFTEnum 动态发现注册的解码 MFT，避免硬编码 CLSID 在未注册 / HEVC 可选的系统上失败）
-    // mfapi.h 权威值 {d6c02d4b-6833-45b4-971a-05a4b04bab91}；运行时验证：此 GUID 枚举 H264 → count=1（CLSID_MSH264DecoderMFT）。
-    // 早期误写过错误 GUID（枚举恒 count=0 → "无注册 MFT"假象），勿回退。
+    // mfapi.h 权威值 {d6c02d4b-6833-45b4-971a-05a4b04bab91}；运行时验证：此 GUID 枚举 H264 -> count=1（CLSID_MSH264DecoderMFT）。
+    // 早期误写过错误 GUID（枚举恒 count=0 -> "无注册 MFT"假象），勿回退。
     internal static readonly Guid MFT_CATEGORY_VIDEO_DECODER = new(0xd6c02d4b, 0x6833, 0x45b4, 0x97, 0x1a, 0x05, 0xa4, 0xb0, 0x4b, 0xab, 0x91);
 
     // MFTEnumEx 枚举标志（mfapi.h:2018-2029 权威值；旧 MFTEnum 的 Flags 仍保留 0）。
@@ -140,7 +140,7 @@ internal static class MFConstants
     internal static readonly Guid IID_ID3D11Texture2D = new(0x6f15aaf2, 0xd208, 0x4e89, 0x9a, 0xb4, 0x48, 0x95, 0x35, 0xd3, 0x4f, 0x9c);
     // ID3D10Multithread（d3d10.h:7119 DEFINE_GUID 权威值 {9B7E4E00-342C-4106-A19F-4F2704F689F0}）
     // DXVA 共享设备必须开多线程保护：解码 MFT 与渲染在不同线程访问同一 ID3D11Device，
-    // 未开保护时 D3D11 运行时不做内部同步 ⇒ 竞态/设备移除（MSDN "Direct3D 11 Video APIs" 硬性要求）。
+    // 未开保护时 D3D11 运行时不做内部同步 则 竞态/设备移除（MSDN "Direct3D 11 Video APIs" 硬性要求）。
     internal static readonly Guid IID_ID3D10Multithread = new(0x9b7e4e00, 0x342c, 0x4106, 0xa1, 0x9f, 0x4f, 0x27, 0x04, 0xf6, 0x89, 0xf0);
     // MF_SA_D3D11_AWARE（mftransform.h:1618 权威值 {206B4FC8-FCF9-4C51-AFE3-9764369E33A0}）
     // MFT 属性：UINT32 非 0 表示该 MFT 支持 Direct3D 11 视频解码。发 SET_D3D_MANAGER 前必须探测——
@@ -165,7 +165,7 @@ internal static class MFConstants
     internal static readonly Guid MFT_CATEGORY_VIDEO_EFFECT = new(0x12e17c21, 0x532c, 0x4a6e, 0x8a, 0x1c, 0x40, 0x82, 0x5a, 0x73, 0x63, 0x97);
     // IMF2DBuffer2（mfobjects.h:1642 MIDL_INTERFACE 权威值 {33AE5EA6-4316-436F-8DDD-D73D22F829EC}）
     // 半 DXVA 场景：MS H264 MFT 半 DXVA 时把帧读回 Direct3DSurface9-backed 2D 内存，
-    //    实际 pitch 是 16 字节对齐（如 1080→1088），用 ConvertToContiguousBuffer 拿不到真值→按紧凑 stride 拷贝→画面横纹错位。
+    //    实际 pitch 是 16 字节对齐（如 1080 到 1088），用 ConvertToContiguousBuffer 拿不到真值->按紧凑 stride 拷贝->画面横纹错位。
     //    必须 QI 此 IID 后 Lock2D 取真值 stride 与 scanline0，逐行拷贝到紧凑布局，下游渲染器零分支。
     internal static readonly Guid IID_IMF2DBuffer2 = new(0x33ae5ea6, 0x4316, 0x436f, 0x8d, 0xdd, 0xd7, 0x3d, 0x22, 0xf8, 0x29, 0xec);
     // MF_MT_VIDEO_NOMINAL_RANGE（mfapi.h 权威值 {C21B8EE5-B956-4071-917B-3894AA8DB48B}）
@@ -201,12 +201,12 @@ internal static class MFConstants
     //    NOTIFY_*=0x10000000..0x10000008 / COMMAND_MARKER=0x20000000。
     //    D3D9(DXVA2) 与 D3D11(DXGI) **共用本消息**，区别仅在 ulParam 传 IDirect3DDeviceManager9*
     //    还是 IMFDXGIDeviceManager*（MSDN "Supporting Direct3D 11 Video Decoding in Media Foundation"）。
-    //    若消息号写错：MFT 对未知消息按约定返回 S_OK 静默忽略 ⇒ 表面「硬解已激活」
+    //    若消息号写错：MFT 对未知消息按约定返回 S_OK 静默忽略 则 表面「硬解已激活」
     //    却全程软解（无 DXGI 零拷贝、每帧 QI(IMFDXGIBuffer) 得 E_NOINTERFACE）。
     internal const int MFT_MESSAGE_SET_D3D_MANAGER = 0x00000002;
 
     // MFT_TRANSFORM_FLAGS_Attribute（mfapi.h:1640 权威值 {9359BB7E-6275-46C4-A025-1C01E45F1A86}）：UINT32 属性，
-    // 低 bit0 = MFT_TRANSFORM_ASYNC（0x1）→ 异步 MFT（Store 安装的 HEVC 扩展等）。同步 MFT 该位为 0。
+    // 低 bit0 = MFT_TRANSFORM_ASYNC（0x1）-> 异步 MFT（Store 安装的 HEVC 扩展等）。同步 MFT 该位为 0。
     internal static readonly Guid MF_TRANSFORM_FLAGS_Attribute = new(0x9359bb7e, 0x6275, 0x46c4, 0xa0, 0x25, 0x1c, 0x01, 0xe4, 0x5f, 0x1a, 0x86);
 
     // MFT 设置类型标志
@@ -214,25 +214,25 @@ internal static class MFConstants
 
     // SourceReader 自带硬解 + DXGI 出样（官方验证的 MF 零拷贝正路）所需属性键
     //
-    // 背景：直连 MFT（MFTEnumEx → ActivateObject → SET_D3D_MANAGER → ProcessInput/Output）在部分
+    // 背景：直连 MFT（MFTEnumEx -> ActivateObject -> SET_D3D_MANAGER -> ProcessInput/Output）在部分
     // GPU/驱动组合上会在内部 CreateVideoDecoder 阶段静默回落软件解码 —— MFT 仍报 PROVIDES_SAMPLES=True，
     // 但每帧 buffer QI(IMFDXGIBuffer) 得 E_NOINTERFACE（mp4/H264 下出现「第二层半 DXVA」）。
     // 官方推荐路径是让 IMFSourceReader 自己承载解码 MFT：在 MFCreateSourceReaderFromURL 的 attributes 上
     // 挂 MF_SOURCE_READER_D3D_MANAGER + MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS，SourceReader 会
-    // 完成「选 MFT → 发 SET_D3D_MANAGER → 分配 DXGI 表面池」的全套编排，ReadSample 直接吐 DXGI 纹理样本。
+    // 完成「选 MFT -> 发 SET_D3D_MANAGER -> 分配 DXGI 表面池」的全套编排，ReadSample 直接吐 DXGI 纹理样本。
     //
     // 全部 GUID 已逐字节比对 SDK 头文件实物：
     //    （行号见各条注释）。手写 GUID 一律以 SDK 头文件为准，勿凭记忆猜测。
 
     /// <summary>MF_SOURCE_READER_D3D_MANAGER {EC822DA2-E1E9-4B29-A0D8-563C719F5269}（mfreadwrite.h:290）。
     /// IUnknown 属性：把 <c>IMFDXGIDeviceManager*</c> 交给 SourceReader，令其内部解码 MFT 在该 D3D11 设备上
-    /// 分配输出表面 ⇒ ReadSample 返回的 IMFSample 其 buffer 可 QI 出 IMFDXGIBuffer（真 GPU 纹理，零拷贝）。
+    /// 分配输出表面 则 ReadSample 返回的 IMFSample 其 buffer 可 QI 出 IMFDXGIBuffer（真 GPU 纹理，零拷贝）。
     /// 必须用 <c>IMFAttributes::SetUnknown</c>（slotIndex 24）写入，不能用 SetUINT64 传裸指针。</summary>
     internal static readonly Guid MF_SOURCE_READER_D3D_MANAGER = new(0xec822da2, 0xe1e9, 0x4b29, 0xa0, 0xd8, 0x56, 0x3c, 0x71, 0x9f, 0x52, 0x69);
 
     /// <summary>MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS {A634A91C-822B-41B9-A494-4DE4643612B0}（mfreadwrite.h:2071）。
     /// UINT32：非 0 允许 SourceReader/SinkWriter 使用硬件 MFT（GPU 厂商解码器）。
-    /// 不设时只用软件 MFT ⇒ 即便挂了 D3D manager 也拿不到 DXGI 表面。</summary>
+    /// 不设时只用软件 MFT 则 即便挂了 D3D manager 也拿不到 DXGI 表面。</summary>
     internal static readonly Guid MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS = new(0xa634a91c, 0x822b, 0x41b9, 0xa4, 0x94, 0x4d, 0xe4, 0x64, 0x36, 0x12, 0xb0);
 
     /// <summary>MF_SOURCE_READER_DISABLE_DXVA {AA456CFD-3943-4A1E-A77D-1838C0EA2E35}（mfreadwrite.h:291）。

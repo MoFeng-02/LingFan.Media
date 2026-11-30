@@ -4,7 +4,7 @@ using LingFan.Media.Formats.MP4.SampleTable;
 namespace LingFan.Media.Formats.MP4.Tracks;
 
 /// <summary>
-/// stbl（采样表容器）走读：收集各子表载荷 → 解析 → 交叉展开为 <see cref="SampleIndex"/>。
+/// stbl（采样表容器）走读：收集各子表载荷 -> 解析 -> 交叉展开为 <see cref="SampleIndex"/>。
 /// </summary>
 /// <remarks>
 /// stts/stsc/stsz/(stco|co64) 四表必需，缺一拒绝；ctts/stss 可选。

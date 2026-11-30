@@ -44,7 +44,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
                 {
                     TeardownGlOnThisThread();
                     // stop 后排空残留请求：Dispose 竞态窗口内迟到入队者此后永不被消费——
-                    // fail-fast 返回 0，防止其等待方永久阻塞（解码线程挂死 → 会话残留拖累后续播放）。
+                    // fail-fast 返回 0，防止其等待方永久阻塞（解码线程挂死 -> 会话残留拖累后续播放）。
                     while (_requestQueue.TryDequeue(out var orphan))
                         orphan.Tcs.TrySetResult(nint.Zero);
                     return;
@@ -58,7 +58,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
                     _logger?.LogWarning(ex, "[ANDROID-AHB] 产帧异常，返回 0（丢弃该帧）。");
                     req.Result = nint.Zero;
                 }
-                // AHB 移交仲裁（唯一裁决点）：Exchange 返回 2 = 等待方已超时放弃 → 产物自回收
+                // AHB 移交仲裁（唯一裁决点）：Exchange 返回 2 = 等待方已超时放弃 -> 产物自回收
                 //（移交协议详见 FrameRequest 注释，杜绝超时与发布竞态的孤儿缓冲）。
                 if (Interlocked.Exchange(ref req.Handover, 1) == 2)
                 {
@@ -92,8 +92,8 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
         // 阻塞等 GL 线程产帧结果（调用线程为解码读循环后台线程，阻塞无死锁风险：GL 线程不回调调用方）。
         if (!req.Tcs.Task.Wait(ConvertLatestTimeout))
         {
-            // 超时放弃（移交仲裁）：CE(2,0)==0 → GL 未发布，置 2 令其发布时自回收；
-            // CE(2,0)==1 → GL 恰已发布并移交，产物在此回收（等待方已走，无人接管即泄漏）。
+            // 超时放弃（移交仲裁）：CE(2,0)==0 -> GL 未发布，置 2 令其发布时自回收；
+            // CE(2,0)==1 -> GL 恰已发布并移交，产物在此回收（等待方已走，无人接管即泄漏）。
             if (Interlocked.CompareExchange(ref req.Handover, 2, 0) == 1)
             {
                 nint orphan = req.Result;

@@ -5,7 +5,7 @@ using Avalonia.Data.Converters;
 namespace LingFan.Media.Avalonia;
 
 /// <summary>
-/// TimeSpan → "mm:ss" / "hh:mm:ss" 值转换器。
+/// TimeSpan -> "mm:ss" / "hh:mm:ss" 值转换器。
 /// </summary>
 /// <remarks>
 /// <para><b>异步策略</b>：sync 分类——纯内存字符串格式化，无 I/O。</para>

@@ -14,7 +14,7 @@ namespace LingFan.Media.Renderers.Vulkan;
 /// 只看到 <see cref="SharedGpuSurfaceDescriptor"/>（外部内存句柄 + 信号量对），<b>不引用任何 GPU 库</b>，
 /// 从而达成「不绑定具体 GPU、低耦合」的架构诉求，严守「各 Renderer 管好自身（无头/有头/无空域）」架构原则。</para>
 /// <para><b>零拷贝路径</b>：软帧（NV12/NV21/YUV420P/YUV422P/YUV444P/BGRA/RGBA）的 Y/U/V 平面上传到 GPU 纹理后
-/// 由 <see cref="VulkanShaderPipeline"/> 完成 YUV→RGB + 缩放，写入可导出离屏图像；该图像由宿主合成器
+/// 由 <see cref="VulkanShaderPipeline"/> 完成 YUV->RGB + 缩放，写入可导出离屏图像；该图像由宿主合成器
 /// 经 <c>VkImportMemoryWin32HandleInfoKHR</c> / <c>VkImportMemoryFdInfoKHR</c> 直接导入采样，无 CPU 回读、无独占 HWND。</para>
 /// <para><b>同步模型（Semaphores，fd/NT/IOSurface 句柄形态）</b>：</para>
 /// <list type="bullet">
@@ -62,7 +62,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
     // 离屏渲染管线（与 SwapChain 路径共用着色器/描述符/管线布局，仅 RenderPass/Pipeline/Framebuffer 独立）。
     private VulkanShaderPipeline? _pipeline;
 
-    // AHB（Android 硬件缓冲）YUV→RGBA 转换核心（GPUShare.Vulkan，零反射 AOT 友好）。
+    // AHB（Android 硬件缓冲）YUV->RGBA 转换核心（GPUShare.Vulkan，零反射 AOT 友好）。
     // 仅 Android 真零拷贝路径（AHB 帧）使用；CPU 软帧路径不经此转换器。
     private VulkanYcbcrToRgbaConverter? _ycbcrConverter;
     private VulkanRgbaToRgbaConverter? _rgbaConverter;
@@ -133,7 +133,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
     //（版本/厂商无关、AOT 安全、零 P/Invoke 到 libandroid.so）。
     // 防回归：不要走「自分配 AHardwareBuffer + 反向解析 GraphicBuffer/native_handle_t 的 C++ 内存布局抠 fd」
     // 的脆弱路线（android_native_base_t 版本/厂商布局不兼容、AHardwareBuffer 与 GraphicBuffer 无继承契约，
-    // 硬编码偏移会读到错误 magic → 优雅回退 Skia、Android 不出画）。
+    // 硬编码偏移会读到错误 magic -> 优雅回退 Skia、Android 不出画）。
 
     /// <summary>
     /// 初始化 <see cref="VulkanSharedSurfaceSource"/> 的新实例。
@@ -201,7 +201,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
                 // 同一图形队列</b>（device 仅启用单一队列族）。故共享表面改为交付原生 VkImage
                 // （VulkanNativeImage），消费方直接包装采样绘制——零外部内存导出/导入、零 fd、零 dedicated。
                 // 旧 OPAQUE_FD 路径（fd 导出交 Avalonia 合成器 ImportImage）在 Adreno 上存在 dedicated
-                // 导入死结（不挂 dedicated ⇒ 生产侧 BindImageMemory ErrorInvalidExternalHandle；挂 ⇒ 消费侧
+                // 导入死结（不挂 dedicated 则 生产侧 BindImageMemory ErrorInvalidExternalHandle；挂 则 消费侧
                 // vkAllocateMemory INITIALIZATION_FAILED），已弃用不再回头。
                 // 同步：无需 keyed mutex / 信号量——生产与消费共用同一 VkQueue，同队列提交天然按提交序串行；
                 // 交付前生产者以 fence 等待拷贝完成，且末屏障使写入对后续采样可见（详见 CopyToSharedImage）。

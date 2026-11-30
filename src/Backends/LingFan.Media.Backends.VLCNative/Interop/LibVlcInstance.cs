@@ -316,8 +316,8 @@ public sealed class LibVlcInstance : IDisposable
 
     /// <summary>
     /// 判断路径是否命中<b>当前进程架构</b>。规则：路径中任一段整体等于架构 token（如 <c>x64</c>），
-    /// 或按 <c>-</c> 拆分后的子 token 精确等于架构 token（如 <c>win-x64</c> → <c>x64</c>、
-    /// <c>osx-arm64</c> → <c>arm64</c>）。
+    /// 或按 <c>-</c> 拆分后的子 token 精确等于架构 token（如 <c>win-x64</c> -> <c>x64</c>、
+    /// <c>osx-arm64</c> -> <c>arm64</c>）。
     /// 用「拆分后精确匹配」而非子串包含，避免 <c>arm</c> 误中 <c>arm64</c> 之类的跨架构误判。
     /// </summary>
     private static bool PathMatchesCurrentArch(string path)

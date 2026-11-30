@@ -1,7 +1,7 @@
 namespace LingFan.Media.Core;
 
 /// <summary>
-/// 播放流程状态机控制器。管理 Open → Buffer → Play → Pause → Stop 状态转换，
+/// 播放流程状态机控制器。管理 Open -> Buffer -> Play -> Pause -> Stop 状态转换，
 /// 确保状态转换的合法性和原子性。
 /// </summary>
 /// <remarks>
@@ -103,45 +103,45 @@ public sealed class PlaybackController
 
     private static bool IsValidTransition(MediaState from, MediaState to)
     {
-        // 任何状态 → Error
+        // 任何状态 -> Error
         if (to == MediaState.Error)
             return true;
 
-        // Error → Idle
+        // Error -> Idle
         if (from == MediaState.Error && to == MediaState.Idle)
             return true;
 
         return (from, to) switch
         {
-            // Idle → Opening
+            // Idle -> Opening
             (MediaState.Idle, MediaState.Opening) => true,
 
-            // Opening → Buffering / Error；Opening → Idle 用于打开被取消后的状态收敛（HandleOpenFailure）
+            // Opening -> Buffering / Error；Opening -> Idle 用于打开被取消后的状态收敛（HandleOpenFailure）
             (MediaState.Opening, MediaState.Buffering) => true,
             (MediaState.Opening, MediaState.Idle) => true,
 
-            // Buffering → Idle (缓冲完成，就绪)
+            // Buffering -> Idle (缓冲完成，就绪)
             (MediaState.Buffering, MediaState.Idle) => true,
 
-            // Idle → Playing (从就绪状态播放)
+            // Idle -> Playing (从就绪状态播放)
             (MediaState.Idle, MediaState.Playing) => true,
 
-            // Playing → Paused / Stopped / Ended
+            // Playing -> Paused / Stopped / Ended
             (MediaState.Playing, MediaState.Paused) => true,
             (MediaState.Playing, MediaState.Stopped) => true,
             (MediaState.Playing, MediaState.Ended) => true,
 
-            // Paused → Playing / Stopped / Ended
+            // Paused -> Playing / Stopped / Ended
             (MediaState.Paused, MediaState.Playing) => true,
             (MediaState.Paused, MediaState.Stopped) => true,
             // 末尾恰好暂停时流已排干，自然完成仍应登记为 Ended（不被卡在 Paused）
             (MediaState.Paused, MediaState.Ended) => true,
 
-            // Ended → Playing (重新播放) / Stopped (结束后停止，合法)
+            // Ended -> Playing (重新播放) / Stopped (结束后停止，合法)
             (MediaState.Ended, MediaState.Playing) => true,
             (MediaState.Ended, MediaState.Stopped) => true,
 
-            // Stopped → Idle (重置) / Playing (停止后再次播放，管线由 PlayAsync 重新拉起)
+            // Stopped -> Idle (重置) / Playing (停止后再次播放，管线由 PlayAsync 重新拉起)
             (MediaState.Stopped, MediaState.Idle) => true,
             (MediaState.Stopped, MediaState.Playing) => true,
 

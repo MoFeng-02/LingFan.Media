@@ -69,7 +69,7 @@ public sealed class SkiaVulkanImagePresenter : IHostSurfacePresenter
             return false;
         }
 
-        // 视频帧无透明通道 → Opaque。
+        // 视频帧无透明通道 -> Opaque。
         var image = SKImage.FromTexture(
             grContext, backendTexture, GRSurfaceOrigin.TopLeft,
             colorType.Value, SKAlphaType.Opaque);

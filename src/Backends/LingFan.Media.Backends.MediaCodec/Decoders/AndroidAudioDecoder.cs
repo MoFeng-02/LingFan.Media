@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using Android.Media;
 using Java.Nio;
-// 本后端命名空间段为 ...MediaCodec，会遮蔽类型 Android.Media.MediaCodec → 用不撞名的别名。
+// 本后端命名空间段为 ...MediaCodec，会遮蔽类型 Android.Media.MediaCodec -> 用不撞名的别名。
 using AndroidMediaCodec = Android.Media.MediaCodec;
 
 namespace LingFan.Media.Backends.MediaCodec.Decoders;
@@ -14,7 +14,7 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// 返回 <see cref="ValueTask.FromResult{TResult}"/>（与 FFmpegAudioDecoder 同构）。</para>
 /// <para><b>解码循环</b>：<c>_pendingInput</c> + <c>_pendingFrames</c> FIFO；单包解出 0/1 帧。</para>
 /// <para><b>输出 PCM</b>：ByteBuffer 模式直接吐解码后 PCM；采样格式由输出格式 <c>pcm-encoding</c> 决定
-/// （16-bit / float / 32-bit → S16/F32/S32）。8-bit 与 24-bit 打包（3 字节/样本）无对应枚举，按「绝不假绿」
+/// （16-bit / float / 32-bit -> S16/F32/S32）。8-bit 与 24-bit 打包（3 字节/样本）无对应枚举，按「绝不假绿」
 /// 原则拒绝（<see cref="NotSupportedException"/>）。</para>
 /// <para><b>仅 Android 可用</b>：非 Android 运行时 <see cref="Initialize"/> 抛 <see cref="PlatformNotSupportedException"/>。</para>
 /// </remarks>
@@ -103,7 +103,7 @@ internal sealed class AndroidAudioDecoder : IAudioDecoder
             if (csd.Length > 0)
                 fmt.SetByteBuffer("csd-0", ByteBuffer.Wrap(csd.ToArray())); // 键 "csd-0"（AOSP KEY_CSD0）
 
-            codecObj.Configure(fmt, null, null, 0); // surface/crypto=null → ByteBuffer 输出
+            codecObj.Configure(fmt, null, null, 0); // surface/crypto=null -> ByteBuffer 输出
             codecObj.Start();
 
             // 输出格式：采样率 / 声道数 / PCM 编码（采样格式）。
@@ -155,7 +155,7 @@ internal sealed class AndroidAudioDecoder : IAudioDecoder
 
         // 诊断节流：音频收包节奏（确认喂入是否到达解码器）。
         // Trace 级：音频线程为实时线程，周期性 Information 写 logcat（双 provider）可达数十 ms，
-        // 会周期性延迟 Submit → 设备欠载（音频咔哒 + 主时钟停走），调高日志级别即可查看。
+        // 会周期性延迟 Submit -> 设备欠载（音频咔哒 + 主时钟停走），调高日志级别即可查看。
         if ((_packetsFed % LogInterval) == 0)
             _logger.LogTrace("[ANDROID-AUD] 收包 #{Count} size={Size} pts={Pts:g}", _packetsFed, packet.Data.Length, packet.Timestamp);
         _packetsFed++;
@@ -174,8 +174,8 @@ internal sealed class AndroidAudioDecoder : IAudioDecoder
         // 先排空待喂入队列
         FeedInput();
 
-        // EOS 入队：输入槽满时先排空输出（释放输出→解码器消费输入→槽释放），带重试。
-        // 旧实现单次 1ms 尝试：槽满即放弃 EOS → 尾段帧滞留（与视频解码器同 bug）。
+        // EOS 入队：输入槽满时先排空输出（释放输出->解码器消费输入->槽释放），带重试。
+        // 旧实现单次 1ms 尝试：槽满即放弃 EOS -> 尾段帧滞留（与视频解码器同 bug）。
         if (!_eosQueued)
         {
             for (int attempt = 0; attempt < 16 && !_eosQueued; attempt++)
@@ -217,7 +217,7 @@ internal sealed class AndroidAudioDecoder : IAudioDecoder
             if (idx < 0)
             {
                 // 暂无输入槽，保留包待下次。计数并限频告警：若此处长期阻塞，就会表现为
-                // 「解码器收了包却不产帧 → 主时钟停摆 → 静音」，必须有可见性。
+                // 「解码器收了包却不产帧 -> 主时钟停摆 -> 静音」，必须有可见性。
                 _inputBlocked++;
                 if (_inputBlocked == 1 || (_inputBlocked % 512) == 0)
                     _logger.LogWarning("[ANDROID-AUD] 输入槽满，喂入被阻（待喂={Pending}, 累计阻={Blk}, 已喂={Fed}）",
@@ -302,7 +302,7 @@ internal sealed class AndroidAudioDecoder : IAudioDecoder
 
         // 周期性诊断（定位 audio 是否同样 dequeue 恒 TRY_AGAIN）。
         // Trace 级：音频线程为实时线程，周期性 Information 写 logcat（双 provider）可达数十 ms，
-        // 会周期性延迟 Submit → 设备欠载（音频咔哒 + 主时钟停走），调高日志级别即可查看。
+        // 会周期性延迟 Submit -> 设备欠载（音频咔哒 + 主时钟停走），调高日志级别即可查看。
         if ((_drainCalls % LogInterval) == 0)
             _logger.LogTrace(
                 "[ANDROID-AUD] 诊断: 排空={Calls} tryAgain={Try} 累计产帧={Frames} 喂入={Fed} 阻塞={Blk} 待喂={Pending}",

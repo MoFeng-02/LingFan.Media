@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace MediaCorrectnessProbe;
 
 /// <summary>
-/// 最小可验证程序 <b>b2</b>：<b>无头解码正确性</b>（真实 MF 解码 → NoOp 渲染 + 静音输出，<b>不碰音频设备</b>）。
+/// 最小可验证程序 <b>b2</b>：<b>无头解码正确性</b>（真实 MF 解码 -> NoOp 渲染 + 静音输出，<b>不碰音频设备</b>）。
 /// </summary>
 /// <remarks>
 /// <para>对应单元测试 <c>MediaCorrectnessProbeTests.Probe_VideoM1_HeadlessDecode_VerifiesVideoAndAudioCorrectness</c>。</para>
@@ -19,8 +19,8 @@ namespace MediaCorrectnessProbe;
 /// <para><b>存在意义（排除力）</b>：本工程<b>不引用 Outputs</b>，音频走 NoOp 静音输出，
 /// 因此 WASAPI 完全不在链路里。判定结果纯粹反映「解封装 + 解码」是否正确：</para>
 /// <list type="bullet">
-///   <item>全绿 + 落盘 WAV 完整有声 ⇒ 解码链路 100% 无辜，任何「听不到 / 花屏」只可能在渲染/输出侧。</item>
-///   <item>WAV 后半段静音或联系表花屏 ⇒ 责任在解码或源文件，与 WASAPI / D3D11 无关。</item>
+///   <item>全绿 + 落盘 WAV 完整有声 则 解码链路 100% 无辜，任何「听不到 / 花屏」只可能在渲染/输出侧。</item>
+///   <item>WAV 后半段静音或联系表花屏 则 责任在解码或源文件，与 WASAPI / D3D11 无关。</item>
 /// </list>
 ///
 /// <para><b>相对测试的关键增强</b>：</para>

@@ -15,14 +15,14 @@ namespace LingFan.Media.Backends.MediaFoundation.Concurrency;
 /// 再等待在途调用排空；排空成功才释放，失败则有意泄漏（不释放、不置 NULL、不清容器）。</para>
 /// <para>不变量（由调用方严格配对 <see cref="TryEnter"/>/<see cref="Exit"/> 维护）：</para>
 /// <list type="bullet">
-/// <item>单调性：<see cref="BeginClose"/> 后 <see cref="TryEnter"/> 恒返回 false ⇒ 在途计数单调不增。</item>
+/// <item>单调性：<see cref="BeginClose"/> 后 <see cref="TryEnter"/> 恒返回 false 则 在途计数单调不增。</item>
 /// <item>稳定性：由单调性，<c>_inFlight==0 &amp;&amp; _closing</c> 一旦成立便永久成立，故 WaitDrain 返回 true 是稳定结论（无 ABA）。</item>
-/// <item>独占性：由稳定性，WaitDrain==true 之后不存在任何线程处于闸内 ⇒ 闸内引用资源可由关闭线程独占释放。</item>
-/// <item>安全侧默认：WaitDrain==false 时不满足独占性 ⇒ 不释放（只泄漏不崩）。</item>
+/// <item>独占性：由稳定性，WaitDrain==true 之后不存在任何线程处于闸内 则 闸内引用资源可由关闭线程独占释放。</item>
+/// <item>安全侧默认：WaitDrain==false 时不满足独占性 则 不释放（只泄漏不崩）。</item>
 /// <item>无死锁：<see cref="Exit"/> 在 lock 内仅 PulseAll + TrySetResult；TCS 用 RunContinuationsAsynchronously，续体不在 lock 内执行。</item>
 /// <item>配对性：TryEnter/Exit 必须 try/finally 严格配对。<b>两种失配的后果并不对称</b>——
-/// <b>漏 Exit</b>：计数永不归零 ⇒ drain 超时 ⇒ 有意泄漏，**安全侧**失败；
-/// <b>多 Exit</b>：把他人的计数减掉 ⇒ 可能<b>提前</b>判定排空 ⇒ 释放仍在使用的指针 ⇒ use-after-free，**危险侧**失败。
+/// <b>漏 Exit</b>：计数永不归零 则 drain 超时 则 有意泄漏，**安全侧**失败；
+/// <b>多 Exit</b>：把他人的计数减掉 则 可能<b>提前</b>判定排空 则 释放仍在使用的指针 则 use-after-free，**危险侧**失败。
 /// 故该独占性的成立以「不存在多余 Exit」为前提，该前提由调用点穷举核查保证（详见 <see cref="Exit"/> 备注）。</item>
 /// </list>
 /// <para><b>仅用 Monitor</b>（不用 ManualResetEventSlim/SemaphoreSlim），刻意规避"等待原语自身何时释放"的二阶生命周期问题；本类不实现 <see cref="IDisposable"/>。</para>
@@ -59,16 +59,16 @@ internal sealed class NativeCallGate
     /// </summary>
     /// <remarks>
     /// <para>多余 Exit（未 Enter 即 Exit）被钳制为 no-op 以避免计数下溢，但钳制<b>不能</b>消除其危害：
-    /// 若多余 Exit 发生在他人在途期间，会把计数错误地减到 0，令 drain 提前成功 ⇒ 提前释放 ⇒ UAF。
+    /// 若多余 Exit 发生在他人在途期间，会把计数错误地减到 0，令 drain 提前成功 则 提前释放 则 UAF。
     /// 因此该独占性以「不存在多余 Exit」为前提。</para>
     /// <para>该前提由<b>穷举核查</b>而非运行时检测保证：本类为 <c>internal</c>，Enter/Exit 调用点有限且全部为
     /// <c>if (TryEnter()) { try { … } finally { Exit(); } }</c> 定式
     /// （MFDemuxer 3 处：OpenCore / ReadPacketCore / SeekAsync 的 lambda；
     /// MFVideoDecoder 4 处：DecodeAsync / RenegotiateOutput / FlushAsync / Reset。调用点逐处核验）。</para>
     /// <para><b>允许嵌套</b>：本闸是计数器而非互斥锁，<c>MFVideoDecoder.RenegotiateOutput</c> 即在
-    /// DecodeAsync/FlushAsync 的闸内再次 Enter（计数 1→2→1），配对性不受影响。
+    /// DecodeAsync/FlushAsync 的闸内再次 Enter（计数 1->2->1），配对性不受影响。
     /// 唯一的行为差异是：若在外层持闸期间发生 <see cref="BeginClose"/>，内层 <see cref="TryEnter"/> 会返回 false，
-    /// 此时 <c>RenegotiateOutput</c> 返回 false ⇒ 解码优雅失败。该退化<b>正是关闭期应有的语义</b>，
+    /// 此时 <c>RenegotiateOutput</c> 返回 false 则 解码优雅失败。该退化<b>正是关闭期应有的语义</b>，
     /// 且因内层未进入也就不会 Exit，绝不会产生多余 Exit。</para>
     /// <para>刻意<b>不</b>用 <c>Debug.Assert</c> 做下溢检测：.NET 下断言失败默认走 <c>Environment.FailFast</c>，
     /// 会把「本可只泄漏」升级为进程自杀，与本修复的初衷（绝不让基础设施库杀进程）直接冲突。</para>

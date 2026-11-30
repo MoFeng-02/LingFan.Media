@@ -76,7 +76,7 @@ internal sealed unsafe partial class VulkanRenderer
         uint swW = _swapchainExtent.Width;
         uint swH = _swapchainExtent.Height;
 
-        // 尺寸匹配 → 直拷快路径（零缩放，零回归）
+        // 尺寸匹配 -> 直拷快路径（零缩放，零回归）
         bool exactMatch = (uint)width == swW && (uint)height == swH;
         if (exactMatch)
         {
@@ -85,17 +85,17 @@ internal sealed unsafe partial class VulkanRenderer
             return;
         }
 
-        // 尺寸不匹配 → 经 staging image + vkCmdBlitImage 缩放适配（与 BlitVulkanImageResource 同源手法）。
+        // 尺寸不匹配 -> 经 staging image + vkCmdBlitImage 缩放适配（与 BlitVulkanImageResource 同源手法）。
         // 软帧经上方分支已转成 BGRA32/RGBA32 单平面格式，BGRA8/RGBA8 均为
         // Vulkan 规范保证可 blit 的格式，无需着色器，AOT 安全。
         EnsureStagingImage((uint)width, (uint)height, _swapchainFormat);
-        // staging buffer → staging image（TRANSFER_DST）
+        // staging buffer -> staging image（TRANSFER_DST）
         TransitionImageLayout(_stagingImage, ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
             AccessFlags.None, AccessFlags.TransferWriteBit,
             PipelineStageFlags.TransferBit, PipelineStageFlags.TransferBit);
         VulkanNative.CmdCopyBufferToImage(_commandBuffer, _stagingBuffer, _stagingImage,
             ImageLayout.TransferDstOptimal, 1, &copyRegion);
-        // staging image → TRANSFER_SRC 供 blit 源
+        // staging image -> TRANSFER_SRC 供 blit 源
         TransitionImageLayout(_stagingImage, ImageLayout.TransferDstOptimal, ImageLayout.TransferSrcOptimal,
             AccessFlags.TransferWriteBit, AccessFlags.TransferReadBit,
             PipelineStageFlags.TransferBit, PipelineStageFlags.TransferBit);
@@ -190,7 +190,7 @@ internal sealed unsafe partial class VulkanRenderer
         PixelFormat.NV12 or PixelFormat.NV21;
 
     /// <summary>
-    /// 按 <see cref="ScaleMode"/> 计算软帧→SwapChain 的 blit 源/目标矩形。
+    /// 按 <see cref="ScaleMode"/> 计算软帧->SwapChain 的 blit 源/目标矩形。
     /// Fill=拉伸填满（不保比例）；Uniform=信箱（保比例居中留黑边，clearBars=true）；
     /// UniformToFill=高保真全屏（保比例裁剪溢出铺满）。源/目标矩形均为含下界的像素区间。
     /// </summary>

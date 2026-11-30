@@ -21,7 +21,7 @@ namespace LingFan.Media.Avalonia;
 /// <para><b>线程安全</b>：<see cref="_audioData"/> 由音频管线线程（OnAudioFrame）写入、
 /// UI 线程（Render）读取，使用 <see cref="_audioDataLock"/> 保护。采用双缓冲语义——
 /// 写入方总是构造新数组后整体替换引用，读取方在锁内捕获引用，锁外读取旧数组快照，无竞态。</para>
-/// <para><b>AOT 兼容</b>：sealed 类，无反射；FFT 仅用 Span/ArrayPool；PCM→float 用 MemoryMarshal。</para>
+/// <para><b>AOT 兼容</b>：sealed 类，无反射；FFT 仅用 Span/ArrayPool；PCM->float 用 MemoryMarshal。</para>
 /// </remarks>
 public sealed class AudioVisualizer : Control
 {

@@ -12,7 +12,7 @@ internal sealed record VideoTrack(
     MediaTrack Track, SampleIndex Samples, uint Timescale, long PtsOffsetTicks);
 
 /// <summary>
-/// 轨道构建器：moov 中间模型 → 契约 <see cref="MediaTrack"/> 列表。
+/// 轨道构建器：moov 中间模型 -> 契约 <see cref="MediaTrack"/> 列表。
 /// </summary>
 /// <remarks>
 /// <b>首期只暴露视频轨</b>（H.264/H.265）：音频/字幕/hint 轨跳过不建索引消费。
@@ -44,8 +44,8 @@ internal static class TrackBuilder
 
             var samples = model.Samples;
             double ticksPerUnit = (double)TimeSpan.TicksPerSecond / model.MediaTimescale;
-            // elst：media_time>0 → 呈现自平移后的媒体时间起（PTS 减 media_time）；
-            // 空编辑（media_time=-1）→ 前置呈现延迟（PTS 加 segment_duration，影片 timescale）。
+            // elst：media_time>0 -> 呈现自平移后的媒体时间起（PTS 减 media_time）；
+            // 空编辑（media_time=-1）-> 前置呈现延迟（PTS 加 segment_duration，影片 timescale）。
             long offsetTicks = model.EditMediaTime > 0
                 ? -(long)(model.EditMediaTime * ticksPerUnit)
                 : (long)(model.EditEmptyDuration * ((double)TimeSpan.TicksPerSecond / moov.Header.Timescale));

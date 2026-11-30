@@ -3,8 +3,8 @@ using Android.Graphics;
 using Android.Media;
 using Android.Views;
 using Java.Nio;
-using LingFan.Media.GPUShare.Android; // AndroidHardwareBufferFrameResource（跨 GPU API 中立帧 DTO，消费方向：Backends→GPUShare.Android）
-using LingFan.Media.GPUShare.Android.Bridge; // AndroidAhbRgbaBridge（解码侧 GLES/EGL→AHB 桥接，GPUShare.Android android 资产）
+using LingFan.Media.GPUShare.Android; // AndroidHardwareBufferFrameResource（跨 GPU API 中立帧 DTO，消费方向：Backends->GPUShare.Android）
+using LingFan.Media.GPUShare.Android.Bridge; // AndroidAhbRgbaBridge（解码侧 GLES/EGL->AHB 桥接，GPUShare.Android android 资产）
 using AndroidMediaCodec = Android.Media.MediaCodec;
 using PixelFormat = LingFan.Media.Abstractions.PixelFormat;
 
@@ -78,7 +78,7 @@ internal sealed partial class AndroidVideoDecoder
                 fmt.SetByteBuffer("csd-0", ByteBuffer.Wrap(csd.ToArray()));
             }
         }
-        // 显式输入缓冲上限：解码器按 SPS 推出的 max-input-size 可能过小，大关键帧会被截断喂入 → 码流损坏。
+        // 显式输入缓冲上限：解码器按 SPS 推出的 max-input-size 可能过小，大关键帧会被截断喂入 -> 码流损坏。
         fmt.SetInteger(MediaFormat.KeyMaxInputSize, 2 << 20);
         return fmt;
     }
@@ -179,7 +179,7 @@ internal sealed partial class AndroidVideoDecoder
 
     /// <summary>创建视频解码器。默认按 MIME 取系统首选（通常为硬件解码器，实时性最佳）；
     /// <paramref name="preferSoftwareDecoder"/> 为真时走 AOSP 软件解码器阶梯
-    /// （<see cref="SoftwareCodecCandidates"/>，c2 新栈优先、OMX.google 旧栈兜底）→ 按类型任选。</summary>
+    /// （<see cref="SoftwareCodecCandidates"/>，c2 新栈优先、OMX.google 旧栈兜底）-> 按类型任选。</summary>
     /// <remarks>ByteBuffer 输出对硬件解码器同样安全：灵活 YUV420 由平台契约保证全解码器支持，
     /// 且等价于灵活格式的厂商私有格式仍可经 getOutputImage 取到标准化平面。</remarks>
     private AndroidMediaCodec CreateVideoCodec(string mime, VideoCodec codec, bool preferSoftwareDecoder)
@@ -237,7 +237,7 @@ internal sealed partial class AndroidVideoDecoder
     }
 
     /// <summary>
-    /// 枚举本机支持该 mime 的解码器，按「Codec2 厂商硬解 → OMX 厂商硬解」顺序创建（跳过软件实现）。
+    /// 枚举本机支持该 mime 的解码器，按「Codec2 厂商硬解 -> OMX 厂商硬解」顺序创建（跳过软件实现）。
     /// 同时打印全部候选名，便于在设备上对照。失败返回 <c>null</c>，调用方回落到按类型创建。
     /// </summary>
     private AndroidMediaCodec? TryCreatePreferredHardwareCodec(string mime)
@@ -371,7 +371,7 @@ internal sealed partial class AndroidVideoDecoder
         int rotationDeg = fmt.ContainsKey("rotation-degrees") ? fmt.GetInteger("rotation-degrees") : 0;
         _rotationDegrees = rotationDeg;
 
-        // 色彩空间（可选键，API 24+）：渲染端据以选择 YUV→RGB 矩阵。低版本/缺失时回退 Unspecified。
+        // 色彩空间（可选键，API 24+）：渲染端据以选择 YUV->RGB 矩阵。低版本/缺失时回退 Unspecified。
         int cs = -1, cr = -1, ctr = -1;
         if (OperatingSystem.IsAndroidVersionAtLeast(24))
         {

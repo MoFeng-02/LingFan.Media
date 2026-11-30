@@ -9,12 +9,12 @@ namespace LingFan.Media.Renderers.D3D11;
 /// <para><b>为什么需要（修 Vortice <c>AcquireSync</c> 返回 void 的超时盲区）</b>：
 /// Vortice 的 <c>IDXGIKeyedMutex.AcquireSync(UInt64, Int32)</c> 声明为 <b>返回 <c>void</c></b>，
 /// 其底层 HRESULT 被 SharpGen 吞掉。keyed mutex 超时返回 <c>WAIT_TIMEOUT</c>=<c>0x102</c>（严重位为 0，
-/// 被视作成功）→ 调用方无法感知「没拿到锁」→ 释放一把没获取的锁 → 跨设备数据竞争甚至崩溃。</para>
+/// 被视作成功）-> 调用方无法感知「没拿到锁」-> 释放一把没获取的锁 -> 跨设备数据竞争甚至崩溃。</para>
 /// <para>本类用裸 vtable 取真实 HRESULT，使生产者能感知超时并以「丢弃本帧」优雅降级，而非阻塞管线线程。</para>
 /// <para><b>IID 与 vtable 布局（逐字节核对 dxgi.h 实物）</b>：</para>
 /// <list type="bullet">
 /// <item><c>IID_IDXGIKeyedMutex</c> = <c>{9D8E1289-7B92-49EC-8441-BA727E52320F}</c>。</item>
-/// <item>继承链 <c>IDXGIKeyedMutex → IDXGIDeviceSubObject → IDXGIObject → IUnknown</c>，
+/// <item>继承链 <c>IDXGIKeyedMutex -> IDXGIDeviceSubObject -> IDXGIObject -> IUnknown</c>，
 /// 故 vtable 槽位：0 QI / 1 AddRef / 2 Release / 3 SetPrivateData / 4 SetPrivateDataInterface /
 /// 5 GetPrivateData / 6 GetParent（IDXGIObject）/ 7 GetDevice（IDXGIDeviceSubObject）/
 /// <b>8 AcquireSync / 9 ReleaseSync</b>（IDXGIKeyedMutex）。注意：不是从 3 起算——它是三层派生接口。</item>

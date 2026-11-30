@@ -11,7 +11,7 @@ namespace LingFan.Media.Backends.Apple;
 public sealed class AppleOptions
 {
     /// <summary>
-    /// 是否启用 VideoToolbox 零拷贝上屏（CVPixelBuffer → IOSurface → Metal 纹理）。
+    /// 是否启用 VideoToolbox 零拷贝上屏（CVPixelBuffer -> IOSurface -> Metal 纹理）。
     /// </summary>
     /// <remarks>
     /// <para><b>默认开启（零拷贝是默认选择，CPU 是兜底）</b>：解码器初始化时经

@@ -10,7 +10,7 @@ namespace LingFan.Media.Renderers.OpenGL;
 /// <para>使用模式：<code>services.AddLingFanMedia().AddOpenGLRenderer()</code></para>
 /// <para>注册 <see cref="OpenGLRendererFactory"/> 为 Singleton。
 /// 工厂 <c>Create()</c> 返回的 <see cref="OpenGLRenderer"/> 为桌面 GL 3.3 渲染器（Windows WGL / Linux EGL X11），
-/// 已实现 YUV→RGB / RGB 直通 / 软帧 GPU 缩放，调用方按契约使用。</para>
+/// 已实现 YUV->RGB / RGB 直通 / 软帧 GPU 缩放，调用方按契约使用。</para>
 /// <para>此方法为同步配置（config 分类），无 I/O。</para>
 /// <para><b>DI 模式（对齐 D3D11 / Vulkan）</b>：先以具体类型 <see cref="OpenGLRendererFactory"/> 为单一真源注册 Singleton，
 /// 再由它派生契约服务 <see cref="IVideoRendererFactory"/>。绝不直接
@@ -24,8 +24,8 @@ namespace LingFan.Media.Renderers.OpenGL;
 /// 产出<b>当前启用渲染器</b>的 API 纹理；三个渲染后端各自为政，只处理自己 API 形态的纹理数据。这才是依赖倒置，而非强依赖某 GPU API。</item>
 /// <item>OpenGL 之前"不注册"的判断是<b>错的</b>：GL 上下文虽仍由渲染器实例在 <see cref="OpenGLRenderer.Attach"/> 按窗口建立 on-screen 上下文，
 /// 但工厂层面现已维护一个<b>离屏 GL 上下文单例</b>（<see cref="OpenGLRendererFactory.DeviceContext"/>，实现 <see cref="IGpuDeviceContext"/>）作为共享组所有者。
-/// 解码后端在 decode-init 阶段即可经此接口获取 OpenGL 设备句柄，on-screen 上下文以共享组接入 → 解码侧 GL 纹理对渲染器可见，零拷贝链路与 D3D11/Vulkan 完全同源。</item>
-/// <item>不注册 <see cref="IGpuDeviceContext"/> 才会发出<b>虚假未就绪信号</b>：解码后端拿不到设备句柄 → 只能软解回退
+/// 解码后端在 decode-init 阶段即可经此接口获取 OpenGL 设备句柄，on-screen 上下文以共享组接入 -> 解码侧 GL 纹理对渲染器可见，零拷贝链路与 D3D11/Vulkan 完全同源。</item>
+/// <item>不注册 <see cref="IGpuDeviceContext"/> 才会发出<b>虚假未就绪信号</b>：解码后端拿不到设备句柄 -> 只能软解回退
 /// （能力未自报即成功属"假绿"，S_OK 不等于被接受）。
 /// 故此处与 D3D11/Vulkan 一致，以工厂级离屏设备上下文派生注册。</item>
 /// <item>注：<see cref="ISharedGpuSurfaceSourceFactory"/>（Avalonia 无空域合成导入路径）属 UI 合成层范围，待 OpenGL 有头合成接入时再按 D3D11/Vulkan 同构补充，
@@ -74,7 +74,7 @@ public static class OpenGLExtensions
 
     /// <summary>
     /// 注册 GL 共享表面源工厂（<see cref="SharedSurface.OpenGLSharedSurfaceSourceFactory"/>，
-    /// <see cref="ISharedGpuSurfaceSourceFactory"/> → GlTexture 句柄）。
+    /// <see cref="ISharedGpuSurfaceSourceFactory"/> -> GlTexture 句柄）。
     /// </summary>
     /// <remarks>
     /// <para>宿主为 OpenGL(EGL) 后端时，宿主呈现适配器经 GlTexture 描述符直采上屏（零跨 API）。

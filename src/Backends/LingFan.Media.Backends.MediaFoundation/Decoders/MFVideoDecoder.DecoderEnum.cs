@@ -48,7 +48,7 @@ internal sealed partial class MFVideoDecoder
     /// <remarks>
     /// HEVC 视频扩展（Store 安装）注册为<strong>异步 Store MFT</strong>，旧 <c>MFTEnum</c> 枚举不到，
     /// 必须用 <c>MFTEnumEx</c> 并包含 <c>ASYNCMFT | HARDWARE | UNTRUSTED_STOREMFT</c>。
-    /// 运行时验证：H264 → CLSID_MSH264DecoderMFT (62ce7e72-4c71-4d20-b15d-452831a87d9d)。
+    /// 运行时验证：H264 -> CLSID_MSH264DecoderMFT (62ce7e72-4c71-4d20-b15d-452831a87d9d)。
     /// </remarks>
     /// <summary>实例化解码 MFT，返回已激活的 <c>IMFTransform*</c>（零表示未找到）。
     /// 策略：(1) 已知 stock CLSID + <c>CoCreateInstance</c>（H264 等同步 stock MFT）；

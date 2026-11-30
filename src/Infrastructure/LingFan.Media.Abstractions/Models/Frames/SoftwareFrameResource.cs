@@ -11,7 +11,7 @@ namespace LingFan.Media.Abstractions;
 /// 如果放在 Renderers 模块，Backends 无法访问。</para>
 /// <para>内存所有权：<see cref="Data"/> 表示资源拥有该内存。</para>
 /// <list type="bullet">
-/// <item>FFmpeg 软解拷贝路径: av_frame_get_buffer 分配 → 拷贝到 Memory&lt;byte&gt; → av_frame_free 释放原生帧</item>
+/// <item>FFmpeg 软解拷贝路径: av_frame_get_buffer 分配 -> 拷贝到 Memory&lt;byte&gt; -> av_frame_free 释放原生帧</item>
 /// <item>ArrayPool 租借/归还内存，减少 GC 压力（60fps 每秒约 60 个帧）</item>
 /// <item>零拷贝路径：<see cref="Data"/> 直接映射原生引用计数 buffer，
 /// 生命周期由中立 <see cref="IDisposable"/> 所有者控制（本层不依赖任何后端类型）</item>
@@ -51,7 +51,7 @@ public sealed class SoftwareFrameResource : IFrameResource
     public Memory<byte> Data { get; }
 
     /// <summary>
-    /// 帧的色彩空间描述（可空；由解码器透传，渲染端据此选 YUV→RGB 矩阵，null 时用默认）。
+    /// 帧的色彩空间描述（可空；由解码器透传，渲染端据此选 YUV->RGB 矩阵，null 时用默认）。
     /// </summary>
     public VideoColorInfo? ColorInfo { get; set; }
 

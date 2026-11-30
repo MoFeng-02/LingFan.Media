@@ -17,7 +17,7 @@ public sealed class MFDemuxerFactory : IMediaDemuxerFactory
 {
     // 延迟原生：持有 Lazy<MFBackend> 而非 MFBackend 实例。MFBackend 构造会 MFStartup（原生），
     // 且在非 Windows 直接抛 PlatformNotSupportedException。注意 MS DI 默认【不】自动解析 Lazy<T>
-    // （仅自动支持 IEnumerable/IList/数组等集合类型），须由 AddLingFanMedia→AddLazySupport 注册通用 Lazy<> 解析；
+    // （仅自动支持 IEnumerable/IList/数组等集合类型），须由 AddLingFanMedia->AddLazySupport 注册通用 Lazy<> 解析；
     // 注册后 Lazy 仅在 .Value 首次访问时才从容器解析 MFBackend（=> MFStartup 原生延迟到真正 Open 用到 MF 时）。
     // 若在此 Singleton 工厂构造期解析，则访问 IBackendRegistry.Backends 或注册 MF 即触发原生加载/抛异常——
     // 违背“注册一个后端 不等于 马上要它的 native 库”。与 FFmpeg/VLC 工厂保持同一延迟语义；平台检查顺延到实际使用时。

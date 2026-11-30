@@ -142,7 +142,7 @@ internal sealed partial class WasapiRenderLoop
     /// 故 SetClientProperties 绝对槽 = 16，ComVTable slotIndex = 16 - 3 = 13。
     /// 若误写为 slotIndex=12（绝对槽 15），实际调到 IsOffloadCapable —— 它有 3 个参数
     /// (self, Category, BOOL* pbOffloadCapable)，本处只传 2 个，x64 下 R8 是未初始化垃圾值，
-    /// 原生侧向该野地址写 BOOL ⇒ 确定性原生访问违规。
+    /// 原生侧向该野地址写 BOOL 则 确定性原生访问违规。
     /// 释放时调用 IUnknown.Release（绝对槽 2）。
     /// </remarks>
     private void TrySetSessionCategory(IntPtr audioClientPtr)
@@ -166,7 +166,7 @@ internal sealed partial class WasapiRenderLoop
             {
                 // SetClientProperties 绝对槽 = 16（IUnknown 3 + IAudioClient 12 方法占 3..14
                 // + IAudioClient2 首方法 IsOffloadCapable 占 15），故 slotIndex = 16 - 3 = 13。
-                // 绝不能是 12（=IsOffloadCapable，参数个数不同，误调 ⇒ 野指针写 ⇒ 原生访问违规）。
+                // 绝不能是 12（=IsOffloadCapable，参数个数不同，误调 则 野指针写 则 原生访问违规）。
                 // 取函数指针后判空：若槽位异常（理论上不会），跳过而非崩进程。
                 IntPtr setPropsPtr = ComVTable.GetMethodPointer(pClient2, 13);
                 if (setPropsPtr == IntPtr.Zero)

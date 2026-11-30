@@ -1,7 +1,7 @@
 namespace LingFan.Media.Abstractions;
 
 /// <summary>
-/// 视频的色彩原色与亮度矩阵标准（ITU-R BT 系列），用于 YUV→RGB 转换时选择正确的亮度/色差系数。
+/// 视频的色彩原色与亮度矩阵标准（ITU-R BT 系列），用于 YUV->RGB 转换时选择正确的亮度/色差系数。
 /// </summary>
 /// <remarks>
 /// 各后端（MediaCodec / FFmpeg 等）解码时应将自身的色彩标准字段映射到本枚举，

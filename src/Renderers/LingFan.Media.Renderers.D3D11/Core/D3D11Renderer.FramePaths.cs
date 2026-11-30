@@ -9,7 +9,7 @@ namespace LingFan.Media.Renderers.D3D11;
 internal sealed partial class D3D11Renderer
 {
     /// <summary>
-    /// 软件帧渲染路径：CPU 数据 → D3D11 Texture → CopyResource → BackBuffer。
+    /// 软件帧渲染路径：CPU 数据 -> D3D11 Texture -> CopyResource -> BackBuffer。
     /// </summary>
     private void PresentSoftwareFrame(SoftwareFrameResource sw, int width, int height)
     {
@@ -22,7 +22,7 @@ internal sealed partial class D3D11Renderer
 
         if (sw.Format == PixelFormat.BGRA32)
         {
-            // BGRA32 → B8G8R8A8_UNorm：直接拷贝（布局一致）
+            // BGRA32 -> B8G8R8A8_UNorm：直接拷贝（布局一致）
             // UpdateSubresource<T>(ReadOnlySpan<T> srcData, ID3D11Resource dst, uint subresource, uint rowPitch, uint depthPitch, Box? dstBox)
             _context.UpdateSubresource<byte>(
                 sw.Data.Span,
@@ -34,7 +34,7 @@ internal sealed partial class D3D11Renderer
         }
         else if (sw.Format == PixelFormat.RGBA32)
         {
-            // RGBA32 → B8G8R8A8_UNorm：需要交换 R/B 通道
+            // RGBA32 -> B8G8R8A8_UNorm：需要交换 R/B 通道
             int dataSize = width * height * 4;
             byte[] rented = ArrayPool<byte>.Shared.Rent(dataSize);
             try
@@ -133,7 +133,7 @@ internal sealed partial class D3D11Renderer
     /// GPU 纹理渲染路径（BGRA32/RGBA32 且尺寸 不等于 渲染目标）：经 Shader 采样缩放。
     /// </summary>
     /// <remarks>
-    /// 源 GPU 纹理可绑定 SRV 直接采样（与 NV12 硬解纹理不同），故 GPU→GPU 拷贝到缓存中间纹理后
+    /// 源 GPU 纹理可绑定 SRV 直接采样（与 NV12 硬解纹理不同），故 GPU->GPU 拷贝到缓存中间纹理后
     /// 复用 <c>PSRgb</c> Shader 双线性缩放，零 CPU 往返。替代原先抛 <see cref="NotSupportedException"/> 的行为——
     /// 帧尺寸本应逐帧可变，源分辨率 不等于 窗口尺寸属正常缩放场景（如 4K 视频缩至窗口）。
     /// </remarks>

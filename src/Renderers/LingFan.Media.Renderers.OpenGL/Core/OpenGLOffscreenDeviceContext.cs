@@ -29,7 +29,7 @@ public sealed unsafe class OpenGLOffscreenDeviceContext : IGpuDeviceContext, IDi
     private readonly ILogger? _logger;
     private readonly object _lock = new();
     // GL 访问串行锁：共享组所有者 HGLRC 可能被多线程并发 MakeCurrent（解码线程 import / 渲染线程 dispose），
-    // 而一个 HGLRC 同时只能 current 于一条线程，并发会令另一线程的 WGL 函数指针失效 → AV。
+    // 而一个 HGLRC 同时只能 current 于一条线程，并发会令另一线程的 WGL 函数指针失效 -> AV。
     // 所有经本上下文的 MakeCurrent/GL 操作须在此锁内串行（生产者 import 与帧资源 dispose 共用同一实例锁）。
     private readonly object _glAccessLock = new();
     private IGlContext? _offscreen;

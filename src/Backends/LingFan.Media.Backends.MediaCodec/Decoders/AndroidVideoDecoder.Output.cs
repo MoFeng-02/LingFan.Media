@@ -3,8 +3,8 @@ using Android.Graphics;
 using Android.Media;
 using Android.Views;
 using Java.Nio;
-using LingFan.Media.GPUShare.Android; // AndroidHardwareBufferFrameResource（跨 GPU API 中立帧 DTO，消费方向：Backends→GPUShare.Android）
-using LingFan.Media.GPUShare.Android.Bridge; // AndroidAhbRgbaBridge（解码侧 GLES/EGL→AHB 桥接，GPUShare.Android android 资产）
+using LingFan.Media.GPUShare.Android; // AndroidHardwareBufferFrameResource（跨 GPU API 中立帧 DTO，消费方向：Backends->GPUShare.Android）
+using LingFan.Media.GPUShare.Android.Bridge; // AndroidAhbRgbaBridge（解码侧 GLES/EGL->AHB 桥接，GPUShare.Android android 资产）
 using AndroidMediaCodec = Android.Media.MediaCodec;
 using PixelFormat = LingFan.Media.Abstractions.PixelFormat;
 
@@ -29,7 +29,7 @@ internal sealed partial class AndroidVideoDecoder
         }
         // Surface 桥接路径必须阻塞等待输出（SurfaceDrainWaitUs）；ByteBuffer/CPU 路径保持 0 非阻塞。
         // 统一 10ms——参照 Grafika 官方范式（TIMEOUT_USEC=10000）：非阻塞轮询在「输入槽满+输出未就绪」
-        // 时从不给解码器墙钟时间完成手头工作 → 喂入饥饿 → 坏帧/时序空洞。
+        // 时从不给解码器墙钟时间完成手头工作 -> 喂入饥饿 -> 坏帧/时序空洞。
         return DrainOutput(SurfaceDrainWaitUs);
     }
 
@@ -149,7 +149,7 @@ internal sealed partial class AndroidVideoDecoder
                 // ByteBuffer 路径（render=false）必须显式关闭 Image，释放 native reader。
                 // 仅 ReleaseOutputBuffer 而不 Close 会导致系统警告
                 // "A resource failed to call close"，且 CCodec 把未释放的 Image 计入 client-held
-                // buffer，大量出现 pipelineRoom<=numClientBuffers，解码器异常复用/丢帧 → 画面
+                // buffer，大量出现 pipelineRoom<=numClientBuffers，解码器异常复用/丢帧 -> 画面
                 // 大面积块状破碎、色块错位。此处用 try/catch 保护，确保即使 Close 异常也不会
                 // 阻止缓冲归还。AHB 零拷贝路径（render=true）不在此分支。
                 try { image.Close(); }
@@ -186,7 +186,7 @@ internal sealed partial class AndroidVideoDecoder
 
             // 单轮预算：开播期解码器积压时，无上限的排空会把全部就绪帧一次性灌进 _pendingFrames，
             // 使 in-flight 帧数远超帧池每桶容量（maxArraysPerBucket=16）。超额帧每帧都要新分配
-            // 大数组、归还即弃 ⇒ 开播期垃圾风暴 ⇒ GC 停顿渲染线程。加上限把峰值压回池容量内；
+            // 大数组、归还即弃 则 开播期垃圾风暴 则 GC 停顿渲染线程。加上限把峰值压回池容量内；
             // 未取完的帧留待下一轮，不丢帧（DequeueOutputBuffer 会立即再次返回就绪缓冲）。
             if (++dequeuedThisCall >= MaxFramesPerDrain)
                 break;
@@ -207,9 +207,9 @@ internal sealed partial class AndroidVideoDecoder
         return _pendingFrames.Count > 0 ? _pendingFrames.Dequeue() : null;
     }
 
-    /// <summary>排空解码器输出（GLES 桥接零拷贝路径）：dequeueOutputBuffer → ReleaseOutputBuffer(render:true)
-    /// 把帧渲进桥接 SurfaceTexture（驱动在 GPU 内完成 YUV→RGB）→ <see cref="AndroidAhbRgbaBridge.ConvertLatest"/>
-    /// 闩帧并渲进 RGBA AHardwareBuffer → 包 <see cref="AndroidHardwareBufferFrameResource"/>。
+    /// <summary>排空解码器输出（GLES 桥接零拷贝路径）：dequeueOutputBuffer -> ReleaseOutputBuffer(render:true)
+    /// 把帧渲进桥接 SurfaceTexture（驱动在 GPU 内完成 YUV->RGB）-> <see cref="AndroidAhbRgbaBridge.ConvertLatest"/>
+    /// 闩帧并渲进 RGBA AHardwareBuffer -> 包 <see cref="AndroidHardwareBufferFrameResource"/>。
     /// 全程零 CPU 像素拷贝，绕开 Adreno 对「YUV AHB + Vulkan YCbCr 采样」的原生空指针崩溃。
     /// 渲染侧据 AHB 的 ExternalFormat==0 自动路由到 <c>VulkanRgbaToRgbaConverter</c> RGBA 直通。</summary>
     /// <remarks>一帧一产：每次调用最多渲染一帧到 SurfaceTexture 并转换一帧。
@@ -258,7 +258,7 @@ internal sealed partial class AndroidVideoDecoder
                 continue;
             }
 
-            // 把帧渲进桥接 SurfaceTexture（render:true → 驱动等解码 fence，完成 GPU 内 YUV→RGB），
+            // 把帧渲进桥接 SurfaceTexture（render:true -> 驱动等解码 fence，完成 GPU 内 YUV->RGB），
             // 后续 ConvertLatest 经 SurfaceTexture.updateTexImage 闩取。
             _lastPresentationTimeUs = info.PresentationTimeUs;
             _logger.LogTrace("[ANDROID-AHB-DEC]  ReleaseOutputBuffer(render) idx={Idx} pts={Pts}us", idx, info.PresentationTimeUs);

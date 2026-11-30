@@ -8,13 +8,13 @@ using Vortice.DXGI;
 namespace LingFan.Media.Renderers.OpenGL;
 
 /// <summary>
-/// OpenGL Shader 渲染管线：GPU 双线性缩放 + YUV→RGB（BT.601 全范围）转换。
+/// OpenGL Shader 渲染管线：GPU 双线性缩放 + YUV->RGB（BT.601 全范围）转换。
 /// </summary>
 /// <remarks>
 /// <para><b>职责</b>：与 D3D11/Vulkan 同源 Shader 管线一致——帧尺寸 不等于 渲染目标（GPU 缩放）或 YUV 像素格式
 /// （YUV420P/YUV422P/YUV444P/NV12/NV21）时，走全屏 quad + 片元着色器采样呈现，替代纯纹理拷贝的路径限制。</para>
 /// <para><b>平面布局</b>：与 <c>D3D11ShaderPipeline.UploadPlanes</c> 完全同源（FFmpeg 紧凑打包语义）：
-/// Y 平面 wxh，色度平面按子采样推导，顺序 Y→U→V（或 Y→UV）；BGRA32/RGBA32 考虑 <see cref="SoftwareFrameResource.Stride"/>。</para>
+/// Y 平面 wxh，色度平面按子采样推导，顺序 Y->U->V（或 Y->UV）；BGRA32/RGBA32 考虑 <see cref="SoftwareFrameResource.Stride"/>。</para>
 /// <para><b>异步策略</b>：全部同步——Shader 编译与 GPU 提交均为同步原生调用，无 I/O await；
 /// 包 async/Task.Run 即伪异步，禁止。</para>
 /// <para><b>线程安全</b>：所有方法由 <see cref="OpenGLRenderer"/> 在其 <c>_gate</c> 锁内调用，本类不再加锁。</para>
@@ -24,7 +24,7 @@ namespace LingFan.Media.Renderers.OpenGL;
 internal sealed unsafe partial class OpenGLShaderPipeline : IDisposable
 {
     // WGL 互操作 keyed mutex 取锁超时（毫秒）：覆盖数帧预算容忍调度抖动；
-    // 超时=上游转换器未及时释放栅栏 → 丢帧而非阻塞呈现线程（与 D3D11/Vulkan 共享表面源有限超时同口径）。
+    // 超时=上游转换器未及时释放栅栏 -> 丢帧而非阻塞呈现线程（与 D3D11/Vulkan 共享表面源有限超时同口径）。
     private const int InteropAcquireTimeoutMs = 100;
 
     // GL 常量（桌面 GL 3.3 core）
@@ -130,7 +130,7 @@ internal sealed unsafe partial class OpenGLShaderPipeline : IDisposable
     private bool _disposed;
     private bool _initialized;
 
-    // 全屏 quad（triangle strip）：pos.xy + uv.xy；uv 已翻转使「图像顶 → 屏幕顶」（GL 纹理原点在左下）
+    // 全屏 quad（triangle strip）：pos.xy + uv.xy；uv 已翻转使「图像顶 -> 屏幕顶」（GL 纹理原点在左下）
     private static readonly float[] Quad =
     {
         -1f, -1f, 0f, 1f,

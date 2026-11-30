@@ -12,8 +12,8 @@ namespace LingFan.Media.Renderers.Metal;
 /// <para><b>零拷贝语义</b>：MTLTexture 直接引用 IOSurface 的存储（无像素拷贝）；
 /// 本资源另对 IOSurface <c>CFRetain</c> 取得独立引用——即使解码侧 CVPixelBuffer 已归还池，
 /// GPU 采样期间存储仍有效（IOSurface 引用计数保证）。</para>
-/// <para><b>平面映射</b>：NV12 → 平面0 R8Unorm（Y）+ 平面1 RG8Unorm（CbCr 交错）；
-/// BGRA32 → 平面0 BGRA8Unorm。<see cref="NativeTextureHandle"/> 返回 Y/主平面纹理；
+/// <para><b>平面映射</b>：NV12 -> 平面0 R8Unorm（Y）+ 平面1 RG8Unorm（CbCr 交错）；
+/// BGRA32 -> 平面0 BGRA8Unorm。<see cref="NativeTextureHandle"/> 返回 Y/主平面纹理；
 /// <see cref="ChromaTextureHandle"/> 供 NV12 色度平面采样（非 NV12 为 Zero）。</para>
 /// <para><b>回读</b>：<see cref="ReadbackToCpu"/> 经 blit 到共享存储中转纹理后 CPU 读取；
 /// NV12 以 BT.601 video-range 整数近似转 BGRA（诊断口径，与探针家族一致，不作色彩基准）。</para>

@@ -127,7 +127,7 @@ internal static class Program
         // 自写原生绑定按带版本号名（如 avutil-60.dll / libavutil.so.60）加载，并通过
         // NativeLibrary.SetDllImportResolver 把 [LibraryImport("avutil")] 等解析到已加载句柄，无需文件系统别名。
         // 上一步 NativeLibrary.TryLoad 成功已证明文件可加载且依赖可解析；真正的绑定与版本门禁在 FFmpeg 后端
-        // 构造时执行（FF.Initialize → avutil_version() 校验 4.x-9.0），失败时由下方 [FATAL] 捕获并打印可读错误。
+        // 构造时执行（FF.Initialize -> avutil_version() 校验 4.x-9.0），失败时由下方 [FATAL] 捕获并打印可读错误。
         Console.WriteLine("  自绑定加载将在后端初始化时进行（见 OpenAsync 前的诊断输出）。");
 
         Console.WriteLine("  FFmpeg 原生库预检通过。");

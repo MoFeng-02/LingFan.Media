@@ -96,11 +96,11 @@ internal sealed partial class WasapiRenderLoop
             //   | 4 IsFormatSupported | 5 GetMixFormat | 6 GetDevicePeriod(未使用)
             //   | 7 Start | 8 Stop | 9 Reset | 10 SetEventHandle | 11 GetService
             // 槽表必须含相对槽 2 的 GetStreamLatency：漏掉它会使 GetCurrentPadding 起整体 -1 错位，
-            // GetMixFormat 会实际调到 IsFormatSupported，x64 下垃圾 pFormat 被解引用 → 原生访问违规。
+            // GetMixFormat 会实际调到 IsFormatSupported，x64 下垃圾 pFormat 被解引用 -> 原生访问违规。
             _audioClientInitialize = ComVTable.Get<IAudioClient_Initialize>(pAudioClient, 0);
             _audioClientGetBufferSize = ComVTable.Get<IAudioClient_GetBufferSize>(pAudioClient, 1);
             // slot 2 GetStreamLatency：用于把主时钟从「设备渲染游标」校准到
-            // 「真实可闻位置」——不减去这段「提交→可闻」延迟，视频会比听到的声音整体提前。
+            // 「真实可闻位置」——不减去这段「提交->可闻」延迟，视频会比听到的声音整体提前。
             _audioClientGetStreamLatency = ComVTable.Get<IAudioClient_GetStreamLatency>(pAudioClient, 2);
             _audioClientGetCurrentPadding = ComVTable.Get<IAudioClient_GetCurrentPadding>(pAudioClient, 3);
             _audioClientIsFormatSupported = ComVTable.Get<IAudioClient_IsFormatSupported>(pAudioClient, 4);
@@ -225,7 +225,7 @@ internal sealed partial class WasapiRenderLoop
             Marshal.ThrowExceptionForHR(hr);
             _bufferSize = (int)bufferFrames;
 
-            // 5.5 音画同步校准：获取「提交→可闻」流延迟，用于主时钟校准。
+            // 5.5 音画同步校准：获取「提交->可闻」流延迟，用于主时钟校准。
             // GetStreamLatency 必须在 Initialize 成功后调用（slot 2 已接）。返回值单位 100ns。
             // 失败不影响播放，仅退回 0（主时钟不校准，保持旧行为）。
             _streamLatencySec = 0.0;

@@ -4,7 +4,7 @@ namespace LingFan.Media.Abstractions;
 /// 编解码器注册表契约（跨层共享，零外部引用）。
 /// </summary>
 /// <remarks>
-/// <para>提供容器格式 → 编解码器的静态映射查询，供后端自动选择
+/// <para>提供容器格式 -> 编解码器的静态映射查询，供后端自动选择
 /// （<c>MediaOptions.EnableAutoBackendSelection</c>）与能力探测使用。</para>
 /// <para>纯内存静态表，全部同步：无 I/O、无 await，实现返回普通 <see langword="bool"/> /
 /// 可空枚举，绝不包装为 <see cref="Task"/>（否则即伪异步）。</para>

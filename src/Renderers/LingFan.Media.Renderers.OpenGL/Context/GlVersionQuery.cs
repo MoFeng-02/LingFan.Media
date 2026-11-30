@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 namespace LingFan.Media.Renderers.OpenGL.Context;
 
 /// <summary>
-/// 经 GL 1.1 基线 <c>glGetString(GL_VERSION)</c> 解析 GL 主/次版本号（如 <c>"3.3.0 ..."</c> → 3 / 3）。
+/// 经 GL 1.1 基线 <c>glGetString(GL_VERSION)</c> 解析 GL 主/次版本号（如 <c>"3.3.0 ..."</c> -> 3 / 3）。
 /// </summary>
 /// <remarks>跨平台通用（Win/Linux 上下文均已 MakeCurrent 后调用）。无反射，AOT 安全。</remarks>
 internal static unsafe class GlVersionQuery

@@ -77,7 +77,7 @@ public sealed class VulkanSharedSurfaceSourceFactory : ISharedGpuSurfaceSourceFa
     {
         get
         {
-            // 宿主已声明优先形态且非 Vulkan 系 ⇒ 自报不可用（选型决策在宿主，模块只自报）。
+            // 宿主已声明优先形态且非 Vulkan 系 则 自报不可用（选型决策在宿主，模块只自报）。
             var preferred = SharedGpuSourcePolicy.PreferredKind;
             if (preferred.HasValue && !IsVulkanFamily(preferred.Value))
                 return false;

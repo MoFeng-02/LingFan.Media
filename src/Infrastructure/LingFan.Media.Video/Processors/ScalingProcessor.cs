@@ -21,10 +21,10 @@ public sealed class ScalingProcessor : IVideoProcessor
     /// <inheritdoc/>
     public bool IsEnabled { get; set; } = true;
 
-    /// <summary>目标宽度（像素，0 表示未配置 → 透传）。</summary>
+    /// <summary>目标宽度（像素，0 表示未配置 -> 透传）。</summary>
     public int TargetWidth { get; set; }
 
-    /// <summary>目标高度（像素，0 表示未配置 → 透传）。</summary>
+    /// <summary>目标高度（像素，0 表示未配置 -> 透传）。</summary>
     public int TargetHeight { get; set; }
 
     /// <summary>缩放算法（默认双线性）。</summary>

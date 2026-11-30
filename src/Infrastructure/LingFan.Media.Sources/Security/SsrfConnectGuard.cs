@@ -66,7 +66,7 @@ public static class SsrfConnectGuard
             SsrfGuard.Validate(host, ips, allowPrivate);
         }
 
-        // 双栈套接字（未指定地址族 → IPv6 双模式，v4 经映射地址兼容）
+        // 双栈套接字（未指定地址族 -> IPv6 双模式，v4 经映射地址兼容）
         var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
         try
         {

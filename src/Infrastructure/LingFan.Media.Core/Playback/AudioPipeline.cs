@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace LingFan.Media.Core;
 
 /// <summary>
-/// 音频处理管线。从 BufferManager 包队列读取音频包 → Decoder 解码 → SampleQueue →
+/// 音频处理管线。从 BufferManager 包队列读取音频包 -> Decoder 解码 -> SampleQueue ->
 /// AudioOutput 播放。音频时钟作为主时钟。
 /// </summary>
 /// <remarks>
@@ -145,7 +145,7 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     internal Task? PipelineTask => _pipelineTask;
 
     /// <summary>
-    /// 重播（Ended→Playing）修复：与 <see cref="VideoPipeline.SetPacketQueue"/> 同构。
+    /// 重播（Ended->Playing）修复：与 <see cref="VideoPipeline.SetPacketQueue"/> 同构。
     /// <see cref="BufferManager.ResetQueues"/> 在流末 EOF 后重建包通道实例，
     /// 本管线需把内部持有的包队列引用重指向新通道，避免重播时解码循环从已 Complete 的旧通道读到 EOF。
     /// </summary>
@@ -183,7 +183,7 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
         _isRunning = true;
         _isPaused = false;
         // 重播正确性：若本次 Start 是从自然排干(Ended)态重启，必须清零自然完成标志，
-        // 否则残留 true 会在后续 Stop/Dispose 的 finally 中误触发 Completed → 错误发出 Ended。
+        // 否则残留 true 会在后续 Stop/Dispose 的 finally 中误触发 Completed -> 错误发出 Ended。
         _completedNaturally = false;
         _faulted = false;
 
@@ -197,9 +197,9 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
         // 本轮循环即当前循环，复位留下的「已作废」标记到此为止。
         _loopSuperseded = false;
 
-        // 起播无静默窗：非恢复播放走 preroll —— WASAPI 内部 Stop→Reset 并 arm，
+        // 起播无静默窗：非恢复播放走 preroll —— WASAPI 内部 Stop->Reset 并 arm，
         // 提交循环写满设备缓冲后自动 Start，引擎抓取真实数据而非静音。
-        // 恢复播放（Pause→Resume）不走 preroll，立即 Resume。
+        // 恢复播放（Pause->Resume）不走 preroll，立即 Resume。
         bool resuming = _isResuming;
         _isResuming = false;
         if (resuming)

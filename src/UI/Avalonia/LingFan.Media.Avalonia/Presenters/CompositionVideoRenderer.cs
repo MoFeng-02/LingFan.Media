@@ -25,7 +25,7 @@ namespace LingFan.Media.Avalonia;
     /// <para><b>回退</b>：在 <c>VideoView</c> 回退链中位于 D3D11 SwapChain 之后、Skia 之前；
     /// <see cref="Attach"/> 失败时（合成器不可用 / 无匹配句柄类型 / 共享表面源 Create 或导入自检失败）
     /// 抛 <see cref="NotSupportedException"/>，由 <c>VideoView</c> 自动回退 Skia。</para>
-    /// <para><b>有序回退 + 记忆</b>：候选工厂按注册序（Vulkan→D3D11→…）逐家 <c>Create</c> + 导入自检，
+    /// <para><b>有序回退 + 记忆</b>：候选工厂按注册序（Vulkan->D3D11->…）逐家 <c>Create</c> + 导入自检，
     /// 任一家失败即跳过试下一家，全失败才回退 Skia；成功者经 <see cref="SharedGpuSurfaceSourceSelector"/>
     /// 进程级记忆，后续挂载优先命中、不再每次从头部逐个探测（对标后端 <c>Lazy&lt;*Backend&gt;</c> 模式）。
     /// OpenGL 等未实现后端自然不在候选内，不阻塞链。</para>
@@ -66,7 +66,7 @@ internal sealed partial class CompositionVideoRenderer : IVideoRenderer, IRender
     private Task? _lastPresent;
     private bool _disposed;
 
-    // 运行期健康：连续无法呈现达到阈值即触发 Unhealthy → 宿主（VideoView）拉黑本工厂并回退 Skia，
+    // 运行期健康：连续无法呈现达到阈值即触发 Unhealthy -> 宿主（VideoView）拉黑本工厂并回退 Skia，
     // 确保 Composition 永不静默空白（Attach 成功但运行期持续出不了画时有兜底）。
     // 阈值取 10（30fps 下约 0.33s）：主时钟是音频驱动，回退越晚音画起点错位越大——
     // 导入失败若连续多帧才恢复，会被感知为「音频比画面先出」。
@@ -121,7 +121,7 @@ internal sealed partial class CompositionVideoRenderer : IVideoRenderer, IRender
         // 轻量同步挂载：仅完成不依赖 GPU 互操作的子视觉创建与布局订阅。
         // 真正的 ICompositionGpuInterop 解析（含共享表面源 Create + 导入自检）必须延迟到渲染循环
         // 起来之后、于 UI 线程异步完成——TryGetCompositionGpuInterop 内部走 Dispatcher.VerifyAccess +
-        // PostServerJob：既要求 UI 线程、又不可在 UI 线程阻塞（否则 server job 永无机会执行 → 死锁，
+        // PostServerJob：既要求 UI 线程、又不可在 UI 线程阻塞（否则 server job 永无机会执行 -> 死锁，
         // 表现为应用卡在启动 logo）。故同步 Attach 阶段只挂载空子视觉并返回成功；互操作就绪后由
         // ResolveAsync 补齐，失败则经既有 IRendererHealth.Unhealthy 机制让 VideoView 回退 Skia，
         // 任意阶段失败均有兜底、绝不静默空白或挂起。
@@ -336,7 +336,7 @@ internal sealed partial class CompositionVideoRenderer : IVideoRenderer, IRender
     }
 
     /// <summary>
-    /// 中立 <see cref="SharedGpuHandleKind"/> → Avalonia <see cref="KnownPlatformGraphicsExternalImageHandleTypes"/> 的一次映射。
+    /// 中立 <see cref="SharedGpuHandleKind"/> -> Avalonia <see cref="KnownPlatformGraphicsExternalImageHandleTypes"/> 的一次映射。
     /// </summary>
     // Android AHB 句柄类型：Avalonia 的 KnownPlatformGraphicsExternalImageHandleTypes 无 AndroidHardwareBuffer 成员，
     // 故 Android AHB 句柄类型字符串需运行时确认。下方候选循环会在合成器实际支持列表中自动认领
@@ -355,7 +355,7 @@ internal sealed partial class CompositionVideoRenderer : IVideoRenderer, IRender
     };
 
     /// <summary>
-    /// 中立 <see cref="SharedGpuSemaphoreKind"/> → Avalonia
+    /// 中立 <see cref="SharedGpuSemaphoreKind"/> -> Avalonia
     /// <see cref="KnownPlatformGraphicsExternalSemaphoreHandleTypes"/> 的一次映射。
     /// </summary>
     private static string MapSemaphoreKind(SharedGpuSemaphoreKind kind) => kind switch

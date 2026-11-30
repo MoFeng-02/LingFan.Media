@@ -31,7 +31,7 @@ public static class AvaloniaExtensions
     }
 
     /// <summary>
-    /// 注册默认 Skia 视频呈现器工厂（<see cref="IVideoPresenterFactory"/> → <see cref="SkiaPresenterFactory"/>，Singleton）。
+    /// 注册默认 Skia 视频呈现器工厂（<see cref="IVideoPresenterFactory"/> -> <see cref="SkiaPresenterFactory"/>，Singleton）。
     /// </summary>
     /// <param name="builder">媒体服务构建器。</param>
     /// <returns>构建器（链式调用）。</returns>
@@ -51,14 +51,14 @@ public static class AvaloniaExtensions
         // IVideoPresenterFactory：供需要编程式创建/替换 Presenter 的宿主或控件工厂注入使用。
         builder.Services.AddSingleton<IVideoPresenterFactory, SkiaPresenterFactory>();
         // IVideoRendererFactory：VideoView 回退链路的末级兜底——所有 GPU 渲染器在 Avalonia 控件内
-        // 无法合成（Attach 需 Pointer/HWND → 抛 NotSupportedException）时回退到 Skia 软渲染。
+        // 无法合成（Attach 需 Pointer/HWND -> 抛 NotSupportedException）时回退到 Skia 软渲染。
         // 注册顺序：VideoView 会强制将其置于 IVideoRendererFactory 列表末位，保证它始终是最终兜底。
         builder.Services.AddSingleton<IVideoRendererFactory, SkiaVideoRendererFactory>();
         return builder;
     }
 
     /// <summary>
-    /// 注册无空域 GPU 上屏渲染器工厂（<see cref="IVideoRendererFactory"/> → <see cref="CompositionVideoRendererFactory"/>，Singleton）。
+    /// 注册无空域 GPU 上屏渲染器工厂（<see cref="IVideoRendererFactory"/> -> <see cref="CompositionVideoRendererFactory"/>，Singleton）。
     /// </summary>
     /// <param name="builder">媒体服务构建器。</param>
     /// <returns>构建器（链式调用）。</returns>
@@ -71,7 +71,7 @@ public static class AvaloniaExtensions
     /// <see cref="ISharedGpuSurfaceSourceFactory"/>，否则本工厂在 <see cref="CompositionVideoRenderer.Attach"/> 时
     /// 因无可用共享表面源而抛 <see cref="NotSupportedException"/>，由 VideoView 自动回退 Skia。</para>
     /// <para><b>回退链位置</b>：VideoView 按 DI 顺序尝试——D3D11 SwapChain（控件内因需 Pointer/HWND 抛异常）
-    /// → <b>本渲染器</b>（无空域合成，优先于 Skia）→ Skia（末级兜底）。也可用
+    /// -> <b>本渲染器</b>（无空域合成，优先于 Skia）-> Skia（末级兜底）。也可用
     /// <c>VideoView.RendererType = typeof(CompositionVideoRenderer)</c> 强制前置。</para>
     /// <para><b>异步策略</b>：同步配置——纯 DI 注册，无 I/O。</para>
     /// <para><b>AOT 兼容</b>：static 方法，无反射。</para>
@@ -80,7 +80,7 @@ public static class AvaloniaExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         // 共享表面源工厂选择记忆（进程级单例）：首次成功选定后缓存胜出厂，后续挂载优先命中，
-        // 不再每次从注册序头部逐个探测（Vulkan→D3D11→…→软渲）。对标后端 Lazy<*Backend> 记忆模式。
+        // 不再每次从注册序头部逐个探测（Vulkan->D3D11->…->软渲）。对标后端 Lazy<*Backend> 记忆模式。
         builder.Services.AddSingleton<SharedGpuSurfaceSourceSelector>();
         // 类名须含 CompositionVideoRenderer 以支持 RendererType 前置匹配。
         builder.Services.AddSingleton<IVideoRendererFactory, CompositionVideoRendererFactory>();
@@ -90,7 +90,7 @@ public static class AvaloniaExtensions
         // VulkanNativeImage 源，Attach 即抛 NotSupportedException，VideoView 自动跳过，
         // 既有 Composition 路径不受影响。
         builder.Services.AddSingleton<IVideoRendererFactory, SkiaGpuVideoRendererFactory>();
-        // 宿主表面呈现适配器（渲染器骨架与包装方式之间的原子插拔单元）：渲染器骨架与「描述符 → 可采样图像」
+        // 宿主表面呈现适配器（渲染器骨架与包装方式之间的原子插拔单元）：渲染器骨架与「描述符 -> 可采样图像」
         // 的包装方式解耦；新增宿主/句柄组合 = 新增一个实现 + 此处一行注册，骨架零改动。
         builder.Services.AddSingleton<IHostSurfacePresenter, SkiaVulkanImagePresenter>();
         builder.Services.AddSingleton<IHostSurfacePresenter, SkiaGlTexturePresenter>();

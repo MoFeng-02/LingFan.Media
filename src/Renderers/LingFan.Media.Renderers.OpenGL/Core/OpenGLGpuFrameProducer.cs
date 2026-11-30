@@ -18,16 +18,16 @@ namespace LingFan.Media.Renderers.OpenGL;
 /// <item><b>Linux</b>：EGL_EXT_image_dma_buf_import——经 <c>eglCreateImageKHR</c> 把 VAAPI dma_buf 绑为 EGLImage，
 /// 再 <c>glEGLImageTargetTexture2DOES</c> 绑为 GL 纹理（零拷贝）。</item>
 /// </list></para>
-/// <para><b>能力自报 + 行为副作用双判据（S_OK不等于被接受）</b>：扩展不可用 / 句柄无效 / 注册失败 →
+/// <para><b>能力自报 + 行为副作用双判据（S_OK不等于被接受）</b>：扩展不可用 / 句柄无效 / 注册失败 ->
 /// <see cref="TryImport"/> 返回 <see langword="false"/>，调用方回落软解并计入 CPU 拷贝统计，绝不报"已就绪"假绿。</para>
 /// <para><b>共享组</b>：导入在工厂级离屏 GL 上下文（共享组所有者，on-screen 上下文以 shareContext 接入）下执行，
 /// 注册的 GL 纹理对渲染器可见——零拷贝链路与 D3D11/Vulkan 完全同源。跨上下文 D3D 绑定共享依赖 GL share-list，
 /// 属运行期验收项（设计假设，由宿主 probe 验证）。</para>
 /// <para><b>AOT</b>：GL/WGL/EGL 互操作函数指针经 <see cref="GLNative"/> 零反射解析；D3D11 桥接设备经 Vortice 类型安全 API；
 /// 无 [DllImport]/[ComImport]/反射；跨平台经 OperatingSystem.IsXxx() 运行时分发，无 #if。</para>
-/// <para><b>支持范围</b>：Windows(D3D11→GL) 与 Linux(VAAPI→GL) 均为已启用主路径。
-/// Linux 路径：VAAPI 解出 VA Surface → <c>vaExportSurfaceHandle(DRM_PRIME_2, COMPOSED_LAYERS)</c> 导出单 fd 双平面 NV12 dma_buf
-/// → 拆为 Y(R8) / UV(GR88) 两 EGLImage → 两 GL 纹理 → NV12 shader 零拷贝上屏。Android(AHardwareBuffer)/Apple(IOSurface) 为后续端点，当前返回 false。</para>
+/// <para><b>支持范围</b>：Windows(D3D11->GL) 与 Linux(VAAPI->GL) 均为已启用主路径。
+/// Linux 路径：VAAPI 解出 VA Surface -> <c>vaExportSurfaceHandle(DRM_PRIME_2, COMPOSED_LAYERS)</c> 导出单 fd 双平面 NV12 dma_buf
+/// -> 拆为 Y(R8) / UV(GR88) 两 EGLImage -> 两 GL 纹理 -> NV12 shader 零拷贝上屏。Android(AHardwareBuffer)/Apple(IOSurface) 为后续端点，当前返回 false。</para>
 /// <para><b>异步策略</b>：<see cref="TryImport"/> 为同步（native 分类）——GPU 纹理导入是同步原生调用，无 I/O await；
 /// 实现保持同步，不补 async（补即伪异步）。</para>
 /// <para><b>句柄所有权契约（单一责任人）</b>：原生共享句柄（NT HANDLE / dma_buf fd）的所有权自

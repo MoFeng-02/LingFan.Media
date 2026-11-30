@@ -33,7 +33,7 @@ internal sealed partial class FFmpegVideoDecoder
             return null;
         }
         packet.Data.Span.CopyTo(new Span<byte>(pkt->data, packet.Data.Length));
-        // 时间戳换算：以「流 time_base」为单位，绝不能用解码后 ctx->time_base（常 0 → 时间戳全 0）。
+        // 时间戳换算：以「流 time_base」为单位，绝不能用解码后 ctx->time_base（常 0 -> 时间戳全 0）。
         double timeBase = _tbSeconds;
         pkt->pts = timeBase > 0
             ? (long)(packet.Timestamp.TotalSeconds / timeBase)
@@ -186,7 +186,7 @@ internal sealed partial class FFmpegVideoDecoder
 
     /// <summary>FlushAsync 的核心逻辑：排空内部队列后发送 null packet 刷新解码器。</summary>
     /// <remarks>
-    /// 调用顺序严格为「积压帧 → 待发包 → null packet → receive」：
+    /// 调用顺序严格为「积压帧 -> 待发包 -> null packet -> receive」：
     /// DecodeCore 的 EAGAIN 重试队列在 EOS 时可能仍有残包，必须先喂完再进入 draining，
     /// 否则尾部若干帧会被静默丢弃（表现为末段掉帧 / Ended 提前）。
     /// </remarks>
@@ -198,7 +198,7 @@ internal sealed partial class FFmpegVideoDecoder
         if (_pendingFrames.Count > 0)
             return _pendingFrames.Dequeue();
 
-        // 1) 把仍挂在待发队列里的包尽力喂完；EAGAIN 表示解码器输入满 → 先去 receive 腾空间
+        // 1) 把仍挂在待发队列里的包尽力喂完；EAGAIN 表示解码器输入满 -> 先去 receive 腾空间
         while (_pendingConv.Count > 0)
         {
             AVPacket* pending = (AVPacket*)_pendingConv.Peek();
@@ -284,7 +284,7 @@ internal sealed partial class FFmpegVideoDecoder
 
         // 重播/seek 全量重建：D3D11VA/VP9 硬件解码器在流末 EOF 排干后，
         // 仅 avcodec_flush_buffers 无法让其重新对齐到新流首关键帧——它会把重播首帧当旧流续帧
-        // 一路丢帧直到下一个真关键帧 → 视频冻结较长时间。
+        // 一路丢帧直到下一个真关键帧 -> 视频冻结较长时间。
         // 成因：硬件解码器内部参考帧/序列状态在 EOF 后未干净复位。
         // 唯一稳妥修复=关闭旧 AVCodecContext 并完整重建（同 Initialize 路径，复用原 settings）。
         // 引用计数配对（不泄漏共享 D3D11 设备）：与 Dispose 同序——avcodec_free_context 先行
@@ -293,7 +293,7 @@ internal sealed partial class FFmpegVideoDecoder
         //   旧解码器仍被在途帧(D3D11HardwareFrameResource 持有的 av_frame_clone 引用)保活的纹理，
         //   待那些帧归还池后由 ffmpeg 引用计数自动释放，安全。
         //   注意：avcodec_free_context 会 av_freep(&avctx->extradata)——其后必须清 _extradataBuffer，
-        //   否则 Initialize→SetExtradata 的"先释放旧缓冲"对已释放指针二次 av_free（重播原生死亡）。
+        //   否则 Initialize->SetExtradata 的"先释放旧缓冲"对已释放指针二次 av_free（重播原生死亡）。
         try
         {
             _codecContextHandle.Dispose();
@@ -346,7 +346,7 @@ internal sealed partial class FFmpegVideoDecoder
         Console.Error.WriteLine("[DECODER-DISPOSE] 开始");
         ClearPendingQueues();
         Console.Error.WriteLine("[DECODER-DISPOSE] 待决队列已清");
-        // 释放 NV12→RGBA 转换器（仅释放其内部 QI 的视频设备/上下文与处理器；共享设备包装不 Dispose）。
+        // 释放 NV12->RGBA 转换器（仅释放其内部 QI 的视频设备/上下文与处理器；共享设备包装不 Dispose）。
         _nv12ToRgbaConverter?.Dispose();
         _nv12ToRgbaConverter = null;
         Console.Error.WriteLine("[DECODER-DISPOSE] NV12转换器已释放");
@@ -368,7 +368,7 @@ internal sealed partial class FFmpegVideoDecoder
             _bsfContext = null;
         }
         // extradata 缓冲已改由 av_malloc 分配并挂入 ctx->extradata，avcodec_free_context 的
-        // av_freep(&avctx->extradata) 会释放——此处仅清引用，绝不可再释放（双重释放 → 退出 AV）。
+        // av_freep(&avctx->extradata) 会释放——此处仅清引用，绝不可再释放（双重释放 -> 退出 AV）。
         _extradataBuffer = IntPtr.Zero;
         Console.Error.WriteLine("[DECODER-DISPOSE] bsf/extradata 已释放");
         // avcodec_free_context 先行：其内部完成 hwaccel uninit、hw_frames_ctx（纹理池）释放与

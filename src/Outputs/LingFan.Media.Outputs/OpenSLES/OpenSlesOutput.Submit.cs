@@ -20,7 +20,7 @@ internal sealed unsafe partial class OpenSlesOutput
 
         // 运行时格式重协商：帧采样率/声道数与当前播放器配置不一致时重建播放器。
         // MediaCodec 真实输出格式仅首帧 FORMAT_CHANGED 后可知（configure 初始值不可信），
-        // 首帧到达即触发重建（HE-AAC v2 等场景 1ch→2ch、采样率翻倍）。
+        // 首帧到达即触发重建（HE-AAC v2 等场景 1ch->2ch、采样率翻倍）。
         if (frame.Channels != _channels || frame.SampleRate != _sampleRate)
         {
             if (frame.SampleRate <= 0 || frame.Channels <= 0)
@@ -77,7 +77,7 @@ internal sealed unsafe partial class OpenSlesOutput
     private void OnBufferCompleted(IntPtr bq, IntPtr context)
     {
         // 一个缓冲播放完成：回收一个在途缓冲到空闲池，并释放背压信号。
-        // 锁 _gate：重建窗口（STOPPED→清池→Destroy）内可能收到迟到回调；
+        // 锁 _gate：重建窗口（STOPPED->清池->Destroy）内可能收到迟到回调；
         // TryDequeue 失败（池已被清空）则不 Release，防止信号量计数溢出（SemaphoreFullException）。
         lock (_gate)
         {

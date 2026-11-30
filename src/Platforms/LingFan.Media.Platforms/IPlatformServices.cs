@@ -7,7 +7,7 @@ namespace LingFan.Media.Platforms;
 /// <para>平台服务职责：</para>
 /// <list type="bullet">
 /// <item>硬件解码桥接——将平台硬解输出（D3D11VA / VAAPI / VideoToolbox / MediaCodec）转换为 <see cref="IFrameResource"/>。</item>
-/// <item>GPU 资源跨 API 共享——如 D3D11 → Vulkan → OpenGL。</item>
+/// <item>GPU 资源跨 API 共享——如 D3D11 -> Vulkan -> OpenGL。</item>
 /// <item>系统媒体 API 对接——如 Windows Media Foundation。</item>
 /// <item>设备枚举——音频设备、显示设备。</item>
 /// <item>电源管理——播放时阻止休眠。</item>

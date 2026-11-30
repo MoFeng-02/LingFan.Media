@@ -37,7 +37,7 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
 
     private nint _formatDescription;  // CMVideoFormatDescription（+1）
     private nint _session;            // VTDecompressionSession（+1）
-    private GCHandle _gcHandle;       // 回调 refCon → this
+    private GCHandle _gcHandle;       // 回调 refCon -> this
 
     // 零拷贝路径（初始化时判定一次；逐帧导入仍以 TryImport 行为判据兜底）
     private readonly IGpuFrameProducer? _gpuProducer;

@@ -14,7 +14,7 @@ using Microsoft.Extensions.Logging;
 namespace PlaybackProbe;
 
 /// <summary>
-/// 开箱即用示例 / 标准测试入口：演示「一个 IMediaPlayer 接口 + DI 注入 → 直接可用，无头有头均可」。
+/// 开箱即用示例 / 标准测试入口：演示「一个 IMediaPlayer 接口 + DI 注入 -> 直接可用，无头有头均可」。
 /// </summary>
 /// <remarks>
 /// <para><b>设计哲学（与用户对齐）</b>：库只负责调度已注册的后端接口，自身不知道任何后端 / GPU。
@@ -28,8 +28,8 @@ namespace PlaybackProbe;
 /// <code>
 /// dotnet run --project src\Tools\PlaybackProbe
 /// dotnet run --project src\Tools\PlaybackProbe -- --file "Resources/Video/m1.mp4"   // H264/MP4：MF 直接命中
-/// dotnet run --project src\Tools\PlaybackProbe -- --file "xxx.webm"                  // WebM：MF 失败→回退 ffmpeg
-/// dotnet run --project src\Tools\PlaybackProbe -- --file "xxx.hevc.mp4"              // HEVC：MF 失败→回退 ffmpeg
+/// dotnet run --project src\Tools\PlaybackProbe -- --file "xxx.webm"                  // WebM：MF 失败->回退 ffmpeg
+/// dotnet run --project src\Tools\PlaybackProbe -- --file "xxx.hevc.mp4"              // HEVC：MF 失败->回退 ffmpeg
 /// dotnet run --project src\Tools\PlaybackProbe -- --sound                           // 真实 WASAPI 出声（默认静音）
 /// dotnet run --project src\Tools\PlaybackProbe -- --gpu                             // 用 D3D11 渲染器（默认无头 NoOp）
 /// dotnet run --project src\Tools\PlaybackProbe -- --repeat                          // 同一源开两次，演示缓存命中
@@ -46,7 +46,7 @@ internal static class Program
         bool repeat = args.Contains("--repeat");
         bool verbose = args.Contains("-v") || args.Contains("--verbose");
         // 零拷贝定界开关：关闭 SourceReader「解封装+解码一体」，强制走 MFVideoDecoder 自管 MFT。
-        //    自管 MFT 若能出 DXGI ⇒ 读回在 SourceReader 封装层；若同样出系统内存 ⇒ 读回在 MFT/驱动层。
+        //    自管 MFT 若能出 DXGI 则 读回在 SourceReader 封装层；若同样出系统内存 则 读回在 MFT/驱动层。
         bool noFusion = args.Contains("--no-fusion");
         double seconds = ParseDouble(args, "--seconds") ?? 8.0;
 
@@ -70,7 +70,7 @@ internal static class Program
 
         //  开箱即用：注册多个后端（顺序=回退优先级）+ 一个渲染器 + 一个输出。
         // 之后 GetRequiredService<IMediaPlayer>() 拿到的就是「回退中间件」，完全不知道后端。
-        // 顺序 MF → FFmpeg → VLC：贴合“264/MP4 由 MF 命中、WebM/HEVC 由 MF 失败再回退 ffmpeg”的回退叙事。
+        // 顺序 MF -> FFmpeg -> VLC：贴合“264/MP4 由 MF 命中、WebM/HEVC 由 MF 失败再回退 ffmpeg”的回退叙事。
         var builder = services.AddLingFanMedia()
             .AddMediaFoundation(o => { if (noFusion) o.EnableReaderDecodeFusion = false; })
             .AddFFmpeg()
@@ -106,7 +106,7 @@ internal static class Program
             else Interlocked.Increment(ref cpuServed);
             if (firstVidTs == TimeSpan.MinValue) firstVidTs = f.Timestamp;
             lastVidTs = f.Timestamp;
-            lastVidDurMs = (long)(f.Duration.TotalMilliseconds);   // 随帧率变化（30→33ms, 60→16ms, 120→8ms）
+            lastVidDurMs = (long)(f.Duration.TotalMilliseconds);   // 随帧率变化（30 到 33ms, 60 到 16ms, 120 到 8ms）
         }
         void OnAudio(AudioFrame f)
         {

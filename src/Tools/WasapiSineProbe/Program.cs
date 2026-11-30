@@ -17,14 +17,14 @@ namespace WasapiSineProbe;
 /// <para><b>存在意义（排除力）</b>：本工程<b>只引用 Extensions + Outputs</b>，从工程引用层面就不可能牵扯
 /// MediaFoundation 解码。因此：</para>
 /// <list type="bullet">
-///   <item>本程序<b>出声正常</b> ⇒ 设备枚举 / 格式协商 / IAudioClient.Start / 实时 Submit 背压 / 播放时钟
+///   <item>本程序<b>出声正常</b> 则 设备枚举 / 格式协商 / IAudioClient.Start / 实时 Submit 背压 / 播放时钟
 ///     这条 WASAPI 渲染链路整体健康，后续任何「听不到」都不该再赖 WASAPI 基础设施。</item>
-///   <item>本程序<b>就断音</b> ⇒ 与解码、MF、时钟同步全部无关，责任 100% 在 WASAPI 渲染侧或本地音频驱动。</item>
+///   <item>本程序<b>就断音</b> 则 与解码、MF、时钟同步全部无关，责任 100% 在 WASAPI 渲染侧或本地音频驱动。</item>
 /// </list>
 ///
 /// <para><b>相对测试的关键增强</b>：</para>
 /// <list type="number">
-///   <item><c>--sweep</c> 扫频模式：定频正弦断掉时人耳容易怀疑是错觉，扫频（200Hz→2kHz 循环上滑）
+///   <item><c>--sweep</c> 扫频模式：定频正弦断掉时人耳容易怀疑是错觉，扫频（200Hz->2kHz 循环上滑）
 ///     一旦中断立刻可辨，专治「十几秒就停」这类主观判断。</item>
 ///   <item>逐 500ms 打印 played / submitted / 两者滞后差 / 设备延迟，能指出「第几秒开始不推进」。</item>
 ///   <item>挂真实 Console Logger（测试是 <c>NullLoggerFactory</c>，生产告警全进黑洞）。</item>
@@ -148,7 +148,7 @@ internal static class Program
             double sub = Interlocked.Read(ref submittedFrames) / (double)sampleRate;
             if (pos > maxPos) maxPos = pos;
 
-            // 停顿判据：位置在一个采样窗口内完全没推进，且还没提交完 → 真卡住
+            // 停顿判据：位置在一个采样窗口内完全没推进，且还没提交完 -> 真卡住
             string note = "";
             bool advanced = pos > prevPos + 0.05;
             if (!advanced && sub < totalSec - 0.1)

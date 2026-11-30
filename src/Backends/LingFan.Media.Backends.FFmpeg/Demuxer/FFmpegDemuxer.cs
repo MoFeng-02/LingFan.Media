@@ -49,7 +49,7 @@ internal sealed partial class FFmpegDemuxer : IMediaDemuxer
     // 重播归零诊断：SeekAsync 设 _logFirstPacketAfterSeek=true，
     // ReadPacketCore 在 seek 后首包打印其时间戳，用于确证「回到起点」seek 落点是否已回到 约等于0
     // （matroska/webm 在 EOF 后 AVSEEK_FLAG_BACKWARD 到 ts=0 可能回绕到末关键帧
-    // → 重播视频冻结较长时间）。一次性诊断，不影响控制流。
+    // -> 重播视频冻结较长时间）。一次性诊断，不影响控制流。
     private bool _logFirstPacketAfterSeek;
     private long _lastSeekTargetTs;
 
@@ -123,9 +123,9 @@ internal sealed partial class FFmpegDemuxer : IMediaDemuxer
 
         try
         {
-            // 本地真实文件 → ffmpeg 原生 file 协议；否则自定义 AVIO（内存/网络流）。
+            // 本地真实文件 -> ffmpeg 原生 file 协议；否则自定义 AVIO（内存/网络流）。
             // 规避：自定义 AVIO 需手动写 fmtCtx->pb/flags，当 AutoGen 8.1.0 的 AVFormatContext
-            // 布局与 BtbN master 的 avformat-62.dll 漂移时，该写会损坏原生结构体 → avformat_open_input
+            // 布局与 BtbN master 的 avformat-62.dll 漂移时，该写会损坏原生结构体 -> avformat_open_input
             // 内部原生访问违规。本地文件走 file 协议（传真实路径、让 ffmpeg 自分配上下文）彻底规避。
             bool useFileProtocol = stream.Location != null
                 && stream.Location.IndexOf("://", StringComparison.Ordinal) < 0
@@ -299,7 +299,7 @@ internal sealed partial class FFmpegDemuxer : IMediaDemuxer
             // 引用计数零拷贝：av_packet_clone = av_packet_alloc + av_packet_ref，
             // 共享 FFmpeg 内部 buffer（引用计数 +1，非引用计数包内部自动降级为拷贝），
             // 消除 new byte[] + Marshal.Copy 托管拷贝。
-            // 克隆包生命周期由 SafeAVPacketHandle 控制（MediaPacket.Dispose → av_packet_free → 引用计数 -1）。
+            // 克隆包生命周期由 SafeAVPacketHandle 控制（MediaPacket.Dispose -> av_packet_free -> 引用计数 -1）。
             AVPacket* clone = FF.av_packet_clone(pkt);
             if (clone == null)
                 throw new InvalidOperationException("av_packet_clone 失败（内存不足）");
@@ -381,8 +381,8 @@ internal sealed partial class FFmpegDemuxer : IMediaDemuxer
         if (targetTs <= 0)
         {
             // 重播归零修正：matroska/webm 在流末 EOF 后对「ts=0 + AVSEEK_FLAG_BACKWARD」
-            // 会回绕到**末关键帧**（而非起点 0）→ 重播时解码器从靠后的位置产出首帧，
-            // 视频比音频(主时钟=0)超前较多，同步器令呈现线程 WaitUntilDue 休眠等主时钟追上 → 画面冻结。
+            // 会回绕到**末关键帧**（而非起点 0）-> 重播时解码器从靠后的位置产出首帧，
+            // 视频比音频(主时钟=0)超前较多，同步器令呈现线程 WaitUntilDue 休眠等主时钟追上 -> 画面冻结。
             // 改用 nearest（flags=0）：落点=最接近 0 的关键帧 = 文件首关键帧@0，杜绝回绕到末关键帧。
             // 兜底：nearest 仍失败则回退 BACKWARD（至少保证能 seek，由诊断日志暴露落点异常）。
             ret = FF.av_seek_frame(fmtCtx, -1, 0, 0);

@@ -3,7 +3,7 @@ using Android.Media;
 namespace LingFan.Media.Backends.MediaCodec.Demuxer;
 
 /// <summary>
-/// 桥接 <see cref="IMediaStream"/> → 托管 <see cref="MediaDataSource"/>（API 23+），供
+/// 桥接 <see cref="IMediaStream"/> -> 托管 <see cref="MediaDataSource"/>（API 23+），供
 /// <see cref="MediaExtractor.SetDataSource(MediaDataSource)"/> 消费无地址流（<c>Location == null</c> 的内存/透传流）。
 /// </summary>
 /// <remarks>

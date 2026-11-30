@@ -18,9 +18,9 @@ namespace LingFan.Media.Presenters;
 /// 宿主需 <c>using LingFan.Media.Presenters;</c> 调用。</para>
 /// <para><b>注册内容</b>：</para>
 /// <list type="bullet">
-/// <item><see cref="IVideoRendererFactory"/> → <see cref="D3D11RendererFactory"/>
+/// <item><see cref="IVideoRendererFactory"/> -> <see cref="D3D11RendererFactory"/>
 /// （来自 Renderers.D3D11，确保自包含；若宿主已调 AddD3D11Renderer 则重复注册无害）。</item>
-/// <item><see cref="IGpuPresenterFactory"/> → <see cref="D3D11GpuPresenterFactory"/>。</item>
+/// <item><see cref="IGpuPresenterFactory"/> -> <see cref="D3D11GpuPresenterFactory"/>。</item>
 /// </list>
 /// <para><b>AOT 兼容</b>：使用工厂委托（非泛型 AddSingleton&lt;TService,TImplementation&gt;）显式构造，
 /// 避免跨程序集类型在 trimming 分析时触发 IL2066。</para>
@@ -48,7 +48,7 @@ public static class GpuPresenterExtensions
         services.AddSingleton<IVideoRendererFactory>(sp => sp.GetRequiredService<D3D11RendererFactory>());
 
         // 修复：必须注册 IGpuDeviceContext，否则 FFmpegVideoDecoderFactory
-        // 获取 null → D3D11VA 硬件解码静默禁用（与 AddD3D11Renderer 行为一致）
+        // 获取 null -> D3D11VA 硬件解码静默禁用（与 AddD3D11Renderer 行为一致）
         services.AddSingleton<IGpuDeviceContext>(sp => sp.GetRequiredService<D3D11RendererFactory>().Context);
 
         services.AddSingleton<IGpuPresenterFactory>(sp =>

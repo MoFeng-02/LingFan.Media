@@ -15,9 +15,9 @@ namespace LingFan.Media.Backends.MediaFoundation.Decoders;
 /// <para><b>引用计数</b>：<c>GetResource</c> 内部已 <c>QueryInterface</c> 增加引用；本资源持有该引用，
 /// <see cref="Dispose"/> 时 <c>Marshal.Release</c>。无需额外 AddRef（与 FFmpeg <c>D3D11HardwareFrameResource</c> 的
 /// 重复 AddRef 不同——FFmpeg 保留自身引用，MF 的纹理引用由 GetResource 独立给出）。</para>
-/// <para><b>零拷贝链路</b>：MF 硬件 MFT → IMFSample(DXGI 纹理) → MfD3D11TextureResource（IGpuTextureResource）
-/// → D3D11Renderer CopySubresourceRegion → BackBuffer → SwapChain → 显示（有头）；
-/// 或 → ProcessingFrameSink OnGpu（无头 GPU 回调）。</para>
+/// <para><b>零拷贝链路</b>：MF 硬件 MFT -> IMFSample(DXGI 纹理) -> MfD3D11TextureResource（IGpuTextureResource）
+/// -> D3D11Renderer CopySubresourceRegion -> BackBuffer -> SwapChain -> 显示（有头）；
+/// 或 -> ProcessingFrameSink OnGpu（无头 GPU 回调）。</para>
 /// <para><b>ReadbackToCpu（已实现）</b>：MF DXVA 硬解纹理经 Vortice 回读为 BGRA32，供 Skia 软渲染兜底路径消费
 /// （打通「GPU 解码 + 控件内 WriteableBitmap 上屏」链路）。</para>
 /// <para><b>异步策略</b>：全部同步（sync/native 分类）——COM Release 为同步原生调用，无 I/O await。</para>
@@ -67,14 +67,14 @@ internal sealed class MfD3D11TextureResource : IGpuTextureResource
 
     /// <inheritdoc/>
     /// <remarks>
-    /// <para>MF DXVA 硬解纹理 CPU 回读（NV12→BGRA），供 Skia 软渲染兜底路径消费——打通
+    /// <para>MF DXVA 硬解纹理 CPU 回读（NV12->BGRA），供 Skia 软渲染兜底路径消费——打通
     /// 「GPU 解码 + 控件内 WriteableBitmap 上屏」链路，保持 GPU 解码不退回软件解码。</para>
     /// <para>本类持有纹理 COM 指针（GetResource 已 AddRef、Dispose Release），
     /// 故 Vortice 包装 <c>srcTexture</c> 与本实例共享同一指针、无 finalizer，<b>绝不 Dispose</b> 以免重复 Release。</para>
     /// </remarks>
     public GpuTextureReadback ReadbackToCpu()
     {
-        // 回读唯一实现收敛于 GPUShare.D3D11.D3D11TextureReadback（staging + Map + NV12→BGRA）。
+        // 回读唯一实现收敛于 GPUShare.D3D11.D3D11TextureReadback（staging + Map + NV12->BGRA）。
         // 纹理 COM 引用归本类所有（构造 AddRef / Dispose Release），共享实现不改变引用计数。
         return LingFan.Media.GPUShare.D3D11.Readback.D3D11TextureReadback.Read(_texturePtr, SubresourceIndex, Format);
     }

@@ -10,7 +10,7 @@ namespace LingFan.Media.Abstractions;
 /// 消费方（如 Avalonia 的 Composition 渲染器）只看到句柄与互斥键，<b>不引用任何 GPU 库</b>。
 /// 新增 GPU 后端 = 新增一个实现，渲染器层零改动。</para>
 /// <para><b>与 <c>IGpuPresenter</c> 的区别</b>：<c>IGpuPresenter</c> 走原生窗口 SwapChain（需 HWND，
-/// 产生独立合成树 → 有空域，无法被 UI 内容遮挡/裁剪/变换）。本契约产出的是一块<b>共享纹理</b>，
+/// 产生独立合成树 -> 有空域，无法被 UI 内容遮挡/裁剪/变换）。本契约产出的是一块<b>共享纹理</b>，
 /// 交由宿主合成器作为普通视觉合成，因而无空域。</para>
 /// <para><b>同步模型由后端自报</b>：本契约不把任何 GPU API 的同步原语写死。
 /// 每个实现通过 <see cref="SyncMode"/> 声明它使用的跨设备同步模型——D3D11/DXGI 用
@@ -21,9 +21,9 @@ namespace LingFan.Media.Abstractions;
 /// 原生机制，互不跨界、不伪造句柄</b>。</para>
 /// <para><b>keyed mutex 握手（D3D11 模型示例）</b>：</para>
 /// <list type="number">
-/// <item>生产者（本接口实现）在 <see cref="TryWriteFrame"/> 内部取锁 → GPU 写入 → 以
+/// <item>生产者（本接口实现）在 <see cref="TryWriteFrame"/> 内部取锁 -> GPU 写入 -> 以
 /// <see cref="ConsumerAcquireKey"/> 释放；</item>
-/// <item>消费者（UI 合成器）以 <see cref="ConsumerAcquireKey"/> 取锁 → 采样 → 以
+/// <item>消费者（UI 合成器）以 <see cref="ConsumerAcquireKey"/> 取锁 -> 采样 -> 以
 /// <see cref="ConsumerReleaseKey"/> 释放，交还给生产者。</item>
 /// </list>
 /// <para><b>异步策略</b>：<see cref="TryWriteFrame"/> 为同步原生调用——GPU 命令提交

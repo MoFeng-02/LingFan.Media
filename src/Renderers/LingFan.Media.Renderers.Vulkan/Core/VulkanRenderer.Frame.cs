@@ -23,10 +23,10 @@ internal sealed unsafe partial class VulkanRenderer
 
         bool swapchainIsBgra = _swapchainFormat == Format.B8G8R8A8Unorm;
         bool usedShaderPath = false;
-        // 硬解帧的跨队列同步信号量（video 队列解码完成 → graphics 队列采样前等待）；软帧为空句柄。
+        // 硬解帧的跨队列同步信号量（video 队列解码完成 -> graphics 队列采样前等待）；软帧为空句柄。
         Semaphore decodeDoneSem = default;
 
-        // YUV 软帧走 GPU Shader 路径：由 Fragment Shader 采样 Y/U/V 平面并完成 YUV→RGB 转换，
+        // YUV 软帧走 GPU Shader 路径：由 Fragment Shader 采样 Y/U/V 平面并完成 YUV->RGB 转换，
         // 彻底消除 CPU 端逐像素转换。该路径使用 RenderPass，不需要 Transfer 布局屏障。
         if (frame.Resource is SoftwareFrameResource swYuv && IsYuvFormat(swYuv.Format))
         {
@@ -38,7 +38,7 @@ internal sealed unsafe partial class VulkanRenderer
         else
         {
             // Transfer 路径：BGRA/RGBA 软帧与 GPU 纹理零拷贝 Present。
-            // Undefined→TransferDst 首屏障 srcStage 必须等于信号量 waitDstStageMask（TransferBit），
+            // Undefined->TransferDst 首屏障 srcStage 必须等于信号量 waitDstStageMask（TransferBit），
             // 才能与 _imageAvailableSemaphore 的等待形成依赖链。
             // 例外：硬解 DPB（VulkanVideoFrameResource）走 YCbCr RenderPass 路径，首阶段为
             // DPB 布局屏障（AllCommands），waitStage 须 ColorAttachmentOutput（见 usedShaderPath 置位）。
@@ -59,15 +59,15 @@ internal sealed unsafe partial class VulkanRenderer
                     BlitVulkanImageResource(vk, swapchainImage);
                     break;
                 case VulkanVideoFrameResource vvfr:
-                    // 硬解 DPB 的 NV12 VkImage → 经中性转换器（GPUShare.Vulkan）转 RGBA → 再 blit 到 SwapChain。
-                    // 零拷贝、GPU 内 YUV→RGB，无 CPU 回读；转换器与下游 SwapChain 同格式以走零缩放 Copy 快路径。
+                    // 硬解 DPB 的 NV12 VkImage -> 经中性转换器（GPUShare.Vulkan）转 RGBA -> 再 blit 到 SwapChain。
+                    // 零拷贝、GPU 内 YUV->RGB，无 CPU 回读；转换器与下游 SwapChain 同格式以走零缩放 Copy 快路径。
                     // 走 YCbCr 整图采样路径：部分驱动视频格式支持集 flags=0 不含 MUTABLE，
                     // per-plane R8/R8G8 视图不可建（VUID-12397/01564）；整图多平面视图 + YCbCr 采样器
                     // 一次 texture() 取回转换后 RGB，无需 MUTABLE。
                     if (_nv12Converter is null)
                         throw new InvalidOperationException("NV12→RGBA 转换器未初始化（Attach 失败）。");
                     decodeDoneSem = vvfr.DecodeDoneSemaphore; // 跨队列依赖：等待 video 队列解码写入完成
-                    // 首阶段是 RenderPass 前的 DPB 布局屏障（AllCommands→FragmentShader），
+                    // 首阶段是 RenderPass 前的 DPB 布局屏障（AllCommands->FragmentShader），
                     // imgAvail 等待阶段须覆盖它（ColorAttachmentOutput 不覆盖屏障，会 00067/09600）。
                     usedShaderPath = true;
                     PixelFormat nv12TargetFmt = swapchainIsBgra ? PixelFormat.BGRA32 : PixelFormat.RGBA32;
@@ -81,7 +81,7 @@ internal sealed unsafe partial class VulkanRenderer
                         $"不支持的帧资源类型：{frame.Resource?.GetType().Name ?? "null"}。");
             }
 
-            // TransferDst→PresentSrc，srcStage=Transfer（前一阶段写入），dstStage=BottomOfPipe（presentation engine 读取）
+            // TransferDst->PresentSrc，srcStage=Transfer（前一阶段写入），dstStage=BottomOfPipe（presentation engine 读取）
             TransitionImageLayout(swapchainImage, ImageLayout.TransferDstOptimal, ImageLayout.PresentSrcKhr,
                 AccessFlags.TransferWriteBit, AccessFlags.MemoryReadBit,
                 PipelineStageFlags.TransferBit, PipelineStageFlags.BottomOfPipeBit);
@@ -102,7 +102,7 @@ internal sealed unsafe partial class VulkanRenderer
             ? PipelineStageFlags.ColorAttachmentOutputBit
             : PipelineStageFlags.TransferBit;
 
-        // 硬解帧：额外等待解码完成信号量（video 队列 → graphics 队列跨队列依赖），
+        // 硬解帧：额外等待解码完成信号量（video 队列 -> graphics 队列跨队列依赖），
         // waitDstStageMask = FragmentShaderBit（着色器采样为首个真正读取 DPB 的阶段）。
         if (decodeDoneSem.Handle != 0)
         {
@@ -160,8 +160,8 @@ internal sealed unsafe partial class VulkanRenderer
     /// 将 <see cref="VulkanImageResource"/> 的 <c>VkImage</c> blit/copy 到 SwapChain 图像。
     /// </summary>
     /// <remarks>
-    /// <para>同尺寸且格式一致 → <c>vkCmdCopyImage</c>（零缩放，与软帧 CopyBufferToImage 语义一致）；
-    /// 尺寸不同（缩放）或格式不同（R/B 顺序 / UNORM 与 sRGB 之间 转换）→ <c>vkCmdBlitImage</c>（Linear 过滤，
+    /// <para>同尺寸且格式一致 -> <c>vkCmdCopyImage</c>（零缩放，与软帧 CopyBufferToImage 语义一致）；
+    /// 尺寸不同（缩放）或格式不同（R/B 顺序 / UNORM 与 sRGB 之间 转换）-> <c>vkCmdBlitImage</c>（Linear 过滤，
     /// 与 D3D11 双线性缩放语义一致）。多平面 / 24 位格式（NV12/NV21/YUV*/RGB24）Vulkan blit 不支持。</para>
     /// <para>异步策略：同步原生调用（无 I/O await），符合 Present 的 sync-only 原则。</para>
     /// <para>AOT 兼容：无反射、无新增 P/Invoke（复用 Vortice 源生成 <c>LibraryImport</c> 绑定）。</para>
@@ -179,7 +179,7 @@ internal sealed unsafe partial class VulkanRenderer
     /// <summary>
     /// Vulkan GPU 纹理零拷贝 Present 路径（原始 Image 重载）。
     /// 将任意 RGBA 单平面 <c>VkImage</c> blit/copy 到 SwapChain 图像。
-    /// 供硬解 NV12→RGBA 转换结果（<see cref="VulkanNv12ToRgbaConverter"/> 产出，已处 TransferSrcOptimal）上屏复用。
+    /// 供硬解 NV12->RGBA 转换结果（<see cref="VulkanNv12ToRgbaConverter"/> 产出，已处 TransferSrcOptimal）上屏复用。
     /// 多平面 / 24 位格式（NV12/NV21/YUV*/RGB24）Vulkan blit 不支持，须先经 Shader 转码为 RGBA。
     /// </summary>
     internal void BlitVulkanImageResource(
@@ -205,7 +205,7 @@ internal sealed unsafe partial class VulkanRenderer
                 $"Vulkan GPU 纹理零拷贝仅支持 BGRA32/RGBA32 单平面格式（收到 {srcFormat}）。"),
         };
 
-        // 源图像：交付布局 → TransferSrcOptimal（生产者可能以其他布局交付）。
+        // 源图像：交付布局 -> TransferSrcOptimal（生产者可能以其他布局交付）。
         // 转换结果已处 TransferSrcOptimal 时此屏障为本状态自转移（no-op 语义，安全）。
         TransitionImageLayout(srcImage, srcCurrentLayout, ImageLayout.TransferSrcOptimal,
             AccessFlags.None, AccessFlags.TransferReadBit,
@@ -214,7 +214,7 @@ internal sealed unsafe partial class VulkanRenderer
         bool sameSize = (uint)srcW == dstW && (uint)srcH == dstH;
         if (sameSize && srcVkFormat == _swapchainFormat)
         {
-            // 单平面、同尺寸、同格式 → 直接 Image Copy（零缩放）
+            // 单平面、同尺寸、同格式 -> 直接 Image Copy（零缩放）
             ImageCopy region = new()
             {
                 SrcSubresource = new ImageSubresourceLayers
@@ -240,9 +240,9 @@ internal sealed unsafe partial class VulkanRenderer
         }
         else
         {
-            // 尺寸不同（缩放）或格式不同（R/B 顺序 / UNORM 与 sRGB 之间 转换）→ Blit（Linear 过滤）
-            // 修正：此前直接 SrcOffsets=整源 → DstOffsets=整目标（拉伸填满），
-            // 未应用 ScaleMode（默认 Uniform 保比例）→ 竖屏视频在横屏窗口被拉变形。
+            // 尺寸不同（缩放）或格式不同（R/B 顺序 / UNORM 与 sRGB 之间 转换）-> Blit（Linear 过滤）
+            // 修正：此前直接 SrcOffsets=整源 -> DstOffsets=整目标（拉伸填满），
+            // 未应用 ScaleMode（默认 Uniform 保比例）-> 竖屏视频在横屏窗口被拉变形。
             // 与软帧路径（UploadSoftwareFrame 的 ComputeBlitRects）对齐：按 ScaleMode 计算源/目标矩形，
             // Uniform 时先清黑底留信箱边（Fill=拉伸满、Uniform=居中保比例黑边、UniformToFill=cover 裁剪）。
             ComputeBlitRects(srcW, srcH, (int)dstW, (int)dstH, ScaleMode,
@@ -293,14 +293,14 @@ internal sealed unsafe partial class VulkanRenderer
     // Clear
 
     /// <summary>
-    /// 有头呈现的「Present→上屏」延迟：swapchain 用 FIFO（严格 vsync），即一个刷新周期。
+    /// 有头呈现的「Present->上屏」延迟：swapchain 用 FIFO（严格 vsync），即一个刷新周期。
     /// </summary>
     private static readonly TimeSpan PresentationLatencyValue = TimeSpan.FromMilliseconds(16.67);
 
     /// <inheritdoc />
     /// <remarks>
     /// FIFO 呈现模式（<c>PresentModeKHR.FifoKhr</c>）下 Present 受 vsync 门控，队列满时阻塞，
-    /// 因此「Present→上屏」= 一个刷新周期，按 60Hz 近似 16.67ms。返回零会让同步器永不给提前窗口，
+    /// 因此「Present->上屏」= 一个刷新周期，按 60Hz 近似 16.67ms。返回零会让同步器永不给提前窗口，
     /// 全程系统性晚一帧。
     /// </remarks>
     public TimeSpan PresentationLatency => PresentationLatencyValue;

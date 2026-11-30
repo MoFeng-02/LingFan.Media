@@ -11,7 +11,7 @@ namespace LingFan.Media.Backends.MediaCodec;
 public sealed class AndroidOptions
 {
     /// <summary>
-    /// 启用「桥接零拷贝」视频出帧路径：解码器渲入 GLES 桥接 SurfaceTexture，GPU 内 YUV→RGBA
+    /// 启用「桥接零拷贝」视频出帧路径：解码器渲入 GLES 桥接 SurfaceTexture，GPU 内 YUV->RGBA
     /// 落 AHardwareBuffer，帧以 <c>AndroidHardwareBufferFrameResource</c> 交付（无 ByteBuffer CPU 提取），
     /// 显示侧经 Vulkan AHB 导入 / Skia 直绘承接。桥接不可用时解码器自动回落 CPU 帧档，不影响播放。
     /// </summary>
