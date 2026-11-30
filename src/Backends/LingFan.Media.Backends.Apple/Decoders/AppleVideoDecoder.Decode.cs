@@ -95,7 +95,12 @@ internal sealed unsafe partial class AppleVideoDecoder
     {
         // imageBuffer 是 session 借出的引用（回调期间有效）：软拷贝后丢弃；
         // 零拷贝路径须 CFRetain 取得自有引用（钉住解码池缓冲，随帧资源生命周期释放）。
-        if (status != AppleRuntime.noErr || imageBuffer == nint.Zero) return;
+        if (status != AppleRuntime.noErr || imageBuffer == nint.Zero)
+        {
+            Console.WriteLine($"[VT-DIAG] callback status={status} buffer=0x{imageBuffer:X}");
+            return;
+        }
+        Console.WriteLine($"[VT-DIAG] callback ok buffer=0x{imageBuffer:X} zeroCopy={_zeroCopyActive}");
 
         VideoFrame? frame = null;
         if (_zeroCopyActive)
