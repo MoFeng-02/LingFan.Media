@@ -71,7 +71,7 @@ internal static class Program
             .AddApple(o => o.EnableVideoToolboxZeroCopy = false) // 诊断档：先软拷贝打通全链，零拷贝另档验证
             .AddMetalRenderer()
             .AddHeadlessRenderer()
-            .AddCoreAudioOutput();
+            .AddSilentAudioOutput(); // 诊断档：静音输出隔离音频原生段（SIGABRT 在预滚动等待期，音频渲染线程已活跃）
 
         await using var sp = services.BuildServiceProvider();
         var player = sp.GetRequiredService<IMediaPlayer>();
