@@ -87,9 +87,25 @@ internal sealed unsafe partial class AudioUnitEngine
     }
 
     /// <summary>渲染回调（CoreAudio 实时线程）：从环形缓冲拉取 PCM，不足补零静音。</summary>
+    /// <remarks>UnmanagedCallersOnly 默认 Cdecl；AURenderCallback 在 Apple 平台为 C 调用约定，一致。
+    /// 回调内任何托管异常都会穿透原生边界致 SIGABRT——全体 try/catch 兜底（实时线程绝不让异常逃逸）。</remarks>
     [UnmanagedCallersOnly]
     private static int RenderCallback(IntPtr refCon, IntPtr ioActionFlags, IntPtr inTimeStamp,
         uint inBusNumber, uint inNumberFrames, AudioBufferList* ioData)
+    {
+        try
+        {
+            return RenderCallbackCore(refCon, inNumberFrames, ioData);
+        }
+        catch (Exception ex)
+        {
+            // 实时线程异常兜底：记录一次后返回错误码（CoreAudio 会停拉但不崩进程）
+            Console.WriteLine($"[AU-DIAG] RenderCallback 异常: {ex.GetType().Name}: {ex.Message}");
+            return -1;
+        }
+    }
+
+    private static unsafe int RenderCallbackCore(IntPtr refCon, uint inNumberFrames, AudioBufferList* ioData)
     {
         if (ioData == null)
             return NoErr;
