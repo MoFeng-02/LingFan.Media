@@ -9,6 +9,17 @@ internal sealed unsafe partial class AppleAudioDecoder
     private static readonly int[] AacSampleRates =
         { 96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350 };
 
+    /// <summary>从 AudioSpecificConfig 首字节取 MPEG-4 AudioObjectType（高 5 位；空/异常回落 AAC-LC=2）。</summary>
+    /// <param name="cookie">AudioSpecificConfig 字节。</param>
+    /// <returns>AudioObjectType（输入 ASBD mFormatFlags 用）。</returns>
+    internal static uint AacObjectTypeFromCookie(ReadOnlyMemory<byte> cookie)
+    {
+        if (cookie.Length == 0) return AppleRuntime.kMPEG4Object_AAC_LC;
+        uint ot = (uint)(cookie.Span[0] >> 3);
+        // AudioObjectType=31 为扩展标记（后续 6 位才是真实类型）；本实现仅支持基础类型，扩展回落 LC 并如实走 cookie 解码
+        return ot is > 0 and < 31 ? ot : AppleRuntime.kMPEG4Object_AAC_LC;
+    }
+
     private static bool TryParseAacAudioSpecificConfig(ReadOnlyMemory<byte> asc, out int sampleRate, out int channels)
     {
         sampleRate = 0;

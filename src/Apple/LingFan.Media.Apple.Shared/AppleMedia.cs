@@ -396,9 +396,13 @@ public static unsafe partial class AppleRuntime
     /// <summary>音频格式：线性 PCM（FourCharCode 'lpcm'）。</summary>
     public const uint kAudioFormatLinearPCM = 0x6C70636Du; // 'lpcm'
     /// <summary>音频格式：AAC（FourCharCode 'aac '）。</summary>
-    public const uint kAudioFormatAAC = 0x61616320u;       // 'aac '
-    /// <summary>音频格式：MPEG-4 AAC（FourCharCode 'm4ac'，部分枚举用）。</summary>
-    public const uint kAudioFormatMPEG4AAC = 0x6D346163u;  // 'm4ac' (部分枚举用)
+    public const uint kAudioFormatAAC = 0x61616320u;       // 'aac ' = kAudioFormatMPEG4AAC（官方 CoreAudioBaseTypes.h 同值）
+
+    /// <summary>kAudioFormatMPEG4AAC 别名（与 kAudioFormatAAC 同值 'aac '，官方头文件口径）。</summary>
+    public const uint kAudioFormatMPEG4AAC = kAudioFormatAAC;
+
+    /// <summary>MPEG-4 Audio Object Type：AAC-LC（kMPEG4AudioObjectID_AAC_LC，输入 ASBD mFormatFlags 用）。</summary>
+    public const uint kMPEG4Object_AAC_LC = 2;
     /// <summary>ASBD 标志：样本为浮点。</summary>
     public const uint kAudioFormatFlagIsFloat = 0x00000001u;
     /// <summary>ASBD 标志：样本为有符号整数。</summary>

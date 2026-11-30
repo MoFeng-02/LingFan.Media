@@ -75,9 +75,11 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
         _codecType = codec;
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
 
+        // AAC 解码输入格式 = kAudioFormatMPEG4AAC（'aac '）；mFormatFlags 须带 MPEG-4 AudioObjectType
+        // （CAF 规范：AAC 的 mFormatFlags 填对象类型，AAC-LC=2；缺省 0 会被 AudioConverter 拒绝 -50）。
         uint inFmt = codec switch
         {
-            AudioCodec.AAC => AppleRuntime.kAudioFormatAAC,
+            AudioCodec.AAC => AppleRuntime.kAudioFormatMPEG4AAC,
             AudioCodec.MP3 => AppleRuntime.kAudioFormatMPEGLayer3,
             _ => 0,
         };
@@ -87,10 +89,15 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
 
         // 解析输出采样率/声道：AAC 由 AudioSpecificConfig 直接得出；MP3 占位 0（转换器按输入推导，首包回填）
         DetermineOutputFormat(codec, settings);
+        // 兜底：ASC 解析失败时用解封装层实测的源参数（AudioTrackInfo 经 AudioSettings 透传）
+        if (_outputSampleRate <= 0) _outputSampleRate = settings.SourceSampleRate ?? 0;
+        if (_outputChannels <= 0) _outputChannels = settings.SourceChannels ?? 0;
 
         var inAsbd = new AppleRuntime.AudioStreamBasicDescription
         {
             mFormatID = inFmt,
+            // AAC：mFormatFlags = MPEG-4 AudioObjectType（从 ASC 首字节高 5 位取；缺省 AAC-LC=2）
+            mFormatFlags = codec == AudioCodec.AAC ? AacObjectTypeFromCookie(settings.CodecConfiguration) : 0,
             mSampleRate = _outputSampleRate,
             mChannelsPerFrame = (uint)_outputChannels,
             mFramesPerPacket = (uint)(codec == AudioCodec.AAC ? 1024 : 0),
@@ -111,7 +118,10 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
 
         int st = AppleRuntime.AudioConverterNew(in inAsbd, in outAsbd, out nint conv);
         if (st != AppleRuntime.noErr || conv == nint.Zero)
-            throw new NotSupportedException($"[APPLE-AUD] AudioConverter 创建失败 (status={st})。");
+            throw new NotSupportedException(
+                $"[APPLE-AUD] AudioConverter 创建失败 (status={st}, inFmt=0x{inFmt:X}, " +
+                $"rate={_outputSampleRate}, ch={_outputChannels}, cookie={settings.CodecConfiguration.Length}bytes, " +
+                $"cookieHead={(settings.CodecConfiguration.Length > 0 ? settings.CodecConfiguration.Span[0] : -1)})。");
         _converter = conv;
 
         // 设置 magic cookie（AAC 的 AudioSpecificConfig；MP3 通常为空跳过）
