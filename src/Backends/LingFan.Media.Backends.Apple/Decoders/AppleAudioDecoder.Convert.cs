@@ -139,8 +139,24 @@ internal sealed unsafe partial class AppleAudioDecoder
         }
     }
 
+    /// <remarks>UnmanagedCallersOnly 回调内任何托管异常穿透原生边界即 SIGABRT——全体 try/catch 兜底。</remarks>
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static int InputProc(nint converter, uint* ioNumberDataPackets, nint ioData,
+        nint* outDataPacketDescription, nint userData)
+    {
+        try
+        {
+            return InputProcCore(ioNumberDataPackets, ioData, outDataPacketDescription, userData);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[AUD-DIAG] InputProc 异常: {ex.GetType().Name}: {ex.Message}");
+            *ioNumberDataPackets = 0;
+            return AppleRuntime.noErr;
+        }
+    }
+
+    private static unsafe int InputProcCore(uint* ioNumberDataPackets, nint ioData,
         nint* outDataPacketDescription, nint userData)
     {
         var dec = GCHandle.FromIntPtr(userData).Target as AppleAudioDecoder;

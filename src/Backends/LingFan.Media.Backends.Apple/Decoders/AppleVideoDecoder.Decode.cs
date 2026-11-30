@@ -82,13 +82,21 @@ internal sealed unsafe partial class AppleVideoDecoder
         }
     }
 
+    /// <remarks>UnmanagedCallersOnly 回调内任何托管异常穿透原生边界即 SIGABRT——全体 try/catch 兜底。</remarks>
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static void OnDecompressed(nint refCon, nint sourceFrameRefCon, int status, uint infoFlags,
         nint imageBuffer, nint ptsPtr, nint durPtr)
     {
-        if (refCon == nint.Zero) return;
-        var dec = GCHandle.FromIntPtr(refCon).Target as AppleVideoDecoder;
-        dec?.OnFrameDecoded(status, imageBuffer);
+        try
+        {
+            if (refCon == nint.Zero) return;
+            var dec = GCHandle.FromIntPtr(refCon).Target as AppleVideoDecoder;
+            dec?.OnFrameDecoded(status, imageBuffer);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[VT-DIAG] OnDecompressed 异常: {ex.GetType().Name}: {ex.Message}");
+        }
     }
 
     private void OnFrameDecoded(int status, nint imageBuffer)
