@@ -211,16 +211,19 @@ public static unsafe partial class AppleRuntime
     public static partial uint CMFormatDescriptionGetMediaSubType(nint formatDescription);
 
     /// <summary>CoreMedia：<c>CMVideoFormatDescriptionGetH264ParameterSetAtIndex</c>——按下标取 H.264 参数集（SPS/PPS，借入指针）。</summary>
+    /// <remarks>官方签名 6 参：末参 nalUnitHeaderLength（int*，可 NULL）。此前漏声明该参——
+    /// 原生侧向未传参的寄存器垃圾地址写 4 字节 → SIGBUS（CI 第八跑实证）。可空出参以 out int 传址。</remarks>
     [LibraryImport("CoreMedia", EntryPoint = "CMVideoFormatDescriptionGetH264ParameterSetAtIndex")]
     public static partial int CMVideoFormatDescriptionGetH264ParameterSetAtIndex(
         nint formatDescription, nuint parameterSetIndex, out nint parameterSetPointer,
-        out nuint parameterSetLength, out nint parameterSetCount);
+        out nuint parameterSetLength, out nint parameterSetCount, out int nalUnitHeaderLength);
 
     /// <summary>CoreMedia：<c>CMVideoFormatDescriptionGetHEVCParameterSetAtIndex</c>——按下标取 HEVC 参数集（VPS/SPS/PPS，借入指针）。</summary>
+    /// <remarks>同 H264 版：末参 nalUnitHeaderLength 不可漏（见上）。</remarks>
     [LibraryImport("CoreMedia", EntryPoint = "CMVideoFormatDescriptionGetHEVCParameterSetAtIndex")]
     public static partial int CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(
         nint formatDescription, nuint parameterSetIndex, out nint parameterSetPointer,
-        out nuint parameterSetLength, out nint parameterSetCount);
+        out nuint parameterSetLength, out nint parameterSetCount, out int nalUnitHeaderLength);
 
     /// <summary>CoreMedia：<c>CMBlockBufferGetDataPointer</c>——取数据块指针（可能仅覆盖 offset 起的连续段，须对照 lengthAtOffset/totalLength）。</summary>
     [LibraryImport("CoreMedia", EntryPoint = "CMBlockBufferGetDataPointer")]

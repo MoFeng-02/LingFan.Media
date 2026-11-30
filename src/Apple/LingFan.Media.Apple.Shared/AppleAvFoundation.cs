@@ -312,8 +312,8 @@ public static unsafe class AppleAvFoundation
             return Array.Empty<byte>();
 
         int st = hevc
-            ? AppleRuntime.CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(fmtDesc, 0, out _, out _, out nint countPtr)
-            : AppleRuntime.CMVideoFormatDescriptionGetH264ParameterSetAtIndex(fmtDesc, 0, out _, out _, out countPtr);
+            ? AppleRuntime.CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(fmtDesc, 0, out _, out _, out nint countPtr, out int nalLen)
+            : AppleRuntime.CMVideoFormatDescriptionGetH264ParameterSetAtIndex(fmtDesc, 0, out _, out _, out countPtr, out nalLen);
         int count = (int)countPtr;
         if (st != AppleRuntime.noErr || count <= 0)
             return Array.Empty<byte>();
@@ -322,8 +322,8 @@ public static unsafe class AppleAvFoundation
         for (nuint i = 0; i < (nuint)count; i++)
         {
             int ps = hevc
-                ? AppleRuntime.CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(fmtDesc, i, out nint ptr, out nuint len, out _)
-                : AppleRuntime.CMVideoFormatDescriptionGetH264ParameterSetAtIndex(fmtDesc, i, out ptr, out len, out _);
+                ? AppleRuntime.CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(fmtDesc, i, out nint ptr, out nuint len, out _, out _)
+                : AppleRuntime.CMVideoFormatDescriptionGetH264ParameterSetAtIndex(fmtDesc, i, out ptr, out len, out _, out _);
             if (ps != AppleRuntime.noErr || ptr == nint.Zero || len == 0)
                 return Array.Empty<byte>();
             var nal = new byte[(int)len];
