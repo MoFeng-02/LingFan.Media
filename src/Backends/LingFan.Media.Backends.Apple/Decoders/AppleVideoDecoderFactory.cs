@@ -28,10 +28,13 @@ internal sealed class AppleVideoDecoderFactory : IVideoDecoderFactory
     }
 
     /// <inheritdoc/>
+    /// <remarks>工厂负责 Initialize（与 MF/Android 工厂同构）：MediaPlayer 经 CreateAsync 取得已初始化解码器。</remarks>
     public IVideoDecoder Create(VideoCodec codec, VideoSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return new AppleVideoDecoder(_backend, _loggerFactory.CreateLogger<AppleVideoDecoder>(), _gpuFrameProducers);
+        var decoder = new AppleVideoDecoder(_backend, _loggerFactory.CreateLogger<AppleVideoDecoder>(), _gpuFrameProducers);
+        decoder.Initialize(codec, settings);
+        return decoder;
     }
 
     /// <inheritdoc/>
@@ -39,7 +42,8 @@ internal sealed class AppleVideoDecoderFactory : IVideoDecoderFactory
     {
         ArgumentNullException.ThrowIfNull(settings);
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult<IVideoDecoder>(
-            new AppleVideoDecoder(_backend, _loggerFactory.CreateLogger<AppleVideoDecoder>(), _gpuFrameProducers));
+        var decoder = new AppleVideoDecoder(_backend, _loggerFactory.CreateLogger<AppleVideoDecoder>(), _gpuFrameProducers);
+        decoder.Initialize(codec, settings);
+        return Task.FromResult<IVideoDecoder>(decoder);
     }
 }

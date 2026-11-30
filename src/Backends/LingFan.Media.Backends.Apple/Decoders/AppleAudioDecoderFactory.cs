@@ -22,10 +22,13 @@ internal sealed class AppleAudioDecoderFactory : IAudioDecoderFactory
     }
 
     /// <inheritdoc/>
+    /// <remarks>工厂负责 Initialize（与 MF/Android 工厂同构）：MediaPlayer 经 CreateAsync 取得已初始化解码器。</remarks>
     public IAudioDecoder Create(AudioCodec codec, AudioSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        return new AppleAudioDecoder(_backend, _loggerFactory.CreateLogger<AppleAudioDecoder>());
+        var decoder = new AppleAudioDecoder(_backend, _loggerFactory.CreateLogger<AppleAudioDecoder>());
+        decoder.Initialize(codec, settings);
+        return decoder;
     }
 
     /// <inheritdoc/>
@@ -33,7 +36,8 @@ internal sealed class AppleAudioDecoderFactory : IAudioDecoderFactory
     {
         ArgumentNullException.ThrowIfNull(settings);
         ct.ThrowIfCancellationRequested();
-        return Task.FromResult<IAudioDecoder>(
-            new AppleAudioDecoder(_backend, _loggerFactory.CreateLogger<AppleAudioDecoder>()));
+        var decoder = new AppleAudioDecoder(_backend, _loggerFactory.CreateLogger<AppleAudioDecoder>());
+        decoder.Initialize(codec, settings);
+        return Task.FromResult<IAudioDecoder>(decoder);
     }
 }
