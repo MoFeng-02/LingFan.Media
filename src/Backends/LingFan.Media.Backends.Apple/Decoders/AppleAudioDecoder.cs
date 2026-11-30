@@ -93,11 +93,13 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
         if (_outputSampleRate <= 0) _outputSampleRate = settings.SourceSampleRate ?? 0;
         if (_outputChannels <= 0) _outputChannels = settings.SourceChannels ?? 0;
 
+        // AAC 输入 ASBD：mFormatFlags 保持 0（官方 Audio Format Identifiers 文档：kAudioFormatMPEG4AAC
+        // 「使用无标志」；CAF 规范的 ObjectType 标志仅适用于 CAF 文件描述，不适用 AudioConverter 输入——
+        // 填 ObjectType 会致 kAudioConverterErr_FormatNotSupported 'fmt?'，CI 第十六跑实证）。
+        // 对象类型经 magic cookie（ASC）传达，不在 ASBD 标志里。
         var inAsbd = new AppleRuntime.AudioStreamBasicDescription
         {
             mFormatID = inFmt,
-            // AAC：mFormatFlags = MPEG-4 AudioObjectType（从 ASC 首字节高 5 位取；缺省 AAC-LC=2）
-            mFormatFlags = codec == AudioCodec.AAC ? AacObjectTypeFromCookie(settings.CodecConfiguration) : 0,
             mSampleRate = _outputSampleRate,
             mChannelsPerFrame = (uint)_outputChannels,
             mFramesPerPacket = (uint)(codec == AudioCodec.AAC ? 1024 : 0),
