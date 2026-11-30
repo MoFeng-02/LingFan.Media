@@ -104,12 +104,14 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
             mChannelsPerFrame = (uint)_outputChannels,
             mFramesPerPacket = (uint)(codec == AudioCodec.AAC ? 1024 : 0),
         };
+        // PCM 输出标志：S16 交错小端。不用 kAudioFormatFlagNativeEndian——该位语义是「大端」（历史命名误导），
+        // Apple Silicon 小端宿主上置位会被解释为大端样本，与 S16 交错小端消费口径冲突；
+        // 小端 = 不置 Float/BigEndian 位（默认即小端），仅 SignedInteger|Packed。
         var outAsbd = new AppleRuntime.AudioStreamBasicDescription
         {
             mFormatID = AppleRuntime.kAudioFormatLinearPCM,
             mFormatFlags = AppleRuntime.kAudioFormatFlagIsSignedInteger
-                         | AppleRuntime.kAudioFormatFlagIsPacked
-                         | AppleRuntime.kAudioFormatFlagNativeEndian,
+                         | AppleRuntime.kAudioFormatFlagIsPacked,
             mSampleRate = _outputSampleRate,
             mChannelsPerFrame = (uint)_outputChannels,
             mBitsPerChannel = 16,
