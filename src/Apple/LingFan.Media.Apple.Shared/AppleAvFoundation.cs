@@ -197,10 +197,17 @@ public static unsafe class AppleAvFoundation
         => AppleRuntime.objc_msgSend(output, AppleRuntime.Sel("copyNextSampleBuffer"));
 
     /// <summary>
-    /// 构建 CVPixelBuffer 属性字典（kCVPixelBufferPixelFormatTypeKey = pixelFormat；可选 IOSurfaceProperties 空字典）。
+    /// 构建 CVPixelBuffer 属性字典（kCVPixelBufferPixelFormatTypeKey = pixelFormat；可选 IOSurfaceProperties 空字典；
+    /// <paramref name="explicitSize"/> 为 true 时显式声明 Width/Height，供解码会话池按需分配）。
     /// 返回 +1 自有 NSDictionary；调用方用 <see cref="Release"/> 释放。
     /// </summary>
-    public static nint CreatePixelBufferAttributes(uint pixelFormat, bool iosurface)
+    /// <param name="pixelFormat">目标像素格式 FourCharCode（kCVPixelFormatType_*）。</param>
+    /// <param name="iosurface">是否要求 IOSurface-backed 输出（零拷贝路径需要）。</param>
+    /// <param name="width">显式宽度（像素；仅 <paramref name="explicitSize"/> 为 true 时写入）。</param>
+    /// <param name="height">显式高度（像素；仅 <paramref name="explicitSize"/> 为 true 时写入）。</param>
+    /// <param name="explicitSize">是否写入显式 Width/Height 键。</param>
+    public static nint CreatePixelBufferAttributes(uint pixelFormat, bool iosurface,
+        int width = 0, int height = 0, bool explicitSize = false)
     {
         nint pool = AppleRuntime.objc_autoreleasePoolPush();
         try
@@ -212,6 +219,18 @@ public static unsafe class AppleAvFoundation
             nint valFmt = AppleRuntime.objc_msgSend(
                 AppleRuntime.Class("NSNumber"), AppleRuntime.Sel("numberWithUnsignedInt:"), pixelFormat);
             AppleRuntime.objc_msgSend(dict, AppleRuntime.Sel("setObject:forKey:"), valFmt, keyFmt);
+
+            if (explicitSize && width > 0 && height > 0)
+            {
+                nint keyW = AppleRuntime.MakeNSString("Width");
+                nint valW = AppleRuntime.objc_msgSend(
+                    AppleRuntime.Class("NSNumber"), AppleRuntime.Sel("numberWithInt:"), (nuint)(uint)width);
+                AppleRuntime.objc_msgSend(dict, AppleRuntime.Sel("setObject:forKey:"), valW, keyW);
+                nint keyH = AppleRuntime.MakeNSString("Height");
+                nint valH = AppleRuntime.objc_msgSend(
+                    AppleRuntime.Class("NSNumber"), AppleRuntime.Sel("numberWithInt:"), (nuint)(uint)height);
+                AppleRuntime.objc_msgSend(dict, AppleRuntime.Sel("setObject:forKey:"), valH, keyH);
+            }
 
             if (iosurface)
             {

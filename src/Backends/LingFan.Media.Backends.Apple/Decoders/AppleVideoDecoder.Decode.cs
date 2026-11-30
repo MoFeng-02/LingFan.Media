@@ -27,6 +27,13 @@ internal sealed unsafe partial class AppleVideoDecoder
 
     private void DecodeOne(MediaPacket pkt)
     {
+        // 诊断档：仅喂关键帧（参考帧相关性对照；输出不连续属预期）
+        if (s_diagIdrOnly && !pkt.KeyFrame)
+        {
+            Console.WriteLine($"[VT-DIAG] idr-only 档: 跳过非关键帧 pts={pkt.Timestamp.TotalSeconds:F3} len={pkt.Data.Length}");
+            return;
+        }
+
         // 同步解码：回调在 DecodeFrame 内触发，借实例字段把当前包时间戳带给回调
         _currentPts = pkt.Timestamp;
         _currentDur = pkt.Duration;
@@ -50,7 +57,10 @@ internal sealed unsafe partial class AppleVideoDecoder
                 {
                     duration = AppleRuntime.CMTime.FromTicks(pkt.Duration.Ticks),
                     presentationTimeStamp = AppleRuntime.CMTime.FromTicks(pkt.Timestamp.Ticks),
-                    decodeTimeStamp = AppleRuntime.CMTime.Invalid(),
+                    // 诊断档 DTS=1：填 PTS 同值（无 B 帧素材两者本就相等），排除 Invalid DTS 校验路径
+                    decodeTimeStamp = s_diagDts
+                        ? AppleRuntime.CMTime.FromTicks(pkt.Timestamp.Ticks)
+                        : AppleRuntime.CMTime.Invalid(),
                 };
                 long size = total;
                 int st2;
@@ -67,10 +77,17 @@ internal sealed unsafe partial class AppleVideoDecoder
 
                 try
                 {
-                    // 不清算异步/时域标志 → 回调在返回前同步触发
-                    Console.WriteLine($"[VT-DIAG] decodeFrame-begin pts={pkt.Timestamp.TotalSeconds:F3} len={total}");
-                    int dst = AppleRuntime.VTDecompressionSessionDecodeFrame(_session, sbuf, 0, nint.Zero, nint.Zero);
+                    // 默认 flags=0：回调在返回前同步触发（Apple 文档保证）。
+                    // 诊断档 ASYNC=1：异步标志 + 逐帧排空（保持「调用返回时帧已就绪」语义，走会话异步内部路径）。
+                    uint flags = s_diagAsync ? AppleRuntime.kVTDecodeFrame_EnableAsynchronousDecompression : 0u;
+                    Console.WriteLine($"[VT-DIAG] decodeFrame-begin pts={pkt.Timestamp.TotalSeconds:F3} len={total} flags=0x{flags:X}");
+                    int dst = AppleRuntime.VTDecompressionSessionDecodeFrame(_session, sbuf, flags, nint.Zero, nint.Zero);
                     Console.WriteLine($"[VT-DIAG] decodeFrame-end status={dst}");
+                    if (s_diagAsync)
+                    {
+                        int wst = AppleRuntime.VTDecompressionSessionWaitForAsynchronousFrames(_session);
+                        Console.WriteLine($"[VT-DIAG] waitAsync-end status={wst} callbacks={Interlocked.Read(ref _callbackCount)}");
+                    }
                 }
                 finally
                 {
@@ -105,12 +122,20 @@ internal sealed unsafe partial class AppleVideoDecoder
     {
         // imageBuffer 是 session 借出的引用（回调期间有效）：软拷贝后丢弃；
         // 零拷贝路径须 CFRetain 取得自有引用（钉住解码池缓冲，随帧资源生命周期释放）。
+        Interlocked.Increment(ref _callbackCount);
         if (status != AppleRuntime.noErr || imageBuffer == nint.Zero)
         {
             Console.WriteLine($"[VT-DIAG] callback status={status} buffer=0x{imageBuffer:X}");
             return;
         }
         Console.WriteLine($"[VT-DIAG] callback ok buffer=0x{imageBuffer:X} zeroCopy={_zeroCopyActive}");
+
+        // 诊断档 NO_COPY=1：只计数不触碰像素（区分「回调内拷贝段崩溃」与「VT 内部崩溃」；不出帧属预期）
+        if (s_diagNoCopy)
+        {
+            Console.WriteLine($"[VT-DIAG] no-copy 档: 回调计数={Interlocked.Read(ref _callbackCount)}（不拷贝不出帧）");
+            return;
+        }
 
         VideoFrame? frame = null;
         if (_zeroCopyActive)
@@ -178,8 +203,14 @@ internal sealed unsafe partial class AppleVideoDecoder
         int w = (int)AppleRuntime.CVPixelBufferGetWidth(imageBuffer);
         int h = (int)AppleRuntime.CVPixelBufferGetHeight(imageBuffer);
 
-        int lockSt = AppleRuntime.CVPixelBufferLockBaseAddress(imageBuffer, 0);
-        if (lockSt != AppleRuntime.noErr) return null;
+        // 诊断档 READONLY=1：只读锁（允许共享读，走不同 CV 内部路径）；解锁标志须与锁定一致
+        nuint lockFlags = s_diagReadOnly ? (nuint)AppleRuntime.kCVPixelBufferLock_ReadOnly : 0u;
+        int lockSt = AppleRuntime.CVPixelBufferLockBaseAddress(imageBuffer, lockFlags);
+        if (lockSt != AppleRuntime.noErr)
+        {
+            Console.WriteLine($"[VT-DIAG] lock 失败 status={lockSt} flags=0x{lockFlags:X}");
+            return null;
+        }
         try
         {
             if (fmt == AppleRuntime.kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
@@ -220,7 +251,7 @@ internal sealed unsafe partial class AppleVideoDecoder
         }
         finally
         {
-            AppleRuntime.CVPixelBufferUnlockBaseAddress(imageBuffer, 0);
+            AppleRuntime.CVPixelBufferUnlockBaseAddress(imageBuffer, lockFlags);
         }
     }
 }

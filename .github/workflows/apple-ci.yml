@@ -13,6 +13,12 @@ name: Apple CI (macOS)
 
 on:
   workflow_dispatch:
+    inputs:
+      vt_diag:
+        description: "VT 诊断档（空格分隔：ASYNC / IDR_ONLY / NO_COPY / READONLY / DTS / POOL_SIZE，映射 LINGFAN_APPLE_VT_* 环境变量；留空=默认档）"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -56,8 +62,15 @@ jobs:
         run: dotnet build src/Tools/AppleHeadlessProbe/AppleHeadlessProbe.csproj -c Release --nologo
 
       # 探针即门禁：退出码非 0 即 job 失败；verdict.json 随证据包上传供下载判读。
+      # vt_diag 输入映射为解码器诊断环境变量（单变量对照实验用；诊断档不出帧属预期，判 FAIL 不算回归）。
       - name: Run AppleHeadlessProbe (m1.mp4, full recording)
+        env:
+          VT_DIAG: ${{ inputs.vt_diag }}
         run: |
+          for mode in $VT_DIAG; do
+            export "LINGFAN_APPLE_VT_${mode}=1"
+            echo "[CI] 诊断档 LINGFAN_APPLE_VT_${mode}=1"
+          done
           dotnet run --project src/Tools/AppleHeadlessProbe -c Release --no-build -- \
             --file "临时资源存放位/m1.mp4" \
             --evidence-dir "$EVIDENCE_DIR" \

@@ -53,6 +53,21 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     private bool _initialized;
     private bool _disposed;
 
+    // 诊断档（环境变量门控，默认全关=现行为；崩溃排障期单变量对照用，收口后移除）：
+    // LINGFAN_APPLE_VT_ASYNC=1     异步解码标志 + 逐帧 WaitForAsynchronousFrames 排空（走会话异步内部路径）
+    // LINGFAN_APPLE_VT_IDR_ONLY=1  仅喂关键帧（确认崩溃是否与参考帧相关；输出不连续属预期）
+    // LINGFAN_APPLE_VT_NO_COPY=1   回调只计数不拷贝（区分「拷贝段崩溃」与「VT 内部崩溃」；不出帧属预期）
+    // LINGFAN_APPLE_VT_READONLY=1  软拷贝锁定改只读锁（走不同 CV 内部路径）
+    // LINGFAN_APPLE_VT_DTS=1       decodeTimeStamp 填 PTS 同值（排除 Invalid DTS 校验）
+    // LINGFAN_APPLE_VT_POOL_SIZE=1 会话属性显式声明 Width/Height
+    private static readonly bool s_diagAsync = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_ASYNC") == "1";
+    private static readonly bool s_diagIdrOnly = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_IDR_ONLY") == "1";
+    private static readonly bool s_diagNoCopy = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_NO_COPY") == "1";
+    private static readonly bool s_diagReadOnly = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_READONLY") == "1";
+    private static readonly bool s_diagDts = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_DTS") == "1";
+    private static readonly bool s_diagPoolSize = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_POOL_SIZE") == "1";
+    private long _callbackCount; // 诊断档回调计数（NO_COPY 下替代出帧判据）
+
     /// <summary>初始化解码器（依赖倒置：零拷贝生产者经中立桥注入，不感知渲染器实现）。</summary>
     /// <param name="backend">Apple 后端入口。</param>
     /// <param name="logger">日志器。</param>
@@ -154,7 +169,10 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
             // 目标像素格式：NV12（VideoToolbox 默认）。零拷贝激活时要求 IOSurface-backed 输出
             // （IOSurfaceProperties 空字典），软拷贝路径不需要。
             nint destAttrs = AppleAvFoundation.CreatePixelBufferAttributes(
-                AppleRuntime.kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, iosurface: _zeroCopyActive);
+                AppleRuntime.kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, iosurface: _zeroCopyActive,
+                width: _settings.Width ?? 0, height: _settings.Height ?? 0, explicitSize: s_diagPoolSize);
+            if (s_diagPoolSize)
+                Console.WriteLine($"[VT-DIAG] pool-size 档: {_settings.Width}x{_settings.Height}");
 
             _gcHandle = GCHandle.Alloc(this);
             var cb = new AppleRuntime.VTDecompressionOutputCallbackRecord
@@ -270,6 +288,9 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
 
         if (_session != nint.Zero)
         {
+            // 异步档：invalidate 前排空在途帧（同步档逐帧已排空，此调用为无害空转）
+            if (s_diagAsync)
+                AppleRuntime.VTDecompressionSessionWaitForAsynchronousFrames(_session);
             AppleRuntime.VTDecompressionSessionInvalidate(_session);
             AppleRuntime.CFRelease(_session);
             _session = nint.Zero;

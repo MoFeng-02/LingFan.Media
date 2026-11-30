@@ -124,8 +124,13 @@ public static unsafe partial class AppleRuntime
 
     /// <summary>OSStatus 成功码（0）。</summary>
     public const int noErr = 0;
-    /// <summary>VTDecompressionSessionDecodeFrame 标志：允许异步解压（回调在会话内部线程触发）。</summary>
-    public const uint kVTDecodeFrame_EnableAsynchronousDecompression = 0x00000400u;
+    /// <summary>VTDecompressionSessionDecodeFrame 标志：允许异步解压（回调可在会话内部线程、DecodeFrame 返回后触发）。</summary>
+    /// <remarks>官方头文件值为 1&lt;&lt;0；此前误写 0x400（不匹配任何已定义位，等同 flags=0）。
+    /// 官方语义：该位清除时回调保证在 DecodeFrame 返回前触发；置位时回调可延后，排空须调
+    /// <see cref="VTDecompressionSessionWaitForAsynchronousFrames"/>。</remarks>
+    public const uint kVTDecodeFrame_EnableAsynchronousDecompression = 0x00000001u;
+    /// <summary>VTDecompressionSessionDecodeFrame 标志：解码但不输出该帧（DPB/参考管理照常，回调收到空 imageBuffer）。</summary>
+    public const uint kVTDecodeFrame_DoNotOutputFrame = 0x00000002u;
     /// <summary>CVPixelBufferLockBaseAddress 标志：只读锁定（允许共享读，不可写）。</summary>
     public const int kCVPixelBufferLock_ReadOnly = 0x00000001;
 
