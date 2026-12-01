@@ -165,3 +165,12 @@ await player.DisposeAsync();
 ## License
 
 Licensed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE). Third-party LGPL components (FFmpeg, LibVLC) are covered in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Codec & patent notice
+
+- **No codec implementation.** LingFan.Media consists of function bindings, pipeline orchestration and playback infrastructure. It does **not** contain, implement or provide any video/audio compression or decompression algorithms; all decoding/encoding is performed by the underlying backend (OS components, GPU drivers, or third-party libraries you supply).
+- **No third-party binaries or sources shipped.** This repository and its NuGet packages do **not** distribute or embed FFmpeg, LibVLC or any other third-party codec sources or binaries. Those native shared libraries are loaded at runtime from the host application's deployment and remain independently replaceable.
+- **No patent grant.** Neither the Apache-2.0 license of this project nor anything in this repository grants any license to third-party codec patents (e.g. those covering H.264/AVC, H.265/HEVC or other standards). Whether your product needs such licenses depends on the codecs you enable, your distribution model and the jurisdictions involved; obtaining any required licenses is the responsibility of the integrator/distributor.
+- **Backends are optional and pluggable.** Every backend is a non-core, opt-in component that merely calls publicly documented APIs of the operating system, GPU driver or third-party library. You choose which backends to register and which native libraries to deploy.
+
+This notice is an engineering-level disclosure, not legal advice. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.
