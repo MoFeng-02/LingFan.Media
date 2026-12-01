@@ -23,12 +23,17 @@ public sealed unsafe class VulkanVideoFrameResource : IFrameResource, IGpuTextur
     private readonly Image _image;
     private readonly DeviceMemory _memory;
     private readonly int _slotIndex;
-    private readonly Action<int, bool>? _onReleased;
+    private readonly Action<int, bool, nint, nint>? _onReleased;
     private readonly ImageLayout _currentLayout;
     private readonly Semaphore _decodeDoneSemaphore;
     private readonly VulkanVideoGpuReadbackContext? _readbackContext;
     private bool _released;
     private bool _decodeWaitSubmitted;
+
+    // 渲染器提交后交回的 (device, fence)：帧 Dispose 时若 GPU 尚未读完 DPB 槽，解码器复用前须等待此围栏。
+    // 原由渲染器每帧 QueueWaitIdle 隐式保证；改帧环后由围栏显式保证。句柄以 nint 传递（跨程序集零类型耦合）。
+    private nint _renderDevice;
+    private nint _renderFence;
 
     /// <inheritdoc/>
     public int Width { get; }
@@ -58,6 +63,11 @@ public sealed unsafe class VulkanVideoFrameResource : IFrameResource, IGpuTextur
     /// <summary>记录跨队列等待已提交；未提交渲染的帧在释放时由生产者消费信号量。</summary>
     public void MarkDecodeWaitSubmitted() => _decodeWaitSubmitted = true;
 
+    /// <summary>记录渲染提交所信号的围栏（device 与 fence 均为原生句柄）；供解码器在帧释放后、槽位复用前等待 GPU 读完 DPB。</summary>
+    /// <param name="device">VkDevice 原生句柄。</param>
+    /// <param name="fence">VkFence 原生句柄（由本次渲染提交 signal）。</param>
+    public void MarkRenderSubmitted(nint device, nint fence) { _renderDevice = device; _renderFence = fence; }
+
     /// <summary>
     /// 初始化 <see cref="VulkanVideoFrameResource"/> 的新实例。
     /// </summary>
@@ -68,12 +78,12 @@ public sealed unsafe class VulkanVideoFrameResource : IFrameResource, IGpuTextur
     /// <param name="height">图像高度。</param>
     /// <param name="format">像素格式（NV12）。</param>
     /// <param name="slotIndex">DPB 槽位索引。</param>
-    /// <param name="onReleased">帧释放回调（槽位索引、解码信号量是否已由渲染提交等待），供解码器安全复用槽位。</param>
+    /// <param name="onReleased">帧释放回调（槽位索引、解码信号量是否已由渲染提交等待、渲染围栏的 device 与 fence 原生句柄），供解码器安全复用槽位。</param>
     /// <param name="currentLayout">当前图像布局（交付时）。</param>
     /// <param name="decodeDoneSemaphore">解码完成信号量（跨队列同步用，可为默认空句柄）。</param>
     /// <param name="readbackContext">GPU->CPU 回读助手（诊断路径，可为 null）。</param>
     public VulkanVideoFrameResource(Device device, Image image, DeviceMemory memory, int width, int height,
-        PixelFormat format, int slotIndex, Action<int, bool>? onReleased, ImageLayout currentLayout = ImageLayout.TransferSrcOptimal,
+        PixelFormat format, int slotIndex, Action<int, bool, nint, nint>? onReleased, ImageLayout currentLayout = ImageLayout.TransferSrcOptimal,
         Semaphore decodeDoneSemaphore = default, VulkanVideoGpuReadbackContext? readbackContext = null)
     {
         _device = device;
@@ -110,13 +120,13 @@ public sealed unsafe class VulkanVideoFrameResource : IFrameResource, IGpuTextur
     }
 
     /// <summary>
-    /// 释放（非销毁）：通知解码器该帧是否已提交跨队列等待，由 DPB 管理器决定槽位复用。
+    /// 释放（非销毁）：通知解码器该帧是否已提交跨队列等待，以及渲染围栏句柄（0 = 未提交渲染），由 DPB 管理器决定槽位复用。
     /// 绝不 vkDestroyImage（否则 DPB 复用失效、帧在途即被销毁）。
     /// </summary>
     public void Dispose()
     {
         if (_released) return;
         _released = true;
-        _onReleased?.Invoke(_slotIndex, _decodeWaitSubmitted);
+        _onReleased?.Invoke(_slotIndex, _decodeWaitSubmitted, _renderDevice, _renderFence);
     }
 }

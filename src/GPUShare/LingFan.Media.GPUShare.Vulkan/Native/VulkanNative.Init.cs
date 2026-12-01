@@ -84,6 +84,7 @@ public static unsafe partial class VulkanNative
             _destroySurfaceKHR = (delegate* unmanaged[Stdcall]<Instance, SurfaceKHR, AllocationCallbacks*, void>)vkGetInstanceProcAddr(h, "vkDestroySurfaceKHR");
             _getPhysicalDeviceSurfaceCapabilitiesKHR = (delegate* unmanaged[Stdcall]<PhysicalDevice, SurfaceKHR, SurfaceCapabilitiesKHR*, Result>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
             _getPhysicalDeviceSurfaceFormatsKHR = (delegate* unmanaged[Stdcall]<PhysicalDevice, SurfaceKHR, uint*, SurfaceFormatKHR*, Result>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceSurfaceFormatsKHR");
+            _getPhysicalDeviceSurfacePresentModesKHR = (delegate* unmanaged[Stdcall]<PhysicalDevice, SurfaceKHR, uint*, int*, Result>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceSurfacePresentModesKHR");
             // 设备能力查询（UUID/LUID 对齐、设备扩展枚举）
             _getPhysicalDeviceProperties2 = (delegate* unmanaged[Stdcall]<PhysicalDevice, PhysicalDeviceProperties2*, Result>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceProperties2");
             // 实例级设备特性查询（Vulkan 1.1 core；首参 VkPhysicalDevice 须 vkGetInstanceProcAddr 解析）：
@@ -245,6 +246,7 @@ public static unsafe partial class VulkanNative
         Check("vkDestroySurfaceKHR", (nint)_destroySurfaceKHR);
         Check("vkGetPhysicalDeviceSurfaceCapabilitiesKHR", (nint)_getPhysicalDeviceSurfaceCapabilitiesKHR);
         Check("vkGetPhysicalDeviceSurfaceFormatsKHR", (nint)_getPhysicalDeviceSurfaceFormatsKHR);
+        Check("vkGetPhysicalDeviceSurfacePresentModesKHR", (nint)_getPhysicalDeviceSurfacePresentModesKHR);
         // WSI 表面创建函数是平台相关的：仅校验当前平台对应的那个；
         // 其余平台对应函数为 null（扩展未启用）属正常，不可硬判失败。
         if (OperatingSystem.IsWindows())

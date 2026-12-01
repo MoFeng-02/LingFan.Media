@@ -25,7 +25,7 @@ internal sealed unsafe partial class VulkanRenderer
 
     /// <summary>
     /// 信号量恢复——当 AcquireNextImage 成功但后续命令记录/提交失败时，
-    /// 提交一个最小命令缓冲来消费 <c>_imageAvailableSemaphore</c> 并呈现，
+    /// 提交一个最小命令缓冲来消费本槽 imageAvailable 信号量并呈现，
     /// 否则下次 AcquireNextImage 将因信号量已信号而永久超时（渲染器永久卡死）。
     /// </summary>
     /// <param name="imageIndex">已获取的 SwapChain 图像索引。</param>
@@ -57,9 +57,9 @@ internal sealed unsafe partial class VulkanRenderer
 
             if (VulkanNative.EndCommandBuffer(_commandBuffer) != Result.Success) return;
 
-            // 提交以消费 _imageAvailableSemaphore，信号 _renderFinishedSemaphores[imageIndex]
+            // 提交以消费本槽 imageAvailable 信号量，信号 _renderFinishedSemaphores[imageIndex]
             CommandBuffer cmd = _commandBuffer;
-            Semaphore imgAvail = _imageAvailableSemaphore;
+            Semaphore imgAvail = _frameImageAvailable[_frameIndex];
             Semaphore renderFin = _renderFinishedSemaphores[imageIndex];
             // 同 RecordAndSubmitFrame——TransferBit
             PipelineStageFlags waitStage = PipelineStageFlags.TransferBit;
@@ -76,8 +76,9 @@ internal sealed unsafe partial class VulkanRenderer
                 PSignalSemaphores = &renderFin,
             };
 
-            VulkanNative.QueueSubmit(_queue, 1, &submitInfo, default);
+            VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)_frameFences[_frameIndex].Handle);
             VulkanNative.QueueWaitIdle(_queue);
+            _frameInFlight[_frameIndex] = true;
 
             // 呈现以消费 _renderFinishedSemaphores[imageIndex]
             SwapchainKHR swap = _swapchain;

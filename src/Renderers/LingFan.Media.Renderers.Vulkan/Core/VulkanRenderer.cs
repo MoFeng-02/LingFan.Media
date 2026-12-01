@@ -33,8 +33,10 @@ public interface IRendererProfiler
 /// <see cref="Present"/> 的 vkAcquireNextImage 以 <c>AcquireTimeoutNs</c> 超时
 /// 在 <c>_gate</c> 锁内阻塞——并发调用 <see cref="Dispose"/>/<see cref="Detach"/> 最坏被卡至超时才能获得锁。
 /// 这是「有限超时替代无限等待」权衡的已知副作用，属预期行为而非死锁。</para>
-/// <para><b>已知性能限制</b>：<see cref="RecordAndSubmitFrame"/> 中使用 <c>vkQueueWaitIdle</c>
-/// 每帧同步 GPU——确保 Command Buffer 可安全复用但消除 GPU 并行。</para>
+/// <para><b>帧环</b>：命令缓冲/围栏/imageAvailable 按 <c>FrameRingSize</c> 槽轮换，每帧 QueueSubmit 携带槽围栏；
+/// Present 只在复用槽前等待该围栏（即 N-1 帧前的 GPU 工作完成），不再每帧 <c>vkQueueWaitIdle</c>，
+/// GPU 执行与 CPU 录制并行。硬解 DPB 槽的「GPU 读完才复用」由 <c>VulkanVideoFrameResource.MarkRenderSubmitted</c>
+/// 把围栏交回解码器保证（见解码器 OnFrameReleased）。</para>
 /// <para><b>Linux Surface</b>：X11 / Wayland 经中性句柄类型 <c>X11WindowHandle</c> / <c>WaylandWindowHandle</c>
 /// （定义于 <c>LingFan.Media.Renderers.Shared</c>，非契约层）携带 Display* 指针，由
 /// <c>VulkanNative.CreateXlibSurfaceKHR</c> / <c>CreateWaylandSurfaceKHR</c> 创建 Surface；
@@ -75,9 +77,20 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
     //（CreateSwapchain 优先取 Surface CurrentExtent，此值仅作 CurrentExtent 不可用时的回退）。
     private uint _targetWidth;
     private uint _targetHeight;
+    // 帧环（Frames-In-Flight）：命令缓冲 / 围栏 / imageAvailable 信号量各 FrameRingSize 份按槽轮换，
+    // Present 只等「同槽上一帧」的围栏而非 QueueWaitIdle——GPU 画第 N 帧时 CPU 可同时录第 N+1 帧。
+    // 深度取 6（>= 典型 SwapChain 图像数）：imageAvailable 按 ring 槽轮换后，与按 imageIndex 独立的
+    // renderFinished 不再共享，避免同一信号量被两次 Acquire 重复信号（VUID-vkAcquireNextImageKHR-swapchain-01282）。
     private CommandPool _commandPool;
+    private const int FrameRingSize = 6;
+    private CommandBuffer[] _frameCommandBuffers = [];
+    private Fence[] _frameFences = [];
+    private Semaphore[] _frameImageAvailable = [];
+    private bool[] _frameInFlight = [];
+    private int _frameIndex;
+    // 当前帧命令缓冲——BeginFrameRing 赋值为当前槽的命令缓冲，各 Cmd* 录制点统一用它；
+    // 恢复路径（RecoverSemaphore）亦复用，保证信号量恢复提交与正常帧同属一个围栏环。
     private CommandBuffer _commandBuffer;
-    private Semaphore _imageAvailableSemaphore;
     // 每个 SwapChain 图像独立持有一个 renderFinished 信号量，按 imageIndex 索引。
     // 修复 VUID-vkQueueSubmit-pSignalSemaphores-00067：vkQueueSubmit 信号的信号量在提交时必须
     // 处于 unsignaled；若全帧共用单一 renderFinished，上一帧 present 尚未完成（image 未 re-acquire）
@@ -107,11 +120,12 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
     private Format _stagingImageFormat;
 
     // 诊断计时（定位每帧开销归属，由诊断开关门控）
-    // 累加 CPU 转换耗时（UploadSoftwareFrame 全程）与 GPU 同步耗时（QueueWaitIdle 全程），
+    // 累加 CPU 转换耗时（UploadSoftwareFrame 全程）与等围栏耗时（BeginFrameRing 等同槽上一帧），
     // 收尾由探针读取打印，指导进一步优化方向（不改热路径逻辑）。
     private long _profConvertTicks;
     private long _profGpuTicks;
     private int _profFrames;
+    private long _profRing, _profAcquire, _profRecord, _profPresentQ;
 
     public string GetProfile()
     {
@@ -119,8 +133,9 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
             : (double)_profConvertTicks / _profFrames / TimeSpan.TicksPerMillisecond;
         double gpuMs = _profFrames == 0 ? 0
             : (double)_profGpuTicks / _profFrames / TimeSpan.TicksPerMillisecond;
-        return $"帧数={_profFrames} 平均CPU转换={convMs:F2}ms 平均GPU同步(QueueWaitIdle)={gpuMs:F2}ms";
+        return $"帧数={_profFrames} 帧环={Ms(_profRing):F2}ms Acquire={Ms(_profAcquire):F2}ms 录制+提交={Ms(_profRecord):F2}ms vkQueuePresent={Ms(_profPresentQ):F2}ms 等围栏={Ms(_profGpuTicks):F2}ms";
     }
+    private double Ms(long ticks) => _profFrames == 0 ? 0 : ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency / _profFrames;
 
     private bool _disposed;
     private bool _attached;
@@ -128,6 +143,9 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
 
     // AcquireNextImage 超时——2 秒（纳秒），避免窗口最小化时永久阻塞
     private const ulong AcquireTimeoutNs = 2_000_000_000;
+
+    // 帧环围栏等待超时——5 秒（纳秒）：覆盖 SwapChain 阻塞式 FIFO 呈现下的最长在途时间；超时视为 GPU 异常上抛
+    private const ulong FrameFenceTimeoutNs = 5_000_000_000;
 
     internal VulkanRenderer(
         Instance instance, PhysicalDevice physicalDevice,
@@ -222,12 +240,18 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
             if (!_attached || _swapchain.Handle == 0)
                 throw new InvalidOperationException("渲染器未附加渲染目标。");
 
-            // 1. 获取下一张 SwapChain 图像
+            // 1. 取帧环槽：等同槽上一帧围栏、复位围栏与命令缓冲，并把 imageAvailable 切到本槽信号量
+            long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            BeginFrameRing();
+            long t1 = System.Diagnostics.Stopwatch.GetTimestamp();
+            _profRing += t1 - t0;
+
+            // 2. 获取下一张 SwapChain 图像
             // 超时在 _gate 锁内阻塞，并发 Dispose/Detach 最坏等至超时（预期行为，见类级注释）
             Span<uint> imageIndexSpan = stackalloc uint[1];
             Result result = VulkanNative.AcquireNextImageKHR(
                 _device, _swapchain, AcquireTimeoutNs,
-                _imageAvailableSemaphore, default, imageIndexSpan);
+                _frameImageAvailable[_frameIndex], default, imageIndexSpan);
             if (result == Result.Timeout)
             {
                 _logger.LogWarning("vkAcquireNextImage 超时，跳过本帧。");
@@ -250,6 +274,8 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
             if (result != Result.Success && result != Result.SuboptimalKhr)
                 throw new InvalidOperationException($"vkAcquireNextImage 失败: {result}");
             uint imageIndex = imageIndexSpan[0];
+            long t2 = System.Diagnostics.Stopwatch.GetTimestamp();
+            _profAcquire += t2 - t1;
 
             // 2. 记录+提交命令缓冲
             try
@@ -258,13 +284,15 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
             }
             catch (Exception ex) when (ex is not GpuDeviceLostException)
             {
-                // 信号量恢复——AcquireNextImage 已信号 _imageAvailableSemaphore，
+                // 信号量恢复——AcquireNextImage 已信号本槽 imageAvailable，
                 // 但 QueueSubmit 前异常导致信号量未消费。必须提交最小命令缓冲消费信号量，
                 // 否则下次 AcquireNextImage 因信号量已信号而永久超时（渲染器永久卡死）。
                 // 设备丢失时跳过恢复（设备已失效，提交必然失败且徒增日志噪音），直接上抛。
                 RecoverSemaphore(imageIndex);
                 throw;
             }
+            long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
+            _profRecord += t3 - t2;
 
             // 3. 呈现（复用预分配数组）
             SwapchainKHR swap = _swapchain;
@@ -282,6 +310,8 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
             };
 
             result = VulkanNative.QueuePresentKHR(_queue, _presentInfoArr);
+            _profPresentQ += System.Diagnostics.Stopwatch.GetTimestamp() - t3;
+            _profFrames++;
             if (result == Result.ErrorOutOfDateKhr)
             {
                 // Present 阶段过期——丢弃本帧并重建 SwapChain。

@@ -184,7 +184,7 @@ internal sealed unsafe partial class VulkanRenderer
             // 补漏：末位不再硬选 PreMultiplied——仅 PostMultiplied 可用的驱动也能命中支持位
             //（规范保证 SupportedCompositeAlpha 至少置位一个，四选一必中）。
             CompositeAlpha = SelectCompositeAlpha(caps.SupportedCompositeAlpha),
-            PresentMode = PresentModeKHR.FifoKhr,
+            PresentMode = SelectPresentMode(QueryPresentModes()),
             Clipped = true,
             OldSwapchain = default,
         };
@@ -216,6 +216,32 @@ internal sealed unsafe partial class VulkanRenderer
         return CompositeAlphaFlagsKHR.OpaqueBitKhr;
     }
 
+    /// <summary>查询 Surface 支持的呈现模式（VkPresentModeKHR 整型值）。</summary>
+    private int[] QueryPresentModes()
+    {
+        uint count = 0;
+        Result r = VulkanNative.GetPhysicalDeviceSurfacePresentModesKHR(_physicalDevice, _surface, ref count, (int*)null);
+        if (r != Result.Success || count == 0)
+            throw new InvalidOperationException($"vkGetPhysicalDeviceSurfacePresentModesKHR 失败或为空: {r}");
+        var modes = new int[count];
+        r = VulkanNative.GetPhysicalDeviceSurfacePresentModesKHR(_physicalDevice, _surface, ref count, modes);
+        if (r != Result.Success)
+            throw new InvalidOperationException($"vkGetPhysicalDeviceSurfacePresentModesKHR (第二次) 失败: {r}");
+        return modes;
+    }
+
+    /// <summary>呈现模式：默认 FIFO（严格 vsync）；诊断开关 LFM_DIAG_PRESENT_IMMEDIATE=1 时改选 Immediate/Mailbox（不受 vsync 限速，用于量化解码吞吐上限）。</summary>
+    /// <param name="supported">Surface 支持的呈现模式（VkPresentModeKHR 整型值）。</param>
+    private static PresentModeKHR SelectPresentMode(int[] supported)
+    {
+        if (Environment.GetEnvironmentVariable("LFM_DIAG_PRESENT_IMMEDIATE") == "1")
+        {
+            if (Array.IndexOf(supported, (int)PresentModeKHR.ImmediateKhr) >= 0) return PresentModeKHR.ImmediateKhr;
+            if (Array.IndexOf(supported, (int)PresentModeKHR.MailboxKhr) >= 0) return PresentModeKHR.MailboxKhr;
+        }
+        return PresentModeKHR.FifoKhr;
+    }
+
     /// <summary>
     /// SwapChain 过期（ErrorOutOfDateKhr）时就地重建。
     /// 调用方须持有 _gate 锁。DeviceWaitIdle 后销毁旧 SwapChain 并按当前 Surface 尺寸重建；
@@ -227,13 +253,16 @@ internal sealed unsafe partial class VulkanRenderer
         // OutOfDate 重建路径的 DeviceWaitIdle 也可能返回 DeviceLost
         //（如休眠唤醒同时掉驱动）——类型化上抛，避免后续 CreateSwapchain 报泛化错误误导会话层。
         ThrowIfDeviceLost(VulkanNative.DeviceWaitIdle(_device), "vkDeviceWaitIdle/RecreateSwapchain");
+        // 全部在途帧已完成：帧环标记清空，后续复用槽时不再空等围栏
+        if (_frameInFlight.Length > 0) Array.Clear(_frameInFlight);
 
         if (_swapchain.Handle != 0)
         { VulkanNative.DestroySwapchainKHR(_device, _swapchain, null); _swapchain = default; }
         _swapchainImages = [];
 
-        if (_imageAvailableSemaphore.Handle != 0)
-        { VulkanNative.DestroySemaphore(_device, _imageAvailableSemaphore, null); _imageAvailableSemaphore = default; }
+        foreach (var s in _frameImageAvailable)
+            if (s.Handle != 0) VulkanNative.DestroySemaphore(_device, s, null);
+        _frameImageAvailable = [];
         foreach (var s in _renderFinishedSemaphores)
             if (s.Handle != 0) VulkanNative.DestroySemaphore(_device, s, null);
         _renderFinishedSemaphores = [];

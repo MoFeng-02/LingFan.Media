@@ -189,12 +189,12 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
             _framebufferH = height;
         }
 
-        RenderInto(cmd, ahbSource, ahbView, width, height, rgbaTarget, _framebuffer);
+        RenderInto(cmd, ahbSource, ahbView, width, height, rgbaTarget, _framebuffer, _descriptorSet);
     }
 
     /// <summary>核心绘制：AHB 源 -> ShaderReadOnlyOptimal（采样），渲染进 RGBA 目标并置于 TransferSrcOptimal。</summary>
-    private void RenderInto(CommandBuffer cmd, Image ahbSource, ImageView ahbView, uint width, uint height, Image rgbaImage, Framebuffer framebuffer)
-        => RenderIntoCore(cmd, ahbSource, ahbView, ImageLayout.Undefined, 0, width, height, rgbaImage, framebuffer);
+    private void RenderInto(CommandBuffer cmd, Image ahbSource, ImageView ahbView, uint width, uint height, Image rgbaImage, Framebuffer framebuffer, DescriptorSet dsToUse)
+        => RenderIntoCore(cmd, ahbSource, ahbView, ImageLayout.Undefined, 0, width, height, rgbaImage, framebuffer, dsToUse);
 
     /// <summary>
     /// 具体多平面格式源（NV12 DPB）的转换绘制入口：源交付布局/数组层由调用方给定，
@@ -209,17 +209,43 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
     /// <param name="height">高度（像素）。</param>
     /// <param name="rgbaTarget">调用方提供的 RGBA 目标（转后 TransferSrcOptimal）。</param>
     /// <param name="framebuffer">绑定 rgbaTarget 视图的帧缓冲。</param>
+    /// <param name="dsToUse">本帧绑定的描述符集（由调用方按帧环槽持有，见 <see cref="AllocateDescriptorSet"/>）。</param>
+    /// <param name="uvScaleX">源采样横向跨度（归一化；1=全宽，UniformToFill 传 cover 裁剪比例）。</param>
+    /// <param name="uvScaleY">源采样纵向跨度（归一化；1=全高）。</param>
+    /// <param name="uvOffsetX">源采样横向起点（归一化，纹理坐标左下原点；0=左缘）。</param>
+    /// <param name="uvOffsetY">源采样纵向起点（归一化，纹理坐标左下原点；0=底缘）。</param>
     public void ConvertMultiPlane(CommandBuffer cmd, Image nv12Source, ImageView nv12View, ImageLayout srcLayout,
-        uint baseArrayLayer, uint width, uint height, Image rgbaTarget, Framebuffer framebuffer)
+        uint baseArrayLayer, uint width, uint height, Image rgbaTarget, Framebuffer framebuffer, DescriptorSet dsToUse,
+        float uvScaleX = 1f, float uvScaleY = 1f, float uvOffsetX = 0f, float uvOffsetY = 0f)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_pipeline.Handle == 0)
             throw new InvalidOperationException("管线尚未创建（须先调用 EnsurePipelineForFormat）。");
-        RenderIntoCore(cmd, nv12Source, nv12View, srcLayout, baseArrayLayer, width, height, rgbaTarget, framebuffer);
+        RenderIntoCore(cmd, nv12Source, nv12View, srcLayout, baseArrayLayer, width, height, rgbaTarget, framebuffer, dsToUse,
+            uvScaleX, uvScaleY, uvOffsetX, uvOffsetY);
+    }
+
+    /// <summary>分配一枚与本转换器管线布局兼容的描述符集（供多帧在途按槽隔离；随描述符池一并释放）。</summary>
+    /// <returns>新分配的描述符集；本转换器的描述符池尚未建立时为空句柄。</returns>
+    public DescriptorSet AllocateDescriptorSet()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        EnsureDescriptorPoolAndSet();
+        return AllocateDescriptorSetCore();
+    }
+
+    /// <summary>把 <paramref name="view"/> 写入 <paramref name="ds"/> 的唯一绑定（视图变更时调用；随绘制同步）。</summary>
+    /// <param name="ds">目标描述符集。</param>
+    /// <param name="view">本帧采样的源视图。</param>
+    public void UpdateDescriptorSet(DescriptorSet ds, ImageView view)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        WriteDescriptorSetCore(ds, view);
     }
 
     private void RenderIntoCore(CommandBuffer cmd, Image source, ImageView sourceView, ImageLayout srcLayout,
-        uint baseArrayLayer, uint width, uint height, Image rgbaImage, Framebuffer framebuffer)
+        uint baseArrayLayer, uint width, uint height, Image rgbaImage, Framebuffer framebuffer, DescriptorSet dsToUse,
+        float uvScaleX = 1f, float uvScaleY = 1f, float uvOffsetX = 0f, float uvOffsetY = 0f)
     {
         // 源 -> ShaderReadOnlyOptimal：写入方（外部解码器 / Vulkan video 队列）的写入
         // 用「全屏障」等价覆盖（src=AllCommands+MemoryWrite），与硬解 DPB 路径同源手法。
@@ -234,7 +260,8 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
             PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.ColorAttachmentOutputBit,
             ImageAspectFlags.ColorBit);
 
-        UpdateDescriptorSet(sourceView);
+        // 描述符集按帧环槽隔离：多帧在途时单份集合会在前一帧绘制尚未执行时被改写（非规范）。
+        UpdateDescriptorSet(dsToUse, sourceView);
 
         var clear = new ClearColorValue { Float32_0 = 0, Float32_1 = 0, Float32_2 = 0, Float32_3 = 0 };
         var clearValue = new ClearValue { Color = clear };
@@ -255,9 +282,11 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
         Rect2D scissor = new() { Offset = new Offset2D(0, 0), Extent = new Extent2D(width, height) };
         VulkanNative.CmdSetScissor(cmd, 0, 1, &scissor);
 
-        var descriptorSet = _descriptorSet;
         VulkanNative.CmdBindDescriptorSets(cmd, PipelineBindPoint.Graphics, _pipelineLayout,
-            0, 1, &descriptorSet, 0, null);
+            0, 1, &dsToUse, 0, null);
+        // 源裁剪矩形（push constant，16 字节）：默认全帧；UniformToFill 时只采样 cover 裁剪区。
+        float* crop = stackalloc float[4] { uvScaleX, uvScaleY, uvOffsetX, uvOffsetY };
+        VulkanNative.CmdPushConstants(cmd, _pipelineLayout, ShaderStageFlags.FragmentBit, 0, 16, crop);
         VulkanNative.CmdDraw(cmd, 3, 1, 0, 0);
         VulkanNative.CmdEndRenderPass(cmd);
 

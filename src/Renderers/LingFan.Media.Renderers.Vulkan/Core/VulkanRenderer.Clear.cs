@@ -15,11 +15,14 @@ internal sealed unsafe partial class VulkanRenderer
         {
             if (_disposed || !_attached || _swapchain.Handle == 0) return;
 
+            // 取帧环槽——同 Present
+            BeginFrameRing();
+
             // 有限超时
             Span<uint> imageIndexSpan = stackalloc uint[1];
             Result result = VulkanNative.AcquireNextImageKHR(
                 _device, _swapchain, AcquireTimeoutNs,
-                _imageAvailableSemaphore, default, imageIndexSpan);
+                _frameImageAvailable[_frameIndex], default, imageIndexSpan);
             if (result == Result.Timeout)
             {
                 _logger.LogWarning("vkAcquireNextImage 超时，跳过 Clear。");
@@ -84,7 +87,7 @@ internal sealed unsafe partial class VulkanRenderer
                     throw new InvalidOperationException($"vkEndCommandBuffer 失败: {result}");
 
                 CommandBuffer cmd = _commandBuffer;
-                Semaphore imgAvail = _imageAvailableSemaphore;
+                Semaphore imgAvail = _frameImageAvailable[_frameIndex];
                 Semaphore renderFin = _renderFinishedSemaphores[imageIndex];
                 // TransferBit 而非 ColorAttachmentOutputBit——同 RecordAndSubmitFrame
                 PipelineStageFlags waitStage = PipelineStageFlags.TransferBit;
@@ -102,16 +105,14 @@ internal sealed unsafe partial class VulkanRenderer
                 };
 
                 // 检查 QueueSubmit 返回值
-                result = VulkanNative.QueueSubmit(_queue, 1, &submitInfo, default);
+                result = VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)_frameFences[_frameIndex].Handle);
                 // Clear 的 QueueSubmit 同样须类型化——否则设备丢失变泛化异常
                 // 被下方 catch 过滤器捕获吞掉（对称于 Present 侧 RecordAndSubmitFrame）。
                 ThrowIfDeviceLost(result, "vkQueueSubmit/Clear");
                 if (result != Result.Success)
                     throw new InvalidOperationException($"vkQueueSubmit 失败: {result}");
-
-                // 已知性能限制——同 RecordAndSubmitFrame
-                // 同 Present——GPU 执行中 TDR 从 WaitIdle 浮现
-                ThrowIfDeviceLost(VulkanNative.QueueWaitIdle(_queue), "vkQueueWaitIdle/Clear");
+                // 本槽围栏由本次提交 signal——同 Present，下次复用本槽时等待；不再 QueueWaitIdle。
+                _frameInFlight[_frameIndex] = true;
 
                 // 复用预分配数组
                 SwapchainKHR swap = _swapchain;

@@ -28,21 +28,69 @@ internal sealed unsafe partial class VulkanRenderer
             CommandBufferCount = 1,
         };
 
-        var cmds = stackalloc CommandBuffer[1];
-        // 检查 AllocateCommandBuffers 返回值
-        result = VulkanNative.AllocateCommandBuffers(_device, &allocInfo, cmds);
-        if (result != Result.Success)
-            throw new InvalidOperationException($"vkAllocateCommandBuffers 失败: {result}");
-        _commandBuffer = cmds[0];
+        allocInfo.CommandBufferCount = (uint)FrameRingSize;
+        _frameCommandBuffers = new CommandBuffer[FrameRingSize];
+        fixed (CommandBuffer* pCmds = _frameCommandBuffers)
+        {
+            // 检查 AllocateCommandBuffers 返回值
+            result = VulkanNative.AllocateCommandBuffers(_device, &allocInfo, pCmds);
+            if (result != Result.Success)
+                throw new InvalidOperationException($"vkAllocateCommandBuffers 失败: {result}");
+        }
+        _commandBuffer = _frameCommandBuffers[0];
+
+        // 每槽一个围栏（初始 unsignaled）：QueueSubmit 携带，复用槽前等待
+        FenceCreateInfo fenceInfo = new() { SType = StructureType.FenceCreateInfo };
+        _frameFences = new Fence[FrameRingSize];
+        for (int i = 0; i < FrameRingSize; i++)
+        {
+            Result fr = VulkanNative.CreateFence(_device, &fenceInfo, null, out _frameFences[i]);
+            if (fr != Result.Success)
+                throw new InvalidOperationException($"vkCreateFence（frame[{i}]）失败: {fr}");
+        }
+        _frameInFlight = new bool[FrameRingSize];
+        _frameIndex = 0;
+    }
+
+    /// <summary>
+    /// 取下一帧环槽：等同槽上一帧围栏（有限超时，超时按设备丢失处理）、复位围栏与命令缓冲，
+    /// 并把 imageAvailable 切到本槽信号量。调用方须持有 <c>_gate</c> 锁。
+    /// 等待时间计入 <c>_profGpuTicks</c>（即「等上一同槽帧」而非每帧全队列空闲）。
+    /// </summary>
+    private void BeginFrameRing()
+    {
+        _frameIndex = (_frameIndex + 1) % FrameRingSize;
+        if (_frameInFlight[_frameIndex])
+        {
+            long tWait = Stopwatch.GetTimestamp();
+            Fence fence = _frameFences[_frameIndex];
+            Result wr = VulkanNative.WaitForFences(_device, 1, &fence, 1, FrameFenceTimeoutNs);
+            ThrowIfDeviceLost(wr, "vkWaitForFences/帧环");
+            if (wr != Result.Success)
+                throw new InvalidOperationException($"等待帧环围栏失败（GPU 超时或异常）: {wr}");
+            _profGpuTicks += Stopwatch.GetTimestamp() - tWait;
+            _frameInFlight[_frameIndex] = false;
+        }
+        Fence rf = _frameFences[_frameIndex];
+        VulkanNative.ResetFences(_device, 1, &rf);
+        CommandBuffer cb = _frameCommandBuffers[_frameIndex];
+        Result rr = VulkanNative.ResetCommandBuffer(cb, CommandBufferResetFlags.None);
+        if (rr != Result.Success)
+            throw new InvalidOperationException($"vkResetCommandBuffer 失败: {rr}");
+        _commandBuffer = cb;
     }
 
     private void CreateSemaphores()
     {
         SemaphoreCreateInfo semInfo = new() { SType = StructureType.SemaphoreCreateInfo };
 
-        Result r1 = VulkanNative.CreateSemaphore(_device, ref semInfo, null, out _imageAvailableSemaphore);
-        if (r1 != Result.Success)
-            throw new InvalidOperationException($"vkCreateSemaphore（imageAvailable）失败: {r1}");
+        _frameImageAvailable = new Semaphore[FrameRingSize];
+        for (int i = 0; i < FrameRingSize; i++)
+        {
+            Result r1 = VulkanNative.CreateSemaphore(_device, ref semInfo, null, out _frameImageAvailable[i]);
+            if (r1 != Result.Success)
+                throw new InvalidOperationException($"vkCreateSemaphore（imageAvailable[{i}]）失败: {r1}");
+        }
 
         // renderFinished 按 SwapChain 图像数建独立信号量数组，索引 = imageIndex。
         int n = _swapchainImages.Length;
@@ -199,8 +247,14 @@ internal sealed unsafe partial class VulkanRenderer
         _nv12Converter?.Dispose();
         _nv12Converter = null;
 
-        if (_imageAvailableSemaphore.Handle != 0)
-        { VulkanNative.DestroySemaphore(_device, _imageAvailableSemaphore, null); _imageAvailableSemaphore = default; }
+        foreach (var s in _frameImageAvailable)
+            if (s.Handle != 0) VulkanNative.DestroySemaphore(_device, s, null);
+        _frameImageAvailable = [];
+        foreach (var f in _frameFences)
+            if (f.Handle != 0) VulkanNative.DestroyFence(_device, f, null);
+        _frameFences = [];
+        if (_frameInFlight.Length > 0) Array.Clear(_frameInFlight);
+        _frameCommandBuffers = [];
         foreach (var s in _renderFinishedSemaphores)
             if (s.Handle != 0) VulkanNative.DestroySemaphore(_device, s, null);
         _renderFinishedSemaphores = [];

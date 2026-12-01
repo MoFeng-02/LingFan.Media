@@ -96,6 +96,21 @@ public static unsafe partial class VulkanNative
             return _getPhysicalDeviceSurfaceFormatsKHR(physicalDevice, surface, p, f);
     }
 
+    /// <summary>查询表面支持的呈现模式（vkGetPhysicalDeviceSurfacePresentModesKHR；VkPresentModeKHR 以整型回填，两段式）。</summary>
+    public static unsafe Result GetPhysicalDeviceSurfacePresentModesKHR(PhysicalDevice physicalDevice, SurfaceKHR surface, ref uint pPresentModeCount, int[] pPresentModes)
+    {
+        fixed (uint* p = &pPresentModeCount)
+        fixed (int* m = pPresentModes)
+            return _getPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, p, m);
+    }
+
+    /// <summary>查询表面支持的呈现模式（指针重载；null 时仅回写数量）。</summary>
+    public static unsafe Result GetPhysicalDeviceSurfacePresentModesKHR(PhysicalDevice physicalDevice, SurfaceKHR surface, ref uint pPresentModeCount, int* pPresentModes)
+    {
+        fixed (uint* p = &pPresentModeCount)
+            return _getPhysicalDeviceSurfacePresentModesKHR(physicalDevice, surface, p, pPresentModes);
+    }
+
     /// <summary>查询表面支持的格式/色彩空间（vkGetPhysicalDeviceSurfaceFormatsKHR 指针重载；null 时仅回写数量）。</summary>
     public static unsafe Result GetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice physicalDevice, SurfaceKHR surface, ref uint pSurfaceFormatCount, SurfaceFormatKHR* pSurfaceFormats)
     {

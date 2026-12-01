@@ -189,14 +189,17 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter
             throw new InvalidOperationException("vkCreateDescriptorSetLayout（YCbCr 转换）失败。");
     }
 
+    // 池容量：自用 1 枚 + 外部按帧环槽隔离的调用方预留（渲染器帧环上限 8）。
+    private const int DescriptorPoolMaxSets = 9;
+
     private void EnsureDescriptorPoolAndSet()
     {
         if (_descriptorPool.Handle != 0) return;
-        DescriptorPoolSize poolSize = new() { Type = DescriptorType.CombinedImageSampler, DescriptorCount = 1 };
+        DescriptorPoolSize poolSize = new() { Type = DescriptorType.CombinedImageSampler, DescriptorCount = DescriptorPoolMaxSets };
         DescriptorPoolCreateInfo poolInfo = new()
         {
             SType = StructureType.DescriptorPoolCreateInfo,
-            MaxSets = 1,
+            MaxSets = DescriptorPoolMaxSets,
             PoolSizeCount = 1,
             PPoolSizes = &poolSize,
         };
@@ -214,7 +217,23 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter
             throw new InvalidOperationException("vkAllocateDescriptorSets（YCbCr 转换）失败。");
     }
 
-    private void UpdateDescriptorSet(ImageView ahbView)
+    private DescriptorSet AllocateDescriptorSetCore()
+    {
+        var dsl = _descriptorSetLayout;
+        DescriptorSetAllocateInfo allocInfo = new()
+        {
+            SType = StructureType.DescriptorSetAllocateInfo,
+            DescriptorPool = _descriptorPool,
+            DescriptorSetCount = 1,
+            PSetLayouts = &dsl,
+        };
+        DescriptorSet ds;
+        if (VulkanNative.AllocateDescriptorSets(_device, &allocInfo, out ds) != Result.Success)
+            throw new InvalidOperationException("vkAllocateDescriptorSets（YCbCr 转换·帧环槽）失败。");
+        return ds;
+    }
+
+    private void WriteDescriptorSetCore(DescriptorSet ds, ImageView ahbView)
     {
         // immutable sampler 已在布局固定（含 YCbCr 转换）；此处 Sampler 留空（immutable 时忽略），
         // 仅写视图与布局。规范 VUID-02738：带转换的视图必须配 immutable sampler 布局。
@@ -227,7 +246,7 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter
         var write = new WriteDescriptorSet
         {
             SType = StructureType.WriteDescriptorSet,
-            DstSet = _descriptorSet,
+            DstSet = ds,
             DstBinding = 0,
             DstArrayElement = 0,
             DescriptorCount = 1,
@@ -241,11 +260,21 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter
     {
         if (_pipelineLayout.Handle != 0) return;
         var dsl = _descriptorSetLayout;
+        // 片元 push constant：源裁剪矩形（uvScale/uvOffset，各 vec2，共 16 字节）。
+        // 默认 (1,1,0,0) 全帧采样；UniformToFill 由调用方给出 cover 裁剪。
+        var pushRange = new PushConstantRange
+        {
+            StageFlags = ShaderStageFlags.FragmentBit,
+            Offset = 0,
+            Size = 16,
+        };
         PipelineLayoutCreateInfo layoutInfo = new()
         {
             SType = StructureType.PipelineLayoutCreateInfo,
             SetLayoutCount = 1,
             PSetLayouts = &dsl,
+            PushConstantRangeCount = 1,
+            PPushConstantRanges = &pushRange,
         };
         if (VulkanNative.CreatePipelineLayout(_device, &layoutInfo, null, out _pipelineLayout) != Result.Success)
             throw new InvalidOperationException("vkCreatePipelineLayout（YCbCr 转换）失败。");

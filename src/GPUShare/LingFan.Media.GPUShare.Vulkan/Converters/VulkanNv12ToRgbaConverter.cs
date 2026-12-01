@@ -237,7 +237,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
         foreach (var kv in _dpbMultiPlaneViews)
             if (kv.Value.Handle != 0) VulkanNative.DestroyImageView(_device, kv.Value, null);
         _dpbMultiPlaneViews.Clear();
-        if (_ycbcrFramebuffer.Handle != 0) { VulkanNative.DestroyFramebuffer(_device, _ycbcrFramebuffer, null); _ycbcrFramebuffer = default; }
+        ReleaseYcbcrRing();
         _ycbcrConverter?.Dispose();
         _ycbcrConverter = null;
 
