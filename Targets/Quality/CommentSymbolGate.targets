@@ -5,8 +5,11 @@
        由 Directory.Build.props 经 CustomAfterMicrosoftCommonTargets 链式注入，
        全部工程常规构建即执行；发现违规符号时任务失败阻断构建。
 
-       口径（2026-11-30 用户裁定）：注释面向人类读者，非常规特殊符号一律违规
-       （表情、箭头、数学符号、圈码、装饰线、零宽字符等），须替换普通写法。
+       口径（2026-11-30 初裁；2026-12-01 用户裁定单修订，详见 .memory/符号分类裁定单.md）：
+       注释面向人类读者。放行：箭头（单向单双线）、数学符号（大于等于/小于等于/约等于/
+       不等于/乘/除/正负/度/减号）、书名号与中文标点、省略号与破折号。
+       违规：表情、装饰线、零宽字符、圈码、分节符、集合论符号（子集/属于/远小于/远大于/
+       无穷/角分）、双向箭头、希腊字母、en dash、日式标点。须替换普通写法。
        豁免：字符串/字符字面量内容（含诊断输出与 UI 图标字符串）、
        正常中文与中文标点、ASCII、全角字母数字。
 
@@ -40,8 +43,9 @@ Func<char, bool> ok = c =>
     if (o >= 0x4E00 && o <= 0x9FFF) return true;   // CJK 基本
     if (o >= 0x3400 && o <= 0x4DBF) return true;   // CJK 扩展 A
     if (o >= 0xFF01 && o <= 0xFF5E) return true;   // 全角 ASCII
-    if (o >= 0x3000 && o <= 0x303F) return true;   // CJK 标点（。、《》等）
-    if ("，。、；：？！“”‘’（）【】〈〉—…·".IndexOf(c) >= 0) return true;
+    if (o >= 0x3000 && o <= 0x303F) return true;   // CJK 标点（。、《》、「」『』等）
+    if ("，。、；：？！“”‘’（）【】〈〉—…·「」『』".IndexOf(c) >= 0) return true;
+    if ("→←⇒≥≤≈×÷±°≠−".IndexOf(c) >= 0) return true;   // 箭头与数学符号（2026-12-01 裁定放行）
     return false;
 };
 var violations = new List<string>();
