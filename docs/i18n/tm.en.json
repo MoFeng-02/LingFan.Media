@@ -1928,6 +1928,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "53a93d257ca1b8ce6779de311ef70db7c094f329": {
+      "src": "音频解码器工厂（可选；null = 纯视频装配，音频管线不创建，主时钟走系统时钟）。",
+      "dst": "Audio decoder factory (optional; null = pure video assembly, audio pipeline not created, main clock runs system clock).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "53ce72681e8053fd22794e0b3f3b41f93e16eae8": {
       "src": "消费一帧。管线线程同步调用。\n**只读借用契约**：Sink 可在本次调用内读取/呈现帧，但**不得 Dispose**（所有权归管线，\n投递后由管线 `ReturnFrame` 统一释放），也**不得在调用返回后持有帧引用**\n（多播下后续订阅方会读到已释放帧，use-after-free）。",
       "dst": "Consume one frame. Pipeline thread synchronous calls.\n**Read-Only Borrowing Contract**: Sink can read/render frames within this call, but **cannot Dispose** (ownership belongs to the pipeline,\nAfter delivery, pipeline `ReturnFrame` releases them uniformly), and **must not hold frame references after the call returns**\n(If you play more, subsequent subscribers will read the released frames, use-after-free.)",
@@ -3764,6 +3770,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "a629d4c0d6fb6218387950222cec7b6d0a7c6ee0": {
+      "src": "音频解码器工厂接口（可选；未注册任何音频解码后端时为 null，该组仅承载视频）。",
+      "dst": "Audio decoder factory interface (optional; If no audio decoding backend is registered, it is null; this group only carries video).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "a646faaca75f7c6d01d65aa8c3bfe258eef64bbe": {
       "src": "有理数（分子/分母），用于表示精确的帧率、宽高比等。",
       "dst": "Rational numbers (numerator/denominator), used to represent precise frame rates, aspect ratios, etc.",
@@ -4091,6 +4103,12 @@
     "b2a9c6d3f3cfc3853abbe388d1f97a4ece5a2147": {
       "src": "取消触发后实现应**尽快正常返回**（内部吞掉 `OperationCanceledException`），\n不向调用方抛异常：未写入的帧（含已入队未确认的帧）由调用方按「本批已放弃」统一处理，\n正常返回**不**携带「本批已全部写入」的保证。参数类错误仍按\n`SubmitBatch(IEnumerable{AudioFrame})` 的规则原样冒泡。",
       "dst": "After canceling triggering, the implementation should **return normally** as soon as possible (internally swallowing `OperationCanceledException`),\nNo exceptions thrown to the caller: frames not written (including those queued but unconfirmed) are handled uniformly by the caller as \"Abandoned in this batch\",\nReturn normally **without guaranteeing that all entries in this batch have been written.' Parameter class error still pressed\n`SubmitBatch(IEnumerable{AudioFrame})` rules bubble up as they are.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "b2e19fe67c0f14a373bafeafe652e87c24effce7": {
+      "src": "视频与音频至少提供一路；双 null 时抛 `ArgumentException`。",
+      "dst": "Video and audio provide at least one path; Throw `ArgumentException` when double null.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4970,6 +4988,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "d846b004005a07a577fd26c209762575c52c7865": {
+      "src": "视频解码器工厂接口（可选；未注册任何视频解码后端时为 null，该组仅承载音频）。",
+      "dst": "Video decoder factory interface (optional; If no video decoding backend is registered, it is null; this group only carries audio).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "d876585712b96fc0401223c5414265e79aecb3bd": {
       "src": "所有已注册的后端组，按 DI 注册顺序（即回退优先级，先注册先试）。",
       "dst": "All registered backend groups are registered in DI order (i.e., rollback priority, first to test first).",
@@ -5276,6 +5300,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "e511cd9feed0658b0358fee3cf6bee3372184ce9": {
+      "src": "视频解码器工厂（可选；null = 纯音频装配，视频管线不创建）。",
+      "dst": "Video decoder factory (optional; null = pure audio assembly, video pipeline not created).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "e5602133af05ac0c12378a8ea6f51d8b8449de33": {
       "src": "视频解码与渲染设置。",
       "dst": "Video decoding and rendering settings.",
@@ -5309,6 +5339,12 @@
     "e7168185b32aeff1ddd896124dba22f86af07765": {
       "src": "创建共享表面源实例。由调用方负责释放。",
       "dst": "Create a shared surface source instance. The caller is responsible for releasing it.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "e7ac880425aca45b0b8aa244df741d481f6b53c9": {
+      "src": "持有的是 **工厂接口**（DI 解析的 Singleton 无状态服务），**不是** player / 后端实例。\n\n命中某个后端组后，应把这些工厂接口交给\n`Create(IMediaDemuxerFactory, IVideoDecoderFactory, IAudioDecoderFactory, ISubtitleDecoderFactory?)`\n去创建 Session 级对象。**lookup（接口）与 instance（实例）不可混淆。**\n\n视频与音频解码能力相互独立：纯视频装配（无声画面/帧处理）与纯音频装配（音乐/录音播放）\n都是合法组合，音视频媒体只是两者的叠加。分组层保证至少一路解码能力存在（双 null 的组不产出）。",
+      "dst": "What it holds is the **factory interface** (DI-parsed Singleton stateless service), **not the ** player/backend instance.\n\nAfter hitting a backend group, these factory interfaces should be passed on\n`Create(IMediaDemuxerFactory, IVideoDecoderFactory, IAudioDecoderFactory, ISubtitleDecoderFactory?)`\nGo create a Session-level object. ** lookup (interface) and instance (instance) should not be confused. **\n\nVideo and audio decoding capabilities are independent: pure video assembly (silent image/frame processing) and pure audio assembly (music/recording playback)\nBoth are legal combinations; audio-video media is just an additional combination of the two. The packet layer ensures at least one decode capability exists (groups with double nulls do not output).",
       "engine": "edge-free",
       "reviewed": false
     },

@@ -46,19 +46,21 @@ Create a new IMediaPlayer instance (parse the monolithic factory registered in D
 ```csharp
 IMediaPlayer Create(
     IMediaDemuxerFactory demuxerFactory,
-    IVideoDecoderFactory videoDecoderFactory,
-    IAudioDecoderFactory audioDecoderFactory,
+    IVideoDecoderFactory? videoDecoderFactory,
+    IAudioDecoderFactory? audioDecoderFactory,
     ISubtitleDecoderFactory? subtitleDecoderFactory = null);
 ```
 
 Create a new IMediaPlayer instance using the explicitly specified backend group factory (demuxer + video/audio/subtitle decoder).
 Used for manually assembling backends (such as `IBackendRegistry` for a selected backend group), without relying on DI's default monolithic factory parsing.
 
+Video and audio provide at least one path; Throw `ArgumentException` when double null.
+
 **Parameters**
 
 - `demuxerFactory`: Unpackager factory (registered backend Singleton stateless service).
-- `videoDecoderFactory`: Video decoder factory.
-- `audioDecoderFactory`: Audio decoder factory.
+- `videoDecoderFactory`: Video decoder factory (optional; null = pure audio assembly, video pipeline not created).
+- `audioDecoderFactory`: Audio decoder factory (optional; null = pure video assembly, audio pipeline not created, main clock runs system clock).
 - `subtitleDecoderFactory`: Subtitle Decoder Factory (optional; Some backends do not provide subtitle decoding, sending null).
 
 **Returns**: Use a new player instance for the specified backend group (Session level, media not open).

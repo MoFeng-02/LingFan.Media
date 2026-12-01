@@ -151,7 +151,7 @@
         "AudioDecoder",
         "SubtitleDecoder"
       ],
-      "sourceHash": "8c7c7fd1f5a14b1f95f69e291b09bfda3cfb1f567110b33fa1a3b8b1abc32dc4",
+      "sourceHash": "c8b14dec4638037b45e76a8e8090c2c24faff1bb7a4d391dffd10a162a0b8795",
       "project": "abstractions"
     },
     {
@@ -903,7 +903,7 @@
         "Create",
         "Create"
       ],
-      "sourceHash": "320f28da4d0a306bd498e5c873e4843ff30aefaed5141dde036c18dd1e89e05f",
+      "sourceHash": "34cd3bac63a37f67e9d28c028ce3279219eb1e5b7e5f041bc3d175c0f0f950a3",
       "project": "abstractions"
     },
     {
@@ -2054,7 +2054,7 @@
         "AddLingFanMedia",
         "AddLingFanMedia"
       ],
-      "sourceHash": "2e60879e8b20f72d139e5fd16033b7260a818d617f701c3a5737c174b2635a33",
+      "sourceHash": "06c1b36c98caeec7d0b5e089dfaad056be00ce742cd99f529eef0ff64aeffc25",
       "project": "extensions"
     },
     {
@@ -2672,7 +2672,7 @@
       "page": "api/abstractions/interfaces-player-backenddescriptor",
       "pageZh": "zh/api/abstractions/interfaces-player-backenddescriptor",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Player/BackendDescriptor.cs",
-      "sourceHash": "8c7c7fd1f5a14b1f95f69e291b09bfda3cfb1f567110b33fa1a3b8b1abc32dc4",
+      "sourceHash": "c8b14dec4638037b45e76a8e8090c2c24faff1bb7a4d391dffd10a162a0b8795",
       "project": "abstractions",
       "types": [
         "BackendDescriptor"
@@ -2702,7 +2702,7 @@
       "page": "api/abstractions/interfaces-player-imediaplayerfactory",
       "pageZh": "zh/api/abstractions/interfaces-player-imediaplayerfactory",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Player/IMediaPlayerFactory.cs",
-      "sourceHash": "320f28da4d0a306bd498e5c873e4843ff30aefaed5141dde036c18dd1e89e05f",
+      "sourceHash": "34cd3bac63a37f67e9d28c028ce3279219eb1e5b7e5f041bc3d175c0f0f950a3",
       "project": "abstractions",
       "types": [
         "IMediaPlayerFactory"
@@ -3109,7 +3109,7 @@
       "page": "api/extensions/servicecollectionextensions",
       "pageZh": "zh/api/extensions/servicecollectionextensions",
       "source": "src/Infrastructure/LingFan.Media.Extensions/ServiceCollectionExtensions.cs",
-      "sourceHash": "2e60879e8b20f72d139e5fd16033b7260a818d617f701c3a5737c174b2635a33",
+      "sourceHash": "06c1b36c98caeec7d0b5e089dfaad056be00ce742cd99f529eef0ff64aeffc25",
       "project": "extensions",
       "types": [
         "ServiceCollectionExtensions"
