@@ -17,11 +17,11 @@ public sealed partial class MediaPlayer : IMediaPlayer
 {
     private readonly IMediaStreamFactory _streamFactory;
     private readonly IMediaDemuxerFactory _demuxerFactory;
-    private readonly IVideoDecoderFactory _videoDecoderFactory;
-    private readonly IAudioDecoderFactory _audioDecoderFactory;
+    private readonly IVideoDecoderFactory? _videoDecoderFactory;
+    private readonly IAudioDecoderFactory? _audioDecoderFactory;
     private readonly ISubtitleDecoderFactory? _subtitleDecoderFactory;
-    private readonly IVideoRendererFactory _videoRendererFactory;
-    private readonly IAudioOutputFactory _audioOutputFactory;
+    private readonly IVideoRendererFactory? _videoRendererFactory;
+    private readonly IAudioOutputFactory? _audioOutputFactory;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<MediaPlayer> _logger;
     private readonly MediaPlayerOptions _options;
@@ -93,11 +93,11 @@ public sealed partial class MediaPlayer : IMediaPlayer
     public MediaPlayer(
         IMediaStreamFactory streamFactory,
         IMediaDemuxerFactory demuxerFactory,
-        IVideoDecoderFactory videoDecoderFactory,
-        IAudioDecoderFactory audioDecoderFactory,
+        IVideoDecoderFactory? videoDecoderFactory,
+        IAudioDecoderFactory? audioDecoderFactory,
         ISubtitleDecoderFactory? subtitleDecoderFactory,
-        IVideoRendererFactory videoRendererFactory,
-        IAudioOutputFactory audioOutputFactory,
+        IVideoRendererFactory? videoRendererFactory,
+        IAudioOutputFactory? audioOutputFactory,
         ILoggerFactory loggerFactory,
         ILogger<MediaPlayer> logger,
         IReadOnlyList<Func<VideoFrame, VideoFrame?>>? videoTransforms = null,

@@ -42,12 +42,14 @@ internal static class BackendGrouping
             // 同名优先（整套后端）；无同名解码器时取首个注册解码后端（容器层与解码层正交组合）
             var video = videoByName.GetValueOrDefault(name) ?? videos.FirstOrDefault();
             var audio = audioByName.GetValueOrDefault(name) ?? audios.FirstOrDefault();
-            if (video == null || audio == null) continue; // 无任何解码后端：该组不可用
+            if (video == null && audio == null) continue; // 两路解码后端都缺席：该组不可用
+            // 单路组合法：纯视频装配（无声画面/帧处理）或纯音频装配（音乐/录音播放）。
             list.Add(new BackendDescriptor(name, demuxer, video, audio, subByName.GetValueOrDefault(name)));
         }
 
         // 独立解码后端：无同名解封装器且未作为任何解封装组的兜底解码器时，
         // 复用首个解封装器追加为候选组（容器层与解码层正交），保持其注册顺序参与回退。
+        // 视频侧与音频侧对称处理：只注册音频解码工厂的后端同样追加为独立候选组。
         if (demuxers.Length > 0)
         {
             foreach (var video in videos)
@@ -55,7 +57,15 @@ internal static class BackendGrouping
                 string name = NameOf(video);
                 if (demuxerNames.Contains(name) || ReferenceEquals(video, videos.FirstOrDefault())) continue;
                 var audio = audioByName.GetValueOrDefault(name) ?? audios.FirstOrDefault();
-                if (audio == null) continue; // 无任何音频解码后端：该组不可用
+                list.Add(new BackendDescriptor(name, demuxers[0], video, audio, subByName.GetValueOrDefault(name)));
+            }
+            foreach (var audio in audios)
+            {
+                string name = NameOf(audio);
+                if (demuxerNames.Contains(name) || ReferenceEquals(audio, audios.FirstOrDefault())) continue;
+                // 同名独立视频组已产出（携带该音频工厂），不重复产组。
+                if (list.Any(d => string.Equals(d.Name, name, StringComparison.Ordinal) && ReferenceEquals(d.AudioDecoder, audio))) continue;
+                var video = videoByName.GetValueOrDefault(name) ?? videos.FirstOrDefault();
                 list.Add(new BackendDescriptor(name, demuxers[0], video, audio, subByName.GetValueOrDefault(name)));
             }
         }

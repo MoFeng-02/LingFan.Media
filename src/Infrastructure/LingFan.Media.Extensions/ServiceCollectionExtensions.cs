@@ -157,8 +157,11 @@ public static class ServiceCollectionExtensions
             var videoDecoderFactories = sp.GetServices<IVideoDecoderFactory>();
             var audioDecoderFactories = sp.GetServices<IAudioDecoderFactory>();
             var subtitleDecoderFactories = sp.GetServices<ISubtitleDecoderFactory>();
-            var videoRendererFactory = sp.GetRequiredService<IVideoRendererFactory>();
-            var audioOutputFactory = sp.GetRequiredService<IAudioOutputFactory>();
+            // 渲染器/输出工厂可缺席（GetService 而非 GetRequiredService）：
+            // 纯音频宿主可不注册任何视频渲染器，纯视频宿主可不注册任何音频输出；
+            // 缺席 = 该路不装配（单路装配语义，见 BackendDescriptor）。
+            var videoRendererFactory = sp.GetService<IVideoRendererFactory>();
+            var audioOutputFactory = sp.GetService<IAudioOutputFactory>();
             var loggerFactory = sp.GetRequiredService<ILoggerFactory>();
             var playerOptions = sp.GetService<IOptions<MediaPlayerOptions>>();
 

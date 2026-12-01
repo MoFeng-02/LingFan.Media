@@ -69,8 +69,8 @@ public sealed class BackendFallbackMediaPlayerFactory : IMediaPlayerFactory, IBa
     /// <remarks>显式指定后端组：直接委托核心 composer 建 Session（无回退，供高级手动组合）。</remarks>
     public IMediaPlayer Create(
         IMediaDemuxerFactory demuxerFactory,
-        IVideoDecoderFactory videoDecoderFactory,
-        IAudioDecoderFactory audioDecoderFactory,
+        IVideoDecoderFactory? videoDecoderFactory,
+        IAudioDecoderFactory? audioDecoderFactory,
         ISubtitleDecoderFactory? subtitleDecoderFactory = null)
         => _composer.Create(demuxerFactory, videoDecoderFactory, audioDecoderFactory, subtitleDecoderFactory);
 

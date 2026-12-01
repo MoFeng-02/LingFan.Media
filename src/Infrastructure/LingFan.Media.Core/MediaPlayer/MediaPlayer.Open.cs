@@ -39,7 +39,8 @@ public sealed partial class MediaPlayer
             _synchronizer = new Synchronizer(_clock);
             // LINGFAN_CLOCK_AUDIO_POS=1 时：用音频设备真实播放游标驱动视频主时钟，
             // 取代批提交内逐帧 SyncTo 的突发锯齿。闭包延后读取 _audioOutput（此时尚未 Create，调用时已就绪）。
-            if (ClockTuning.UseAudioPlaybackClock)
+            // 无音频输出装配（纯视频组 / 音频输出工厂缺席）时不启用：provider 恒返 Zero 会冻结主时钟，走系统时钟。
+            if (ClockTuning.UseAudioPlaybackClock && _audioOutputFactory != null)
                 _synchronizer.SetMasterClockProvider(() => _audioOutput?.GetPlaybackPositionDirect() ?? TimeSpan.Zero);
             _bufferManager = new BufferManager(_demuxer, _loggerFactory.CreateLogger<BufferManager>());
 
@@ -72,7 +73,7 @@ public sealed partial class MediaPlayer
             var audioTrack = _session.SelectedAudioTrack;
             var subtitleTrack = _session.SelectedSubtitleTrack;
 
-            if (videoTrack != null && videoTrack.VideoCodec.HasValue)
+            if (_videoDecoderFactory != null && videoTrack != null && videoTrack.VideoCodec.HasValue)
             {
                 // 透传解封装器提取的编解码器私有配置（H264/H265 的 SPS+PPS）-> 解码器输入类型
                 // 同时透传公开开关 EnableHardwareAcceleration：用户显式关闭硬解时须真实生效，
@@ -106,7 +107,7 @@ public sealed partial class MediaPlayer
                 }
             }
 
-            if (audioTrack != null && audioTrack.AudioCodec.HasValue)
+            if (_audioDecoderFactory != null && audioTrack != null && audioTrack.AudioCodec.HasValue)
             {
                 // 从 MediaPlayerOptions 透传音频目标配置：任一字段为 null 时
                 // FFmpegAudioDecoder 回退到源媒体参数，重采样仅在显式配置目标时触发。
@@ -162,14 +163,14 @@ public sealed partial class MediaPlayer
             if (_audioDecoder is IFramePoolAware<AudioFrame> audioPoolAware)
                 audioPoolAware.SetFramePool(_audioFramePool);
 
-            // 6. 创建渲染器和输出
-            _videoRenderer = _videoRendererFactory.Create();
-            _audioOutput = _audioOutputFactory.Create();
+            // 6. 创建渲染器和输出（工厂缺席 = 该路不装配：纯视频组无音频输出，纯音频组无视频渲染器）
+            _videoRenderer = _videoRendererFactory?.Create();
+            _audioOutput = _audioOutputFactory?.Create();
 
             // 修复：音频输出设备必须显式初始化。WASAPI 以固定采样率打开设备，
             // Submit 不校验采样率——设备率必须与解码器实际输出率一致，否则节奏/音高错乱。
             // Initialize 为同步 COM 原生边界，保持 sync void（非伪异步），不引入 await。
-            if (_audioDecoder != null)
+            if (_audioDecoder != null && _audioOutput != null)
             {
                 // 契约对称（InitializeAsync 必须先于 Initialize，WASAPI 强制——设备枚举/COM 准备前置）。
                 // 无 I/O 的实现返回 Task.CompletedTask（非伪异步）。

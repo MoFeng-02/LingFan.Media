@@ -116,7 +116,9 @@ public sealed partial class MediaPipelineHost
         }
         // 时长收尾巡检（见 EnsureDurationFinaleTimer）只处理「音频已完成、视频解码追赶不及」。
         // 无音频轨媒体没有音频完成信号，由视频管线在呈现追平时长时自行收尾（见 PresentLoop）。
-        if (_videoPipeline == null)
+        // 纯音频装配（无视频管线）同样合法：跳过视频编排段，仅启动音频管线，
+        // 完成信号由音频管线自然 Completed 触发（OnPipelineCompleted 对缺席管线视为已完成）。
+        if (_videoPipeline == null && _audioPipeline == null)
             return;
         EnsureDurationFinaleTimer();
 

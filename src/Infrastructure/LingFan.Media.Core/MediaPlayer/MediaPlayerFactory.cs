@@ -20,8 +20,8 @@ public sealed class MediaPlayerFactory : IMediaPlayerFactory
     private readonly IReadOnlyList<IVideoDecoderFactory> _videoDecoderFactories;
     private readonly IReadOnlyList<IAudioDecoderFactory> _audioDecoderFactories;
     private readonly IReadOnlyList<ISubtitleDecoderFactory>? _subtitleDecoderFactories;
-    private readonly IVideoRendererFactory _videoRendererFactory;
-    private readonly IAudioOutputFactory _audioOutputFactory;
+    private readonly IVideoRendererFactory? _videoRendererFactory;
+    private readonly IAudioOutputFactory? _audioOutputFactory;
     private readonly ILoggerFactory _loggerFactory;
     private readonly MediaPlayerOptions _options;
 
@@ -60,8 +60,8 @@ public sealed class MediaPlayerFactory : IMediaPlayerFactory
         IEnumerable<IVideoDecoderFactory> videoDecoderFactories,
         IEnumerable<IAudioDecoderFactory> audioDecoderFactories,
         IEnumerable<ISubtitleDecoderFactory>? subtitleDecoderFactories,
-        IVideoRendererFactory videoRendererFactory,
-        IAudioOutputFactory audioOutputFactory,
+        IVideoRendererFactory? videoRendererFactory,
+        IAudioOutputFactory? audioOutputFactory,
         ILoggerFactory loggerFactory,
         IOptions<MediaPlayerOptions>? options = null,
         IReadOnlyList<Func<VideoFrame, VideoFrame?>>? videoTransforms = null,
@@ -85,15 +85,17 @@ public sealed class MediaPlayerFactory : IMediaPlayerFactory
     }
 
     /// <inheritdoc />
-    /// <remarks>默认取各集合首元素组成后端组（= 第一个注册的已注册后端）。未注册任何后端时抛 <see cref="InvalidOperationException"/>。</remarks>
+    /// <remarks>默认取各集合首元素组成后端组（= 第一个注册的已注册后端）。未注册解封装后端、
+    /// 或视频/音频解码后端两路都缺席时抛 <see cref="InvalidOperationException"/>；
+    /// 单路缺席合法（纯视频 / 纯音频装配），缺席一路传 null。</remarks>
     public IMediaPlayer Create()
     {
         var demuxer = _demuxerFactories.Count > 0 ? _demuxerFactories[0]
             : throw new InvalidOperationException("未注册任何后端（IMediaDemuxerFactory）。请调用 AddFFmpeg()/AddMediaFoundation()/AddVLCNative() 等注册至少一个后端。");
-        var video = _videoDecoderFactories.Count > 0 ? _videoDecoderFactories[0]
-            : throw new InvalidOperationException("未注册任何视频解码器后端（IVideoDecoderFactory）。");
-        var audio = _audioDecoderFactories.Count > 0 ? _audioDecoderFactories[0]
-            : throw new InvalidOperationException("未注册任何音频解码器后端（IAudioDecoderFactory）。");
+        var video = _videoDecoderFactories.Count > 0 ? _videoDecoderFactories[0] : null;
+        var audio = _audioDecoderFactories.Count > 0 ? _audioDecoderFactories[0] : null;
+        if (video == null && audio == null)
+            throw new InvalidOperationException("未注册任何解码器后端（IVideoDecoderFactory / IAudioDecoderFactory 至少注册一路）。");
         var sub = _subtitleDecoderFactories is { Count: > 0 } ? _subtitleDecoderFactories[0] : null;
         return BuildPlayer(demuxer, video, audio, sub);
     }
@@ -101,8 +103,8 @@ public sealed class MediaPlayerFactory : IMediaPlayerFactory
     /// <inheritdoc />
     public IMediaPlayer Create(
         IMediaDemuxerFactory demuxerFactory,
-        IVideoDecoderFactory videoDecoderFactory,
-        IAudioDecoderFactory audioDecoderFactory,
+        IVideoDecoderFactory? videoDecoderFactory,
+        IAudioDecoderFactory? audioDecoderFactory,
         ISubtitleDecoderFactory? subtitleDecoderFactory)
         => BuildPlayer(demuxerFactory, videoDecoderFactory, audioDecoderFactory, subtitleDecoderFactory);
 
@@ -112,10 +114,12 @@ public sealed class MediaPlayerFactory : IMediaPlayerFactory
     /// </summary>
     private IMediaPlayer BuildPlayer(
         IMediaDemuxerFactory demuxerFactory,
-        IVideoDecoderFactory videoDecoderFactory,
-        IAudioDecoderFactory audioDecoderFactory,
+        IVideoDecoderFactory? videoDecoderFactory,
+        IAudioDecoderFactory? audioDecoderFactory,
         ISubtitleDecoderFactory? subtitleDecoderFactory)
     {
+        if (videoDecoderFactory == null && audioDecoderFactory == null)
+            throw new ArgumentException("视频与音频解码器工厂至少提供一路（纯视频 / 纯音频装配均合法，双缺席无法解码任何媒体）。", nameof(videoDecoderFactory));
         var logger = _loggerFactory.CreateLogger<MediaPlayer>();
 
         // 创建 MediaPlayer（Session 根），传入 Infrastructure 依赖

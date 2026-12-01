@@ -48,6 +48,14 @@ internal static class Program
         // 零拷贝定界开关：关闭 SourceReader「解封装+解码一体」，强制走 MFVideoDecoder 自管 MFT。
         //    自管 MFT 若能出 DXGI 则 读回在 SourceReader 封装层；若同样出系统内存 则 读回在 MFT/驱动层。
         bool noFusion = args.Contains("--no-fusion");
+        // 单路装配开关（契约可空化后的运行时判据）：缺席一路的工厂集合 = 该路管线不装配。
+        bool videoOnly = args.Contains("--video-only");
+        bool audioOnly = args.Contains("--audio-only");
+        if (videoOnly && audioOnly)
+        {
+            Console.WriteLine("[失败] --video-only 与 --audio-only 互斥（双缺席 = 无任何解码能力）。");
+            return 2;
+        }
         double seconds = ParseDouble(args, "--seconds") ?? 8.0;
 
         Console.WriteLine("=== LingFan.Media 开箱即用示例（多后端自动回退 + 数据出餐） ===");
@@ -61,6 +69,10 @@ internal static class Program
         Console.WriteLine($"音频输出 : {(useSound ? "WASAPI 真实出声" : "静音（仅数据出餐）")}");
         if (noFusion)
             Console.WriteLine("MF 诊断   : --no-fusion 已开启 → 关闭 SourceReader 解码一体，强制 MFVideoDecoder 自管 MFT（零拷贝定界对照）");
+        if (videoOnly)
+            Console.WriteLine("单路装配  : --video-only → 不注册任何音频解码/输出后端（无声画面；容器音轨即使存在也不装配）");
+        if (audioOnly)
+            Console.WriteLine("单路装配  : --audio-only → 不注册任何视频解码/渲染后端（纯音频；容器视轨即使存在也不装配）");
         Console.WriteLine();
 
         var services = new ServiceCollection();
@@ -75,10 +87,21 @@ internal static class Program
             .AddMediaFoundation(o => { if (noFusion) o.EnableReaderDecodeFusion = false; })
             .AddFFmpeg()
             .AddVLCNative();
-        if (useGpu) builder.AddVulkanRenderer(); else builder.AddHeadlessRenderer();
-        if (useSound) builder.AddWasapiOutput(); else builder.AddSilentAudioOutput();
+        if (!audioOnly) { if (useGpu) builder.AddVulkanRenderer(); else builder.AddHeadlessRenderer(); }
+        if (!videoOnly) { if (useSound) builder.AddWasapiOutput(); else builder.AddSilentAudioOutput(); }
 
         await using var sp = services.BuildServiceProvider();
+
+        // 单路装配：注册后摘除另一路的全部解码工厂（AddXxx 把解封装+视频+音频捆绑注册，
+        // 而解封装工厂必须保留——纯音频也需要容器解封装）。DI 集合在 BuildServiceProvider
+        // 之后不可变，故在构建前过滤 ServiceDescriptor。
+        if (videoOnly || audioOnly)
+        {
+            var dropType = videoOnly ? typeof(IAudioDecoderFactory) : typeof(IVideoDecoderFactory);
+            for (int i = services.Count - 1; i >= 0; i--)
+                if (services[i].ServiceType == dropType)
+                    services.RemoveAt(i);
+        }
 
         // 只读检视已注册后端组（证明多后端集合注册与回退顺序）。
         var registry = sp.GetRequiredService<IBackendRegistry>();
