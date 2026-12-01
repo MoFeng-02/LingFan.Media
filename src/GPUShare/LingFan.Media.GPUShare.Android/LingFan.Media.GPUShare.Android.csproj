@@ -31,6 +31,7 @@
     <Compile Include="Bridge\AndroidAhbRgbaBridge.GlSetup.cs" />
     <Compile Include="Bridge\AndroidAhbRgbaBridge.Produce.cs" />
     <Compile Include="Bridge\AndroidAhbRgbaBridge.Loop.cs" />
+    <Compile Include="Bridge\AndroidAhbRgbaBridge.Native.cs" />
   </ItemGroup>
 
 </Project>
