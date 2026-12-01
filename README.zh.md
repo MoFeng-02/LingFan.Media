@@ -50,6 +50,7 @@
 | LibVLC 后端（Linux） | 已实现，待验证 |
 | GPU 零拷贝 —— FFmpeg 后端（Windows：D3D11、Vulkan） | **已验证** |
 | GPU 零拷贝 —— FFmpeg 后端（Windows：OpenGL） | 已实现（同一导入路径） |
+| GPU 零拷贝 —— MediaFoundation 后端（Windows：DXVA → DXGI 纹理 → D3D11 渲染器） | **已验证** |
 | VAAPI 硬件解码（Linux，FFmpeg 后端） | **已验证** |
 | GPU 零拷贝 —— FFmpeg 后端（Linux：Vulkan，VAAPI → dma_buf） | **已验证** |
 | GPU 零拷贝 —— FFmpeg 后端（Linux：OpenGL） | 已实现；Mesa 对单平面 tiling 导入的支持面有限，不支持时自动回落 CPU 上传（画面正确） |
@@ -67,9 +68,11 @@
 
 > 已验证的 Windows 路径在本地文件上实测了核心抽象、渲染、音频输出与无头帧投递。网络源也已在 Windows 上验证（含基于 DNS-pinning 的 SSRF 防护）：播放、Range 定位与播放中定位均对支持 `Accept-Ranges` 的 HTTP 源实测，每次都播到自然结束且零丢帧。
 
-> **硬件解码说明：** 在 Windows 上，Media Foundation 的解码器会把帧经由 CPU 内存交回（混合解码 / 半硬解）——这是平台 MFT 管线的固有特性，并非本库的缺陷。FFmpeg 与 LibVLC 后端均在 GPU 上解码。
+> **硬件解码说明：** 在 Windows 上，Media Foundation 走 DXVA 硬解；只要 D3D11 设备管理器在类型协商之前绑定到解码器，就会把解码帧作为 DXGI 纹理直接交给渲染器导入上屏，不经过 CPU 回拷。FFmpeg 与 LibVLC 后端同样在 GPU 上解码。
 >
-> **GPU 零拷贝：** FFmpeg 后端把解码后的帧作为 GPU 纹理直接交由 D3D11 / Vulkan / OpenGL 渲染器导入上屏，不经过 CPU 回拷。该能力已在 Windows 验证，包含混合显卡场景——此时 Vulkan 物理设备会自动对齐到 D3D11 默认适配器，确保共享纹理在同一张 GPU 上被导入。Media Foundation 无法暴露可外部导入的共享纹理（MFT 限制），因此回退为 CPU 拷贝。LibVLC 3.x 通过回调 API 交付 CPU 像素，同样走 CPU 拷贝；LibVLC 的真·零拷贝需要 libvlc 4.0，目前尚未采用。
+> **正误（2026-12-01）。** 本 README 早期版本声称 Media Foundation “会把帧经由 CPU 内存交回（混合解码），且这是 MFT 的固有特性、并非本库缺陷”。**这个说法是错的。** 回拷 CPU 的原因是本库自己手写的 COM GUID/IID 常量有误、以及 `PROPVARIANT` 结构定义少了 8 字节，不是平台限制：DXGI 纹理查询用了错误的接口 ID，永远只能失败，于是把一条本来可用的零拷贝路径误读成了 MFT 的固有局限。**这属于参数级别的错误，不是平台能力问题。** 按 Windows SDK 头文件逐字节修正常量后，MF 后端对每一帧都报 GPU 零拷贝。这段说明有意保留一段时间：把一件事定性为“平台限制”之前，应先用权威 SDK 数值核实。
+>
+> **GPU 零拷贝：** FFmpeg 后端把解码后的帧作为 GPU 纹理直接交由 D3D11 / Vulkan / OpenGL 渲染器导入上屏，不经过 CPU 回拷。该能力已在 Windows 验证，包含混合显卡场景——此时 Vulkan 物理设备会自动对齐到 D3D11 默认适配器，确保共享纹理在同一张 GPU 上被导入。Media Foundation 后端现在也走同一条路径——经 DXGI 纹理在解码器自己的 D3D11 设备上导入。LibVLC 3.x 通过回调 API 交付 CPU 像素，同样走 CPU 拷贝；LibVLC 的真·零拷贝需要 libvlc 4.0，目前尚未采用。
 >
 > **Linux 上的硬件解码与零拷贝：** FFmpeg 后端经 VAAPI 硬解（Intel iHD 实测），导出的 dma_buf 由 Vulkan 渲染器直接导入上屏（已实测）；渲染器与解码 GPU 的厂商对齐是自动的（跨厂商导入受限于 tiling 布局的厂商私有语义，不作支持）。OpenGL 渲染器同样走 dma_buf 导入，但部分 Mesa 驱动对单平面 tiling 组合的导入支持面有限——不支持时自动回落 CPU 上传，画面始终正确。导出前统一执行 `vaSyncSurface` 栅栏，确保外部消费读到完整帧。
 >
