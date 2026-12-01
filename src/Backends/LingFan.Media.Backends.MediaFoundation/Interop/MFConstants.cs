@@ -35,12 +35,12 @@ internal static class MFConstants
     internal const uint MF_SOURCE_READER_ALL_STREAMS = 0xFFFFFFFE;
     internal const uint MF_SOURCE_READER_MEDIASOURCE = 0xFFFFFFFF;
 
-    // MF_PD_DURATION {8C1C9CF8-DEE1-4BFC-8C3F-4F8C7C2711AB}（mfidl.h 权威值）：
+    // MF_PD_DURATION {6C990D33-BB8E-477A-8598-0D5D96FCD88A}（mfidl.h:6206 权威值）：
     // presentation descriptor 时长属性（UINT64，100ns 单位）。MF 不会自动填充时长，
     // 须由 IMFSourceReader.GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE, MF_PD_DURATION) 取得。
     // 早期 MFDemuxer 未查此属性、把 Duration 硬编码 TimeSpan.Zero，导致 player.Duration 恒为 0，
     //    播放会立即满足「pos >= duration-1」假完成。勿回退为 0。
-    internal static readonly Guid MF_PD_DURATION = new(0x8c1c9cf8, 0xdee1, 0x4bfc, 0x8c, 0x3f, 0x4f, 0x8c, 0x7c, 0x27, 0x11, 0xab);
+    internal static readonly Guid MF_PD_DURATION = new(0x6c990d33, 0xbb8e, 0x477a, 0x85, 0x98, 0x0d, 0x5d, 0x96, 0xfc, 0xd8, 0x8a);
 
     // MF_MT_* attribute IDs (subset)
     internal static readonly Guid MF_MT_MAJOR_TYPE = new(0x48eba18e, 0xf8c9, 0x4687, 0xbf, 0x11, 0x0a, 0x74, 0xc9, 0xf9, 0x6a, 0x8f); // {48EBA18E-F8C9-4687-BF11-0A74C9F96A8F} 已运行时验证 SetInputType
@@ -132,10 +132,11 @@ internal static class MFConstants
     internal static readonly Guid IID_IMFTransform = new(0xbf94c121, 0x5b05, 0x4e6f, 0x80, 0x00, 0xba, 0x59, 0x89, 0x61, 0x41, 0x4d);
 
     // DXVA 零拷贝所需 IID 与消息常量
-    // IMFDXGIDeviceManager（dxva2api.h 权威值 {AEC1CAF6-EE55-44FC-BC6A-E049C3F6D664}）
-    internal static readonly Guid IID_IMFDXGIDeviceManager = new(0xaec1caf6, 0xee55, 0x44fc, 0xbc, 0x6a, 0xe0, 0x49, 0xc3, 0xf6, 0xd6, 0x64);
-    // IMFDXGIBuffer（dxva2api.h 权威值 {D8AD0F58-EE55-4E44-AB48-5F6EA27FFB15}）
-    internal static readonly Guid IID_IMFDXGIBuffer = new(0xd8ad0f58, 0xee55, 0x4e44, 0xab, 0x48, 0x5f, 0x6e, 0xa2, 0x7f, 0xfb, 0x15);
+    // IMFDXGIDeviceManager（mfobjects.h:6555 MIDL_INTERFACE 权威值 {EB533D5D-2DB6-40F8-97A9-494692014F07}）
+    internal static readonly Guid IID_IMFDXGIDeviceManager = new(0xeb533d5d, 0x2db6, 0x40f8, 0x97, 0xa9, 0x49, 0x46, 0x92, 0x01, 0x4f, 0x07);
+    // IMFDXGIBuffer（mfobjects.h:1825 MIDL_INTERFACE 权威值 {E7174CFA-1C9E-48B1-8866-626226BFC258}）
+    // 注意前 4 字节易与 IMediaObject（d8ad0f58-5494-4102-97c5-ec798e59bcf4）混淆，两者完全不同。
+    internal static readonly Guid IID_IMFDXGIBuffer = new(0xe7174cfa, 0x1c9e, 0x48b1, 0x88, 0x66, 0x62, 0x62, 0x26, 0xbf, 0xc2, 0x58);
     // ID3D11Texture2D（d3d11.h 权威值 {6F15AAF2-D208-4E89-9AB4-489535D34F9C}）
     internal static readonly Guid IID_ID3D11Texture2D = new(0x6f15aaf2, 0xd208, 0x4e89, 0x9a, 0xb4, 0x48, 0x95, 0x35, 0xd3, 0x4f, 0x9c);
     // ID3D10Multithread（d3d10.h:7119 DEFINE_GUID 权威值 {9B7E4E00-342C-4106-A19F-4F2704F689F0}）
@@ -146,10 +147,11 @@ internal static class MFConstants
     // MFT 属性：UINT32 非 0 表示该 MFT 支持 Direct3D 11 视频解码。发 SET_D3D_MANAGER 前必须探测——
     // 不 aware 的 MFT 对未知/不支持消息普遍返回 S_OK 忽略，会制造「假激活」。
     internal static readonly Guid MF_SA_D3D11_AWARE = new(0x206b4fc8, 0xfcf9, 0x4c51, 0xaf, 0xe3, 0x97, 0x64, 0x36, 0x9e, 0x33, 0xa0);
-    // IMFMediaBuffer（mfobjects.h 权威值 {045FA593-8799-42B8-BC8D-8968C6453508}）
+    // IMFMediaBuffer（mfobjects.h:798 MIDL_INTERFACE 权威值 {045FA593-8799-42B8-BC8D-8968C6453507}）
     internal static readonly Guid IID_IMFMediaBuffer = new(0x045fa593, 0x8799, 0x42b8, 0xbc, 0x8d, 0x89, 0x68, 0xc6, 0x45, 0x35, 0x07);
-    // IMF2DBuffer（mfobjects.h 权威值 {7DC9D5F9-9ED9-44EC-9BBF-0600BB589F56}）
-    internal static readonly Guid IID_IMF2DBuffer = new(0x7dc9d5f9, 0x9ed9, 0x44ec, 0x9b, 0xbf, 0x06, 0x00, 0xbb, 0x58, 0x9f, 0x56);
+    // IMF2DBuffer（mfobjects.h:1452 MIDL_INTERFACE 权威值 {7DC9D5F9-9ED9-44EC-9BBF-0600BB589FBB}）
+    // 末段是 ...9FBB 而非 ...9F56，两者差一位即 QI 必失败。
+    internal static readonly Guid IID_IMF2DBuffer = new(0x7dc9d5f9, 0x9ed9, 0x44ec, 0x9b, 0xbf, 0x06, 0x00, 0xbb, 0x58, 0x9f, 0xbb);
 
     // SourceReader 内部 MFT 链取证（零拷贝失效成因定位）
     // IMFSourceReaderEx（mfreadwrite.h:644 MIDL_INTERFACE 权威值 {7B981CF0-560E-4116-9875-B099895F23D7}）
@@ -168,8 +170,8 @@ internal static class MFConstants
     //    实际 pitch 是 16 字节对齐（如 1080 到 1088），用 ConvertToContiguousBuffer 拿不到真值->按紧凑 stride 拷贝->画面横纹错位。
     //    必须 QI 此 IID 后 Lock2D 取真值 stride 与 scanline0，逐行拷贝到紧凑布局，下游渲染器零分支。
     internal static readonly Guid IID_IMF2DBuffer2 = new(0x33ae5ea6, 0x4316, 0x436f, 0x8d, 0xdd, 0xd7, 0x3d, 0x22, 0xf8, 0x29, 0xec);
-    // MF_MT_VIDEO_NOMINAL_RANGE（mfapi.h 权威值 {C21B8EE5-B956-4071-917B-3894AA8DB48B}）
-    internal static readonly Guid MF_MT_VIDEO_NOMINAL_RANGE = new(0xc21b8ee5, 0xb956, 0x4071, 0x91, 0x7b, 0x38, 0x94, 0xaa, 0x8d, 0xb4, 0x8b);
+    // MF_MT_VIDEO_NOMINAL_RANGE（mfapi.h:3225 权威值 {C21B8EE5-B956-4071-8DAF-325EDF5CAB11}）
+    internal static readonly Guid MF_MT_VIDEO_NOMINAL_RANGE = new(0xc21b8ee5, 0xb956, 0x4071, 0x8d, 0xaf, 0x32, 0x5e, 0xdf, 0x5c, 0xab, 0x11);
     // MF_MT_DEFAULT_STRIDE {644B4E48-1E02-4516-B0EB-C01CA9D49AC6}（UINT32 存 INT32，可为负=bottom-up；单位字节）
     // 权威出处：mfapi.h:3276 DEFINE_GUID(MF_MT_DEFAULT_STRIDE,
     //    0x644b4e48, 0x1e02, 0x4516, 0xb0, 0xeb, 0xc0, 0x1c, 0xa9, 0xd4, 0x9a, 0xc6)。
@@ -185,8 +187,9 @@ internal static class MFConstants
     internal static readonly Guid D3D11_DECODER_PROFILE_H264_VLD_NOFGT = new(0x1b81be68, 0xa0c7, 0x11d3, 0xb9, 0x84, 0x00, 0xc0, 0x4f, 0x2e, 0x73, 0xc5);
     // DXGI_FORMAT_NV12（dxgiformat.h:116 权威值 = 103；非 167，手敲易错）
     internal const int DXGI_FORMAT_NV12 = 103;
-    // ID3D11Device（d3d11.h:1395 MIDL_INTERFACE 权威值 {1841E5C8-16B0-489B-BCC8-44CFB0D5DEAE}）
-    internal static readonly Guid IID_ID3D11Device = new(0x1841e5c8, 0x16b0, 0x489b, 0xbc, 0xc8, 0x44, 0xcf, 0xb0, 0xd5, 0xde, 0xae);
+    // ID3D11Device（d3d11.h:15211 DEFINE_GUID 权威值 {DB6F6DDB-AC77-4E88-8253-819DF9BBF140}）
+    // 勿与 ID3D11DeviceChild（1841E5C8-16B0-489B-BCC8-44CFB0D5DEAE）混淆：后者是前者的基接口，IID 不同。
+    internal static readonly Guid IID_ID3D11Device = new(0xdb6f6ddb, 0xac77, 0x4e88, 0x82, 0x53, 0x81, 0x9d, 0xf9, 0xbb, 0xf1, 0x40);
     // D3D11_DECODER_PROFILE_H264_VLD_FGT（d3d11.h:10040 DEFINE_GUID 权威值 {1B81BE69-...}）标准 H264 VLD 带 film grain。
     internal static readonly Guid D3D11_DECODER_PROFILE_H264_VLD_FGT = new(0x1b81be69, 0xa0c7, 0x11d3, 0xb9, 0x84, 0x00, 0xc0, 0x4f, 0x2e, 0x73, 0xc5);
     // D3D11_DECODER_PROFILE_HEVC_VLD_MAIN（d3d11.h:10058 权威值 {5B11D51B-2F4C-4452-BCC3-09F2A1160CC0}）标准 HEVC 主规 VLD 解码 profile。

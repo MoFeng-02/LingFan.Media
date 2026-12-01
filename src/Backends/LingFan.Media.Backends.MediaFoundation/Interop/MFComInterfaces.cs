@@ -57,6 +57,10 @@ internal struct MfPropVariant
     internal ushort wReserved2;
     internal ushort wReserved3;
     internal long hVal;        // VT_I8 值（100ns 单位时间戳）
+    // 联合体尾部填充：PROPVARIANT 的联合在 x64 上是 16 字节（最大成员 DECIMAL），
+    // 故整个结构为 8 字节头 + 16 字节联合 = 24 字节。漏掉此字段会少 8 字节，
+    // MF 写入时越界破坏栈且调用返回 MF_E_ATTRIBUTENOTFOUND，表现为「属性不存在」的假象。
+    internal long _unionTail;
 
     internal const ushort VT_I8 = 20;
     internal const ushort VT_UI8 = 21; // MF_PD_DURATION 等 UINT64 属性以 VT_UI8 存储；uhVal 与 hVal 同 8 字节联合，直接读 hVal 即可

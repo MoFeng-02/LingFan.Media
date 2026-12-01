@@ -29,7 +29,7 @@ public sealed class MediaFoundationOptions
     /// </para>
     /// <list type="bullet">
     /// <item>自管 MFT 能出 <c>IMFDXGIBuffer</c> 则 读回发生在 <b>SourceReader 封装层</b>，MF 后端应改走自管 MFT。</item>
-    /// <item>自管 MFT 同样出系统内存 则 读回发生在 <b>MFT/驱动层</b>，MF 对该 codec 无零拷贝解，应让位 FFmpeg D3D11VA。</item>
+    /// <item>自管 MFT 同样出系统内存 则 读回发生在 <b>MFT/驱动层</b>（须先排除 D3D 管理器绑定时机错误，再判定该 codec 无零拷贝解）。</item>
     /// </list>
     /// <para>诊断开关，非性能开关；日常播放请保持默认 <see langword="true"/>。</para>
     /// </remarks>

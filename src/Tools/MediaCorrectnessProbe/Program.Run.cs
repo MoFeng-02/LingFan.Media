@@ -58,6 +58,8 @@ internal static partial class Program
         var pcmDump = noWav ? null : new MemoryStream(1 << 23);
 
         int videoCount = 0, audioCount = 0, nv12Count = 0, nonNv12Count = 0;
+        int gpuCount = 0, gpuSampled = 0, gpuReadbackFail = 0;
+        string? readbackSkipReason = null;
         int firstW = 0, firstH = 0;
         bool dimsConsistent = true, ptsMonotonic = true;
         var lastTs = TimeSpan.MinValue;
@@ -137,6 +139,27 @@ internal static partial class Program
                         var buf = new byte[sw2.Data.Length];
                         sw2.Data.Span.CopyTo(buf);
                         keptFrames.Add((buf, frame.Width, frame.Height, frame.Timestamp));
+                    }
+                }
+                else if (frame.Resource is IGpuTextureResource gpu)
+                {
+                    // GPU 零拷贝帧（硬解 DXGI 纹理）没有 CPU 像素，须回读一次才能纳入校验。
+                    // 回读是同步 COM 往返（1080p 约 8MB），故按 keepEvery 抽样，不做逐帧回读。
+                    gpuCount++;
+                    if ((gpuCount - 1) % keepEvery == 0 && keptFrames.Count < maxKeep)
+                    {
+                        try
+                        {
+                            using var snap = gpu.ReadbackToCpu();
+                            var nv12 = ImageUtil.RgbaToNv12(snap.Data.Span, snap.Width, snap.Height, snap.Stride);
+                            keptFrames.Add((nv12, snap.Width, snap.Height, frame.Timestamp));
+                            gpuSampled++;
+                        }
+                        catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException)
+                        {
+                            gpuReadbackFail++;
+                            readbackSkipReason ??= $"{ex.GetType().Name}: {ex.Message}";
+                        }
                     }
                 }
                 else nonNv12Count++;
@@ -329,7 +352,8 @@ internal static partial class Program
         Console.WriteLine($"  指标报告           : {jsonPath}");
 
         int verdictFails = RunVerdicts(
-            videoCount, audioCount, hasAudio, nonNv12Count,
+            videoCount, audioCount, hasAudio, nonNv12Count, nv12Count, gpuCount, gpuSampled, gpuReadbackFail,
+            readbackSkipReason,
             firstW, firstH, sessVW, sessVH,
             ptsMonotonic, dimsConsistent, luma,
             audioRms, audioPeak, duration, lastTs, lastAudioTs,

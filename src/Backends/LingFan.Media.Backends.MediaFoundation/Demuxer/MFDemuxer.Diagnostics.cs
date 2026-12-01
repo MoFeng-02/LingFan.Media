@@ -154,9 +154,11 @@ internal sealed partial class MFDemuxer
                                 ? (aware != 0 ? "D3D11_AWARE=1" : "D3D11_AWARE=0(纯软件)")
                                 : "无 D3D11_AWARE 属性(纯软件)";
 
-                            // 官方判据：MFT_ENUM_HARDWARE_URL_Attribute【存在即硬件 MFT】。
-                            //    微软内置解码器（如 CMSH264DecoderMFT）同样 D3D11_AWARE=1、也会用 DXVA 硬解，
-                            //    但它属于软件 MFT，输出统一落系统内存 —— 这正是「半 DXVA」最常见的成因。
+                            // MFT_ENUM_HARDWARE_URL_Attribute【存在即厂商硬件 MFT】。
+                            //    注意它只区分「厂商硬件 MFT / 微软内置 MFT」，**不能**用来推断输出是否落系统内存：
+                            //    微软内置解码器（如 CMSH264DecoderMFT）虽无此属性，但 D3D11_AWARE=1 且 D3D 管理器
+                            //    正确绑定时同样直出 DXGI 纹理（解码→上屏全程显存）。
+                            //    输出是否为 GPU 纹理的唯一权威判据是对真实样本 QI IMFDXGIBuffer。
                             string? hwUrl = TryGetAllocatedString(mftAttrs, MFConstants.MFT_ENUM_HARDWARE_URL_Attribute);
                             string? friendly = TryGetAllocatedString(mftAttrs, MFConstants.MFT_FRIENDLY_NAME_Attribute);
                             bool isHardwareMft = !string.IsNullOrEmpty(hwUrl);
@@ -211,11 +213,11 @@ internal sealed partial class MFDemuxer
             }
             else if (sawVideoDecoder && !decoderIsHardwareMft)
             {
-                _logger.LogWarning(
-                    "[MFT-CHAIN] 流 {Index} 链上无 VP，但解码器是【微软软件 MFT】（缺 MFT_ENUM_HARDWARE_URL）—— " +
-                    "这就是「半 DXVA」的直接成因：软件 MFT 即便 MF_SA_D3D11_AWARE=1、也确实用 DXVA 在 GPU 上完成解码" +
-                    "（故 Lock2D 的 pitch 带 GPU 对齐痕迹），但其输出 sample 一律回落系统内存，永远 QI 不到 IMFDXGIBuffer。" +
-                    "真零拷贝要求 SourceReader 选中【厂商硬件 MFT】；若当前运行环境该 codec 未注册硬件 MFT，MF 路径无解，应让位 FFmpeg D3D11VA。",
+                _logger.LogInformation(
+                    "[MFT-CHAIN] 流 {Index} 链上无 VP，解码器为【微软内置 MFT】（无 MFT_ENUM_HARDWARE_URL）—— " +
+                    "这是正常形态而非缺陷：微软解码器 D3D11_AWARE=1 时同样直出 DXGI 纹理。" +
+                    "若此时样本仍非 DXGI，说明 D3D 管理器未真正绑定到解码器（须在 SetInputType 之前发送 " +
+                    "MFT_MESSAGE_SET_D3D_MANAGER），而非「MF 对该 codec 无零拷贝解」。",
                     streamIndex);
             }
             else

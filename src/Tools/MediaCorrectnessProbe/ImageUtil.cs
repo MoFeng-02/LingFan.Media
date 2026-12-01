@@ -145,6 +145,63 @@ internal static partial class ImageUtil
     }
 
     /// <summary>
+    /// 紧凑 BGRA32 -> NV12（BT.601 有限范围），用于把 GPU 回读帧纳入既有 NV12 校验与联系表。
+    /// </summary>
+    /// <remarks>
+    /// GPU 零拷贝帧本身没有 CPU 像素，回读得到的始终是 BGRA32。为了让「亮度变化」「联系表」
+    /// 「Y 平面方向性体检」这些既有断言对 GPU 帧同样生效，此处按解码器输出语义重建一份 NV12：
+    /// Y 取 BT.601 有限范围（16~235）的加权值，U/V 取 2x2 块平均后按 128 偏移存放。
+    /// 该重建只服务于探针校验，不参与播放，故不追求与原始码流比特一致。
+    /// </remarks>
+    /// <param name="bgra">BGRA32 像素（紧凑或带行填充均可，由 <paramref name="stride"/> 指定）。</param>
+    /// <param name="w">宽度（像素）。</param>
+    /// <param name="h">高度（像素）。</param>
+    /// <param name="stride">每行字节数（= 宽度 x 4 时表示紧凑）。</param>
+    /// <returns>NV12 数据（长度 = w x h x 3 / 2）。</returns>
+    internal static byte[] RgbaToNv12(ReadOnlySpan<byte> bgra, int w, int h, int stride)
+    {
+        var nv12 = new byte[w * h + (w * h) / 2];
+        int ySize = w * h;
+        int uvW = w / 2, uvH = h / 2;
+
+        for (int y = 0; y < h; y++)
+        {
+            int row = y * stride;
+            for (int x = 0; x < w; x++)
+            {
+                int o = row + x * 4;
+                int b = bgra[o], g = bgra[o + 1], r = bgra[o + 2];
+                nv12[y * w + x] = (byte)Clamp(((66 * r + 129 * g + 25 * b + 128) >> 8) + 16);
+            }
+        }
+
+        for (int y = 0; y < uvH; y++)
+        {
+            for (int x = 0; x < uvW; x++)
+            {
+                int r = 0, g = 0, b = 0;
+                for (int dy = 0; dy < 2; dy++)
+                {
+                    int row = (y * 2 + dy) * stride;
+                    for (int dx = 0; dx < 2; dx++)
+                    {
+                        int o = row + (x * 2 + dx) * 4;
+                        b += bgra[o]; g += bgra[o + 1]; r += bgra[o + 2];
+                    }
+                }
+                r >>= 2; g >>= 2; b >>= 2;
+                int u = ((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128;
+                int v = ((112 * r - 94 * g - 18 * b + 128) >> 8) + 128;
+                int uvIndex = ySize + y * w + x * 2;
+                nv12[uvIndex] = (byte)Clamp(u);
+                nv12[uvIndex + 1] = (byte)Clamp(v);
+            }
+        }
+
+        return nv12;
+    }
+
+    /// <summary>
     /// 纯 Y 平面 -> 灰度 RGBA（完全绕开色度）。
     /// 用途：把「亮度」与「色度」的责任切开——若灰度图干净而彩色图脏，责任 100% 在色度平面/上采样。
     /// </summary>
