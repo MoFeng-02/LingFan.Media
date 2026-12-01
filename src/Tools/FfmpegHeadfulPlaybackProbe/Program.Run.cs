@@ -1,0 +1,281 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using System.Text;
+using LingFan.Media.Abstractions;
+using LingFan.Media.Backends.FFmpeg;
+using LingFan.Media.Consumers;
+using LingFan.Media.Extensions;
+using LingFan.Media.Outputs.Wasapi;
+using LingFan.Media.Renderers.D3D11;
+using LingFan.Media.Sources;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using ProbeShared;
+
+namespace FfmpegHeadfulPlaybackProbe;
+
+// FfmpegHeadfulPlaybackProbe 的（RunAsync：后端/渲染器选择、播放循环），部分类，由 Program.cs 按职责拆分，编译期等价。
+[SupportedOSPlatform("windows")]
+internal static partial class Program
+{
+    private static async Task<int> RunAsync(string[] args)
+    {
+        bool verbose = HasFlag(args, "-v", "--verbose");
+        bool doVideo = !HasFlag(args, "--no-video");
+        bool doAudio = !HasFlag(args, "--no-audio");
+        bool visible = HasFlag(args, "--visible");
+        bool enableCategory = HasFlag(args, "--category");
+        // —— 两套有头测试的选择开关 ——
+        // 默认（不加 --hw）= 测试 1：软件解码有头；加 --hw = 测试 2：D3D11VA 零拷贝有头。
+        bool useHw = HasFlag(args, "--hw");
+        bool exclusiveMode = HasFlag(args, "--exclusive");
+        bool pollingMode = HasFlag(args, "--polling");
+        bool audioWarmup = HasFlag(args, "--audio-warmup");
+        bool fullPlayback = HasFlag(args, "--full");
+        // 重播验证：headful 下默认启用（需先到达 Ended 才能重播）；--no-replay 可关闭。
+        bool replayTest = fullPlayback && !HasFlag(args, "--no-replay");
+        Console.WriteLine($"[FFMPEG-HEADFUL] 测试形态 = {(useHw ? "D3D11VA 零拷贝有头(--hw)" : "软件解码有头(默认)")}");
+        Console.WriteLine($"[FFMPEG-HEADFUL] 视频上屏={doVideo} 音频出声={doAudio} " +
+                          $"时钟={((doAudio && !fullPlayback) || (doAudio) ? "真实WASAPI硬件游标(LINGFAN_CLOCK_AUDIO_POS=1)" : "无头软件主时钟")}");
+        Console.WriteLine($"[FFMPEG-HEADFUL] Exclusive={exclusiveMode} EventDriven={!pollingMode} AudioWarmup={audioWarmup} Full={fullPlayback} Replay={replayTest}");
+        // 音画同步主时钟：接真实 WASAPI 设备时打开 LINGFAN_CLOCK_AUDIO_POS=1，
+        // 使 MediaPlayer.cs 的 SetMasterClockProvider 生效 -> 主时钟直接读音频设备硬件游标（GetPlaybackPositionDirect）。
+        // 纯无头(NoOp)不可开（会恒返回 0 反而搞坏调度），故仅 doAudio 时开。
+        if (doAudio)
+            Environment.SetEnvironmentVariable("LINGFAN_CLOCK_AUDIO_POS", "1");
+        // 同步诊断（仅 full 开）：每次呈现打印 videoPTS - audioClock，定量判断音画偏差。
+        if (fullPlayback)
+            Environment.SetEnvironmentVariable("LINGFAN_SYNC_DIAG", "1");
+
+        double syncLeadMs = ParseDouble(args, "--sync-lead", 0);
+        // --full 兜底窗口倍率：cap = Duration x capScale + 8s；默认 1 保持既有口径。
+        double capScale = Math.Max(1, ParseDouble(args, "--cap-scale", 1));
+        if (syncLeadMs != 0)
+            Environment.SetEnvironmentVariable("LINGFAN_SYNC_LEAD_MS", syncLeadMs.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        int saveFrames = (int)ParseDouble(args, "--save-frames", 0);
+        string saveDir = ParseOption(args, "--save-dir")
+            ?? Path.Combine(Directory.GetCurrentDirectory(), "TestInfo", "Diagnostics", "FfmpegHeadfulPlaybackProbe");
+        string? file = ParseOption(args, "--file");
+        double seconds = ParseDouble(args, "--seconds", 12);
+        int windowW = (int)ParseDouble(args, "--window-w", DefaultWindowW);
+        int windowH = (int)ParseDouble(args, "--window-h", DefaultWindowH);
+        if (windowW <= 0 || windowH <= 0)
+        {
+            Console.Error.WriteLine($"窗口尺寸非法：{windowW}x{windowH}");
+            return 2;
+        }
+
+        if (saveFrames > 0)
+            Console.WriteLine($"[HEADFUL-SAVE] 每 {saveFrames} 帧落盘 -> {saveDir}");
+
+        if (!doVideo && !doAudio)
+        {
+            Console.Error.WriteLine("--no-video 与 --no-audio 不能同时使用。");
+            return 2;
+        }
+
+        if (file is null)
+            file = ResolveDefaultMedia(doVideo);
+        if (file is null || !File.Exists(file))
+        {
+            Console.Error.WriteLine($"找不到媒体文件：{file ?? "(null)"}");
+            return 2;
+        }
+
+        var (sp, player, countingFactory) = BuildPlayer(
+            verbose, useHw, doVideo, doAudio, enableCategory, exclusiveMode, pollingMode, saveFrames, saveDir);
+        await using var _sp = sp;
+
+        // 音频进度观测量（确认音频经 ffmpeg 解码并真实出声）
+        long submittedSamples = 0;
+        int sampleRate = 0;
+        player.AudioDataAvailable += f =>
+        {
+            Interlocked.Add(ref submittedSamples, f.FrameCount);
+            if (sampleRate == 0) sampleRate = f.SampleRate;
+        };
+
+        double maxAudioBacklogMs = 0;
+        int audioGapCount = 0;
+        int audioStallCount = 0;
+        long prevSubmitted = 0;
+        double prevPosSec = 0;
+
+        RenderWindow? win = null;
+        int presentCount = 0;
+        bool videoPass = !doVideo;
+        bool audioPass = !doAudio;
+        bool replayPass = !replayTest;
+
+        try
+        {
+            // —— WASAPI 预热（opt-in，--audio-warmup）——
+            if (audioWarmup)
+            {
+                var audioWarmSw = Stopwatch.StartNew();
+                try
+                {
+                    var audioEngine = sp.GetRequiredService<IAudioEngine>();
+                    await audioEngine.WarmupAsync(CancellationToken.None);
+                    Console.WriteLine($"[HEADFUL-WASAPI] 预热耗时 {audioWarmSw.Elapsed.TotalSeconds:F2}s " +
+                                      $"(EngineWarm={audioEngine.IsWarm}) 已拉起音频引擎，正式打开应显著加快");
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[HEADFUL-WASAPI] 预热失败（忽略，正式打开仍可用）: {ex.Message}");
+                }
+            }
+            else
+            {
+                Console.WriteLine("[HEADFUL-WASAPI] 未启用音频预热（加 --audio-warmup 开启；引擎常驻保活可消除冷启动开销）");
+            }
+
+            if (doVideo)
+            {
+                win = new RenderWindow(windowW, windowH, visible, "LingFanFfmpegProbeWnd", 0);
+                if (win.Hwnd == IntPtr.Zero)
+                {
+                    Console.WriteLine("窗口创建失败（HWND=0），视频有头验证将不可靠。");
+                }
+                else
+                {
+                    double scale = win.Dpi == 0 ? 1.0 : win.Dpi / 96.0;
+                    bool clientMatches = win.ClientW == windowW && win.ClientH == windowH;
+                    Console.WriteLine(
+                        $"[HEADFUL-WND] 请求={windowW}x{windowH} 实测客户区={win.ClientW}x{win.ClientH} " +
+                        $"DPI={win.Dpi}({scale:P0}) | 客户区与请求{(clientMatches ? "一致" : "不一致")} | SwapChain 将按实测客户区建立");
+                    if (!clientMatches)
+                        Console.WriteLine("[HEADFUL-WND] 客户区≠请求：说明存在窗口几何虚拟化，DWM 会额外拉伸一层。");
+                }
+            }
+
+            Console.WriteLine($"OpenAsync: {file}");
+            var sw = Stopwatch.StartNew();
+            await player.OpenAsync(new FileMediaSource(file), CancellationToken.None);
+            double openSec = sw.Elapsed.TotalSeconds;
+            Console.WriteLine($"  OpenAsync 耗时 {openSec:F2}s  Duration={player.Duration:g}  " +
+                              $"VideoTracks={player.Session?.VideoTracks.Count ?? 0}  " +
+                              $"AudioTracks={player.Session?.AudioTracks.Count ?? 0}");
+            Console.WriteLine($"  视频编码: {player.Session?.VideoTracks.FirstOrDefault()?.VideoCodec}  " +
+                              $"音频编码: {player.Session?.AudioTracks.FirstOrDefault()?.AudioCodec}");
+
+            if (doVideo && win is not null && win.Hwnd != IntPtr.Zero)
+            {
+                if (countingFactory!.Last is null)
+                    Console.WriteLine("D3D11 渲染器未创建（环境无 GPU/显示），跳过视频有头验证。");
+                else
+                    countingFactory.Last.Attach(new HwndRenderTarget(win.Hwnd,
+                        win.ClientW > 0 ? win.ClientW : windowW,
+                        win.ClientH > 0 ? win.ClientH : windowH));
+                // 收敛后 D3D11 经统一 VideoFrameAvailable 订阅 Present（与 MF 探针同款；零拷贝是 Sink 能力差异，非分支）。
+                player.VideoFrameAvailable += f => countingFactory.Last?.Present(f);
+            }
+
+            await player.PlayAsync();
+            Console.WriteLine("  PlayAsync 完成，开始轮询…");
+
+            var startPos = player.Position;
+            var poll = Stopwatch.StartNew();
+            while (true)
+            {
+                await Task.Delay(500);
+                if (doVideo && countingFactory?.Last is not null)
+                    presentCount = countingFactory.Last.PresentCount;
+                if (visible || verbose)
+                    Console.WriteLine($"  t={poll.Elapsed.TotalSeconds:F1}s pos={player.Position:g} " +
+                                      $"present={presentCount} state={player.State}");
+                // 音频间隙检测：主时钟位置 vs 已提交音频时长（与 MF 探针同口径）
+                if (doAudio && sampleRate > 0 && player.State == MediaState.Playing)
+                {
+                    double subSec = submittedSamples / (double)sampleRate;
+                    double posSec = player.Position.TotalSeconds;
+                    double backlogMs = (posSec - subSec) * 1000.0;
+                    if (backlogMs > maxAudioBacklogMs) maxAudioBacklogMs = backlogMs;
+                    if (backlogMs > 150)
+                    {
+                        audioGapCount++;
+                        if (verbose)
+                            Console.WriteLine($"  [HEADFUL-AUDIO-GAP] t={poll.Elapsed.TotalSeconds:F1}s backlog={backlogMs:F0}ms");
+                    }
+                    if (prevSubmitted != 0 && submittedSamples == prevSubmitted && posSec > prevPosSec + 0.1)
+                    {
+                        audioStallCount++;
+                    }
+                    prevSubmitted = submittedSamples;
+                    prevPosSec = posSec;
+                }
+                if (fullPlayback)
+                {
+                    if (player.State == MediaState.Ended) break;
+                    // 兜底窗口倍率（默认 1）：软解超实时能力素材需数倍时长才能自然收尾，
+                    // 判别「解码慢」与「管线挂起」时用 --cap-scale 3 放大窗口观察能否自然 Ended。
+                    double cap = player.Duration.TotalSeconds * capScale + 8;
+                    if (poll.Elapsed.TotalSeconds > cap)
+                    {
+                        Console.WriteLine("  [HEADFUL] 超时未收到 Ended（兜底退出）");
+                        break;
+                    }
+                }
+                else if (poll.Elapsed.TotalSeconds >= seconds)
+                {
+                    break;
+                }
+            }
+
+            Console.WriteLine($"  [HEADFUL] 播放结束 state={player.State} pos={player.Position:g} " +
+                              $"Duration={player.Duration:g} present={presentCount} dropped={player.VideoDroppedFrames}");
+
+            var playedSec = (player.Position - startPos).TotalSeconds;
+
+            if (doVideo)
+            {
+                if (countingFactory?.Last is not null)
+                    presentCount = countingFactory.Last.PresentCount;
+                videoPass = presentCount >= 5;
+                Console.WriteLine($"[HEADFUL-VIDEO] d3d11PresentCount={presentCount}  => " +
+                                  $"{(videoPass ? "PASS" : "FAIL (present<5)")}");
+                Console.WriteLine($"[HEADFUL-VIDEO-DROP] droppedFrames={player.VideoDroppedFrames} present={presentCount}");
+            }
+            if (doAudio)
+            {
+                int sr = sampleRate > 0 ? sampleRate : 44100;
+                double subSec = submittedSamples / (double)sr;
+                double minPlayed = Math.Max(2.0, seconds - 1.0);
+                audioPass = playedSec >= minPlayed;
+                Console.WriteLine($"[HEADFUL-AUDIO] played={playedSec:F1}s submitted≈{subSec:F1}s  => " +
+                                  $"{(audioPass ? "PASS" : $"FAIL (played<{minPlayed:F0}s)")}");
+                bool realAudioGap = maxAudioBacklogMs > 150;
+                Console.WriteLine($"[HEADFUL-AUDIO-GAP] maxBacklog={maxAudioBacklogMs:F0}ms gaps(>150ms)={audioGapCount} " +
+                                  $"stalls={audioStallCount} => {(realAudioGap ? "检测到音频间隙（真欠载）" : "未检测到间隙")}");
+                if (audioStallCount > 0 && !realAudioGap)
+                    Console.WriteLine($"  [HEADFUL-AUDIO-GAP] 注：stalls={audioStallCount} 均发生在 backlog=0 的连续播放中，属批量提交节奏（非欠载）。");
+            }
+
+            if (replayTest)
+                replayPass = await RunReplayAsync(player, countingFactory, doVideo, visible, verbose, presentCount);
+
+            await player.StopAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[ERROR] {ex.GetType().Name}: {ex.Message}");
+            if (verbose) Console.WriteLine(ex.StackTrace);
+        }
+        finally
+        {
+            try { await player.DisposeAsync(); } catch { }
+            try { win?.Dispose(); } catch { }
+        }
+
+        bool overall = videoPass && audioPass && replayPass;
+        Console.WriteLine();
+        if (saveFrames > 0)
+            Console.WriteLine($"[HEADFUL-SAVE] 共落盘 {FrameDumper.DumpedCount} 张帧 -> {saveDir}");
+        Console.WriteLine(overall ? "总体 PASS" : "总体 FAIL");
+        return overall ? 0 : 1;
+    }
+
+}
