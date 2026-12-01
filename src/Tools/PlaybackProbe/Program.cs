@@ -35,6 +35,7 @@ namespace PlaybackProbe;
 /// dotnet run --project src\Tools\PlaybackProbe -- --repeat                          // 同一源开两次，演示缓存命中
 /// dotnet run --project src\Tools\PlaybackProbe -- --no-fusion                       // MF 零拷贝定界：关解码一体，走自管 MFT
 /// dotnet run --project src\Tools\PlaybackProbe -- --fastest                         // 无头批量处理：关同步与实时节流，尽快出餐
+/// dotnet run --project src\\Tools\\PlaybackProbe -- --analyze                         // 无头帧消费：对每帧算平均亮度（数据分析示例）
 /// </code>
 /// </remarks>
 internal static class Program
@@ -51,6 +52,8 @@ internal static class Program
         bool noFusion = args.Contains("--no-fusion");
         // 无头批量处理模式：关音视频同步与实时节流（转码 / 离线 ML 越快越好）。
         bool fastest = args.Contains("--fastest");
+        // 无头帧消费示例：用 ProcessingFrameSink 对每帧做实际计算（此处统计平均亮度）。
+        bool analyze = args.Contains("--analyze");
         // 单路装配开关（契约可空化后的运行时判据）：缺席一路的工厂集合 = 该路管线不装配。
         bool videoOnly = args.Contains("--video-only");
         bool audioOnly = args.Contains("--audio-only");
@@ -147,6 +150,57 @@ internal static class Program
             if (sampleRate == 0) sampleRate = f.SampleRate;
         }
 
+        // —— 无头帧消费示例（--analyze）：ProcessingFrameSink 对每帧做真实计算 ——
+        // 演示「帧喂给下游消费者」的完整形态：不渲染、不显示，拿到帧就地算一个业务指标。
+        // 选平均亮度是因为它同时覆盖两条帧路径（GPU 纹理需回读、CPU 帧直接 Span 直读），
+        // 且结果可自证——纯黑/纯白素材的均值必然贴近 0/255，算错立刻看得出来。
+        ProcessingFrameSink? analyzer = null;
+        long analyzedFrames = 0, analyzedGpu = 0, analyzedCpu = 0, lumaSkipped = 0;
+        double lumaSum = 0, lumaMin = double.MaxValue, lumaMax = double.MinValue;
+        string? lumaSkipReason = null;
+        object lumaLock = new();
+        if (analyze)
+        {
+            void Accumulate(double luma)
+            {
+                Interlocked.Increment(ref analyzedFrames);
+                lock (lumaLock)
+                {
+                    lumaSum += luma;
+                    if (luma < lumaMin) lumaMin = luma;
+                    if (luma > lumaMax) lumaMax = luma;
+                }
+            }
+
+            analyzer = new ProcessingFrameSink(
+                onGpu: (gpu, _) =>
+                {
+                    Interlocked.Increment(ref analyzedGpu);
+                    // GPU 纹理帧：零拷贝句柄无法直接算，必须回读一次（这条路径的固有成本，
+                    // 也是「无头分析要不要走 GPU」的决策依据）。
+                    // 回读失败不能让异常穿出帧回调——管线侧不保证吞异常，穿出去会打断出帧。
+                    try
+                    {
+                        using var snapshot = gpu.ReadbackToCpu();
+                        Accumulate(AverageLuma(snapshot.Data.Span, snapshot.Width, snapshot.Height, snapshot.Format, snapshot.Stride));
+                    }
+                    catch (Exception ex) when (ex is NotSupportedException or InvalidOperationException)
+                    {
+                        Interlocked.Increment(ref lumaSkipped);
+                        lumaSkipReason ??= $"GPU 回读不支持（{ex.GetType().Name}）";
+                    }
+                },
+                onCpu: (cpu, _) =>
+                {
+                    Interlocked.Increment(ref analyzedCpu);
+                    double luma = AverageLuma(cpu.Data.Span, cpu.Width, cpu.Height, cpu.Format, cpu.Stride);
+                    if (double.IsNaN(luma)) { Interlocked.Increment(ref lumaSkipped); lumaSkipReason ??= $"CPU 帧格式 {cpu.Format} 未支持"; return; }
+                    Accumulate(luma);
+                });
+            analyzer.Attach(player);
+            Console.WriteLine("帧消费    : --analyze → ProcessingFrameSink 对每帧计算平均亮度（无头数据分析示例）");
+        }
+
         player.VideoFrameAvailable += OnVideo;
         player.AudioDataAvailable += OnAudio;
         player.ErrorOccurred += (_, e) => Console.WriteLine($"[错误] {e.Message}");
@@ -195,6 +249,7 @@ internal static class Program
         }
 
         await player.DisposeAsync();
+        analyzer?.Dispose();
 
         // —— 帧率自适应证据 ——
         Console.WriteLine();
@@ -206,20 +261,128 @@ internal static class Program
         Console.WriteLine($"丢帧         : {player.VideoDroppedFrames}");
 
         // —— 全链路零拷贝判定（出餐端实测，非解码器自报）——
-        Console.WriteLine();
-        Console.WriteLine("=== 零拷贝判定（出餐端实测）===");
-        Console.WriteLine($"GPU 纹理帧   : {gpuServed}   (IGpuTextureResource，格式 {gpuFmt})");
-        Console.WriteLine($"CPU 内存帧   : {cpuServed}");
-        Console.WriteLine(gpuServed > 0 && cpuServed == 0
-            ? "判定         : 全程零拷贝——每一帧出餐时都是 GPU 纹理，解码到消费者之间无系统内存往返"
-            : gpuServed > 0
-                ? $"判定         : 部分零拷贝——{cpuServed} 帧回落到了 CPU 内存（常见于起播前若干软解帧 / 硬解中途失败）"
-                : "判定         : 全程 CPU 帧——硬件没被用上。请查上方是否有「已请求硬件解码，但…」告警，" +
-                  "或用 --gpu 注册 D3D11 渲染器与解码器共享设备");
-        Console.WriteLine("解码器侧统计请见上方 [FFMPEG-FRAMEPATH] / [DXVA-FRAMEPATH] 日志（两侧都为 GPU 才是真·全链路零拷贝）");
+        // 纯音频源没有视频帧，零拷贝无从谈起——此时不应给出「硬件没被用上」的判定，
+        // 那是把「没有视频」误读成「硬解失败」，会误导排查方向。
+        if (videoFrames == 0)
+        {
+            Console.WriteLine();
+            Console.WriteLine("=== 零拷贝判定（出餐端实测）===");
+            Console.WriteLine(videoFrames == 0 && audioCallbacks > 0
+                ? "判定         : 不适用——本次未产生视频帧（纯音频源或视频轨不可解码），零拷贝判定无对象"
+                : "判定         : 不适用——本次未产生任何视频帧，请查上方后端回退与解码错误日志");
+        }
+        else
+        {
+            Console.WriteLine();
+            Console.WriteLine("=== 零拷贝判定（出餐端实测）===");
+            Console.WriteLine($"GPU 纹理帧   : {gpuServed}   (IGpuTextureResource，格式 {gpuFmt})");
+            Console.WriteLine($"CPU 内存帧   : {cpuServed}");
+            Console.WriteLine(gpuServed > 0 && cpuServed == 0
+                ? "判定         : 全程零拷贝——每一帧出餐时都是 GPU 纹理，解码到消费者之间无系统内存往返"
+                : gpuServed > 0
+                    ? $"判定         : 部分零拷贝——{cpuServed} 帧回落到了 CPU 内存（常见于起播前若干软解帧 / 硬解中途失败）"
+                    : "判定         : 全程 CPU 帧——硬件没被用上。请查上方是否有「已请求硬件解码，但…」告警，" +
+                      "或用 --gpu 注册 Vulkan 渲染器与解码器共享设备");
+            Console.WriteLine("解码器侧统计请见上方 [FFMPEG-FRAMEPATH] / [DXVA-FRAMEPATH] 日志（两侧都为 GPU 才是真·全链路零拷贝）");
+        }
+
+        // —— 无头帧消费结果（--analyze）——
+        if (analyze)
+        {
+            Console.WriteLine();
+            Console.WriteLine("=== 无头帧消费（ProcessingFrameSink 平均亮度）===");
+            Console.WriteLine($"消费帧数     : {analyzedFrames}   (GPU 纹理 {analyzedGpu} / CPU 内存 {analyzedCpu})");
+            if (analyzedFrames > 0)
+            {
+                Console.WriteLine($"亮度 均值    : {lumaSum / analyzedFrames:F1}   (0=全黑 255=全白)");
+                Console.WriteLine($"亮度 区间    : {lumaMin:F1} ~ {lumaMax:F1}");
+            }
+            if (lumaSkipped > 0)
+                Console.WriteLine($"跳过         : {lumaSkipped} 帧（{lumaSkipReason ?? "格式未支持"}，未计入亮度统计）");
+            // 0 帧时不给路径判定：没有帧就无从谈「Span 直读」，否则会把「无视频」误报成「走了软解」。
+            Console.WriteLine(analyzedFrames == 0
+                ? "路径         : 无帧可分析——本次未产生视频帧，请查上方解码与后端回退日志"
+                : analyzedGpu > 0 && analyzedCpu == 0
+                    ? "路径         : GPU 纹理经 ReadbackToCpu 回读后计算——无头分析若走硬解，回读成本是主要开销"
+                    : analyzedGpu > 0
+                        ? $"路径         : 混合（GPU 回读 {analyzedGpu} 帧 / CPU 直读 {analyzedCpu} 帧）"
+                        : "路径         : 全程 CPU 帧 Span 直读，无回读开销（软解 / 无 GPU 场景）");
+        }
         Console.WriteLine();
         Console.WriteLine("回退行为请见上方 [Playback] 日志：MF 不支持的源会显示「无法打开…回退下一顺位」→「已用后端 FFmpeg 打开」");
         return 0;
+    }
+
+    /// <summary>
+    /// 计算一帧的平均亮度（0-255）。
+    /// </summary>
+    /// <param name="pixels">像素数据。</param>
+    /// <param name="width">宽度。</param>
+    /// <param name="height">高度。</param>
+    /// <param name="format">像素格式。</param>
+    /// <param name="stride">行字节数（0 表示紧凑布局）。</param>
+    /// <returns>平均亮度；格式不支持时返回 <see cref="double.NaN"/>。</returns>
+    /// <remarks>
+    /// <para><b>YUV 格式直接取 Y 平面</b>——Y 分量本身就是亮度，不需要任何色彩空间转换，
+    /// 这也是解码器最常见的输出格式（YUV420P / NV12 / NV21 的 Y 平面都在数据起始处，
+    /// 长度为 width x height，与 chroma 布局无关）。</para>
+    /// <para>打包格式（BGRA32 / RGBA32 / RGB24）按 BT.601 权重 Y = 0.299R + 0.587G + 0.114B 加权。</para>
+    /// <para>按 stride 逐行取像素：零拷贝路径的原生 buffer 常有对齐填充，行宽可能大于
+    /// <c>width x 每像素字节数</c>，忽略 stride 会算出横向错位的错误结果。</para>
+    /// <para>10bit 格式（P010 / YUV420P10）的样本是高字节对齐的 16bit，此处不做降位换算，返回 NaN。</para>
+    /// </remarks>
+    private static double AverageLuma(ReadOnlySpan<byte> pixels, int width, int height, PixelFormat format, int stride)
+    {
+        if (width <= 0 || height <= 0) return double.NaN;
+
+        // YUV 平面格式：Y 平面即亮度，直接读。
+        bool yuvLuma = format is PixelFormat.YUV420P or PixelFormat.YUV422P or PixelFormat.YUV444P
+                              or PixelFormat.NV12 or PixelFormat.NV21;
+        if (yuvLuma)
+        {
+            int yStride = stride > 0 ? stride : width;
+            if (yStride < width) return double.NaN;
+            if (pixels.Length < (long)yStride * (height - 1) + width) return double.NaN;
+
+            // 大帧抽样：每 8 像素取 1，够统计平均亮度且不拖慢 Fastest 出餐。
+            long ySum = 0, yCount = 0;
+            for (int y = 0; y < height; y++)
+            {
+                var row = pixels.Slice(y * yStride, width);
+                for (int x = 0; x < width; x += 8) { ySum += row[x]; yCount++; }
+            }
+            return yCount == 0 ? double.NaN : (double)ySum / yCount;
+        }
+
+        int bpp = format switch
+        {
+            PixelFormat.BGRA32 or PixelFormat.RGBA32 => 4,
+            PixelFormat.RGB24 => 3,
+            _ => 0,
+        };
+        if (bpp == 0) return double.NaN;
+
+        int rowBytes = width * bpp;
+        int srcStride = stride > 0 ? stride : rowBytes;
+        if (srcStride < rowBytes) return double.NaN;
+        if (pixels.Length < (long)srcStride * (height - 1) + rowBytes) return double.NaN;
+
+        long sum = 0, count = 0;
+        for (int y = 0; y < height; y++)
+        {
+            var row = pixels.Slice(y * srcStride, rowBytes);
+            for (int x = 0; x < width; x += 8)
+            {
+                int i = x * bpp;
+                int r, g, b;
+                if (format == PixelFormat.RGB24) { r = row[i]; g = row[i + 1]; b = row[i + 2]; }
+                else if (format == PixelFormat.RGBA32) { r = row[i]; g = row[i + 1]; b = row[i + 2]; }
+                else { b = row[i]; g = row[i + 1]; r = row[i + 2]; }
+                sum += (299 * r + 587 * g + 114 * b) / 1000;
+                count++;
+            }
+        }
+        return count == 0 ? double.NaN : (double)sum / count;
     }
 
     private static string? ParseOption(string[] args, string name)
