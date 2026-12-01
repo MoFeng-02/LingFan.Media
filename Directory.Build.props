@@ -47,9 +47,10 @@
 		<None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" />
 		<!-- 专用小尺寸包图标（由 logo/LingFan.png 生成，256x256，避免塞入 5.6MB 原图） -->
 		<None Include="$(MSBuildThisFileDirectory)logo/LingFan.icon.png" Pack="true" PackagePath="\" />
-		<!-- Apache 合规随包文件 -->
+		<!-- Apache 合规随包文件（中英双语声明） -->
 		<None Include="$(MSBuildThisFileDirectory)LICENSE" Pack="true" PackagePath="\" />
 		<None Include="$(MSBuildThisFileDirectory)THIRD_PARTY_NOTICES.md" Pack="true" PackagePath="\" />
+		<None Include="$(MSBuildThisFileDirectory)THIRD_PARTY_NOTICES.zh.md" Pack="true" PackagePath="\" />
 	</ItemGroup>
 
 	<!-- AOT 工具链版本覆盖（仅 PublishAot 工程生效）：钉住已修复漏洞的 ILCompiler。

@@ -162,15 +162,10 @@ await player.DisposeAsync();
 - **AOT publishing.** Because the library is `IsAotCompatible`, host applications can publish as NativeAOT. Native decoder/renderer libraries (e.g. FFmpeg/LibVLC) must be deployed alongside the published output.
 - **Logging.** LingFan.Media depends only on `Microsoft.Extensions.Logging.Abstractions`; the host application supplies the concrete `ILoggerFactory`.
 
-## License
+## License & compliance
 
-Licensed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE). Third-party LGPL components (FFmpeg, LibVLC) are covered in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Licensed under the **Apache License, Version 2.0** — see [LICENSE](LICENSE).
 
-## Codec & patent notice
+LingFan.Media contains no codec implementation: its own code is limited to function bindings, pipeline orchestration, frame scheduling and container-structure parsing. This repository and its NuGet packages ship no third-party codec sources or binaries; native shared libraries (FFmpeg, LibVLC) are deployed by the host application and dynamically linked at runtime. No license to third-party codec patents (H.264/AVC, H.265/HEVC, AAC, …) is granted by this project; assessing and obtaining any required licenses is the responsibility of the integrator/distributor.
 
-- **What this library is.** LingFan.Media's own code consists of four things only: function bindings (P/Invoke declarations), pipeline orchestration, frame scheduling/zero-copy interop, and container (e.g. MP4) structure parsing that forwards compressed packets untouched. It does **not** contain, implement or provide any codec algorithm — no entropy coding, transforms, motion compensation or reference-frame reconstruction. All compression/decompression is performed by execution bodies that are **not part of this project**: OS built-in components (Media Foundation, MediaCodec, AVFoundation), GPU drivers, or third-party shared libraries you deploy yourself (FFmpeg, libvlc).
-- **What we ship.** This repository and every NuGet package contain **no** FFmpeg/LibVLC or other third-party codec sources, static libraries or binaries — only our own Apache-2.0 assemblies and permissively-licensed managed dependencies. Native shared libraries are placed by the host application at deployment time, loaded dynamically at runtime and independently replaceable.
-- **No patent grant.** The Apache-2.0 license covers this project's own code only. Neither it nor anything in this repository grants any license to third-party codec patents (H.264/AVC, H.265/HEVC, AAC, …); those are administered independently by their owners/pools (e.g. Via Licensing Alliance, Access Advance). Whether your product needs such licenses depends on the codecs enabled, your distribution model, volume and jurisdictions — that assessment and any required licenses are the responsibility of the integrator/distributor. Note that calling OS components or GPU drivers means the codec implementation is provided (and typically licensed) by the platform/hardware vendor, not distributed by you.
-- **Backends are optional, pluggable, non-core.** Every backend can be removed without affecting the core contracts, and merely calls publicly documented APIs of the OS, GPU driver or third-party library — no reverse engineering, modification or incorporation of their internals. You choose which backends to register and which native libraries to deploy, and thereby the corresponding obligations.
-
-This notice is an engineering-level factual disclosure, not legal advice. Section 9 of [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) provides the verifiable breakdown and a responsibility matrix by distribution scenario.
+For the verifiable breakdown, LGPL obligations and the responsibility matrix by distribution scenario, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) ([中文](THIRD_PARTY_NOTICES.zh.md)). This summary is a factual disclosure, not legal advice.

@@ -162,15 +162,10 @@ await player.DisposeAsync();
 - **AOT 发布。** 由于本库 `IsAotCompatible`，宿主应用可发布为 NativeAOT。原生解码器 / 渲染器库（如 FFmpeg / LibVLC）须随发布产物一同部署。
 - **日志。** LingFan.Media 仅依赖 `Microsoft.Extensions.Logging.Abstractions`；具体 `ILoggerFactory` 由宿主应用提供。
 
-## 许可证
+## 许可证与合规
 
-基于 **Apache License, Version 2.0** 授权——见 [LICENSE](LICENSE)。第三方 LGPL 组件（FFmpeg、LibVLC）的合规说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+基于 **Apache License, Version 2.0** 授权——见 [LICENSE](LICENSE)。
 
-## 编解码与专利声明
+灵泛媒体不含编解码实现：自有代码仅限函数绑定、管线编排、帧调度与容器结构解析。本仓库及 NuGet 包不分发任何第三方编解码源码与二进制；原生共享库（FFmpeg、LibVLC）由宿主应用部署并在运行时动态链接。本项目不授予第三方编解码专利（H.264/AVC、H.265/HEVC、AAC 等）的任何许可；评估并取得所需许可是集成方/分发方自身的责任。
 
-- **本库是什么。** 灵泛媒体自有代码仅由四部分构成：函数绑定（P/Invoke 声明）、管线编排、帧调度/零拷贝互操作，以及容器（如 MP4）结构解析——后者只读取封装结构并把压缩数据 packet 原样转交解码器。本库**不包含、不实现、不提供**任何编解码算法（无熵编码、变换、运动补偿、参考帧重建）。全部压缩/解压运算由**不属于本项目**的执行体完成：操作系统内置组件（Media Foundation、MediaCodec、AVFoundation）、GPU 驱动，或你自行部署的第三方共享库（FFmpeg、libvlc）。
-- **我们分发什么。** 本仓库与全部 NuGet 包**不含** FFmpeg/LibVLC 或任何第三方编解码源码、静态库与二进制——只有本项目自有 Apache-2.0 程序集与宽松许可证的纯托管依赖。原生共享库由宿主应用部署时自行放置，运行时动态加载、可独立替换。
-- **不提供专利授权。** Apache-2.0 许可证仅覆盖本项目自有代码；它与本仓库任何内容均不授予第三方编解码专利（H.264/AVC、H.265/HEVC、AAC 等）的许可——此类专利由各自权利人/专利池（如 Via Licensing Alliance、Access Advance）独立管理。你的产品是否需要此类许可，取决于启用的格式、分发形态、数量与司法辖区；该评估与所需许可的取得是集成方/分发方自身的责任。注意：调用系统组件或 GPU 驱动时，编解码实现由平台/硬件厂商提供（且通常已由其取得许可），并非由你分发。
-- **后端可选、可插拔、非核心。** 每个后端均可整体移除而不影响核心契约，且仅调用操作系统、GPU 驱动或第三方库公开文档化的 API——不反向工程、不修改、不合并其内部实现。注册哪些后端、部署哪些原生库由你决定，对应义务亦随之确定。
-
-本声明为工程层面的事实披露，不构成法律意见。[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 第 9 节提供可逐项核查的构成清单与按分发情形划分的责任归类表。
+可核查的构成清单、LGPL 义务与按分发情形划分的责任归类表见 [THIRD_PARTY_NOTICES.zh.md](THIRD_PARTY_NOTICES.zh.md)（[English](THIRD_PARTY_NOTICES.md)）。本摘要为事实披露，不构成法律意见。
