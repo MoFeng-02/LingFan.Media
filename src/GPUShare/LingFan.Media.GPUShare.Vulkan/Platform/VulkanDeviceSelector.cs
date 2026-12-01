@@ -131,32 +131,6 @@ public static unsafe class VulkanDeviceSelector
     }
 
     /// <summary>
-    /// 查找第一个具备 video-decode 队列（VK_QUEUE_VIDEO_DECODE_BIT_KHR = 0x00000020）的队列族；
-    /// 无则返回 <see cref="uint.MaxValue"/>（自定义绑定未单独特化该枚举值时按原始位比对；供 Vulkan Video 硬解复用）。
-    /// </summary>
-    public static unsafe uint FindVideoDecodeQueueFamily(PhysicalDevice device)
-    {
-        uint familyCount = 0;
-        VulkanNative.GetPhysicalDeviceQueueFamilyProperties(device, ref familyCount, null);
-        if (familyCount == 0)
-            return uint.MaxValue;
-
-        var families = new QueueFamilyProperties[familyCount];
-        fixed (QueueFamilyProperties* pFamilies = families)
-        {
-            VulkanNative.GetPhysicalDeviceQueueFamilyProperties(device, ref familyCount, pFamilies);
-        }
-
-        const uint VideoDecodeQueueBit = 0x00000020;
-        for (uint i = 0; i < familyCount; i++)
-        {
-            if (((uint)families[i].QueueFlags & VideoDecodeQueueBit) != 0)
-                return i;
-        }
-        return uint.MaxValue;
-    }
-
-    /// <summary>
     /// 查询物理设备身份（DeviceUuid 16 字节 / DeviceLuid 8 字节，PhysicalDeviceIDProperties）。
     /// 供跨 API 导入对齐校验（如「同 GPU」UUID 比对）使用。
     /// </summary>

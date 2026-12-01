@@ -76,19 +76,6 @@ public sealed unsafe partial class VulkanRendererFactory
             AddIfAvail("VK_EXT_metal_objects");
         }
 
-        // Vulkan Video 硬解（Vulkan 闭环零拷贝）：条件启用 video-decode 扩展。
-        // 按物理设备实际支持过滤，缺失则静默跳过——vkCreateDevice 不会因 video 扩展不可用而失败，
-        // 现有渲染路径完全不受影响（不支持 video 解码的 GPU 仅由 Vulkan Video 解码后端回落软件解码）。
-        AddIfAvail("VK_KHR_video_queue");
-        AddIfAvail("VK_KHR_video_decode_queue");
-        AddIfAvail("VK_KHR_video_decode_h264");
-        AddIfAvail("VK_KHR_video_decode_h265");
-        // video-maintenance1：提供 VIDEO_PROFILE_INDEPENDENT 图像创建位——部分驱动（如本机 AMD）
-        // 对 decode profile 的格式支持集返回 flags=0（不含 MUTABLE），per-plane 视图必需的
-        // MUTABLE_FORMAT 会触发 VUID-06811；该位可绕过 flags 子集检查（规范 resources 章明示）。
-        // 特性支持性在设备创建处经 Features2 探测后链入启用（能力自报，缺失不链）。
-        AddIfAvail("VK_KHR_video_maintenance1");
-
         return exts.ToArray();
     }
 
@@ -154,15 +141,6 @@ public sealed unsafe partial class VulkanRendererFactory
             AddIfAvailable("VK_KHR_external_memory_capabilities");
             AddIfAvailable("VK_KHR_external_semaphore_capabilities");
         }
-        // Vulkan Video 硬解：实例级启用 VK_KHR_video_queue。
-        // 该扩展虽分类为 device extension，但 vkGetPhysicalDeviceVideoCapabilitiesKHR /
-        // vkGetPhysicalDeviceVideoFormatPropertiesKHR 是【实例级分派函数】（首参 VkPhysicalDevice），
-        // 规范要求其所在扩展在实例启用后方可正确调用（FFmpeg hwcontext_vulkan 亦在设备级启用，双保险）。
-        // 条件式过滤——缺失则静默跳过，不会令 vkCreateInstance 因 ErrorExtensionNotPresent 整体失败。
-        // 注：真正的 VU 硬约束在 VulkanVideoDecoder.CreateVideoSession 能力查询处——
-        // pCapabilities 的 pNext 链必须挂 VkVideoDecodeCapabilitiesKHR + VkVideoDecodeH264CapabilitiesKHR
-        // （VU 07183/07184），缺失则返回 VK_ERROR_INITIALIZATION_FAILED（此前崩溃的直接原因）。
-        AddIfAvailable("VK_KHR_video_queue");
         return exts.ToArray();
     }
 

@@ -204,17 +204,10 @@ macOS / iOS / Android 平台的后端支持在路线图内，尚未验证；待�
 - **义务**：MIT 为宽松许可证，无 copyleft；随产品分发时保留其版权与许可声明即可
   （NuGet 包内附许可证；本文件即署名披露）。不改变本项目 Apache-2.0 授权。
 
-### 8.2 Khronos Vulkan-Video-Samples（Apache-2.0，仅本地参考，不分发）
+### 8.2 FFmpeg 源码（仅本地参考，不分发）
 
-- **组件**：Khronos Group `Vulkan-Video-Samples`（含 NVIDIA `NvVideoParser`），Apache-2.0，
-  NVIDIA Corporation 等版权。
-- **使用方式**：**仅作公开规范实现口径的参考阅读**（码流起始码组织、DPB 布局屏障、
-  格式能力查询等 Vulkan 规范要求的用法对照）。本项目 VulkanVideo 后端的 H.264 解析、
-  参考标记、POC 推导与重排均为**依据 ITU-T H.264 与 Vulkan 规范独立实现**（有逐位对账
-  取证记录），**未复制、翻译或改写该样例或 FFmpeg 的任何源码**。
-- **分发形态**：该样例仓仅存在于本地开发目录 `ThirdParty/`（已被 `.gitignore` 忽略），
-  不随本仓库源码或任何 NuGet 包分发；不构成衍生作品，无 Apache-2.0 NOTICE 传递义务。
-- **同理适用于 FFmpeg 源码**：FFmpeg 源码/文档仅作行为对账真值与公开 API 用法参考；
+- FFmpeg 源码/文档仅作行为对账真值与公开 API 用法参考（仅存在于本地开发目录，已被 `.gitignore`
+  忽略，不随本仓库源码或任何 NuGet 包分发）；本项目**未复制、翻译或改写 FFmpeg 的任何源码**。
   受 LGPL 约束的使用形态仅为第 1 节所述的原生共享库动态链接。
 
 > 本节为工程层面的事实披露，不构成法律意见。

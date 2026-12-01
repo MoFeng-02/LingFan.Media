@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <!-- 对账真值所需的 FFmpeg 原生 DLL（LGPL 合规共享构建，动态链接，不入库）：
-       与 VVHD 探针同一部署口径——带版本名 + 无版本别名兜底，仅 reconcile 路径实际加载。 -->
+       带版本名 + 无版本别名兜底，仅 reconcile 路径实际加载。 -->
   <Target Name="CopyFFmpegNative" AfterTargets="Build;Publish">
     <ItemGroup>
       <FFmpegDll Include="$(MSBuildProjectDirectory)\..\..\..\ThirdParty\ffmpeg\*\bin\*.dll" />

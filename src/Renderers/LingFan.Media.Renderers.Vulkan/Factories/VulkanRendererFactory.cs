@@ -41,8 +41,6 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
     private Device _externalDevice;
     private uint _externalQueueFamilyIndex;
     private uint _queueFamilyIndex;
-    private Queue _videoQueue;
-    private uint _videoQueueFamilyIndex = uint.MaxValue;
     private RenderContext? _renderContext;
 
     // 所选物理设备的身份（供 no-airspace 源验证「同 GPU 对齐」）。

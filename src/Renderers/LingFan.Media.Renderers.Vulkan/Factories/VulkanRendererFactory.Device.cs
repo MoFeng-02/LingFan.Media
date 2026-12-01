@@ -32,8 +32,6 @@ public sealed unsafe partial class VulkanRendererFactory
             uint queueFamilyIndex = 0;
             RenderContext? renderContext = null;
             string devName = "Unknown";
-            // videoMaintenance1 启用状态（try 内探测/启用，try 外 RenderContext 构造消费，故声明在 try 外）。
-            bool videoProfileIndependentEnabled = false;
 
             try
             {
@@ -128,11 +126,9 @@ public sealed unsafe partial class VulkanRendererFactory
                 // AHB 导入路径由生产者 TryImport 失败回落软解（能力自报 + 行为副作用双判据，不假绿）。
                 PhysicalDeviceSamplerYcbcrConversionFeatures ycbcrFeatures = default;
                 bool enableYcbcrFeatures = false;
-                // samplerYcbcrConversion 需求方：1) Android AHB 外部格式直采；2) Vulkan Video 硬解
-                // DPB 的 NV12 整图 YCbCr 采样（videoMaintenance1 路径，无需 MUTABLE 的 per-plane 视图）。
-                bool needsYcbcr = (OperatingSystem.IsAndroid()
-                    && Array.IndexOf(devExts, "VK_ANDROID_external_memory_android_hardware_buffer") >= 0)
-                    || Array.IndexOf(devExts, "VK_KHR_video_decode_queue") >= 0;
+                // samplerYcbcrConversion 需求方：Android AHB 外部格式直采。
+                bool needsYcbcr = OperatingSystem.IsAndroid()
+                    && Array.IndexOf(devExts, "VK_ANDROID_external_memory_android_hardware_buffer") >= 0;
                 if (needsYcbcr)
                 {
                     PhysicalDeviceSamplerYcbcrConversionFeatures probe = new()
@@ -180,99 +176,16 @@ public sealed unsafe partial class VulkanRendererFactory
                     }
                 }
 
-                // 视频解码队列族（Vulkan Video 硬解复用同一设备；无则跳过，不影响现有渲染）。
-                // 直接写入字段（与 _device/_queue 等同为方法级工作变量，确保 catch 之后的赋值块仍可见）。
-                _videoQueueFamilyIndex = VulkanDeviceSelector.FindVideoDecodeQueueFamily(physicalDevice);
-                bool videoOnSeparateFamily = _videoQueueFamilyIndex != uint.MaxValue && _videoQueueFamilyIndex != queueFamilyIndex;
-                // 若 video-decode 与 graphics 同族（部分 GPU 的 graphics 族兼具 VIDEO_DECODE_BIT），
-                // 该族需 2 条队列（idx0=graphics, idx1=video），否则 graphics 族仅 1 条。
-                bool videoSameFamily = _videoQueueFamilyIndex != uint.MaxValue && _videoQueueFamilyIndex == queueFamilyIndex;
-
-                // videoMaintenance1 特性探测（能力自报）：扩展在列表且 Features2 报告支持才链入启用。
-                // 用途：DPB 图像带 VIDEO_PROFILE_INDEPENDENT 位绕过「flags 属于驱动格式支持集的子集」检查
-                // （部分驱动支持集 flags=0 不含 MUTABLE，per-plane 视图必需的 MUTABLE 会触发 VUID-06811）。
-                PhysicalDeviceVideoMaintenance1FeaturesKHR videoMaintenance1Features = default;
-                bool enableVideoMaintenance1 = false;
-                if (_videoQueueFamilyIndex != uint.MaxValue
-                    && Array.IndexOf(devExts, "VK_KHR_video_maintenance1") >= 0)
-                {
-                    PhysicalDeviceVideoMaintenance1FeaturesKHR vm1Probe = new()
-                    {
-                        SType = StructureType.PhysicalDeviceVideoMaintenance1FeaturesKhr,
-                    };
-                    PhysicalDeviceFeatures2 vm1Features2 = new()
-                    {
-                        SType = StructureType.PhysicalDeviceFeatures2,
-                        PNext = &vm1Probe,
-                    };
-                    Result vm1Result = VulkanNative.GetPhysicalDeviceFeatures2(physicalDevice, &vm1Features2);
-                    enableVideoMaintenance1 = vm1Result == Result.Success && vm1Probe.VideoMaintenance1;
-                    if (enableVideoMaintenance1)
-                    {
-                        videoMaintenance1Features = new PhysicalDeviceVideoMaintenance1FeaturesKHR
-                        {
-                            SType = StructureType.PhysicalDeviceVideoMaintenance1FeaturesKhr,
-                            VideoMaintenance1 = true,
-                        };
-                    }
-                    _logger.LogInformation(
-                        "Vulkan videoMaintenance1 探测：扩展在列表=True，特性支持={Supported}（probeResult={Result}）→ 启用={Enabled}",
-                        enableVideoMaintenance1, vm1Result, enableVideoMaintenance1);
-                }
-                videoProfileIndependentEnabled = enableVideoMaintenance1;
-
-                // synchronization2 特性探测（能力自报）：Vulkan 1.3 核心必选特性，但经
-                // vkCreateDevice（非 1.3 实例路径）创建的设备仍须显式链入 Features2 启用，
-                // 否则 vkCmdPipelineBarrier2 触发 VUID-03848（feature not enabled）。
-                // 用途：video-decode 精确阶段/访问屏障（64 位掩码，核心 32 位不含 video 位）。
-                PhysicalDeviceVulkan13Features vulkan13Features = default;
-                bool enableSync2 = false;
-                if (_videoQueueFamilyIndex != uint.MaxValue)
-                {
-                    PhysicalDeviceVulkan13Features sync2Probe = new()
-                    {
-                        SType = StructureType.PhysicalDeviceVulkan13Features,
-                    };
-                    PhysicalDeviceFeatures2 sync2Features2 = new()
-                    {
-                        SType = StructureType.PhysicalDeviceFeatures2,
-                        PNext = &sync2Probe,
-                    };
-                    Result sync2Result = VulkanNative.GetPhysicalDeviceFeatures2(physicalDevice, &sync2Features2);
-                    enableSync2 = sync2Result == Result.Success && sync2Probe.Synchronization2;
-                    if (enableSync2)
-                    {
-                        vulkan13Features = new PhysicalDeviceVulkan13Features
-                        {
-                            SType = StructureType.PhysicalDeviceVulkan13Features,
-                            Synchronization2 = true,
-                        };
-                    }
-                    _logger.LogInformation("Vulkan synchronization2 探测：特性支持={Supported}（probeResult={Result}）→ 启用={Enabled}",
-                        enableSync2, sync2Result, enableSync2);
-                }
-
                 float queuePriority = 1.0f;
                 var queueInfo = new DeviceQueueCreateInfo
                 {
                     SType = StructureType.DeviceQueueCreateInfo,
                     QueueFamilyIndex = queueFamilyIndex,
-                    QueueCount = videoSameFamily ? 2u : 1u,
-                    PQueuePriorities = &queuePriority,
-                };
-
-                var videoQueueInfo = new DeviceQueueCreateInfo
-                {
-                    SType = StructureType.DeviceQueueCreateInfo,
-                    QueueFamilyIndex = _videoQueueFamilyIndex,
                     QueueCount = 1,
                     PQueuePriorities = &queuePriority,
                 };
 
-                // 队列创建信息数组：graphics 族必含；video 在独立族时追加一条。
-                DeviceQueueCreateInfo[] queueInfos = videoOnSeparateFamily
-                    ? new[] { queueInfo, videoQueueInfo }
-                    : new[] { queueInfo };
+                DeviceQueueCreateInfo[] queueInfos = new[] { queueInfo };
 
                 var devInfo = new DeviceCreateInfo
                 {
@@ -285,18 +198,6 @@ public sealed unsafe partial class VulkanRendererFactory
                 // Android AHB 零拷贝：链入 samplerYcbcrConversion 特性（局部变量存活至 CreateDevice 返回）。
                 if (enableYcbcrFeatures)
                     devInfo.PNext = &ycbcrFeatures;
-                // videoMaintenance1：链头插入（pNext 链：vm1 -> ycbcr -> null；两者独立可并存）。
-                if (enableVideoMaintenance1)
-                {
-                    videoMaintenance1Features.PNext = devInfo.PNext;
-                    devInfo.PNext = &videoMaintenance1Features;
-                }
-                // synchronization2（Vulkan 1.3 特性结构）：链头插入，与 vm1/ycbcr 独立并存。
-                if (enableSync2)
-                {
-                    vulkan13Features.PNext = devInfo.PNext;
-                    devInfo.PNext = &vulkan13Features;
-                }
 
                 fixed (DeviceQueueCreateInfo* pQueueInfos = queueInfos)
                 {
@@ -334,12 +235,6 @@ public sealed unsafe partial class VulkanRendererFactory
                     devExts.Contains("VK_ANDROID_external_memory_android_hardware_buffer"));
 
                 VulkanNative.GetDeviceQueue(device, queueFamilyIndex, 0, out queue);
-                if (_videoQueueFamilyIndex != uint.MaxValue)
-                {
-                    // video 队列索引用 idx1（与 graphics 同族，2 队列）或 idx0（独立族）。
-                    uint videoQueueIndex = videoOnSeparateFamily ? 0u : 1u;
-                    VulkanNative.GetDeviceQueue(device, _videoQueueFamilyIndex, videoQueueIndex, out _videoQueue);
-                }
 
                 // 填充所选物理设备身份（供 no-airspace 共享表面源「同 GPU 对齐」）
                 // vkGetPhysicalDeviceProperties2 + pNext=PhysicalDeviceIDProperties 取 deviceUUID(16) / deviceLUID(8)。
@@ -383,19 +278,15 @@ public sealed unsafe partial class VulkanRendererFactory
                 // 作 QueryInterface；若填入 Vulkan 原生句柄，该 QI 会对非 COM 指针解引用而访问违规。
                 // 填 Zero 让这些路径在「无 D3D11 设备可共享」分支干净回落软解（契约文档亦规定无设备即 Zero）。
                 // SharedDevice 仍保留 Vulkan 设备对象，供能力/诊断查询使用。
-                // 视频解码支持标志：video-decode 扩展 + 视频解码队列族均存在时为真
-                //（解码后端据此走零拷贝硬解，否则软解兜底）。
-                bool videoDecodeSupported = _videoQueueFamilyIndex != uint.MaxValue;
                 renderContext = new RenderContext(
                     GPUApiType.Vulkan,
-                    new GpuDeviceCapabilities(devName, heapSize, 0, maxTextureSize, true, videoDecodeSupported, -1),
+                    new GpuDeviceCapabilities(devName, heapSize, 0, maxTextureSize, true, false, -1),
                     IntPtr.Zero,
                     device,
                     IntPtr.Zero,
                     physicalDevice,
-                    _videoQueueFamilyIndex,
-                    graphicsQueueFamilyIndex: queueFamilyIndex,
-                    supportsVideoProfileIndependent: videoProfileIndependentEnabled);
+                    uint.MaxValue,
+                    graphicsQueueFamilyIndex: queueFamilyIndex);
             }
             catch
             {

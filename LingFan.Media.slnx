@@ -19,7 +19,6 @@
     <Project Path="src/Backends/LingFan.Media.Backends.MediaCodec/LingFan.Media.Backends.MediaCodec.csproj" />
     <Project Path="src/Backends/LingFan.Media.Backends.MediaFoundation/LingFan.Media.Backends.MediaFoundation.csproj" />
     <Project Path="src/Backends/LingFan.Media.Backends.VLCNative/LingFan.Media.Backends.VLCNative.csproj" />
-    <Project Path="src/Backends/LingFan.Media.Backends.VulkanVideo/LingFan.Media.Backends.VulkanVideo.csproj" />
   </Folder>
   <Folder Name="/Presenters/">
     <Project Path="src/Presenters/LingFan.Media.Presenters/LingFan.Media.Presenters.csproj" />
@@ -66,14 +65,12 @@
     <Project Path="src/Tools/VlcHeadfulPlaybackProbe/VlcHeadfulPlaybackProbe.csproj" />
     <Project Path="src/Tools/VlcNativePlaybackProbe/VlcNativePlaybackProbe.csproj" />
     <Project Path="src/Tools/VulkanHeadfulPlaybackProbe/VulkanHeadfulPlaybackProbe.csproj" />
-    <Project Path="src/Tools/VulkanVideoHardDecodeProbe/VulkanVideoHardDecodeProbe.csproj" />
     <Project Path="src/Tools/WasapiDriverProbe/WasapiDriverProbe.csproj" />
     <Project Path="src/Tools/WasapiSineProbe/WasapiSineProbe.csproj" />
     <Project Path="src/Tools/GpuPresenterProbe/GpuPresenterProbe.csproj" />
     <Project Path="src/Tools/DecodeGuardProbe/DecodeGuardProbe.csproj" />
     <Project Path="src/Tools/WglWatchProbe/WglWatchProbe.csproj" />
     <Project Path="src/Tools/Mp4DemuxProbe/Mp4DemuxProbe.csproj" />
-    <Project Path="src/Tools/H264ReferenceStateProbe/H264ReferenceStateProbe.csproj" />
   </Folder>
   <Folder Name="/Tools/AvaloniaTools/">
     <Project Path="src/Tools/AvaloniaTools/LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools.Android/LingFan.Media.AvaloniaTools.Android.csproj">

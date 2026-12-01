@@ -519,3 +519,8 @@ ThirdParty/
 # 审计与协作临时产物（不入库：含审查叙事与裁定过程，见跨项目去敏纪律）
 /.audit
 /.box-agent-scratch
+
+# Vulkan Video 硬解后端及其专用探针（仅本地开发，不入库、不分发）
+/src/Backends/LingFan.Media.Backends.VulkanVideo/
+/src/Tools/VulkanVideoHardDecodeProbe/
+/src/Tools/H264ReferenceStateProbe/
