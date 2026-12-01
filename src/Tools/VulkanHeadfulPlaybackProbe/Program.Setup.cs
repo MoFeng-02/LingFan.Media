@@ -47,7 +47,9 @@ internal static partial class Program
         // 后端选择由 --backend 决定（mf/ffmpeg/vlc）。默认（无 --hw）三者强制软件解码，使帧恒为 CPU SoftwareFrameResource，
         // Vulkan 渲染器走「CPU 软解帧 -> VkImage 上传 -> SwapChain 上屏」路径（GPU shader 做 YUV->RGB + 缩放）。
         // --hw 时：ffmpeg 经 D3D11VA 产 NV12 -> 共享句柄由 VulkanGpuFrameProducer 导入零拷贝上屏；
-        // VLC 恒回拷 CPU / MF 半 DXVA 不走零拷贝（仅作 GPU/CPU 计数参考，不判 PASS）。
+        // VLC 恒回拷 CPU（设计如此，非缺陷）。MF 的零拷贝要求 IGpuDeviceContext 提供 D3D11 设备，
+        // 本探针注册的是 Vulkan 上下文，故 MF 在此会整体回落软解而非零拷贝——这是探针装配的取舍，
+        // 不是 MF 的能力上限；MF 零拷贝验收请用 --renderer d3d11 的 HeadfulPlaybackProbe。
         MediaBuilder builder = backendArg switch
         {
             "ffmpeg" => services.AddLingFanMedia().AddFFmpeg(o =>
@@ -69,7 +71,8 @@ internal static partial class Program
             }),
             _ => services.AddLingFanMedia().AddMediaFoundation(o =>
             {
-                // MF 为半 DXVA（硬解激活但 MFT 把纹理读回系统内存，GPU 零拷贝=0），非真零拷贝，故本探针不判 PASS。
+                // MF 零拷贝须 IGpuDeviceContext 暴露 D3D11 设备，本探针注册的是 Vulkan 上下文，
+                // 故此处 MF 恒整体回落软解（非零拷贝），本探针不判 PASS。
                 // --hw 时开启 EnableHardwareDecoding/EnableDxva 作对照，帧仍回拷 CPU；无 --hw 则纯软解。
                 o.EnableHardwareDecoding = hwMode;
                 o.EnableDxva = hwMode;
@@ -83,8 +86,9 @@ internal static partial class Program
             // 必须显式注册 Vulkan 工厂（装饰器包裹）。AddLingFanMedia 只注册契约骨架，
             // 不注册具体渲染器；缺失会在解析 IMediaPlayer 时抛 "No service for type 'IVideoRendererFactory'"。
             // 装饰器包裹真实 VulkanRendererFactory 以精确统计 Present 调用。
-            // Vulkan 走「CPU 软解帧 -> VkImage 上传 -> SwapChain 上屏」，无法消费 D3D11 DXVA 纹理，
-            // 故本探针恒强制软件解码（见下方 AddMediaFoundation 的 EnableHardwareDecoding/EnableDxva=false）。
+            // Vulkan 渲染器默认走「CPU 软解帧 -> VkImage 上传 -> SwapChain 上屏」；只有 ffmpeg 的
+            // D3D11VA 共享句柄能被 VulkanGpuFrameProducer 导入成零拷贝纹理。MF 的 DXGI 纹理由
+            // 解码器自己持有 D3D11 设备，本探针不提供 D3D11 上下文，故 MF 恒软解（见上方后端分支说明）。
             var vulkanFactory = new VulkanRendererFactory(loggerFactory);
             vulkanFactory.ScaleMode = scaleMode;
             // 零拷贝跨 GPU 对齐：ffmpeg 自有 D3D11VA 设备按「独显优先」策略创建

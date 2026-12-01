@@ -50,7 +50,8 @@ internal static partial class Program
         bool softwareDecode = HasFlag(args, "--software-decode");
         // --hw：开启硬解零拷贝验收。默认（不带 --hw）恒强制软件解码以隔离上屏路径；
         // 带 --hw 时 ffmpeg 走 D3D11VA 零拷贝（D3D11 直连 / OpenGL·Vulkan 经 D3D11 共享句柄导入），
-        // mf 走半 DXVA（非真零拷贝），vlc 恒回拷 CPU（设计上不走零拷贝）。
+        // mf 走 DXVA 硬解——只有 --renderer d3d11 能直出 DXGI 纹理零拷贝，另两个渲染器下无 D3D11
+        // 设备上下文可用而回落软解；vlc 恒回拷 CPU（设计如此，非缺陷）。
         bool hwMode = HasFlag(args, "--hw");
         // —— 后端选择开关 ——
         // --backend mf|ffmpeg|vlc：指定 -> 只注册该后端；未指定 -> 注册全部后端（mf+ffmpeg+vlc 链式，
@@ -291,7 +292,7 @@ internal static partial class Program
             var playedSec = (player.Position - startPos).TotalSeconds;
 
             (videoPass, audioPass) = EvaluateResults(
-                player, countingFactory, doVideo, doAudio, hwMode, backendArg,
+                player, countingFactory, doVideo, doAudio, hwMode, backendArg, rendererArg,
                 playedSec, seconds, gpuServed, cpuServed,
                 submittedSamples, sampleRate, maxAudioBacklogMs,
                 audioGapCount, audioStallCount, ref presentCount);

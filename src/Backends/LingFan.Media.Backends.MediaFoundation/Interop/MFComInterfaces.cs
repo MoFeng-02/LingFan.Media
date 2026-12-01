@@ -129,8 +129,9 @@ internal delegate int IMFMediaBuffer_SetCurrentLength(IntPtr self, uint cbCurren
 //     IsContiguousFormat(6)/GetContiguousLength(7)/ContiguousCopyTo(8)/ContiguousCopyFrom(9)/Lock2DSize(10)/Copy2DTo(11)）
 //   注：IMF2DBuffer 自身继承 IUnknown（不继承 IMFMediaBuffer！），故 vtable 头 3 槽仍是 IUnknown 自身方法。
 //   Lock2D 是 IMF2DBuffer 第一方法（槽 3 -> slotIndex 0），Unlock2D 第二（槽 4 -> slotIndex 1）。
-//   半 DXVA 场景：MS H264 MFT 把帧读回 Direct3DSurface9-backed 2D 内存（实际 pitch 16 对齐），
+//   NV12 CPU 回落场景：样本落在系统内存时实际 pitch 常按 256 字节对齐（如 1080 到 1280），
 //   必须 Lock2D 取真值 pitch + scanline0 逐行拷贝，否则按紧凑 stride 拷贝出现横纹错位。
+//   样本是 DXGI 纹理时不走这里（直接零拷贝提取）。
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMF2DBuffer2_Lock2D(IntPtr self, out IntPtr ppbScanline0, out int plPitch);
 

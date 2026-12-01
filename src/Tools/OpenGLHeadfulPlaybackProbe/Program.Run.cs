@@ -34,7 +34,9 @@ internal static partial class Program
         // 由 OpenGLGpuFrameProducer 导入为 GL 纹理零拷贝上屏（与 Vulkan 同源机制）。--software-decode 等价保留为同源对照。
         bool softwareDecode = HasFlag(args, "--software-decode");
         // --hw：开启硬解零拷贝验收。默认（不带 --hw）强制软件解码以隔离上屏路径；
-        // 带 --hw 时 ffmpeg 走 D3D11VA 共享句柄零拷贝，mf 半 DXVA，vlc 回拷 CPU。
+        // 带 --hw 时 ffmpeg 走 D3D11VA 共享句柄零拷贝，vlc 回拷 CPU（设计如此）。
+        // MF 硬解与零拷贝都要求 IGpuDeviceContext 暴露 D3D11 设备，本探针注册的是 GL 上下文，
+        // 故 MF 在此连硬解都起不来、全程软解——是探针装配的取舍，不是 MF 的能力上限。
         bool hwMode = HasFlag(args, "--hw");
         // —— 后端选择开关：让同一套 OpenGL 渲染路径覆盖 MF / FFmpeg / VLC 三条后端 ——
         // 默认三者强制软件解码；--hw 时 ffmpeg 改走 D3D11VA 共享句柄零拷贝上屏。

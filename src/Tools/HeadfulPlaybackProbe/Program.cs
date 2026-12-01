@@ -40,7 +40,8 @@ namespace HeadfulPlaybackProbe;
 ///   <item><c>--renderer</c>：渲染器选择 <c>d3d11</c>（默认）/ <c>vulkan</c> / <c>opengl</c>；
 ///        仅当 <c>--backend</c> 也未指定时二者才各自取缺省（后端全部注册走回退链，渲染器取 d3d11）。</item>
 ///   <item><c>--hw</c>：开启硬解零拷贝验收。ffmpeg 走 D3D11VA（D3D11 直连 / Vulkan·OpenGL 经 D3D11 共享句柄导入）；
-///        mf 走半 DXVA（非真零拷贝）；vlc 硬解回拷 CPU（非零拷贝）。</item>
+///        mf 走 DXVA 硬解，仅当 <c>--renderer d3d11</c> 时能直出 DXGI 纹理零拷贝，Vulkan / OpenGL 渲染器下
+///        因无 D3D11 设备上下文而回落软解；vlc 硬解回拷 CPU（设计如此，非缺陷）。</item>
 ///   <item><c>--visible</c>：窗口真正可见，便于肉眼确认上屏。</item>
 ///   <item><c>--no-video</c>：只验 WASAPI 出声。</item>
 ///   <item><c>--no-audio</c>：只验上屏。</item>

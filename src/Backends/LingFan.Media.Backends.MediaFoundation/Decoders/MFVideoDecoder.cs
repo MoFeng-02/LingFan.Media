@@ -125,10 +125,10 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
     // MFDemuxer 建 SourceReader 时挂 MF_SOURCE_READER_D3D_MANAGER + ENABLE_HARDWARE_TRANSFORMS，
     // 并把视频流输出协商为 NV12 则 ReadSample 直接吐【已解码】样本。此时 packet 携带：
     //   (1) DecodedFrameResource（DXGI 纹理）  -> 真·零拷贝，本类只做所有权移交，绝不再过 MFT；
-    //   (2) Width/Height/Stride + NV12 字节    -> 「半 DXVA」回落，本类只做去 stride 紧凑化，仍省掉二次解码。
+    //   (2) Width/Height/Stride + NV12 字节    -> CPU 回落，本类只做去 stride 紧凑化，仍省掉二次解码。
     // 未命中直通（属性挂载失败/流未协商成功）时 packet 仍是压缩裸流，走原 MFT 路径 —— 行为完全不变。
     private long _passthroughGpuFrames;   // 直通 GPU 纹理帧（零拷贝验证计数）
-    private long _passthroughCpuFrames;   // 直通 NV12 CPU 帧（半 DXVA 回落）
+    private long _passthroughCpuFrames;   // 直通 NV12 CPU 帧（CPU 回落）
     private bool _loggedPassthroughOnce;  // 直通路径首帧诊断仅打印一次
     private bool _loggedPassthroughLayoutWarnOnce; // 直通 NV12 布局异常告警仅打印一次
 

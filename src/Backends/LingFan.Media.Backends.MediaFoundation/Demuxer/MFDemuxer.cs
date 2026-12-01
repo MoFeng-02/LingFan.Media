@@ -83,8 +83,8 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
     private int _decodedVideoWidth;
     private int _decodedVideoHeight;
     private int _decodedVideoStride;     // NV12 CPU 回落时的行跨度（<=0 表示按紧凑 width 处理）
-    private bool _loggedVideoPathOnce;   // 首帧一次性诊断：真零拷贝 vs 半 DXVA 回落
-    // 路径(1)-A（IMF2DBuffer2）必须用**独立**闸门：半 DXVA 回落的 warning 会先把 _loggedVideoPathOnce
+    private bool _loggedVideoPathOnce;   // 首帧一次性诊断：真零拷贝 vs CPU 回落
+    // 路径(1)-A（IMF2DBuffer2）必须用**独立**闸门：CPU 回落的 warning 会先把 _loggedVideoPathOnce
     //    置位，若共用则 [MF-D3D] IMF2DBuffer2 路径的成功日志永远打不出来 —— 表现为「代码在跑但看不见证据」，
     //    极易让人以为改动未生效。诊断闸门与它守护的分支必须一一对应。
     private bool _loggedVideo2DPathOnce; // 首帧一次性诊断：IMF2DBuffer2 真值 pitch 紧凑化路径

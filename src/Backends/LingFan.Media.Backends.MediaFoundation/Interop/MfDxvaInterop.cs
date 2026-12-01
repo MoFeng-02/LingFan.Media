@@ -110,7 +110,8 @@ internal static partial class MfDxvaInterop
 
     /// <summary>
     /// 决定性探测：共享 D3D11 设备是否真能为指定解码 profile 解码到 NV12 分配 DXGI 视频表面。
-    /// 这是区分「真 DXGI 零拷贝」与「半 DXVA（GPU 硬解但输出读回系统内存）」的唯一权威判据。
+    /// 这是判断「设备侧是否具备 DXGI 解码能力」的权威判据；输出是否真的成了 DXGI 纹理，
+    /// 仍须对实际样本 QI IMFDXGIBuffer 才能确认（设备支持不等于管线配置到位）。
     /// profile 须按编码选择（H264->H264_VLD_NOFGT；HEVC->HEVC_VLD_MAIN/MAIN10）。
     /// </summary>
     /// <param name="d3d11Device">共享 ID3D11Device 句柄（来自 IGpuDeviceContext.DeviceHandle）。</param>
@@ -275,9 +276,9 @@ internal static partial class MfDxvaInterop
 
     /// <summary>
     /// 决定性诊断：把共享 D3D11 设备的适配器身份摊开（是否 WARP 软件渲染 / VendorId / DeviceId）。
-    /// 这是区分「真 DXVA 零拷贝」与「半 DXVA 读回」的<b>第二道成因探针</b>：
+    /// 这是判断「设备侧是否真能硬解」的<b>第二道成因探针</b>：
     /// 若设备落在 WARP（Microsoft Basic Render Driver，VendorId=0x1414 DeviceId=0x008C），则
-    /// CheckVideoDecoderFormat 可能仍返回格式支持，但硬件视频解码引擎不存在 则 解码器静默读回系统内存
+    /// CheckVideoDecoderFormat 可能仍返回格式支持，但硬件视频解码引擎不存在 则 解码器静默回落系统内存
     /// （「DXVA 激活=True 却 GPU零拷贝=0」的典型成因）。此时成因是渲染器工厂用 DriverType.Hardware
     /// 选中了错误适配器，修复点=枚举 DXGI 适配器、在支持 H264 DXVA 的真实 GPU 上创建共享设备。
     /// </summary>

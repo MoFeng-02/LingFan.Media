@@ -20,7 +20,7 @@ internal sealed partial class MFDemuxer
     /// 一路交到 <c>D3D11Renderer.PresentGpuTexture</c> 做 <c>CopySubresourceRegion</c> 上屏。真·零拷贝。</para>
     /// <para><b>绝不能</b>用 <c>ConvertToContiguousBuffer</c> 取 DXVA buffer：其契约就是「合并并读回连续系统内存」，
     /// 永远返回 CPU buffer，用它做零拷贝在原理上注定失败。</para>
-    /// <para><b>路径(2)（回落）</b>：样本不是 DXGI buffer（=「半 DXVA」：驱动内部把帧读回了系统内存）时，
+    /// <para><b>路径(2)（回落）</b>：样本不是 DXGI buffer（= 解码输出落在系统内存）时，
     /// 走 <c>ConvertToContiguousBuffer</c> 取 NV12 字节，配 <c>Width/Height/Stride</c> 交给下游直通成 <c>VideoFrame</c>。
     /// 收益：省掉 MFVideoDecoder 的第二次 MFT 解码。</para>
     /// <para><b>诊断</b>：首帧一次性打印命中的是哪条路径 + 失败 HRESULT，避免逐帧刷屏又不至于静默失效。</para>
@@ -77,13 +77,14 @@ internal sealed partial class MFDemuxer
                 {
                     _loggedVideoPathOnce = true;
                     _logger.LogWarning(
-                        "[MF-D3D] 样本 buffer 非 DXGI（QI/GetResource HRESULT=0x{HR:X8}）——即「半 DXVA」：" +
-                        "驱动内部把帧读回了系统内存。回落 NV12 CPU 直通（仍省掉一次 MFT 解码）。", exHr);
+                        "[MF-D3D] 样本 buffer 非 DXGI（QI/GetResource HRESULT=0x{HR:X8}）：解码输出落在系统内存。" +
+                        "回落 NV12 CPU 直通（仍省掉一次 MFT 解码）。常见成因是 IGpuDeviceContext 未提供 D3D11 设备、" +
+                        "或 SET_D3D_MANAGER 时序不对；零拷贝本身由 DXGI 管理器绑定生效后即可达成。", exHr);
                 }
 
-                // 路径(1)-A：IMF2DBuffer2 真值行跨度紧凑化（半 DXVA 读回场景）
-                //   IMFDXGIBuffer 失败后，MS H264 MFT 内部把帧读回 Direct3DSurface9-backed 2D 内存，
-                //   实际 pitch 是 16 字节对齐（典型 1080 到 1088）。ConvertToContiguousBuffer 把整段当 1D 摊平，
+                // 路径(1)-A：IMF2DBuffer2 真值行跨度紧凑化（CPU 回落场景）
+                //   IMFDXGIBuffer 失败后样本落在系统内存，实际 pitch 常按 256 字节对齐（典型 1080 到 1280）。
+                //   ConvertToContiguousBuffer 把整段当 1D 摊平，
                 //   但 IMFMediaBuffer.GetCurrentLength 返回的是 MFT 内部 allocate 的整段长度（含尾部对齐 padding），
                 //   反推 stride/codedH 必错 -> 紧凑拷贝时 UV 平面偏移错位 -> 画面下半段色度错行/横纹。
                 //   正确做法：QI IMF2DBuffer2，Lock2D 取真值 pitch + scanline0，逐行拷成紧凑布局。
@@ -142,9 +143,9 @@ internal sealed partial class MFDemuxer
                                             pitch % 64 == 0 ? 64 : pitch % 32 == 0 ? 32 :
                                             pitch % 16 == 0 ? 16 : 1;
                                         _logger.LogInformation(
-                                            "[MF-D3D] 半 DXVA 读回：IMF2DBuffer2.Lock2D 拿到真值 pitch={P}（display={W}，驱动行距对齐≈{Align}B，填充 {Pad}B/行）" +
+                                            "[MF-D3D] CPU 回落：IMF2DBuffer2.Lock2D 拿到真值 pitch={P}（display={W}，驱动行距对齐≈{Align}B，填充 {Pad}B/行）" +
                                             " → 逐行拷成紧凑 {Total}B，路径(2) ConvertToContiguousBuffer 跳过（不再依赖 curLen 反推）。" +
-                                            "pitch 带 GPU 对齐痕迹 ⇒ 硬解确已发生，仅最后一步被读回系统内存",
+                                            "pitch 带 GPU 对齐痕迹 ⇒ 硬解确已发生，仅输出落到了系统内存",
                                             pitch, width, alignGuess, pitch - width, dstLen);
                                     }
 

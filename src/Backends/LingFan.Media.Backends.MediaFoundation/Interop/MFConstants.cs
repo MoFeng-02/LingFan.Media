@@ -166,9 +166,10 @@ internal static class MFConstants
     // MFT_CATEGORY_VIDEO_EFFECT（mfapi.h:1882 权威值 {12E17C21-532C-4A6E-8A1C-40825A736397}）
     internal static readonly Guid MFT_CATEGORY_VIDEO_EFFECT = new(0x12e17c21, 0x532c, 0x4a6e, 0x8a, 0x1c, 0x40, 0x82, 0x5a, 0x73, 0x63, 0x97);
     // IMF2DBuffer2（mfobjects.h:1642 MIDL_INTERFACE 权威值 {33AE5EA6-4316-436F-8DDD-D73D22F829EC}）
-    // 半 DXVA 场景：MS H264 MFT 半 DXVA 时把帧读回 Direct3DSurface9-backed 2D 内存，
-    //    实际 pitch 是 16 字节对齐（如 1080 到 1088），用 ConvertToContiguousBuffer 拿不到真值->按紧凑 stride 拷贝->画面横纹错位。
+    // 用途：NV12 CPU 回落路径取真值行跨度。样本落在系统内存时实际 pitch 常按 256 字节对齐
+    //    （如 1080 到 1280），用 ConvertToContiguousBuffer 拿不到真值 -> 按紧凑 stride 拷贝 -> 画面横纹错位。
     //    必须 QI 此 IID 后 Lock2D 取真值 stride 与 scanline0，逐行拷贝到紧凑布局，下游渲染器零分支。
+    // 注意：该路径只在「样本确实非 DXGI」时走；样本是 DXGI 纹理时直接走零拷贝，不经过本接口。
     internal static readonly Guid IID_IMF2DBuffer2 = new(0x33ae5ea6, 0x4316, 0x436f, 0x8d, 0xdd, 0xd7, 0x3d, 0x22, 0xf8, 0x29, 0xec);
     // MF_MT_VIDEO_NOMINAL_RANGE（mfapi.h:3225 权威值 {C21B8EE5-B956-4071-8DAF-325EDF5CAB11}）
     internal static readonly Guid MF_MT_VIDEO_NOMINAL_RANGE = new(0xc21b8ee5, 0xb956, 0x4071, 0x8d, 0xaf, 0x32, 0x5e, 0xdf, 0x5c, 0xab, 0x11);
@@ -178,7 +179,7 @@ internal static class MFConstants
     // 防回归：NV12 CPU 回落靠它算行跨度，值写错会直接花屏。
     internal static readonly Guid MF_MT_DEFAULT_STRIDE = new(0x644b4e48, 0x1e02, 0x4516, 0xb0, 0xeb, 0xc0, 0x1c, 0xa9, 0xd4, 0x9a, 0xc6);
 
-    // H264 DXVA 设备能力真值探测（决定性判据：区分「半 DXVA 读回」与「真 DXGI 零拷贝」）
+    // H264 DXVA 设备能力真值探测（设备侧是否具备 DXGI 解码能力的判据；输出是否真成 DXGI 纹理仍须对样本 QI 验证）
     // ID3D11VideoDevice（d3d11.h:13727 MIDL_INTERFACE 权威值 {10EC4D5B-975A-4689-B9E4-D0AAC30FE333}）
     // 注意：1F010207-... 是 ID3D11VideoContext 的 IID，不是 VideoDevice——务必以 SDK 实物为准。
     internal static readonly Guid IID_ID3D11VideoDevice = new(0x10ec4d5b, 0x975a, 0x4689, 0xb9, 0xe4, 0xd0, 0xaa, 0xc3, 0x0f, 0xe3, 0x33);
@@ -217,9 +218,9 @@ internal static class MFConstants
 
     // SourceReader 自带硬解 + DXGI 出样（官方验证的 MF 零拷贝正路）所需属性键
     //
-    // 背景：直连 MFT（MFTEnumEx -> ActivateObject -> SET_D3D_MANAGER -> ProcessInput/Output）在部分
-    // GPU/驱动组合上会在内部 CreateVideoDecoder 阶段静默回落软件解码 —— MFT 仍报 PROVIDES_SAMPLES=True，
-    // 但每帧 buffer QI(IMFDXGIBuffer) 得 E_NOINTERFACE（mp4/H264 下出现「第二层半 DXVA」）。
+    // 背景：直连 MFT（MFTEnumEx -> ActivateObject -> SET_D3D_MANAGER -> ProcessInput/Output）要求调用方
+    // 自行完成全部 DXGI 表面编排，任一步不到位（消息时序、IID 取值、PROPVARIANT 布局）都会静默回落系统内存 ——
+    // MFT 仍报 PROVIDES_SAMPLES=True，但每帧 buffer QI(IMFDXGIBuffer) 得 E_NOINTERFACE。
     // 官方推荐路径是让 IMFSourceReader 自己承载解码 MFT：在 MFCreateSourceReaderFromURL 的 attributes 上
     // 挂 MF_SOURCE_READER_D3D_MANAGER + MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS，SourceReader 会
     // 完成「选 MFT -> 发 SET_D3D_MANAGER -> 分配 DXGI 表面池」的全套编排，ReadSample 直接吐 DXGI 纹理样本。

@@ -49,14 +49,15 @@ internal static partial class Program
             // 诊断：视频丢帧数。与 present 计数对照可判断尾帧是被 Synchronizer 判定丢弃还是已呈现。
             Console.WriteLine($"[HEADFUL-VIDEO-DROP] droppedFrames={player.VideoDroppedFrames} present={presentCount}");
             // 零拷贝验收（仅 --hw 打印）：ffmpeg 经 D3D11VA->NV12->RGBA 共享句柄由 VulkanGpuFrameProducer
-            // 导入零拷贝上屏，GPU 纹理帧>0 才算真零拷贝；VLC 恒回拷 CPU / MF 半 DXVA 仅作计数参考，不判 PASS。
+            // 导入零拷贝上屏，GPU 纹理帧>0 才算真零拷贝；VLC 恒回拷 CPU（设计如此）。MF 零拷贝需 D3D11
+            // 设备上下文，本探针只注册 Vulkan 上下文，故 MF 恒软解，仅作计数参考不判 PASS。
             if (hwMode)
             {
                 Console.WriteLine($"[HEADFUL-ZEROCOPY] GPU纹理帧={gpuServed} CPU内存帧={cpuServed}");
                 if (backendArg == "ffmpeg")
                     Console.WriteLine($"[HEADFUL-ZEROCOPY] ffmpeg硬解零拷贝 => {(gpuServed > 0 ? "PASS" : "FAIL (无 GPU 纹理帧，已回落 CPU)")}");
                 else
-                    Console.WriteLine($"[HEADFUL-ZEROCOPY] 注：--backend {backendArg} 设计上不走零拷贝（VLC 恒回拷 CPU / MF 半 DXVA），仅作计数参考");
+                    Console.WriteLine($"[HEADFUL-ZEROCOPY] 注：--backend {backendArg} 在本探针恒软解（VLC 恒回拷 CPU；MF 零拷贝需 D3D11 设备上下文，本探针只注册 Vulkan），仅作计数参考");
             }
             // 诊断：分相计时——定位每帧开销归属（CPU 转换 vs GPU 同步 QueueWaitIdle）。
             // 若 GPU 同步占比极高 -> 瓶颈在每帧全队列同步，需改 fence 环消除串行；

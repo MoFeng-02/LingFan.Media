@@ -25,7 +25,7 @@ internal sealed partial class MFVideoDecoder
     /// <c>IMFDXGIBuffer</c> 取到 <c>ID3D11Texture2D</c>。此处仅调用 <see cref="MediaPacket.TakeDecodedFrameResource"/>
     /// <b>移交所有权</b>给 <see cref="VideoFrame"/>，全程无一字节内存拷贝。
     /// 必须 Take 而非读 <see cref="MediaPacket.DecodedFrameResource"/>：否则 packet 释放时会销毁仍在渲染管线中的纹理。</para>
-    /// <para><b>路径(2)（半 DXVA 回落）</b>：无 GPU 资源但带 <c>Width/Height</c> + NV12 字节 则 去 stride 紧凑化后
+    /// <para><b>路径(2)（CPU 回落）</b>：无 GPU 资源但带 <c>Width/Height</c> + NV12 字节 则 去 stride 紧凑化后
     /// 包成 <see cref="SoftwareFrameResource"/>，省掉 MFT 的二次解码。</para>
     /// <para><b>硬解自报</b>：仅在拿到 <see cref="IGpuTextureResource"/> 时才把 <see cref="IsHardwareAccelerated"/>
     /// 置真——CPU 直通帧无法证明其是否由硬件解出（驱动可能内部读回），遵守「S_OK不等于被接受，须行为副作用双判据」。</para>
@@ -68,7 +68,7 @@ internal sealed partial class MFVideoDecoder
             }
         }
 
-        // 路径(2)：NV12 CPU 直通（半 DXVA 回落）
+        // 路径(2)：NV12 CPU 直通（CPU 回落）
         // 判据：带解码尺寸即为直通包（压缩裸流包的 Width/Height 恒为 0，见 MFDemuxer.ExtractPacket）。
         if (packet.Width > 0 && packet.Height > 0 && packet.Data.Length > 0)
             return BuildCpuPassthroughFrame(packet);
@@ -140,7 +140,7 @@ internal sealed partial class MFVideoDecoder
         {
             _loggedPassthroughOnce = true;
             _logger.LogInformation(
-                "[MF-PASSTHRU] 解码器直通模式（CPU）：SourceReader 已解码但样本落在系统内存（半 DXVA）—— " +
+                "[MF-PASSTHRU] 解码器直通模式（CPU）：SourceReader 已解码但样本落在系统内存 —— " +
                 "{W}x{H} NV12 stride={S} codedH={CH}，MFT 旁路但仍有一次内存拷贝",
                 width, height, stride, codedHeight);
         }

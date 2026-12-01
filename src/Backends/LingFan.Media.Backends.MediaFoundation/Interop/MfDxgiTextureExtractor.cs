@@ -46,7 +46,7 @@ internal static class MfDxgiTextureExtractor
         int hr = Marshal.QueryInterface(buffer, in iidDxgi, out IntPtr dxgi);
         if (hr < 0 || dxgi == IntPtr.Zero)
         {
-            // 非 DXGI buffer 则 MFT 把帧读回了系统内存（"半 DXVA"）。调用方负责一次性深度诊断，此处静默回落。
+            // 非 DXGI buffer：样本落在系统内存，走 CPU 回落路径。调用方负责一次性深度诊断，此处静默回落。
             hresult = hr;
             return null;
         }

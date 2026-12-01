@@ -41,7 +41,8 @@ internal static partial class Program
         bool hwMode = HasFlag(args, "--hw");
         // —— 后端选择开关：让同一套 Vulkan 渲染路径覆盖 MF / FFmpeg / VLC 三条后端 ——
         // 默认软解（three隔离变量）；--hw 时按后端能力开启硬解零拷贝：ffmpeg 经 D3D11VA->NV12->RGBA 共享句柄
-        // 由 VulkanGpuFrameProducer 导入零拷贝上屏；VLC 恒回拷 CPU / MF 半 DXVA 不走零拷贝（仅作计数参考）。
+        // 由 VulkanGpuFrameProducer 导入零拷贝上屏；VLC 恒回拷 CPU（设计如此）。MF 需 D3D11 设备上下文，
+        // 本探针只注册 Vulkan 上下文，故 MF 在此恒软解（仅作计数参考）。
         Console.WriteLine($"[HEADFUL-HW] hwMode={hwMode}");
         string backendArg = ParseOption(args, "--backend")?.ToLowerInvariant() ?? "mf";
         if (backendArg is not ("mf" or "ffmpeg" or "vlc"))

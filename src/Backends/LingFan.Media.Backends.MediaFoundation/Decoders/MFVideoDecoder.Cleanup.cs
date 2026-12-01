@@ -56,7 +56,7 @@ internal sealed partial class MFVideoDecoder
             if (totalZeroCopy > 0 || totalCpu > 0)
                 _logger.LogInformation(
                     "[DXVA-FRAMEPATH] 解码帧路径统计：GPU零拷贝={Gpu} 帧（MFT自解={MftGpu} / SourceReader直通={PtGpu}） / " +
-                    "CPU拷贝={Cpu} 帧（MFT软解={MftCpu} / 直通半DXVA={PtCpu}） | 硬解激活={Hw} | 零拷贝生效={Verdict}",
+                    "CPU拷贝={Cpu} 帧（MFT软解={MftCpu} / 直通CPU回落={PtCpu}） | 硬解激活={Hw} | 零拷贝生效={Verdict}",
                     totalZeroCopy, _gpuZeroCopyFrames, _passthroughGpuFrames,
                     totalCpu, _cpuFallbackFrames, _passthroughCpuFrames,
                     IsHardwareAccelerated,

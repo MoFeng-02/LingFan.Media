@@ -130,7 +130,7 @@ internal sealed partial class MFVideoDecoder
             // 时序原则（对照 SDK 实现）：SET_D3D_MANAGER 必须在 SetInputType **之前**发送
             // （mftransform.h 权威值 0x2，MSDN 原文「必须在 SetInputType / SetOutputType 之前调用」）。MFT 在 SetInputType
             // 内部即查询 DXGI 管理器选 DXVA 配置；若此刻未收到，MFT 锁定软件路径 -> 输出恒为系统内存
-            // （半 DXVA：硬解激活=True 但 GPU零拷贝=0）。
+            // （硬解激活=False，或硬解激活=True 但 GPU零拷贝=0）。
             // 失败一律回退软件解码，绝不抛异常阻断播放。
             _dxvaActive = false;
             if (settings.EnableHardwareAcceleration && _gpuContext is not null && _gpuContext.ApiType == GPUApiType.D3D11)
@@ -160,8 +160,8 @@ internal sealed partial class MFVideoDecoder
                     dxhr = resetDevice(_dxvaManager, d3d11Device, _dxvaResetToken);
                     Marshal.ThrowExceptionForHR(dxhr);
 
-                    // (4) 设备能力真值探测（决定性判据）：共享 D3D11 设备能否为当前编码解码到 NV12 分配 DXGI 表面。
-                    // 这是「半 DXVA（GPU 硬解但输出读回系统内存）」的唯一权威判据。若设备不支持
+                    // (4) 设备能力真值探测：共享 D3D11 设备能否为当前编码解码到 NV12 分配 DXGI 表面。
+                    // 这是「设备侧是否具备 DXGI 解码能力」的权威判据。若设备不支持
                     //    该编码 DXVA 解码到 NV12，MFT 会**静默**把结果拷贝回系统内存 -> 输出 buffer 是普通
                     //    IMFMediaBuffer（QI IMFDXGIBuffer=E_NOINTERFACE）-> 零拷贝永不生效。若不查，会陷入
                     //    「硬解激活=True 却 GPU零拷贝=0」的假绿（与消息号假绿同源）。
@@ -170,7 +170,7 @@ internal sealed partial class MFVideoDecoder
                     if (!MfDxvaInterop.TryProbeDxvaSupport(d3d11Device, dxvaProfile, out bool dxvaCapable))
                         _logger.LogWarning("[DXVA-DIAG] 共享 D3D11 设备不支持 ID3D11VideoDevice（无视频解码能力）→ 零拷贝不可能，将走软解");
                     else if (!dxvaCapable)
-                        _logger.LogWarning("[DXVA-DIAG] CheckVideoDecoderFormat(profile→NV12)=不支持 → 设备无法为 {Codec} 分配 DXGI 解码表面，MFT 将静默回落读回系统内存（半 DXVA），零拷贝不成立", codec);
+                        _logger.LogWarning("[DXVA-DIAG] CheckVideoDecoderFormat(profile→NV12)=不支持 → 设备无法为 {Codec} 分配 DXGI 解码表面，输出将落回系统内存，零拷贝不成立", codec);
                     else
                         _logger.LogInformation("[DXVA-DIAG] CheckVideoDecoderFormat(profile→NV12)=支持 → 设备具备 {Codec} DXGI 零拷贝解码能力", codec);
 
@@ -215,8 +215,8 @@ internal sealed partial class MFVideoDecoder
             // DXVA：SET_D3D_MANAGER 必须在 SetInputType 之前发送（SDK 实物权威）
             // mftransform.h：MFT_MESSAGE_SET_D3D_MANAGER = 0x2，MSDN 明文「必须在 SetInputType /
             // SetOutputType 之前调用」。MFT 在 SetInputType 内部即查询 DXGI 设备管理器选择 DXVA 配置；
-            // 若此刻尚未收到 manager，MFT 锁定软件路径 -> 输出 buffer 恒为系统内存（半 DXVA：
-            // 硬解激活=True 但 GPU零拷贝=0）。防回归：放到类型协商之后发送会被静默忽略。
+            // 若此刻尚未收到 manager，MFT 锁定软件路径 -> 输出 buffer 恒为系统内存（硬解激活=False，
+            // 或硬解激活=True 但 GPU零拷贝=0）。防回归：放到类型协商之后发送会被静默忽略。
             if (_dxvaManager != IntPtr.Zero)
             {
                 try

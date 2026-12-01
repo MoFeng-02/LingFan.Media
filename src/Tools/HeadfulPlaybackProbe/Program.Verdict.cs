@@ -34,7 +34,7 @@ internal static partial class Program
     /// <summary>播放结束后的视频/音频验收判定（呈现计数、零拷贝出餐计数、音频 backlog 间隙）。</summary>
     private static (bool VideoPass, bool AudioPass) EvaluateResults(
         IMediaPlayer player, CountingVideoRendererFactory? countingFactory,
-        bool doVideo, bool doAudio, bool hwMode, string? backendArg,
+        bool doVideo, bool doAudio, bool hwMode, string? backendArg, string rendererArg,
         double playedSec, double seconds, long gpuServed, long cpuServed,
         long submittedSamples, int sampleRate, double maxAudioBacklogMs,
         int audioGapCount, int audioStallCount, ref int presentCount)
@@ -56,8 +56,16 @@ internal static partial class Program
                 Console.WriteLine($"[HEADFUL-ZEROCOPY] GPU纹理帧={gpuServed} CPU内存帧={cpuServed}");
                 if (backendArg == "ffmpeg")
                     Console.WriteLine($"[HEADFUL-ZEROCOPY] ffmpeg硬解零拷贝 => {(gpuServed > 0 ? "PASS" : "FAIL (无 GPU 纹理帧，已回落 CPU)")}");
+                else if (backendArg == "mf" && rendererArg == "d3d11")
+                    // MF 零拷贝要求解码器与渲染器共用同一个 D3D11 设备：本探针在 d3d11 渲染器下
+                    // 把 D3D11RendererFactory.Context 注册为 IGpuDeviceContext，MF 据此建 DXGI 设备管理器，
+                    // SourceReader 才能直出 DXGI 纹理。故此组合可判 PASS。
+                    Console.WriteLine($"[HEADFUL-ZEROCOPY] mf硬解零拷贝 => {(gpuServed > 0 ? "PASS" : "FAIL (无 GPU 纹理帧，已回落 CPU)")}");
+                else if (backendArg == "mf")
+                    Console.WriteLine($"[HEADFUL-ZEROCOPY] 注：--backend mf 配 --renderer {rendererArg} 时无 D3D11 设备上下文，" +
+                                      "MF 回落软解；零拷贝验收请用 --renderer d3d11");
                 else
-                    Console.WriteLine($"[HEADFUL-ZEROCOPY] 注：--backend {backendArg} 设计上不走零拷贝（VLC 恒回拷 CPU / MF 半 DXVA），仅作计数参考");
+                    Console.WriteLine($"[HEADFUL-ZEROCOPY] 注：--backend {backendArg} 恒回拷 CPU（VLC 回调 API 只给 CPU 像素，设计如此），仅作计数参考");
             }
         }
         if (doAudio)

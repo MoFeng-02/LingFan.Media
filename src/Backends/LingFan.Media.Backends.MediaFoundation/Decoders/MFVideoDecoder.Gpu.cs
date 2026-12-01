@@ -116,7 +116,7 @@ internal sealed partial class MFVideoDecoder
 
     /// <summary>
     /// DXVA 已激活（PROVIDES_SAMPLES=True）但输出 buffer 不支持 <c>IMFDXGIBuffer</c> 时的一次性深度诊断。
-    /// 说明 MFT 把 GPU 纹理读回到了系统内存（"半 DXVA"）：解码走硬解，但零拷贝提取失败。
+    /// 说明解码输出落在了系统内存：解码本身可能仍是硬解，但零拷贝提取失败。
     /// 本方法摊开 buffer 真实身份（是否仍是 IMFMediaBuffer / IMF2DBuffer / ID3D11Texture2D）与
     /// 输出媒体类型属性（subtype / NominalRange / DefaultStride），用于定位「读回」的成因。
     /// 诊断手段：IID 与 Lock 槽位均取 SDK 权威正确值（IID 写错会令所有 QI 假阴性）；

@@ -48,7 +48,7 @@ internal static partial class Program
                 if (backendArg == "ffmpeg")
                     Console.WriteLine($"[HEADFUL-ZEROCOPY] ffmpeg硬解零拷贝 => {(gpuServed > 0 ? "PASS" : "FAIL (无 GPU 纹理帧，已回落 CPU)")}");
                 else
-                    Console.WriteLine($"[HEADFUL-ZEROCOPY] 注：--backend {backendArg} 设计上不走零拷贝（VLC 恒回拷 CPU / MF 半 DXVA），仅作计数参考");
+                    Console.WriteLine($"[HEADFUL-ZEROCOPY] 注：--backend {backendArg} 在本探针恒软解（VLC 恒回拷 CPU；MF 需 D3D11 设备上下文，本探针注册 GL 上下文），仅作计数参考");
             }
         }
         if (doAudio)
