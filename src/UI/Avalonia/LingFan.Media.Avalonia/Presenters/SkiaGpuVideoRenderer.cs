@@ -196,62 +196,6 @@ internal sealed partial class SkiaGpuVideoRenderer : IVideoRenderer, IAvaloniaRe
     public event Action? Unhealthy;
 
     /// <inheritdoc/>
-    public void Attach(IRenderTarget target)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        if (target.NativeHandle is not Visual visual)
-            throw new NotSupportedException("SkiaGpuVideoRenderer 需要 IRenderTarget.NativeHandle 为 Avalonia Visual。");
-
-        _visual = visual;
-        if (visual is Control control)
-        {
-            _control = control;
-            _topLevel = TopLevel.GetTopLevel(control);
-            _controlSize = new Vector(control.Bounds.Width, control.Bounds.Height);
-            _stretch = control.GetValue(VideoView.StretchProperty);
-            _stretchSubscription = control.GetObservable(VideoView.StretchProperty)
-                .Subscribe(new StretchObserver(this));
-        }
-
-        // 共享表面源能力快照（IsAvailable 轻量判定）；运行期按此列表做源级回退，
-        // 骨架不含句柄类型分支——描述符与呈现适配器的兼容性由 IHostSurfacePresenter 匹配。
-        _availableFactories = _surfaceFactories.Where(f => f.IsAvailable).ToList();
-        if (_availableFactories.Count == 0)
-            throw new NotSupportedException(
-                "当前环境无可用共享表面源工厂（须由 GPU 胶水/渲染器工程注册 ISharedGpuSurfaceSourceFactory），Skia GPU 直绘不可用。");
-
-        while (_triedCount < _availableFactories.Count && _source is null)
-        {
-            var factory = _availableFactories[_triedCount];
-            _triedCount++;
-            try
-            {
-                _source = factory.Create();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex,
-                    "共享表面源工厂（{Factory}）Create 失败，尝试下一个。",
-                    factory.GetType().Name);
-            }
-        }
-        if (_source is null)
-            throw new NotSupportedException(
-                "全部共享表面源工厂创建失败，Skia GPU 直绘不可用。");
-
-        _logger.LogInformation("[SKIA-GPU] SkiaGpuVideoRenderer 挂载成功，源={Source}（{Done}/{Total}）。",
-            _source.GetType().Name, _triedCount, _availableFactories.Count);
-
-        // CompositionCustomVisual 上屏路径在 Android 禁用：EGL/Vulkan 后端下
-        // SendHandlerMessage 消息不达 handler、OnAnimationFrameUpdate 不回调、合成器不渲染该 visual，
-        // 且该路径会顶掉 DrawOp 上屏路径导致黑屏。
-        const bool EnableCompositionCustomVisual = false;
-        if (EnableCompositionCustomVisual && OperatingSystem.IsAndroid())
-            AttachCompositionCustomVisual(visual);
-    }
-
-    /// <inheritdoc/>
     public void Detach()
     {
         DetachCompositionCustomVisual();
@@ -399,42 +343,4 @@ internal sealed partial class SkiaGpuVideoRenderer : IVideoRenderer, IAvaloniaRe
         public void OnError(Exception error) { }
         public void OnCompleted() { }
     }
-}
-
-/// <summary>
-/// <see cref="SkiaGpuVideoRenderer"/> 的工厂（同 device Skia GPU 直绘）。
-/// </summary>
-/// <remarks>
-/// <para>类名含 <c>SkiaGpuVideoRenderer</c> 以支持 <c>VideoView.RendererType</c> 前置匹配。
-/// 回退链位置：在 Composition 渲染器之后、CPU Skia 之前——Android 上 Composition 因
-/// <see cref="SharedGpuHandleKind.VulkanNativeImage"/> 不被合成器支持而让位，本工厂接手直绘；
-/// Windows/Linux/Apple 上无 VulkanNativeImage 源，Attach 抛 <see cref="NotSupportedException"/>
-/// 自动跳过，既有 Composition 路径不受影响。</para>
-/// <para><b>AOT 兼容</b>：sealed 类，构造函数自动解析，无反射。</para>
-/// </remarks>
-public sealed class SkiaGpuVideoRendererFactory : IVideoRendererFactory
-{
-    private readonly IEnumerable<ISharedGpuSurfaceSourceFactory> _surfaceFactories;
-    private readonly IEnumerable<IHostSurfacePresenter> _hostPresenters;
-    private readonly ILoggerFactory _loggerFactory;
-
-    /// <summary>
-    /// 初始化 <see cref="SkiaGpuVideoRendererFactory"/> 的新实例。
-    /// </summary>
-    /// <param name="surfaceFactories">共享表面源工厂集合（DI 注入）。</param>
-    /// <param name="hostPresenters">宿主表面呈现适配器集合（DI 注入，能力自报选择）。</param>
-    /// <param name="loggerFactory">日志工厂。</param>
-    public SkiaGpuVideoRendererFactory(
-        IEnumerable<ISharedGpuSurfaceSourceFactory> surfaceFactories,
-        IEnumerable<IHostSurfacePresenter> hostPresenters,
-        ILoggerFactory loggerFactory)
-    {
-        _surfaceFactories = surfaceFactories ?? throw new ArgumentNullException(nameof(surfaceFactories));
-        _hostPresenters = hostPresenters ?? throw new ArgumentNullException(nameof(hostPresenters));
-        _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
-    }
-
-    /// <inheritdoc/>
-    public IVideoRenderer Create()
-        => new SkiaGpuVideoRenderer(_surfaceFactories, _hostPresenters, _loggerFactory.CreateLogger<SkiaGpuVideoRenderer>());
 }
