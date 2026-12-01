@@ -60,11 +60,14 @@ Platform validation status and the backend matrix are documented in the
 - **NuGet artifacts**: the project's own IL assemblies plus permissively licensed
   (MIT/Apache-2.0) managed dependencies only; no third-party native binaries and no LGPL
   managed assemblies.
-- **No license contamination**: under LGPL 2.1 §6, dynamic-link invocation does not
-  create a derivative work; this project's sources and assemblies remain Apache-2.0.
-  LGPL obligations attach only to the distributed native binaries themselves (license
-  text, source availability, replaceability/relinkability) and are borne by their
-  distributor.
+- **Dynamic linking and license independence**: the project invokes FFmpeg / LibVLC via
+  runtime dynamic linking and does not incorporate their implementation code into its own
+  managed assemblies. This distribution model is intended to satisfy the LGPL 2.1 §6
+  conditions for combined distribution and to keep the project's own code under
+  Apache-2.0. Obligations arising from distributing or combining LGPL libraries must be
+  assessed under the applicable LGPL version and the actual distribution arrangement;
+  such obligations (license text, source availability, replaceability/relinkability)
+  attach to the distributed native binaries and are borne by their distributor.
 - **Continuing compliance conditions**:
   1. Keep dynamic linking; never statically merge the native libraries.
   2. Use LGPL shared builds only (no GPL FFmpeg builds; no GPL-only VLC modules).
@@ -75,17 +78,19 @@ Platform validation status and the backend matrix are documented in the
 
 ## 4. NativeAOT publishing
 
-NativeAOT compiles all managed assemblies into a single executable; for LGPL purposes
-this is equivalent to static linking (the shared-library mechanism no longer applies).
-The impact is confined to the **managed binding layer**:
+NativeAOT compiles the project's managed assemblies — including its own native API
+binding layers — into the application executable. The FFmpeg / libvlc native shared
+libraries remain independently deployed and runtime-loaded; NativeAOT does not
+statically incorporate these native libraries into the executable.
 
-- This project's managed bindings are its own Apache-2.0 code; compiling them in creates
-  no copyleft distribution obligations.
-- The FFmpeg / libvlc **native** shared libraries are runtime-loaded and independently
-  replaceable under every publishing mode, unaffected by AOT; the LGPL §6(b) condition
-  continues to hold.
-- Downstream AOT publications must still ship the native libraries' license texts and
-  source availability per Section 3.
+- The managed bindings compiled in are the project's own Apache-2.0 code, so this
+  creates no copyleft distribution obligations.
+- Downstream publications must still ship the native libraries' license texts and
+  source availability per Section 3; the native libraries remain independently
+  replaceable under every publishing mode.
+- The licensing obligations of any third-party native libraries distributed with a
+  downstream application must be assessed independently under their applicable licenses
+  and distribution conditions.
 
 If a third-party LGPL managed binding (not the project's own code) is ever introduced,
 its AOT distribution obligations must be reassessed.
@@ -143,7 +148,7 @@ model. Factual classification of common scenarios (not legal conclusions):
 
 | Scenario | Factual classification |
 | --- | --- |
-| Decoding only via OS components or GPU drivers | The codec implementation is provided by the platform/hardware vendor; neither this library nor the integrator distributes a codec implementation; patent arrangements are handled between the platform/vendor and the patent owners |
+| Decoding through OS components or GPU drivers | The codec implementation is supplied by the operating system or hardware platform; this project does not distribute that implementation. Whether applicable patent licenses cover the integrator's or distributor's activities depends on the relevant platform terms, patent rights, jurisdiction and usage model; no downstream patent authorization is implied by this integration |
 | Deploying FFmpeg/libvlc shared libraries and distributing them with a product | That distribution involves binaries containing codec implementations; LGPL obligations (Sections 1–3) and any standard-patent licensing assessment fall on the distributor |
 | Personal consumer use by end users | Some patent-pool terms separately cover consumers' personal non-commercial use; refer to each pool's current license text |
 
