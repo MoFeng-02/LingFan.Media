@@ -330,11 +330,4 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
 
     /// <inheritdoc/>
     public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
-
-    // 内部辅助方法
-
-    // 获取进程模块句柄供 Win32SurfaceCreateInfoKHR.Hinstance 使用。
-    // LibraryImport P/Invoke，NativeAOT 兼容（源生成 marshaller，直接 P/Invoke，无运行时反射式封送）。
-    [System.Runtime.InteropServices.LibraryImport("kernel32")]
-    private static partial nint GetModuleHandleW(nint lpModuleName);
 }
