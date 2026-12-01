@@ -34,6 +34,7 @@ namespace PlaybackProbe;
 /// dotnet run --project src\Tools\PlaybackProbe -- --gpu                             // 用 D3D11 渲染器（默认无头 NoOp）
 /// dotnet run --project src\Tools\PlaybackProbe -- --repeat                          // 同一源开两次，演示缓存命中
 /// dotnet run --project src\Tools\PlaybackProbe -- --no-fusion                       // MF 零拷贝定界：关解码一体，走自管 MFT
+/// dotnet run --project src\Tools\PlaybackProbe -- --fastest                         // 无头批量处理：关同步与实时节流，尽快出餐
 /// </code>
 /// </remarks>
 internal static class Program
@@ -48,6 +49,8 @@ internal static class Program
         // 零拷贝定界开关：关闭 SourceReader「解封装+解码一体」，强制走 MFVideoDecoder 自管 MFT。
         //    自管 MFT 若能出 DXGI 则 读回在 SourceReader 封装层；若同样出系统内存 则 读回在 MFT/驱动层。
         bool noFusion = args.Contains("--no-fusion");
+        // 无头批量处理模式：关音视频同步与实时节流（转码 / 离线 ML 越快越好）。
+        bool fastest = args.Contains("--fastest");
         // 单路装配开关（契约可空化后的运行时判据）：缺席一路的工厂集合 = 该路管线不装配。
         bool videoOnly = args.Contains("--video-only");
         bool audioOnly = args.Contains("--audio-only");
@@ -90,11 +93,9 @@ internal static class Program
         if (!audioOnly) { if (useGpu) builder.AddVulkanRenderer(); else builder.AddHeadlessRenderer(); }
         if (!videoOnly) { if (useSound) builder.AddWasapiOutput(); else builder.AddSilentAudioOutput(); }
 
-        await using var sp = services.BuildServiceProvider();
-
         // 单路装配：注册后摘除另一路的全部解码工厂（AddXxx 把解封装+视频+音频捆绑注册，
-        // 而解封装工厂必须保留——纯音频也需要容器解封装）。DI 集合在 BuildServiceProvider
-        // 之后不可变，故在构建前过滤 ServiceDescriptor。
+        // 而解封装工厂必须保留——纯音频也需要容器解封装）。必须在 BuildServiceProvider
+        // 之前过滤 ServiceDescriptor——容器构建后描述符集合即被固化。
         if (videoOnly || audioOnly)
         {
             var dropType = videoOnly ? typeof(IAudioDecoderFactory) : typeof(IVideoDecoderFactory);
@@ -103,12 +104,20 @@ internal static class Program
                     services.RemoveAt(i);
         }
 
+        await using var sp = services.BuildServiceProvider();
+
         // 只读检视已注册后端组（证明多后端集合注册与回退顺序）。
         var registry = sp.GetRequiredService<IBackendRegistry>();
         Console.WriteLine($"已注册后端（回退顺序）: {string.Join(" > ", registry.Backends.Select(b => b.Name))}");
         Console.WriteLine();
 
         var player = sp.GetRequiredService<IMediaPlayer>();
+        if (fastest)
+        {
+            // 无头批量处理：关音视频同步与实时节流，帧尽快出餐（转码 / 离线 ML）。
+            player.Mode = ProcessingMode.Fastest;
+            Console.WriteLine("处理模式  : Fastest（无头批量处理：关同步、关实时节流，尽快出餐）");
+        }
 
         // —— 数据出餐计数（逐帧真实时间戳，证明零固定帧假设）——
         long videoFrames = 0, audioCallbacks = 0, audioSamples = 0;
