@@ -12,16 +12,19 @@ namespace LingFan.Media.Playback;
 /// <para><b>分组规则</b>：以 demuxer 集合的注册顺序为主序（回退顺位）；video/audio/subtitle
 /// 按后端名匹配（同名多注册取首个）；demuxer 无同名解码器时与首个视频/音频解码后端组合
 /// （容器层与解码层正交：解封装只产压缩 packet，任何解码器都可消费）。</para>
+/// <para><b>独立解码后端</b>：只注册解码工厂、不注册解封装器的后端（如 VulkanVideo 硬解），
+/// 追加为独立候选组（复用首个解封装器），同样按注册顺序参与回退——否则其失败会经
+/// 「首个解码后端」兜底拖垮所有解封装组。</para>
 /// <para>纯内存操作，无 I/O；不触碰任何工厂的原生初始化（只读类型名）。</para>
 /// </remarks>
 internal static class BackendGrouping
 {
-    /// <summary>按后端名聚合工厂组，保持 demuxer 注册顺序为回退顺位。</summary>
+    /// <summary>按后端名聚合工厂组，保持 demuxer 注册顺序为回退顺位；独立解码后端追加为候选组。</summary>
     /// <param name="demuxers">解封装工厂集合（DI 注册序）。</param>
     /// <param name="videos">视频解码工厂集合。</param>
     /// <param name="audios">音频解码工厂集合。</param>
     /// <param name="subs">字幕解码工厂集合（可为空）。</param>
-    /// <returns>后端组列表（与 demuxers 等长）。</returns>
+    /// <returns>后端组列表（解封装组 + 独立解码后端组，均保持注册序）。</returns>
     public static IReadOnlyList<BackendDescriptor> Group(
         IMediaDemuxerFactory[] demuxers, IVideoDecoderFactory[] videos,
         IAudioDecoderFactory[] audios, ISubtitleDecoderFactory[] subs)
@@ -30,15 +33,31 @@ internal static class BackendGrouping
         var audioByName = IndexByName(audios);
         var subByName = IndexByName(subs);
 
-        var list = new List<BackendDescriptor>(demuxers.Length);
+        var list = new List<BackendDescriptor>(demuxers.Length + videos.Length);
+        var demuxerNames = new HashSet<string>(StringComparer.Ordinal);
         foreach (var demuxer in demuxers)
         {
             string name = NameOf(demuxer);
+            demuxerNames.Add(name);
             // 同名优先（整套后端）；无同名解码器时取首个注册解码后端（容器层与解码层正交组合）
             var video = videoByName.GetValueOrDefault(name) ?? videos.FirstOrDefault();
             var audio = audioByName.GetValueOrDefault(name) ?? audios.FirstOrDefault();
             if (video == null || audio == null) continue; // 无任何解码后端：该组不可用
             list.Add(new BackendDescriptor(name, demuxer, video, audio, subByName.GetValueOrDefault(name)));
+        }
+
+        // 独立解码后端：无同名解封装器且未作为任何解封装组的兜底解码器时，
+        // 复用首个解封装器追加为候选组（容器层与解码层正交），保持其注册顺序参与回退。
+        if (demuxers.Length > 0)
+        {
+            foreach (var video in videos)
+            {
+                string name = NameOf(video);
+                if (demuxerNames.Contains(name) || ReferenceEquals(video, videos.FirstOrDefault())) continue;
+                var audio = audioByName.GetValueOrDefault(name) ?? audios.FirstOrDefault();
+                if (audio == null) continue; // 无任何音频解码后端：该组不可用
+                list.Add(new BackendDescriptor(name, demuxers[0], video, audio, subByName.GetValueOrDefault(name)));
+            }
         }
         return list;
     }

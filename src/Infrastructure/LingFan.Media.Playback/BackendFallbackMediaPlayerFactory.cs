@@ -77,7 +77,7 @@ public sealed class BackendFallbackMediaPlayerFactory : IMediaPlayerFactory, IBa
     /// <inheritdoc />
     /// <remarks>懒构建：首次访问时按「后端名」聚合后端组（见 <see cref="BackendGrouping"/>）——
     /// demuxer 注册顺序即回退顺位；解封装器可独立注册（无同名解码器时与首个解码后端正交组合），
-    /// 各集合项数不同不再截断或错配。</remarks>
+    /// 独立解码后端（无同名解封装器）追加为候选组，各集合项数不同不再截断或错配。</remarks>
     public IReadOnlyList<BackendDescriptor> Backends
     {
         get
