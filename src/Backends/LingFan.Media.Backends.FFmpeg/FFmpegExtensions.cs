@@ -48,6 +48,10 @@ public static class FFmpegExtensions
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IAudioDecoderFactory, FFmpegAudioDecoderFactory>());
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<ISubtitleDecoderFactory, FFmpegSubtitleDecoderFactory>());
 
+        // 音频保音调时间拉伸引擎工厂（中立委托，供 Core 播放器工厂按 Session 新建）。
+        // 引擎能力自报（avfilter/atempo 缺席时 IsAvailable=false），宿主无需感知具体实现。
+        builder.Services.TryAddSingleton<Func<Abstractions.IAudioTimeStretch?>>(() => new Audio.FFmpegAudioTimeStretch());
+
         return builder;
     }
 }

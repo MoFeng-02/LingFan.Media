@@ -30,6 +30,7 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     private readonly IReadOnlyList<Func<AudioFrame, AudioFrame>>? _transforms;
     private readonly Action? _effectReset;
     private readonly Action<AudioFrame>? _audioDataSink;
+    private readonly IAudioTimeStretch? _timeStretch;
     private volatile bool _pendingEffectReset;
 
     private CancellationTokenSource _cts = new();
@@ -93,6 +94,8 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     /// 在 Seek/定位复位 的解码锁内调用，清除有状态效果（均衡器 biquad / 混响延迟线 / 压缩器包络）的跨位置残留。</param>
     /// <param name="audioDataSink">音频采样数据观测回调（可为 null）。每帧提交给输出前在管线线程同步调用；
     /// 回调仅可只读借用帧（不得 Dispose、不得跨线程持有），用于接线上层 <see cref="IMediaPlayer.AudioDataAvailable"/> 事件。</param>
+    /// <param name="timeStretch">音频保音调时间拉伸引擎（可为 null）。倍速且引擎可用时在提交路径展开拉伸帧；
+    /// 输出帧按原始媒体时间打标，主时钟锚定逻辑不变。Seek 时随效果重置一并 Reset。</param>
     public AudioPipeline(
         Channel<MediaPacket> packetQueue,
         IAudioDecoder decoder,
@@ -104,7 +107,8 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
         IFramePool<AudioFrame>? framePool = null,
         IReadOnlyList<Func<AudioFrame, AudioFrame>>? transforms = null,
         Action? effectReset = null,
-        Action<AudioFrame>? audioDataSink = null)
+        Action<AudioFrame>? audioDataSink = null,
+        IAudioTimeStretch? timeStretch = null)
     {
         _packetQueue = packetQueue;
         _decoder = decoder;
@@ -117,6 +121,7 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
         _transforms = transforms;
         _effectReset = effectReset;
         _audioDataSink = audioDataSink;
+        _timeStretch = timeStretch;
     }
 
     /// <summary>

@@ -152,7 +152,8 @@ public sealed partial class AudioPipeline
                     if (Volatile.Read(ref _runId) != runId)
                         break;
 
-                    // 流结束：所有采样已提交，标记自然完成并退出，finally 中触发 Completed 事件。
+                    // 流结束：所有采样已提交，冲刷时间拉伸尾巴后标记自然完成并退出，finally 中触发 Completed 事件。
+                    FlushStretchTail(ct);
                     if (EosDiagEnabled)
                         _logger.LogInformation("[AUDIO-EOS] 自然完成 masterTime={Master:g}",
                             _synchronizer.GetCurrentMasterTime());

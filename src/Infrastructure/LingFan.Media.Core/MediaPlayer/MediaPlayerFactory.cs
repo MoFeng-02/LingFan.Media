@@ -32,6 +32,7 @@ public sealed class MediaPlayerFactory : IMediaPlayerFactory
     private readonly IReadOnlyList<Func<AudioFrame, AudioFrame>>? _audioTransforms;
     private readonly Action? _videoTransformsReset;
     private readonly Action? _audioTransformsReset;
+    private readonly Func<IAudioTimeStretch?>? _timeStretchFactory;
 
     /// <summary>
     /// 初始化 <see cref="MediaPlayerFactory"/> 的新实例。
@@ -49,6 +50,7 @@ public sealed class MediaPlayerFactory : IMediaPlayerFactory
     /// <param name="audioTransforms">音频后处理变换链（中立委托，可为 null）。</param>
     /// <param name="videoTransformsReset">视频后处理状态重置委托（中立委托，可为 null）。</param>
     /// <param name="audioTransformsReset">音频效果状态重置委托（中立委托，可为 null）。由 Audio 模块把各 <c>IAudioEffect.Reset</c> 合并而来，Core 不依赖 Audio 模块。</param>
+    /// <param name="timeStretchFactory">音频时间拉伸引擎工厂（中立委托，可为 null）。由提供拉伸能力的后端注册，按 Session 新建引擎。</param>
     /// <remarks>
     /// 解码/解封装工厂一律取集合首元素作为 <see cref="Create()"/> 的默认后端组；显式指定后端组走
     /// <see cref="Create(IMediaDemuxerFactory, IVideoDecoderFactory, IAudioDecoderFactory, ISubtitleDecoderFactory?)"/> 重载。
@@ -67,7 +69,8 @@ public sealed class MediaPlayerFactory : IMediaPlayerFactory
         IReadOnlyList<Func<VideoFrame, VideoFrame?>>? videoTransforms = null,
         IReadOnlyList<Func<AudioFrame, AudioFrame>>? audioTransforms = null,
         Action? videoTransformsReset = null,
-        Action? audioTransformsReset = null)
+        Action? audioTransformsReset = null,
+        Func<IAudioTimeStretch?>? timeStretchFactory = null)
     {
         _streamFactory = streamFactory;
         _demuxerFactories = demuxerFactories?.ToList() ?? [];
@@ -82,6 +85,7 @@ public sealed class MediaPlayerFactory : IMediaPlayerFactory
         _audioTransforms = audioTransforms;
         _videoTransformsReset = videoTransformsReset;
         _audioTransformsReset = audioTransformsReset;
+        _timeStretchFactory = timeStretchFactory;
     }
 
     /// <inheritdoc />
@@ -137,7 +141,8 @@ public sealed class MediaPlayerFactory : IMediaPlayerFactory
             _audioTransforms,
             _videoTransformsReset,
             _audioTransformsReset,
-            _options);
+            _options,
+            _timeStretchFactory);
 
         // 配置默认值（从 MediaPlayerOptions）
         player.Volume = _options.DefaultVolume;

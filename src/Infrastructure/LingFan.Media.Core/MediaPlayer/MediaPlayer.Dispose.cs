@@ -62,6 +62,8 @@ public sealed partial class MediaPlayer
             // 线程已退出（或超时），安全释放管线内部资源（解码锁和 CTS）
             try { _videoPipeline?.Dispose(); } catch { }
             try { _audioPipeline?.Dispose(); } catch { }
+        try { _timeStretch?.Dispose(); } catch { }
+            try { _timeStretch?.Dispose(); } catch { }
             try { _subtitleProcessor?.Dispose(); } catch { }
         }
         catch (Exception ex)
@@ -214,6 +216,7 @@ public sealed partial class MediaPlayer
         // 线程已退出（或超时），安全释放管线内部资源
         try { _videoPipeline?.Dispose(); } catch { }
         try { _audioPipeline?.Dispose(); } catch { }
+        try { _timeStretch?.Dispose(); } catch { }
         try { _subtitleProcessor?.Dispose(); } catch { }
         try { _frameQueue?.Clear(_videoFramePool); } catch { }
         try { _sampleQueue?.Clear(_audioFramePool); } catch { }

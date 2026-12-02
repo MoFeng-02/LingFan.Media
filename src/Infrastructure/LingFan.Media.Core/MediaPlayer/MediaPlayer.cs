@@ -45,6 +45,12 @@ public sealed partial class MediaPlayer : IMediaPlayer
     private SubtitleProcessor? _subtitleProcessor;
     private MediaPipelineHost? _pipelineHost;
 
+    // 音频保音调时间拉伸（倍速）。中立工厂委托注入（Core 不依赖具体引擎实现）；
+    // 引擎不可用时回退已披露限制。拉伸 engaged 时旁路设备游标主钟，回退提交进度 SyncTo。
+    private readonly Func<IAudioTimeStretch?>? _timeStretchFactory;
+    private IAudioTimeStretch? _timeStretch;
+    private bool _useAudioPlaybackClock;
+
     /// <summary>累计视频丢帧数（诊断/可观测性，只读转发到管线宿主）。</summary>
     public long VideoDroppedFrames => _pipelineHost?.VideoDroppedFrames ?? 0;
 
@@ -90,6 +96,8 @@ public sealed partial class MediaPlayer : IMediaPlayer
     /// <param name="videoTransformsReset">视频后处理状态重置委托（中立委托，可为 null）。由 Video 模块把各 <c>IVideoProcessor.Reset</c> 合并而来，在 Seek/Flush 的解码锁内调用。</param>
     /// <param name="audioTransformsReset">音频效果状态重置委托（中立委托，可为 null）。由 Audio 模块把各 <c>IAudioEffect.Reset</c> 合并而来，Core 不依赖 Audio 模块。</param>
     /// <param name="options">播放器选项（可为 null；null 时使用默认配置）。</param>
+    /// <param name="timeStretchFactory">音频保音调时间拉伸引擎工厂（中立委托，可为 null）。由提供拉伸能力的后端注册；
+    /// 缺席或引擎不可用时倍速回退已披露限制。Core 不依赖具体引擎实现。</param>
     public MediaPlayer(
         IMediaStreamFactory streamFactory,
         IMediaDemuxerFactory demuxerFactory,
@@ -104,7 +112,8 @@ public sealed partial class MediaPlayer : IMediaPlayer
         IReadOnlyList<Func<AudioFrame, AudioFrame>>? audioTransforms = null,
         Action? videoTransformsReset = null,
         Action? audioTransformsReset = null,
-        MediaPlayerOptions? options = null)
+        MediaPlayerOptions? options = null,
+        Func<IAudioTimeStretch?>? timeStretchFactory = null)
     {
         _streamFactory = streamFactory;
         _demuxerFactory = demuxerFactory;
@@ -120,6 +129,7 @@ public sealed partial class MediaPlayer : IMediaPlayer
         _videoTransformsReset = videoTransformsReset;
         _audioTransformsReset = audioTransformsReset;
         _options = options ?? new MediaPlayerOptions();
+        _timeStretchFactory = timeStretchFactory;
     }
 
     /// <inheritdoc />
@@ -164,10 +174,22 @@ public sealed partial class MediaPlayer : IMediaPlayer
             _playbackRate = value;
             if (_clock != null)
                 _clock.Speed = value;
-            // 有音频输出时倍速暂不生效：主时钟由音频提交进度驱动，音频侧无时间拉伸。
-            // 如实告警披露限制（契约见 IMediaPlayer.PlaybackRate remarks）。
-            if (_audioOutput != null && Math.Abs(value - 1.0f) > float.Epsilon)
-                _logger.LogWarning("倍速 {Rate} 已设置，但当前会话含音频轨：主时钟由音频提交进度驱动，倍速暂不生效（音频无时间拉伸）", value);
+
+            bool rateNonUnity = Math.Abs(value - 1.0f) > float.Epsilon;
+            bool stretching = _timeStretch != null && _timeStretch.IsAvailable && rateNonUnity;
+            // 拉伸不可用且有音频时如实告警披露限制（契约见 IMediaPlayer.PlaybackRate remarks）。
+            if (_audioOutput != null && rateNonUnity && !stretching)
+                _logger.LogWarning("倍速 {Rate} 已设置，但音频时间拉伸不可用：有音频会话倍速暂不生效（回退限制）", value);
+
+            // 拉伸 engaged 时旁路设备游标主钟：设备游标读的是拉伸后输出时长（= 原始媒体/Rate），
+            // 直接读会慢 Rate 倍；回退提交进度 SyncTo（按原始媒体时间锚定）。Rate 回 1 恢复设备游标。
+            if (_synchronizer != null)
+            {
+                if (stretching)
+                    _synchronizer.SetMasterClockProvider(null);
+                else if (_useAudioPlaybackClock)
+                    _synchronizer.SetMasterClockProvider(() => _audioOutput?.GetPlaybackPositionDirect() ?? TimeSpan.Zero);
+            }
         }
     }
 

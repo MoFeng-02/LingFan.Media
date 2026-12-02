@@ -82,6 +82,7 @@ public sealed partial class AudioPipeline
                 _sampleQueue.Reset(_framePool);
                 _decoder.Reset();
                 _effectReset?.Invoke(); // 重置有状态音频效果（清除延迟线/包络/滤波器历史，防 Seek 后瞬态）
+                _timeStretch?.Reset();  // 重置时间拉伸内部缓冲与媒体游标（防 Seek 后尾巴串入新位置）
                 _output.Flush();
             }
             finally

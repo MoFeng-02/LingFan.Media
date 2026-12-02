@@ -171,12 +171,15 @@ public static class ServiceCollectionExtensions
             var audioTransforms = builder.AudioTransforms;
             var videoTransformsReset = builder.VideoTransformsReset;
             var audioTransformsReset = builder.AudioTransformsReset;
+            // 音频时间拉伸引擎工厂（中立委托，由提供拉伸能力的后端注册，如 AddFFmpeg）；缺席则 null（能力回退）。
+            var timeStretchFactory = sp.GetService<Func<IAudioTimeStretch?>>();
 
             return new MediaPlayerFactory(
                 streamFactory, demuxerFactories, videoDecoderFactories, audioDecoderFactories,
                 subtitleDecoderFactories, videoRendererFactory, audioOutputFactory, loggerFactory,
                 playerOptions,
-                videoTransforms, audioTransforms, videoTransformsReset, audioTransformsReset);
+                videoTransforms, audioTransforms, videoTransformsReset, audioTransformsReset,
+                timeStretchFactory);
         });
 
         // 回退中间件（契约纯净，仅依赖 Abstractions + DI.Abstractions）：同时以 IMediaPlayerFactory（对外调度）

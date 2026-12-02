@@ -40,7 +40,8 @@ public sealed partial class MediaPlayer
             // LINGFAN_CLOCK_AUDIO_POS=1 时：用音频设备真实播放游标驱动视频主时钟，
             // 取代批提交内逐帧 SyncTo 的突发锯齿。闭包延后读取 _audioOutput（此时尚未 Create，调用时已就绪）。
             // 无音频输出装配（纯视频组 / 音频输出工厂缺席）时不启用：provider 恒返 Zero 会冻结主时钟，走系统时钟。
-            if (ClockTuning.UseAudioPlaybackClock && _audioOutputFactory != null)
+            _useAudioPlaybackClock = ClockTuning.UseAudioPlaybackClock && _audioOutputFactory != null;
+            if (_useAudioPlaybackClock)
                 _synchronizer.SetMasterClockProvider(() => _audioOutput?.GetPlaybackPositionDirect() ?? TimeSpan.Zero);
             _bufferManager = new BufferManager(_demuxer, _loggerFactory.CreateLogger<BufferManager>());
 
@@ -203,6 +204,7 @@ public sealed partial class MediaPlayer
 
             if (_audioDecoder != null && _audioOutput != null && audioTrack != null)
             {
+                _timeStretch = _timeStretchFactory?.Invoke();
                 _audioPipeline = new AudioPipeline(
                     _bufferManager.AudioPacketQueue, _audioDecoder, _audioOutput,
                     _sampleQueue, _synchronizer, _clock,
@@ -210,7 +212,11 @@ public sealed partial class MediaPlayer
                     _audioFramePool,
                     _audioTransforms,
                     _audioTransformsReset,
-                    audioDataSink: frame => _audioDataSink?.Invoke(frame));
+                    audioDataSink: frame => _audioDataSink?.Invoke(frame),
+                    timeStretch: _timeStretch);
+                // 起播即非 1x 且拉伸可用：旁路设备游标主钟（与 PlaybackRate setter 同口径）。
+                if (_timeStretch != null && _timeStretch.IsAvailable && Math.Abs(_playbackRate - 1.0f) > float.Epsilon)
+                    _synchronizer.SetMasterClockProvider(null);
             }
 
             // 9. 字幕轨道（条件创建，仅有字幕轨道时）

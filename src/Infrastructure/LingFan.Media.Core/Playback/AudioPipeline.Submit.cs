@@ -123,12 +123,30 @@ public sealed partial class AudioPipeline
         nextFrame: ;
         }
 
+        // 时间拉伸展开级（倍速）：上方逐帧 SyncTo 已按原始媒体进度锚定主时钟；此处把原始帧
+        // 展开为拉伸帧（原始媒体时间打标、样本数 = 拉伸后）再交输出。输出按实时消耗拉伸样本
+        // -> 提交节奏 = Rate -> 主钟按 Rate 推进。1->N，故不能塞进 1->1 变换链，须独立展开级。
+        bool stretchActive = _timeStretch != null && _timeStretch.IsAvailable
+            && Math.Abs(_clock.Speed - 1.0f) > float.Epsilon;
+        List<AudioFrame> toOutput;
+        if (stretchActive)
+        {
+            _timeStretch!.Rate = _clock.Speed;
+            toOutput = new List<AudioFrame>(prepared.Count);
+            foreach (var f in prepared)
+                toOutput.AddRange(_timeStretch.Process(f)); // Process 接管并 Dispose 原始帧
+        }
+        else
+        {
+            toOutput = prepared;
+        }
+
         try
         {
             if (_output is IBatchAudioSubmit batched)
-                batched.SubmitBatch(prepared, ct);
+                batched.SubmitBatch(toOutput, ct);
             else
-                foreach (var f in prepared)
+                foreach (var f in toOutput)
                     _output.Submit(f);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -141,9 +159,44 @@ public sealed partial class AudioPipeline
         }
         finally
         {
-            // 帧所有权始终在 pipeline 线程归还（帧池非线程安全，严禁跨线程归还）
-            foreach (var f in prepared)
-                ReturnFrame(f);
+            // 帧所有权始终在 pipeline 线程归还（帧池非线程安全，严禁跨线程归还）。
+            // 拉伸帧为引擎新建（非池租借），直接 Dispose；原始帧走池归还。
+            if (stretchActive)
+                foreach (var f in toOutput)
+                    f.Dispose();
+            else
+                foreach (var f in toOutput)
+                    ReturnFrame(f);
+        }
+    }
+
+    /// <summary>
+    /// 流末冲刷时间拉伸尾巴：把引擎内部缓冲残留的拉伸帧提交给输出（按原始媒体时间打标，
+    /// 逐帧 SyncTo 推进主时钟到真实末端），随后归还。仅在拉伸 engaged 时调用。
+    /// </summary>
+    private void FlushStretchTail(CancellationToken ct)
+    {
+        if (_timeStretch == null || !_timeStretch.IsAvailable)
+            return;
+        var tail = _timeStretch.Flush();
+        if (tail.Count == 0)
+            return;
+        try
+        {
+            foreach (var f in tail)
+            {
+                _synchronizer.OnAudioFrameSubmitted(f);
+                _output.Submit(f);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "音频拉伸尾巴提交失败");
+        }
+        finally
+        {
+            foreach (var f in tail)
+                f.Dispose();
         }
     }
 
