@@ -112,8 +112,8 @@ MediaCodec、AVFoundation）、GPU 驱动，或集成方自行部署的第三方
 
 本项目 Apache-2.0 许可证仅覆盖自有代码的版权与本项目贡献者自身的专利权利要求，
 **不授予、也不暗示授予**任何第三方编解码标准专利（包括但不限于 H.264/AVC、H.265/HEVC、
-AAC）的许可。此类专利由各自权利人/专利池（如 Via Licensing Alliance、Access Advance）
-独立管理。
+AAC，以及声称免版税的格式如 AV1）的许可；免版税许可的适用范围以各自许可文本为准。
+此类专利由各自权利人/专利池（如 Via Licensing Alliance、Access Advance）独立管理。
 
 集成方/分发方的义务取决于实际分发与使用形态，事实归类如下（非法律结论）：
 

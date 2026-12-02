@@ -141,8 +141,9 @@ third-party shared libraries deployed by the integrator (FFmpeg, libvlc).
 The project's Apache-2.0 license covers only its own code's copyright and its
 contributors' own patent claims. It **does not grant, nor imply any grant of**, any
 license to third-party codec standard patents (including but not limited to H.264/AVC,
-H.265/HEVC, AAC). Such patents are administered independently by their owners/pools
-(e.g. Via Licensing Alliance, Access Advance).
+H.265/HEVC, AAC, and formats claimed to be royalty-free such as AV1); the scope of any
+royalty-free patent license is governed by its own license text. Such patents are
+administered independently by their owners/pools (e.g. Via Licensing Alliance, Access Advance).
 
 The integrator's/distributor's obligations depend on the actual distribution and usage
 model. Factual classification of common scenarios (not legal conclusions):
