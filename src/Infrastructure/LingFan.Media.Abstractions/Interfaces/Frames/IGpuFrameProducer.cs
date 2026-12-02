@@ -108,6 +108,7 @@ public readonly struct GpuFrameImportSource
 /// 绝不报"已就绪"假绿。</para>
 /// <para><b>异步策略</b>：<see cref="TryImport"/> 为同步原生调用——GPU 纹理导入无 I/O await；
 /// 实现保持同步，不补 async（补即伪异步）。</para>
+/// <para><b>多注册匹配口径</b>：同 ApiType 有多个生产者注册时，消费方取注册序首个匹配（注册顺序即优先级）。</para>
 /// </remarks>
 public interface IGpuFrameProducer
 {
@@ -120,6 +121,10 @@ public interface IGpuFrameProducer
     /// <param name="source">解码原生输出描述（句柄 / 尺寸 / 格式 / 切片）。</param>
     /// <param name="texture">成功时为本渲染器 GPU-API 纹理（<see cref="IGpuTextureResource"/>），调用方取得所有权；失败时 <see langword="null"/>。</param>
     /// <returns><see langword="true"/>=零拷贝导入成功；<see langword="false"/>=不可用，调用方回落软解。</returns>
+    /// <remarks>
+    /// <para>fd 所有权（Linux dma_buf）：返回 <see langword="false"/> 时生产者必须关闭 source 携带的全部已开启 fd
+    /// （以 PlaneFds 为准，含 Handle）；返回 <see langword="true"/> 时 fd 由导入方消费后关闭（单一责任人，不做双保险）。</para>
+    /// </remarks>
     bool TryImport(GpuFrameImportSource source, out IGpuTextureResource? texture);
 
     /// <summary>

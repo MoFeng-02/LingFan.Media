@@ -79,6 +79,15 @@ public enum SharedGpuHandleKind
     /// 消费方只借用、绝不销毁。</para>
     /// </remarks>
     GlTexture = 7,
+
+    /// <summary>Linux dma_buf 文件描述符（VAAPI 等导出，跨设备导入）。</summary>
+    /// <remarks>
+    /// <para>字段语义：Handle=主 fd，PlaneFds/PlaneOffsets/PlanePitches 必填，
+    /// DrmModifier/DrmFourcc 必填，MemorySize 按导入路径需要。表外原生字段保持 0。</para>
+    /// <para>fd 所有权：导出失败出口须关闭全部已开启 fd；导入失败时生产者关闭 source 携带的全部 fd（含 Handle），
+    /// 导入成功时 fd 由导入方消费后关闭（单一责任人）。</para>
+    /// </remarks>
+    LinuxDmaBufFd = 8,
 }
 
 /// <summary>

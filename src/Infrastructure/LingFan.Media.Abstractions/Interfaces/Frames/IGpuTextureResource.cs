@@ -35,4 +35,23 @@ public interface IGpuTextureResource : IFrameResource
     /// <returns>CPU 回读结果（中立 <see cref="GpuTextureReadback"/>，由调用方 Dispose）。</returns>
     /// <exception cref="NotSupportedException">源纹理格式暂不支持回读时。</exception>
     GpuTextureReadback ReadbackToCpu();
+
+    /// <summary>本纹理所属 GPU API（实现自报）。默认 Unknown 表示未自报，
+    /// 消费方应走保守路径（CPU 回读），不得猜测。</summary>
+    GPUApiType ApiType => GPUApiType.Unknown;
+
+    /// <summary>
+    /// 尝试导出中立出口描述符，供任意下游（自有渲染管线、推理、合成）导入。
+    /// 默认返回 false 表示本实现不支持导出，下游应改走深拷贝或 ReadbackToCpu。
+    /// </summary>
+    /// <remarks>
+    /// 成功时描述符内句柄与同步原语的存活期、释放责任按描述符字段语义表执行；
+    /// 失败时实现必须在返回前释放已产生的一切原生句柄（含 LifetimeOwner）。
+    /// 同步原生调用，无 I/O，保持同步。
+    /// </remarks>
+    bool TryExport(out FrameExportDescriptor descriptor)
+    {
+        descriptor = default;
+        return false;
+    }
 }

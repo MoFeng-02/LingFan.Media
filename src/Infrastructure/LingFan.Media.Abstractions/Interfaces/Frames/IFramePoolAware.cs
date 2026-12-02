@@ -9,6 +9,7 @@ namespace LingFan.Media.Abstractions;
 /// <para>不修改现有接口（IMediaComponent/IVideoDecoder 等），通过 pattern matching 注入，保持架构兼容。</para>
 /// <para><b>AOT 兼容</b>：接口 + pattern matching（is 运算符），编译期确定类型，无反射。</para>
 /// <para><b>异步策略</b>：同步配置——纯内存设置引用，无 I/O。</para>
+/// <para><b>注入时序</b>：须在组件启动前调用；运行中更换须以 Volatile.Write/Interlocked 发布，保证消费线程可见。</para>
 /// </remarks>
 public interface IFramePoolAware<T> where T : class
 {

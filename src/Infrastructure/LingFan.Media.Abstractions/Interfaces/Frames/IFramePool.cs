@@ -21,5 +21,10 @@ public interface IFramePool<T> where T : class
 
     /// <summary>归还帧实例到池中。</summary>
     /// <param name="frame">此前从本池 <see cref="Rent"/> 的帧；归还后不得再访问。</param>
+    /// <remarks>
+    /// 帧资源被共享引用钉扎期间（存在未释放的 Retain 或 Clone 引用），Return 不得重置或释放该帧的资源；
+    /// 帧壳与资源整体挂起，待最后一份引用释放后再执行真正的归还（有池入池，无池释放）。
+    /// 挂起期间池可租借新壳，不影响管线运行。谁持有最后一份引用与归还时计数状态由实现保证原子对账。
+    /// </remarks>
     void Return(T frame);
 }
