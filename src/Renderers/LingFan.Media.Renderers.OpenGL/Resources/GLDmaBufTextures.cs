@@ -24,6 +24,9 @@ public sealed unsafe class GLEglDmaBufTexture : IFrameResource, IGpuTextureResou
     private readonly object _lock = new();
     private bool _disposed;
 
+    /// <summary>自报 GPU API：OpenGL（dma_buf 导入后的 GL 纹理）。</summary>
+    public GPUApiType ApiType => GPUApiType.OpenGL;
+
     /// <inheritdoc/>
     public int Width { get; }
     /// <inheritdoc/>
@@ -108,6 +111,9 @@ public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureReso
     private readonly OpenGLOffscreenDeviceContext _glContext;
     private readonly object _lock = new();
     private bool _disposed;
+
+    /// <summary>自报 GPU API：OpenGL（dma_buf 导入后的 GL 纹理）。</summary>
+    public GPUApiType ApiType => GPUApiType.OpenGL;
 
     /// <inheritdoc/>
     public int Width { get; }

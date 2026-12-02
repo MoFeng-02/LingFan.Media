@@ -23,6 +23,9 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     private readonly Func<VulkanImageResource, GpuTextureReadback>? _readback;
     private bool _disposed;
 
+    /// <summary>自报 GPU API：Vulkan。</summary>
+    public GPUApiType ApiType => GPUApiType.Vulkan;
+
     /// <inheritdoc/>
     public int Width { get; }
 

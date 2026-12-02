@@ -45,6 +45,9 @@ internal sealed class D3D11HardwareFrameResource : IGpuTextureResource
 
     private bool _disposed;
 
+    /// <summary>自报 GPU API：D3D11（D3D11VA 硬解输出纹理）。</summary>
+    public GPUApiType ApiType => GPUApiType.D3D11;
+
     /// <inheritdoc/>
     public int Width { get; }
 

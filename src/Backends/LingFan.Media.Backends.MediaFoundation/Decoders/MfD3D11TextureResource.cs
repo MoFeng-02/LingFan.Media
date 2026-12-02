@@ -28,6 +28,9 @@ internal sealed class MfD3D11TextureResource : IGpuTextureResource
     private readonly IntPtr _texturePtr;
     private bool _disposed;
 
+    /// <summary>自报 GPU API：D3D11。</summary>
+    public GPUApiType ApiType => GPUApiType.D3D11;
+
     /// <inheritdoc/>
     public int Width { get; }
 

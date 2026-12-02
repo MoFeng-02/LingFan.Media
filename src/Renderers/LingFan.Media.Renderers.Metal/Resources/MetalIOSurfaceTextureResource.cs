@@ -33,6 +33,9 @@ public sealed class MetalIOSurfaceTextureResource : IGpuTextureResource
     private readonly IDisposable? _lifetimeOwner; // 帧存储钉扎所有者（解码池缓冲；随本资源释放）
     private bool _disposed;
 
+    /// <summary>自报 GPU API：Metal（IOSurface 经 CVMetalTexture 导入后的 MTLTexture）。</summary>
+    public GPUApiType ApiType => GPUApiType.Metal;
+
     /// <inheritdoc/>
     public int Width { get; }
 

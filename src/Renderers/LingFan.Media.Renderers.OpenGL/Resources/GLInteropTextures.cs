@@ -25,6 +25,9 @@ public sealed unsafe class GLD3D11InteropTexture : IFrameResource, IGpuTextureRe
     private readonly int _subresourceIndex;
     private bool _disposed;
 
+    /// <summary>自报 GPU API：OpenGL（D3D11 共享句柄经 GL 互操作导入后的 GL 纹理）。</summary>
+    public GPUApiType ApiType => GPUApiType.OpenGL;
+
     /// <inheritdoc/>
     public int Width { get; }
     /// <inheritdoc/>
