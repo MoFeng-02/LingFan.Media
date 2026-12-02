@@ -112,7 +112,7 @@ internal sealed partial class MFVideoDecoder
                 if (activate == IntPtr.Zero) continue;
                 try
                 {
-                    var activateObject = MfVTable.Get<IMFActivate_ActivateObject>(activate, 28); // 绝对槽 31（IUnknown3+IMFAttributes28+ActivateObject）
+                    var activateObject = MfVTable.Get<IMFActivate_ActivateObject>(activate, 30); // 绝对槽 33（IUnknown3+IMFAttributes30+ActivateObject；2026-12-02 修正旧值 28）
                     Guid iid = MFConstants.IID_IMFTransform;
                     int hr2 = activateObject(activate, ref iid, out IntPtr pTransform);
                     if (DiagEnabled)

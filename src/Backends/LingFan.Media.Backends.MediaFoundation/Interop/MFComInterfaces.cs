@@ -176,10 +176,10 @@ internal delegate int IMFAttributes_GetUINT32(IntPtr self, ref Guid guidKey, out
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFAttributes_GetGUID(IntPtr self, ref Guid guidKey, out Guid pguidValue);
 
-/// <summary>IMFActivate::ActivateObject（slotIndex 28，绝对槽 31；mfobjects.h IMFActivateVtbl：IUnknown(3)+IMFAttributes(28)+ActivateObject）。
+/// <summary>IMFActivate::ActivateObject（slotIndex 30，绝对槽 33；mfobjects.h IMFActivateVtbl：IUnknown(3)+IMFAttributes(30)+ActivateObject）。
 /// 经 <c>MFTEnumEx</c> 得到的 <c>IMFActivate</c> 必须调本方法获取 <c>IMFTransform</c>——Store/异步 MFT 的
 /// <c>IMFActivate</c> 不设 <c>MFT_TRANSFORM_CLSID_Attribute</c>、亦不可 <c>CoCreateInstance</c>，只能 ActivateObject。
-/// （已用 DumpAll 中 GetGUID@slot7 成功反证 IMFAttributes 数法正确 则 ActivateObject 绝对槽 = 3+28 = 31 则 slotIndex 28。）</summary>
+/// （IMFAttributes 共 30 方法，经微软官方接口页逐条计数 + IMFSample.GetSampleFlags@slotIndex30 运行时双重核实；ActivateObject 绝对槽 = 3+30 = 33 则 slotIndex 30。2026-12-02 修正旧值 28/31。）</summary>
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFActivate_ActivateObject(IntPtr self, ref Guid riid, out IntPtr ppv);
 
