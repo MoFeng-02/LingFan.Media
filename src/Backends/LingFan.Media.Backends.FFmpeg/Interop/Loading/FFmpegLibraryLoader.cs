@@ -25,6 +25,7 @@ internal static partial class FF
 {
     private static readonly object _initLock = new();
     private static int _initState; // 0=未初始化 1=已初始化 2=失败
+    private static Exception? _initFailure; // 首次初始化失败原因（重试时重抛，避免错误转嫁到首个 P/Invoke）
     private static readonly Dictionary<string, IntPtr> _handles = new(StringComparer.Ordinal);
     private static bool _resolverRegistered;
 
@@ -32,10 +33,12 @@ internal static partial class FF
     /// <param name="libraryPath">原生库目录（可为 null，依赖默认搜索路径）。</param>
     internal static void Initialize(string? libraryPath)
     {
-        if (_initState != 0) return;
+        if (_initState == 1) return;
+        if (_initState == 2) throw RethrowInitFailure();
         lock (_initLock)
         {
-            if (_initState != 0) return;
+            if (_initState == 1) return;
+            if (_initState == 2) throw RethrowInitFailure();
             try
             {
                 LoadNativeLibraries(libraryPath);
@@ -46,13 +49,18 @@ internal static partial class FF
                 VerifyStructLayout();
                 _initState = 1;
             }
-            catch
+            catch (Exception ex)
             {
+                _initFailure = ex;
                 _initState = 2;
                 throw;
             }
         }
     }
+
+    /// <summary>失败粘滞态重试：重抛首次失败原因（内层异常），不再静默放行把错误转嫁到首个 P/Invoke 调用点。</summary>
+    private static InvalidOperationException RethrowInitFailure() => new(
+        "FFmpeg 原生库初始化此前已失败，重试不再静默放行（首次失败原因见内层异常）。", _initFailure);
 
     /// <summary>
     /// 核心组件（必载），按依赖闭包序加载：被依赖者先载，后续库的 DT_NEEDED 即可命中已加载对象（无需搜索路径兜底）。
@@ -137,7 +145,7 @@ internal static partial class FF
     /// </summary>
     private static void PreloadLinuxVaLibraries(string? baseDir)
     {
-        if (!OperatingSystem.IsWindows() || string.IsNullOrEmpty(baseDir))
+        if (!OperatingSystem.IsLinux() || string.IsNullOrEmpty(baseDir))
             return;
 
         if (NativeLibrary.TryLoad("libva.so.2", out var systemVa))
@@ -147,7 +155,8 @@ internal static partial class FF
             NativeLibrary.Free(systemVa);   // 系统库过旧：归还探针引用
         }
 
-        foreach (var simple in new[] { "libva", "libva-drm" })
+        // simple 不含 lib 前缀（ResolveBundledLibrary 按 lib{simple}.so.2 拼名）：va -> libva.so.2。
+        foreach (var simple in new[] { "va", "va-drm" })
         {
             string? path = ResolveBundledLibrary(baseDir, simple);
             if (path != null)
