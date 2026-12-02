@@ -78,6 +78,12 @@ public interface IMediaPlayer : IDisposable, IAsyncDisposable
     bool IsMuted { get; set; }
 
     /// <summary>播放速率 (1.0=正常)。</summary>
+    /// <remarks>
+    /// <para><b>当前限制</b>：倍速只作用于主时钟的自由推进段。含音频轨的会话中，
+    /// 主时钟由音频提交进度驱动、音频侧无时间拉伸，设置非 1.0 倍速不会改变实际播放速率
+    /// （实现会记录告警披露）；无音频驱动主时钟的会话按缩放后的时钟呈现。</para>
+    /// <para>完整倍速（音频保音调时间拉伸 + 主时钟协调）为规划中特性。</para>
+    /// </remarks>
     float PlaybackRate { get; set; }
 
     /// <summary>
