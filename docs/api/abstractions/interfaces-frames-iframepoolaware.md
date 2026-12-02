@@ -32,6 +32,8 @@ Existing interfaces (such as IMediaComponent/IVideoDecoder) are not modified; in
 
 **Asynchronous Policy**: Synchronous configuration—pure memory settings referenced, no I/O.
 
+**Injection Timing**: Must be called before component startup; Running replacements must be published as Volatile.Write/Interlocked to ensure visible threads of consumption.
+
 ## Members
 
 ### SetFramePool

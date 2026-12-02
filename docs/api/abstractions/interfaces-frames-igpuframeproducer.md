@@ -36,6 +36,8 @@ Never report "ready" fake green reports.
 **Asynchronous Policy**: `TryImport` is a synchronous native call—GPU texture import without I/O await;
 Implements synchronization without async (padding means pseudo-asynchronous).
 
+**Multiple registration matching criteria**: When multiple producers register for the same ApiType, the consumer takes the first registration order match (registration order is priority).
+
 ## Members
 
 ### ApiType
@@ -53,6 +55,9 @@ bool TryImport(GpuFrameImportSource source, out IGpuTextureResource? texture);
 ```
 
 Try importing the native decoded output as a renderer's GPU-API texture (zero-copy).
+
+FD ownership (Linux dma_buf): When returning `false`, the producer must close all enabled FDs carried by the source
+(Based on PlaneFds, including Handle); When returning `true`, FD is closed after consumption by the importer (single responsible party, no double insurance).
 
 **Parameters**
 

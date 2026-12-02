@@ -35,7 +35,7 @@ Purely managed structure (no native boundary envelope), providing the decoder wi
 ### Width
 
 ```csharp
-public int Width;
+public int Width { get; init; }
 ```
 
 Surface pixel width (pixels).
@@ -43,7 +43,7 @@ Surface pixel width (pixels).
 ### Height
 
 ```csharp
-public int Height;
+public int Height { get; init; }
 ```
 
 Surface pixel height (pixels).
@@ -51,7 +51,7 @@ Surface pixel height (pixels).
 ### DrmFourcc
 
 ```csharp
-public uint DrmFourcc;
+public uint DrmFourcc { get; init; }
 ```
 
 DRM fourcc (e.g., `0x3231564E` = 'NV12').
@@ -59,7 +59,7 @@ DRM fourcc (e.g., `0x3231564E` = 'NV12').
 ### Modifier
 
 ```csharp
-public ulong Modifier;
+public ulong Modifier { get; init; }
 ```
 
 DRM formatting modifiers for each object (single object when composed, shared across all planes).
@@ -67,7 +67,7 @@ DRM formatting modifiers for each object (single object when composed, shared ac
 ### ObjectCount
 
 ```csharp
-public int ObjectCount;
+public int ObjectCount { get; init; }
 ```
 
 Number of objects (dma_buf fd). composed NV12 = 1；separate layers = 2。
@@ -75,7 +75,7 @@ Number of objects (dma_buf fd). composed NV12 = 1；separate layers = 2。
 ### ObjectFds
 
 ```csharp
-public int[]? ObjectFds;
+public int[]? ObjectFds { get; init; }
 ```
 
 dma_buf fd per object (length = `ObjectCount`).
@@ -83,7 +83,7 @@ dma_buf fd per object (length = `ObjectCount`).
 ### LayerCount
 
 ```csharp
-public int LayerCount;
+public int LayerCount { get; init; }
 ```
 
 Number of layers (NV12 composed = 1, single layer contains 2 planes; separate = 2）。
@@ -91,7 +91,7 @@ Number of layers (NV12 composed = 1, single layer contains 2 planes; separate = 
 ### PlaneObjectIndices
 
 ```csharp
-public uint[]? PlaneObjectIndices;
+public uint[]? PlaneObjectIndices { get; init; }
 ```
 
 Index of objects belonging to each plane (length multiplied by layer x 4; actual effective values are shown in each layer's PlaneCount).
@@ -99,7 +99,7 @@ Index of objects belonging to each plane (length multiplied by layer x 4; actual
 ### PlaneOffsets
 
 ```csharp
-public uint[]? PlaneOffsets;
+public uint[]? PlaneOffsets { get; init; }
 ```
 
 Byte offset of each plane within the object (length multiplied by 4 layers).
@@ -107,7 +107,7 @@ Byte offset of each plane within the object (length multiplied by 4 layers).
 ### PlanePitches
 
 ```csharp
-public uint[]? PlanePitches;
+public uint[]? PlanePitches { get; init; }
 ```
 
 Row byte step length per plane (length multiplied by layer x 4).

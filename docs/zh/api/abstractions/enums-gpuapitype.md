@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Enums/GPUApiType.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["GPUApiType", "D3D11", "Vulkan", "Metal", "OpenGL"]
+symbols: ["GPUApiType", "D3D11", "Vulkan", "Metal", "OpenGL", "Unknown"]
 lang: "zh-CN"
 ---
 # GPUApiType
@@ -30,3 +30,4 @@ public enum GPUApiType : int
 | `Vulkan` | Vulkan（Windows/Linux/Android）。 |
 | `Metal` | Metal（macOS/iOS）。 |
 | `OpenGL` | OpenGL（桌面兼容备用）。 |
+| `Unknown` | 未自报（过渡值）。实现须覆写自报真实 API； 消费方见本值应视为无法确认，走保守路径（CPU 回读或拒绝直采）。 |

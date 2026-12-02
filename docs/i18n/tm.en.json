@@ -140,6 +140,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "06e2948ad9682ac51d53bacd5331023df42649cc": {
+      "src": "尝试深拷贝媒体数据到新资源（与原资源零引用耦合）。默认返回 false 表示不支持。",
+      "dst": "Attempt to deep-copy media data to a new resource (coupling zero reference to the original resource). Returns false by default to indicate unsupported.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "06fd74412747523c7cf409e891198a6900d45726": {
       "src": "音频管线配置（含效果链及混音设置）。",
       "dst": "Audio pipeline configuration (including effect chains and mixing settings).",
@@ -281,6 +287,12 @@
     "0cbeccac433d6f21feb47109eca40e1c003bf738": {
       "src": "每平面的行字节步幅（长度随层数 × 4）。",
       "dst": "Row byte step length per plane (length with × 4 layers).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "0d12de99faf5d99531b96e99e13115b2ec426650": {
+      "src": "成功时描述符内句柄与同步原语的存活期、释放责任按描述符字段语义表执行；\n失败时实现必须在返回前释放已产生的一切原生句柄（含 LifetimeOwner）。\n同步原生调用，无 I/O，保持同步。",
+      "dst": "On success, the lifetime and release responsibilities for the handle and synchronization primitive within the descriptor are executed according to the descriptor field semantic table;\nOn failure, the implementation must release all native handles (including LifetimeOwner) before returning.\nSynchronous native calls, no I/O, maintaining synchronization.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -437,6 +449,12 @@
     "1461fe5d9688c0ef65569cc4d1a4dbe256cac525": {
       "src": "Apple IOSurface 引用（macOS/iOS）。",
       "dst": "Apple IOSurface reference (macOS/iOS).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "14a4cc7e3c752955634cf9c4b6bb59d7ac33cd45": {
+      "src": "图像 VkFormat 数值。",
+      "dst": "Image VkFormat value.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -764,6 +782,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "2351561a59452d37c56dd9ee76d43d63105cec4d": {
+      "src": "资源版本号；生产者每次重建底层资源时递增，消费方据此丢弃缓存重新导入。",
+      "dst": "Resource version number; Each time producers rebuild the underlying resource, the amount increases, and consumers discard caches to re-import accordingly.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "239a02d113dd6d04ab923346ed43897b11721148": {
       "src": "释放内存资源（归还 ArrayPool buffer 或释放零拷贝所有者）。",
       "dst": "Release memory resources (return the ArrayPool buffer or release the zero-copy owner).",
@@ -842,6 +866,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "265920e2dc1fd7fb24ab1b2f2fce3c855fe116af": {
+      "src": "解码器等组件可选实现此接口。调用方（如 MediaPlayer）通过 pattern matching 检测并注入池。\n\n不修改现有接口（IMediaComponent/IVideoDecoder 等），通过 pattern matching 注入，保持架构兼容。\n\n**AOT 兼容**：接口 + pattern matching（is 运算符），编译期确定类型，无反射。\n\n**异步策略**：同步配置——纯内存设置引用，无 I/O。\n\n**注入时序**：须在组件启动前调用；运行中更换须以 Volatile.Write/Interlocked 发布，保证消费线程可见。",
+      "dst": "Components such as decoders can optionally implement this interface. The caller (such as MediaPlayer) detects and injects it into the pool through pattern matching.\n\nExisting interfaces (such as IMediaComponent/IVideoDecoder) are not modified; instead, pattern matching injections are used to maintain architecture compatibility.\n\n**AOT Compatible**: interface + pattern matching (is operator), compile-time type determined, no reflection.\n\n**Asynchronous Policy**: Synchronous configuration—pure memory settings referenced, no I/O.\n\n**Injection Timing**: Must be called before component startup; Running replacements must be published as Volatile.Write/Interlocked to ensure visible threads of consumption.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "26734dbc7dff07140af5019841c8cda40fa01471": {
       "src": "Codec 字段拆为 `VideoCodec` / `AudioCodec` / `SubtitleCodec`\n三个独立可空属性，不用泛型。",
       "dst": "Codec field split into `VideoCodec` / `AudioCodec` / `SubtitleCodec`\nThree independent empty attributes, no generics needed.",
@@ -869,6 +899,12 @@
     "26f2edcf73fc998d2f9e76b16e8fca271d9cd1fd": {
       "src": "帧存储的寿命钉扎所有者（可选，中立 `IDisposable`）。\nApple IOSurface 路径使用：解码池缓冲（CVPixelBuffer）须在整个 GPU 消费期间保持引用，\n否则缓冲提前回池被解码器复写（撕裂/花屏）。",
       "dst": "Lifetime pinning owner of frame storage (optional, neutral `IDisposable`).\nApple IOSurface path usage: The decoded pool buffer (CVPixelBuffer) must remain referenced throughout GPU consumption,\nOtherwise, the buffer returns to the pool early and is overwritten by the decoder (tearing/screen garbling).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "27265a2f3a8aebe83add4e484f3052d096d97222": {
+      "src": "图像 VkImageUsageFlags 数值。",
+      "dst": "Image value of VkImageUsageFlags.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1031,6 +1067,12 @@
     "2cc546506d7c16b40ccc6ddb892442936e6455d3": {
       "src": "媒体轨道类型。",
       "dst": "Media track type.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "2cd303c0df701b67d790aeb3d8b9c3fded84f6af": {
+      "src": "访问与释放责任模式。",
+      "dst": "Access and release responsibility model.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1448,6 +1490,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "3de3412b1c44364a3a465d081051000816ae6374": {
+      "src": "跨设备同步模型。",
+      "dst": "Synchronize models across devices.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "3de7699e2cac70bfd33b954ed6ad8855fc172d46": {
       "src": "开始流式输出，但在缓冲区预填足够真实 PCM 后再启动设备时钟（preroll 语义），\n返回时音频已开始流动。默认实现直接恢复播放（无预填需求的后端，如无声/无设备输出）；\nWASAPI 重写为解决起播静默窗（引擎抓取的是真实数据而非静音）。",
       "dst": "Start stream output, but start the device clock (preroll semantics) after the buffer is prefilled with enough real PCM,\nAudio has started flowing upon return. By default, playback is directly resumed (backend without pre-filling requirements, such as silent/device-free output);\nWASAPI was rewritten to resolve the silent startup window (the engine fetched real data rather than mute).",
@@ -1469,6 +1517,12 @@
     "3e682515bc2626df1d02108bfdd9b91b49f80496": {
       "src": "**返回值语义**：`true` 表示请求被接受、后续读取从新位置继续；\n容器通常只能定位到关键帧/块边界，因此**不等于**已精确落在 `position`。\n需要精确落点的一方必须读回实际位置确认，或自行丢弃目标时间之前的帧。\n\n**失败语义**：容器本身不可定位时返回 `false`，不抛异常。\n\n**状态语义**：已释放（`Dispose` / `DisposeAsync` 之后）时调用**必须**抛\n`ObjectDisposedException`。至于「已创建但尚未 `OpenAsync`」与\n「`Close` 之后尚未释放」这两种状态，本接口**不统一规定**：实现可返回\n`false` 表示未定位，也可抛 `InvalidOperationException` 表示调用时机错误，\n但必须在实现自身的文档里写明所采用的一种；调用方不得依赖任何一侧的具体行为，\n应先保证 `OpenAsync` 成功、并在释放后不再调用。",
       "dst": "**Return value semantics**: `true` indicates the request is accepted and subsequent reads resume from a new location;\nContainers usually only locate keyframes/block boundaries, so ** does not necessarily mean ** is exactly on `position`.\nThe party requiring precise landing must either read back the actual position confirmation or discard frames before the target time themselves.\n\n**Failure Semantics**: Returns `false` when the container itself is unlocated, without throwing exceptions.\n\n**State Semantics**: When released (after `Dispose` / `DisposeAsync`), calls must be thrown **\n`ObjectDisposedException`。 As for \"created but not yet `OpenAsync`\" and\nThe two states \"`Close` not released after `Close`\" are **not uniformly specified** in this interface: implementation can be returned\n`false` means not positioned, or `InvalidOperationException` indicates incorrect call timing,\nHowever, the implementation documentation must specify which method is used; The caller must not rely on the specific actions of either side,\nEnsure that `OpenAsync` succeeds first, and do not call again after release.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "3eb8e7b3ba18851e14ca35f5d4fba8b752fabbff": {
+      "src": "可共享帧资源（可选能力接口）。实现本接口的帧资源支持引用计数延长寿命，\n是帧层 Retain 与 Clone 操作的底层原语。\n消费方以 pattern matching 探测本接口；未实现即不支持共享，须走深拷贝或同步拷贝。",
+      "dst": "Frame resources can be shared (optional capability interface). Implement frame resource support for reference counting and extended lifetime for this interface,\nThis is the underlying primitive for the frame-layer Retain and Clone operations.\nThe consumer uses pattern matching to detect this interface; If not implemented, sharing is not supported; deep copy or synchronous copy is required.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1616,6 +1670,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "465e3f9ff20fe6af409130739b200fee270674ac": {
+      "src": "信号量对（Semaphores 模型）。",
+      "dst": "Semaphore pair (Semaphores model).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "466bae062a1b514fa6035778eab3444129b7b433": {
       "src": "PGS 图形字幕（位图，当前未实现）。",
       "dst": "PGS graphic subtitles (bitmaps, currently not implemented).",
@@ -1760,9 +1820,21 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "4aeb0033b0efe5d8f76caeb836a85a9983af76a4": {
+      "src": "释放一份引用。计数归零时释放底层资源。必须与成功 TryRetain 或创建配对。",
+      "dst": "Release a reference. Release underlying resources when the count reaches zero. Must be successfully TryRetain or create a pair.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "4afb9fb2e9670cb37417013647206a2840faa58c": {
       "src": "播放状态变更事件参数。",
       "dst": "Playback status change event parameters.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "4b017930f0f75bfaa36518f4c9a97b8a16f359bf": {
+      "src": "源色彩快照（可为 null）；消费方据此做色彩转换，不得虚报。",
+      "dst": "Source color snapshot (can be null); Consumers must use this to change colors and must not make false claims.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1805,6 +1877,12 @@
     "4bd6689663bada7058bed96a75fe9fa7c1ee7e28": {
       "src": "视频轨道详情。",
       "dst": "Video track details.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "4bd734ec95ef00b2617608e5f3ee6b0cdacd30f6": {
+      "src": "keyed mutex 取锁键。",
+      "dst": "Keyed mutex: Lock key.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1883,6 +1961,12 @@
     "4f8109842438ad4b55945b5e6885e8984cb35e0d": {
       "src": "处理一帧：接管并 Dispose 输入帧，返回 0..N 个拉伸帧（原始媒体时间打标）。\nRate=1.0 时透传（返回单帧，不改变样本）。",
       "dst": "Process one frame: take over and dispose the input frame, returning 0..N stretched frames (original media time marking).\nRate=1.0 transmits (returns a single frame without changing the sample).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "4fc0cce4957aa6171c8c359b60efff0afe70b442": {
+      "src": "所有权转移：当前持有者是唯一所有者，用完必须释放；\n释放级联到底层资源（无其他引用时）。",
+      "dst": "Ownership transfer: The current holder is the sole owner and must be released when used up;\nRelease cascaded underlying resources (when no other references exist).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2000,6 +2084,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "54acbeaed4c85e74e9b0a2bf01a076a178f9fddf": {
+      "src": "帧资源被共享引用钉扎期间（存在未释放的 Retain 或 Clone 引用），Return 不得重置或释放该帧的资源；\n帧壳与资源整体挂起，待最后一份引用释放后再执行真正的归还（有池入池，无池释放）。\n挂起期间池可租借新壳，不影响管线运行。谁持有最后一份引用与归还时计数状态由实现保证原子对账。",
+      "dst": "While frame resources are pinned to shared references (with unreleased Retain or Clone references), Return cannot reset or release the resources of that frame;\nFrame shells and resources are suspended as a whole, and only after the last reference is released do they perform the actual return (pooling in, not pooling release).\nDuring the suspension period, the pool can rent a new shell without affecting pipeline operation. Those who hold the last reference and return the count status are guaranteed by the atomic reconciliation.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "5536b702dbc0d900eb2d265b5277319d5df2c38a": {
       "src": "缓冲目标时长（网络流）。",
       "dst": "Buffer target duration (network flow).",
@@ -2009,6 +2099,18 @@
     "55980013195984bff29555f281181037c99c8ccf": {
       "src": "音频输出接口。",
       "dst": "Audio output interface.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "55b3c11217c55aaa2c92952a468b83e700ac98fd": {
+      "src": "平面数（CPU 多平面与 dma_buf 共用）。",
+      "dst": "Number of planes (CPU multiplanes shared with dma_buf).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "55cd060f0b103429cae61155be71f4e30774d49c": {
+      "src": "逐平面 fd（LinuxDmaBufFd 必填；失败出口须关闭全部已开启 fd）。",
+      "dst": "Planewise fd (LinuxDmaBufFd is required; Failed exit must be closed to all opened fd).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2108,6 +2210,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "5a45c6e2f9e4b9dbcc16737413b5bc5eaef7f0c6": {
+      "src": "**字段语义表（按 Kind 分派，唯一约定）**：继承共享表面描述符的表，新增 LinuxDmaBufFd 行——\nHandle=主 fd、PlaneFds/PlaneOffsets/PlanePitches 必填、DrmModifier/DrmFourcc 必填、MemorySize 按导入路径需要。\n表外原生字段保持 0；同一字段不得承载两种含义，消费方必须先看 Kind 再解引用。\n\n**句柄存活期**：AccessMode=ReadOnlyBorrow 时句柄归生产者，有效期至下一次导出或生产者释放，\n跨调用持有须自行 dup / CFRetain 并担责；AccessMode=SharedReference 时描述符携带 LifetimeOwner，\n下游用完 Dispose 它即还一份引用。\n\n**LifetimeOwner 转移语义**（与导入源同口径）：交出后调用方不得再释放；\n接收方消费失败必须在返回前 Dispose，成功则挂接到自身资源寿命。\n\n**出口=导入对称**：本描述符字段与 GpuFrameImportSource 一一对应，下游可一次映射为导入源喂给自有管线；\n契约层不提供转换方法（零实现），映射由消费侧一次分派完成。\n\n**同步访问协议（四步，每次访问动态执行）**：\n1 acquire——Semaphores 模型 wait ConsumerWaitHandle，KeyedMutex 模型以 ConsumerAcquireKey 取锁，None 模型须平台明确保证顺序；\n2 use——采样/拷贝/推理；\n3 signal——Semaphores 模型 signal ConsumerSignalHandle，KeyedMutex 模型以 ConsumerReleaseKey 交还（只 acquire 不 signal 会让生产者永久阻塞）；\n4 release——释放自己那份引用（SharedReference）或按借用约定归还。\n\n**引用计数与同步正交**：资源活着不等于 GPU 已写完；计数管 CPU 侧寿命，每次访问仍须走本协议。\n同步状态不固化进帧对象——描述符携带的是原语句柄（静态），wait/signal 是每次访问的动态动作。\n\n**与共享表面描述符的分工**：后者继续服务宿主 UI 合成器路径（RGBA 收敛、源持有句柄）；\n本类型面向任意下游（保留源格式与色彩、可携带寿命钉扎）。两型并存，后端按消费场景择一填充。\n\n**AOT 兼容**：readonly record struct，无反射、无装箱路径。",
+      "dst": "**Field Semantic Table (Sorted Assignment, Unique Convention)**: Inherits from the table sharing surface descriptors, adds a LinuxDmaBufFd row—\nHandle=Master fd, PlaneFds/PlaneOffsets/PlanePitches required, DrmModifier/DrmFourcc required, MemorySize as needed by import path.\nOut-of-table native fields remain at 0; the same field cannot carry two meanings, and consumers must first read Kind before dereference.\n\n**Handle Lifetime**: When AccessMode=ReadOnlyBorrow, the handle belongs to the producer and remains valid until the next export or release by the producer.\nCross-call holding requires dup/CFRetain and responsibility; When AccessMode=SharedReference, the descriptor carries LifetimeOwner,\nAfter downstream use of Dispose, it returns a reference.\n\n**LifetimeOwner Transfer Semantics** (same caliber as import source): After handing over, the caller cannot release it again;\nIf the receiver fails to consume it, it must be disposed before returning; if successful, it is hooked to its own resource lifetime.\n\n**Export = Import Symmetry**: This descriptor field corresponds one-to-one with GpuFrameImportSource, allowing downstream to be fed to your own pipeline by importing the source at once;\nThe contract layer does not provide conversion methods (zero implementation); mapping is done one-time by the consumer side.\n\n**Synchronous Access Protocol (Four Steps, Executed Dynamically with Each Access)**:\n1 acquire—Semaphores model waits ConsumerWaitHandle, KeyedMutex model uses ConsumerAcquireKey to lock it, None model requires platform explicit guarantee order;\n2 use — sample/copy/inference;\n3 signal—Semaphores model signal ConsumerSignalHandle, KeyedMutex model returns as ConsumerReleaseKey (acquiring without signal will permanently block producers);\n4 release—release your own reference (SharedReference) or return it according to the borrowing agreement.\n\n**Reference count and synchronous orthogonal**: Living resources do not mean the GPU has finished writing; The counter pipe has a CPU-side lifespan, and each access must still follow this protocol.\nSynchronous state does not solidify the frame-entering object—the descriptor carries the original handle (static), and wait/signal is a dynamic action for each access.\n\n**Division of labor with shared surface descriptors**: the latter continues to serve the host UI compositor path (RGBA convergence, source holds handle);\nThis type is designed for any downstream (retaining source format and color, portable lifetime pinning). Both types coexist, with the backend filling one based on consumption scenarios.\n\n**AOT Compatible**: readonly record struct, no reflection, no boxing path.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "5a8da161f7f4ee2535de4b8190901f1676a63619": {
       "src": "目标缓冲时长。",
       "dst": "Target buffer duration.",
@@ -2150,6 +2258,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "5bd6597d31377479667cef1cfe6f882ebeaf6613": {
+      "src": "逐平面字节偏移。",
+      "dst": "Offset byte by plane.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "5c14c91a938398d04531dbae582198b7caaf04a2": {
       "src": "字幕解码器工厂接口。",
       "dst": "Subtitle decoder factory interface.",
@@ -2177,6 +2291,12 @@
     "5c9ff3796bec09960efca417a615976320ad57ce": {
       "src": "渲染句柄类型。",
       "dst": "Render handle type.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "5cd2ab2d98c93d1b275ac17b958617845033e5b1": {
+      "src": "DRM 格式修饰符（LinuxDmaBufFd 必填）。",
+      "dst": "DRM format modifier (required for LinuxDmaBufFd).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2402,6 +2522,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "66d88aacf84ea5f4d6740d943251d47b8f40f398": {
+      "src": "子资源索引（纹理数组切片，非数组为 0）。",
+      "dst": "Sub-resource index (texture array slices, non-array 0).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "66f64a5a2902b7626b9f5f6d76835966673b8872": {
       "src": "Singleton 工厂。GPU 设备上下文（IGpuDeviceContext）由工厂持有\n\n（Singleton 共享 GPU Device），但 SwapChain 在 Create() 中独立创建。",
       "dst": "Singleton Factory. The GPU device context (IGpuDeviceContext) is owned by the factory\n\n(Singleton shares GPU Devices), but SwapChain is created independently in Create().",
@@ -2468,6 +2594,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "69d80022361ca64d7cac5bcf4158e1f89a3f4678": {
+      "src": "源像素格式（保留源格式，不收敛为 RGBA）。",
+      "dst": "Source pixel format (retains source format, does not converge to RGBA).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "6a0bc07f88e2fa7c895da148ce634710662ef330": {
       "src": "异步根据媒体源类型创建对应的 IMediaStream 实例。",
       "dst": "Asynchronously create the corresponding IMediaStream instance based on the media source type.",
@@ -2528,9 +2660,21 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "6cc01d92cd81d816e8a41bff52ef064ec74e8b6d": {
+      "src": "显示旋转（度，0/90/180/270）；像素本身不旋转，消费端按此角度呈现。",
+      "dst": "Display rotation (degrees, 0/90/180/270); The pixels themselves do not rotate; the consumer side presents them from this angle.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "6cd833acc475fed0d80f7c3aa1c407a85d414aea": {
       "src": "目标 buffer（Span 切片）。长度为 0 时返回 0。",
       "dst": "Target buffer (Span slice). Returns 0 when length is 0.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "6cd878c0a396a924d87a88219f0ad4acf99f88bf": {
+      "src": "keyed mutex 交还键。",
+      "dst": "keyed mutex.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2573,6 +2717,12 @@
     "70195a26c50e955f0b05d9c8be34e3913cb1db44": {
       "src": "BGRA32 像素数据（紧凑，stride = Width × 4）。",
       "dst": "BGRA32 pixel data (compact, stride = width × 4).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "702225f647bfbae18957e89a3b3140f1cecd24c3": {
+      "src": "语义收敛：\n\n- `ReadOnlyBorrow`：提供方（管线/源）释放；不可跨线程/跨调用持有；\n回调返回或下一次写入后失效。对应只读消费回调入参。\n- `OwnedTransfer`：当前持有者释放；单所有者内可跨调用持有；Dispose 失效。\n对应管线主干帧与导入源寿命钉扎。\n- `SharedReference`：各持有者各还一份引用；可跨线程持有；最后一份 Release 后底层资源才释放。\n对应 Clone 产物、Retain 钉扎中的帧、带寿命钉扎的出口描述符。\n\n既有只读借用契约语义不变：ReadOnlyBorrow 路径不因本枚举获得延寿权；\n延长寿命必须走显式 Retain/Clone 通道。",
+      "dst": "Semantic Convergence:\n\n- `ReadOnlyBorrow`: Provider (pipeline/source) release; Cannot hold across threads or across calls;\nExpires after the callback return or the next write. Corresponds to read-only consumption pullback parameters.\n- `OwnedTransfer`: Released by current holders; Holders can hold across calls within a single owner; Dispose has failed.\nCorresponding to pipeline backbone frame and import source lifetime pinning.\n- `SharedReference`: Each holder returns a citation; Can be held across threads; Underlying resources are only released after the last release.\nCorresponds to Clone products, frames in Retain pinning, and exit descriptors with lifetime pinning.\n\nThe semantics of existing read-only borrowing contracts remain unchanged: the ReadOnlyBorrow path does not gain lifetime extension rights due to this enumeration;\nExtending lifespan requires using the visible Retain/Clone channel.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2984,6 +3134,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "83bb6202056f8702ec08b3abf9e062b5bd1d4239": {
+      "src": "中立帧出口描述符（纯数据值对象）。描述一块可被任意下游（自有渲染管线、推理、合成）导入的帧资源。\n泛化共享表面描述符蓝本：保留源格式与色彩快照（不做 RGBA 收敛），可携带寿命钉扎与逐平面布局。",
+      "dst": "Neutral frame export descriptor (pure data value object). Describes a frame resource that can be imported by any downstream (own rendering pipeline, inference, synthesis).\nGeneralized shared surface descriptor blueprint: retains source format and color snapshots (without RGBA convergence), supports lifetime pinning and planar layouts.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "83f83a84f5c0a855f3262274ad7a2a79221f8f19": {
       "src": "丢帧阈值（默认 200ms）。",
       "dst": "Frame loss threshold (default 200ms).",
@@ -2999,6 +3155,12 @@
     "84bb936501c23515511dfb902e6564ffb5124ba7": {
       "src": "GPU 纹理句柄（如 D3D11 Texture2D / VkImage）。",
       "dst": "GPU texture handles (such as D3D11 Texture2D / VkImage).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "84f511004d76c7f56ab6b4a56854ccd6ccb11faf": {
+      "src": "寿命钉扎所有者（SharedReference 时携带）；下游用完 Dispose 它即还一份引用。",
+      "dst": "Lifetime pin owner (carried when SharedReference); After downstream use of Dispose, it returns a reference.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -3023,6 +3185,12 @@
     "861fab4d35468a52095be46aeea91e7b321db033": {
       "src": "**成因**：设备丢失由驱动崩溃/重置（TDR）、GPU 移除（外接显卡拔出）、\n驱动升级等引起——设备及其全部资源（纹理/缓冲/交换链）永久失效，任何后续调用都会失败。\n\n**语义**：渲染器检测到设备丢失时抛出本异常（替代泛化的 `InvalidOperationException`），\n使上层能以类型区分「可通过重建设备恢复的故障」与「逻辑错误」。\n\n**恢复路径**：异常沿 Present/Clear 调用链上抛至会话层；调用方释放当前\n播放会话并重建（重新 OpenAsync → Attach）——渲染器工厂会重新创建设备。\n\n**中立性**：仅 BCL 依赖，不携带任何图形 API 具体类型；诊断细节（DeviceRemovedReason 等）\n以消息文本承载。AOT 兼容：无序列化构造（NativeAOT 下二进制序列化不受支持）。",
       "dst": "**Causes**: Device loss caused by driver crash/reset (TDR), GPU removal (external graphics card removed),\nDriver upgrades and similar issues cause permanent failure of the device and all its resources (textures/buffers/swap chains), causing any subsequent calls to fail.\n\n**Semantics**: The renderer throws this exception when it detects a device loss (replacing the generalized `InvalidOperationException`),\nThis allows the upper layer to distinguish by type between \"failures recoverable by device rebuild\" and \"logical errors.\"\n\n**Recovery Path**: Exceptions are thrown along the Present/Clear call chain to the session layer; The caller releases the current\nPlay the session and rebuild (reopen OpenAsync → Attach) — the renderer factory will recreate the device.\n\n**Neutrality**: BCL dependency only, without carrying any graphical API specific types; Diagnostic details (DeviceRemovedReason, etc.)\nCarried by message text. AOT compatibility: non-serialized constructs (binary serialization under Native AOT is not supported).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "862502fb5b4c1fc224838fbaf29146b8f6a8db14": {
+      "src": "解码器把其原生解码输出（D3D11 共享句柄 / Linux dma_buf / AHardwareBuffer / IOSurface）\n经本桥导入为当前渲染器 GPU-API 的纹理（`IGpuTextureResource`），实现零拷贝上屏。\n与 `IGpuDeviceContext` 同为 Abstractions 中立桥，严守依赖倒置——\n解码后端不反向引用渲染器程序集，亦不感知具体 GPU-API 绑定的创建细节（VkImage 创建由生产者完成）。\n\n**能力自报 + 行为副作用双判据（S_OK不等于被接受）**：`TryImport` 在扩展不可用、\n原生句柄无效或导入失败时返回 `false`，调用方须回落软件解码并计入 CPU 拷贝统计，\n绝不报\"已就绪\"假绿。\n\n**异步策略**：`TryImport` 为同步原生调用——GPU 纹理导入无 I/O await；\n实现保持同步，不补 async（补即伪异步）。\n\n**多注册匹配口径**：同 ApiType 有多个生产者注册时，消费方取注册序首个匹配（注册顺序即优先级）。",
+      "dst": "The decoder outputs its native decoded output (D3D11 shared handle / Linux dma_buf / AHardwareBuffer / IOSurface).\nImport the texture (`IGpuTextureResource`) from the current renderer's GPU-API via this bridge to achieve zero-copy onscreen.\nAlong with `IGpuDeviceContext`, it is an Abstractions neutral bridge, strictly adhering to dependency inversion—\nThe decoding backend does not backreference renderer assemblies, nor is it aware of the specific details of GPU-API binding creation (VkImage creation is done by the producer).\n\n**Ability self-report + behavioral side effects dual criteria (S_OK does not equal acceptance)**: `TryImport` Not available in extension,\nIf the native handle is invalid or import fails, `false` is returned. The caller must decode the software and count it in the CPU copy statistics.\nNever report \"ready\" fake green reports.\n\n**Asynchronous Policy**: `TryImport` is a synchronous native call—GPU texture import without I/O await;\nImplements synchronization without async (padding means pseudo-asynchronous).\n\n**Multiple registration matching criteria**: When multiple producers register for the same ApiType, the consumer takes the first registration order match (registration order is priority).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -3224,6 +3392,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "8d2bdcc6d1f7dae58f97673ed965163b0b3b2b52": {
+      "src": "图像实际布局（VkImageLayout 数值，须与真实布局一致）。",
+      "dst": "Actual image layout (VkImageLayout value, must match the actual layout).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "8d3a1130276ef3b6b9a759ffc8647f4d9e108a7c": {
       "src": "连接建立完成的 Task。",
       "dst": "Task that has been connected to the completed establishment.",
@@ -3245,6 +3419,12 @@
     "8e125c9ea9827e54117b2c96de1bd9c7303d370c": {
       "src": "组合后的状态重置钩子（可为 null）。",
       "dst": "Reset the combined state hook (can be null).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "8e31fc34f1dfcb4b609b3528ac39e3cfc10f11e5": {
+      "src": "图像 VkImageTiling 数值。",
+      "dst": "Image VkImageTiling value.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -3434,6 +3614,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "93eb07c449545e36b6c5d4cb3b738dc8cf3b1191": {
+      "src": "尝试增加一份引用。资源已释放或不可共享时返回 false（不假绿）。",
+      "dst": "Try adding a citation. Returns false when the resource has been released or is not shareable (not false green).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "93f0d37e08e0626ed76773533997fe63ab903493": {
       "src": "帧池感知接口。可选实现，支持帧对象池的组件通过此接口接收池引用。",
       "dst": "Frame pool-aware interface. An optional implementation supports components of the frame object pool to receive pool references through this interface.",
@@ -3614,6 +3800,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "9bcab5b03e8e5e9c5e3d4089b4503f53f7939324": {
+      "src": "逐平面行步幅。",
+      "dst": "Step width by plane.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "9be525d95ac0dd48c5834b819c8621929e57f0a7": {
       "src": "错误事件。",
       "dst": "Error event.",
@@ -3716,6 +3908,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "a22b2b4fc5394dbb36c8abe07e8eb2c7b9936448": {
+      "src": "真实零拷贝链路（Linux）：FFmpeg 自建 VAAPI 硬解设备 -> 产出 `AV_PIX_FMT_VAAPI` 帧\n-> `TryExportSurfaceToDmaBuf` 经 libva `vaExportSurfaceHandle(DRM_PRIME_2)`\n导出 dma_buf fd + 多平面布局 -> 渲染侧生产者（GL/Vulkan）零拷贝导入上屏。\n\n**句柄所有权**：导出产生的 dma_buf fd 由本方法写入 `VaApiDmaBufDescriptor`，\n所有权在导出后即转移给调用方（解码器 -> 生产者），由生产者经 EGL/Vulkan 导入消费后关闭，本抽象不负责关闭。\n\n**异步策略**：全部同步——原生 VA-API 调用是同步边界，无 I/O await；实现保持同步。\n\n**失败出口 fd 责任**：导出成功后任何失败出口也须关闭已产生的 fd，不得泄漏。\n\nAOT 兼容：接口 + 托管描述符，无反射。",
+      "dst": "True zero-copy link (Linux): FFmpeg self-built VAAPI hardware device -> output `AV_PIX_FMT_VAAPI` frame\n-> `TryExportSurfaceToDmaBuf` via libva `vaExportSurfaceHandle(DRM_PRIME_2)`\nExport dma_buf FD + multiplane layout - > Render-side producer (GL/Vulkan) zero-copy import to the screen.\n\n**Handle ownership**: The exported dma_buf fd is written by this method to `VaApiDmaBufDescriptor`,\nOwnership transfers to the caller (decoder -> producer after export), which is closed after the producer imports and consumes EGL/Vulkan; this abstraction is not responsible for closing it.\n\n**Asynchronous Policy**: All Synchronization—Native VA-API calls are synchronous boundaries, no I/O await; Achieve synchronization.\n\n**Failed Exit FD Responsibility**: After a successful export, any failed export must also close the generated FD and must not leak it.\n\nAOT compatibility: interface + managed descriptor, no reflection.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "a26379bbbf074db2f1b3f6a097efd5d2ce546822": {
       "src": "新创建的字幕解码器实例。",
       "dst": "Newly created subtitle decoder instance.",
@@ -3794,6 +3992,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "a4ac680bc8c315d85cdc5968daa7eab66c5198bd": {
+      "src": "帧访问模式（中立枚举）。声明当前帧包装或出口句柄的访问权与释放责任。",
+      "dst": "Frame access mode (neutral enumeration). Declare access rights and release responsibilities for the current frame wrapper or export handle.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "a4b98475b0e90e939705db654fd774cee7e564d4": {
       "src": "自然播放结束。",
       "dst": "Automatic playback ends.",
@@ -3827,6 +4031,12 @@
     "a646faaca75f7c6d01d65aa8c3bfe258eef64bbe": {
       "src": "有理数（分子/分母），用于表示精确的帧率、宽高比等。",
       "dst": "Rational numbers (numerator/denominator), used to represent precise frame rates, aspect ratios, etc.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "a65ed89f85fca2f41848575fc5e71e13ee4b6656": {
+      "src": "只读借用：仅可读、可同步拷贝，不得释放、不得跨调用持有；\n提供方在回调返回或下一次写入后收回资源。",
+      "dst": "Read-only borrowing: read-only, synchronous copying, no release, no cross-call holding;\nThe provider reclaimed the resource after a callback return or the next write.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -3920,6 +4130,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "a94cfddd601776cab18fd8b44e022e4b7d511a40": {
+      "src": "句柄是否有效（非空且尺寸为正）；按 Kind 的完整必填判据见字段语义表。",
+      "dst": "Whether the handle is valid (not empty and of positive dimension); The full required criterion for Kind is shown in the field semantics table.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "a977dfc9253e92af7b35966c667e7262fd1e9bbd": {
       "src": "原生 GPU 纹理句柄（如 ID3D11Texture2D* 的 COM 指针）。\n供渲染器直接 GPU 拷贝（零拷贝路径），无需 CPU 回读。",
       "dst": "Native GPU texture handles (such as the COM pointer for ID3D11Texture2D*).\nAllows renderers to copy directly to the GPU (zero-copy path), no CPU readback required.",
@@ -3977,6 +4193,12 @@
     "ab771fcdf87e6454b8fa55872a3c72bfafd5ff8d": {
       "src": "媒体源。",
       "dst": "Media source.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "ab99aaeada630371de4f057fb725c29efdba3e60": {
+      "src": "字段语义：Handle=主 fd，PlaneFds/PlaneOffsets/PlanePitches 必填，\nDrmModifier/DrmFourcc 必填，MemorySize 按导入路径需要。表外原生字段保持 0。\n\nfd 所有权：导出失败出口须关闭全部已开启 fd；导入失败时生产者关闭 source 携带的全部 fd（含 Handle），\n导入成功时 fd 由导入方消费后关闭（单一责任人）。",
+      "dst": "Field semantics: Handle=Main fd, PlaneFds/PlaneOffsets/PlanePitches required,\nDrmModifier/DrmFourcc are required, and MemorySize is required according to the import path. Out-of-table native fields remain at 0.\n\nFD ownership: If export fails, exit must be closed for all enabled FDs; If import fails, the producer closes all FDs (including handles) carried by source,\nWhen import is successful, the fd is consumed by the importer and then closed (single responsible party).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4268,6 +4490,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "b64e7a6663990dad19f0c5b94a3785cecd1d7f4c": {
+      "src": "原生 VkDeviceMemory 句柄（仅相应 Kind 有效）。",
+      "dst": "Native VkDeviceMemory handle (valid only for the corresponding Kind).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "b653baf7e900669ed3696f7818975b9e66d88aa0": {
       "src": "解码器把其原生解码输出（D3D11 共享句柄 / Linux dma_buf / AHardwareBuffer / IOSurface）\n经本桥导入为当前渲染器 GPU-API 的纹理（`IGpuTextureResource`），实现零拷贝上屏。\n与 `IGpuDeviceContext` 同为 Abstractions 中立桥，严守依赖倒置——\n解码后端不反向引用渲染器程序集，亦不感知具体 GPU-API 绑定的创建细节（VkImage 创建由生产者完成）。\n\n**能力自报 + 行为副作用双判据（S_OK不等于被接受）**：`TryImport` 在扩展不可用、\n原生句柄无效或导入失败时返回 `false`，调用方须回落软件解码并计入 CPU 拷贝统计，\n绝不报\"已就绪\"假绿。\n\n**异步策略**：`TryImport` 为同步原生调用——GPU 纹理导入无 I/O await；\n实现保持同步，不补 async（补即伪异步）。",
       "dst": "The decoder outputs its native decoded output (D3D11 shared handle / Linux dma_buf / AHardwareBuffer / IOSurface).\nImport the texture (`IGpuTextureResource`) from the current renderer's GPU-API via this bridge to achieve zero-copy onscreen.\nAlong with `IGpuDeviceContext`, it is an Abstractions neutral bridge, strictly adhering to dependency inversion—\nThe decoding backend does not backreference renderer assemblies, nor is it aware of the specific details of GPU-API binding creation (VkImage creation is done by the producer).\n\n**Ability self-report + behavioral side effects dual criteria (S_OK does not equal acceptance)**: `TryImport` Not available in extension,\nIf the native handle is invalid or import fails, `false` is returned. The caller must decode the software and count it in the CPU copy statistics.\nNever report \"ready\" fake green reports.\n\n**Asynchronous Policy**: `TryImport` is a synchronous native call—GPU texture import without I/O await;\nImplements synchronization without async (padding means pseudo-asynchronous).",
@@ -4331,6 +4559,12 @@
     "b89a9d26d27bacc88e854d514a35cb61ce41386d": {
       "src": "解绑渲染目标。UI 线程调用。",
       "dst": "Unbound render target. UI thread call.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "b8aecec2736f69c06ac96c692df389ec2e3e4849": {
+      "src": "DRM fourcc（LinuxDmaBufFd 必填）。",
+      "dst": "DRM fourcc (required for LinuxDmaBufFd).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4676,6 +4910,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "c6740614c409f7ffc528064c693bbd03536a6644": {
+      "src": "本纹理所属 GPU API（实现自报）。默认 Unknown 表示未自报，\n消费方应走保守路径（CPU 回读），不得猜测。",
+      "dst": "This texture belongs to the GPU API (self-reporting implementation). By default, Unknown means not self-reported,\nConsumers should take a conservative path (CPU readback) and avoid guesswork.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "c68adc56cd29d45a942d16b9861989f93cb8527b": {
       "src": "视频编解码器类型。",
       "dst": "Video codec type.",
@@ -4694,9 +4934,21 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "c71e7008cfcc7be369071f5535c6576e7b37db0d": {
+      "src": "数组层数（缺省 1）。",
+      "dst": "Number of array layers (default 1).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "c741c58bfddf154d378b036d8630c505fb8a05ca": {
       "src": "媒体源打开失败。",
       "dst": "Media source failed to open.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "c7ee5408ba9c99eb022dc763796e4391e3fa003d": {
+      "src": "fd 所有权（Linux dma_buf）：返回 `false` 时生产者必须关闭 source 携带的全部已开启 fd\n（以 PlaneFds 为准，含 Handle）；返回 `true` 时 fd 由导入方消费后关闭（单一责任人，不做双保险）。",
+      "dst": "FD ownership (Linux dma_buf): When returning `false`, the producer must close all enabled FDs carried by the source\n(Based on PlaneFds, including Handle); When returning `true`, FD is closed after consumption by the importer (single responsible party, no double insurance).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4937,6 +5189,12 @@
     "d2a33ae04e042b01e5deda36af870bc3c3f3ef55": {
       "src": "已缓冲字节数。",
       "dst": "Number of bytes buffered.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "d2a6fa2b112b3614551cbbf24a4b47607a023a2b": {
+      "src": "实现要求：GPU 资源实现应优先做同 GPU API 的设备侧拷贝（blit 到新资源，\n实现自持设备上下文）；设备侧拷贝不可用时回退 CPU 回读，产物为 CPU 资源，\n像素格式变化以产物资源的 Format 如实自报。回退慢是可接受代价，\n但不得在设备侧拷贝可用时绕过 GPU 路径。\n\nCPU 资源实现做内存拷贝，保留像素格式、行步幅与布局。\n\n产物所有权归调用方（OwnedTransfer），用完释放。同步操作，无 I/O。",
+      "dst": "Implementation requirements: GPU resource implementations should prioritize device-side copies of the same GPU API (blit to new resources,\nImplementing self-sustaining device context); When the device-side copy is unavailable, it rolls back the CPU read, resulting in CPU resources.\nPixel format changes are self-reported as the product resource's Format. Slow rollback is an acceptable cost,\nHowever, do not bypass the GPU path when device-side copies are available.\n\nCPU resources are used for memory copying, preserving pixel format, line stride, and layout.\n\nOwnership of the product belongs to the caller (OwnedTransfer) and is released after use. Synchronous operation with no I/O.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5282,6 +5540,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "e34b95ca9e72414c78b3c3d95b5dbc20599de0f0": {
+      "src": "本帧在外部内存中的字节偏移。",
+      "dst": "Byte offset of this frame in external memory.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "e3519eb1543a9fa09e5b63b5f13e1e7f38fdb0f2": {
       "src": "默认播放速率。",
       "dst": "Default playback rate.",
@@ -5372,6 +5636,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "e68d5484fa676e2efc51c3176d7ddca236184485": {
+      "src": "计数语义：创建时计数为 1（创建者持有）；TryRetain 成功加一；\nRelease 减一；计数归零时释放底层资源（含挂接的寿命钉扎所有者）。\n\nDispose 等价于释放创建者持有的那一份引用（幂等）；\n仍有其他引用时底层资源不释放，最后一份 Release 时才真正释放。\n\n寿命钉扎复用导入源 LifetimeOwner 范式：资源把导入期钉扎所有者挂接在自身寿命上，\n计数归零释放时一并 Dispose 该所有者；不发明第二套寿命机制。\n\n线程：TryRetain 与 Release 必须可从任意线程调用（原子计数）。\n\n异步策略：纯内存原子操作，同步，不补异步签名。",
+      "dst": "Count semantics: count is 1 when created (held by the creator); TryRetain success adds one;\nRelease minus one; When the count reaches zero, the underlying resource (including the lifetime pinning of the attached owner) is released.\n\nDispose is equivalent to releasing the reference held by the creator (idempotent);\nWhen there are other references, the underlying resources are not released; the final release is the actual release.\n\nLifetime pinning multiplexing import source LifetimeOwner paradigm: The resource attaches the import-period pinning owner to its own lifetime,\nDispose the owner when the count is released to zero; No second lifetime mechanism was invented.\n\nThreads: TryRetain and Release must be callable from any thread (atomic count).\n\nAsynchronous policy: pure memory atomic operations, synchronous, no asynchronous signatures.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "e6aadc1ecc05f62cf96edbef90465c1d6a2f620a": {
       "src": "实际读取的字节数，0 表示流结束。",
       "dst": "The actual number of bytes read, 0 indicates the end of the stream.",
@@ -5426,6 +5696,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "e8932ee1d2febaae087aab4d1f14c1cb4961d41a": {
+      "src": "原生图像句柄（含义由 Kind 唯一决定）。",
+      "dst": "Native image handle (meaning is uniquely determined by Kind).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "e94945f0c52d6ee2c5836582f4fb239a7a509a02": {
       "src": "正在播放。",
       "dst": "Currently playing.",
@@ -5453,6 +5729,18 @@
     "ea94310b76d2a20b3d22401c4bbe66dfc7585b96": {
       "src": "正在缓冲。",
       "dst": "Buffering.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "eab4f4550a01263f61969159b6a9d6b780bd6888": {
+      "src": "承载本帧的外部内存分配字节数（按导入路径需要填写）。",
+      "dst": "Number of bytes allocated to external memory for this frame (fill in according to import path).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "eae6dce8e406f1fb26f65b06a4abb43ded964f2d": {
+      "src": "图像当前所属队列族索引。",
+      "dst": "Index of the current queue family to which the image belongs.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5495,6 +5783,18 @@
     "ed7fcfdcd72d848babfe37cf920868a01182b238": {
       "src": "视频宽高比缩放模式。",
       "dst": "Video aspect ratio zoom mode.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "ed85eb5326b6bdb9f69c86b804f02c414ea5ea8c": {
+      "src": "未自报（过渡值）。实现须覆写自报真实 API；\n消费方见本值应视为无法确认，走保守路径（CPU 回读或拒绝直采）。",
+      "dst": "Not self-reported (transition value). Implementation must override the self-reported real API;\nConsumers should consider this value unconfirmable and take a conservative approach (CPU readback or refusal of direct sourcing).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "edaccf5a91c4ead2b756a688f58dae79d1d9de69": {
+      "src": "共享引用：底层资源由引用计数钉扎，当前持有者持其中一份；\n用完释放自己那一份，最后一份释放后底层资源才真正释放。",
+      "dst": "Shared references: underlying resources are pinned by reference counting, and current holders hold one copy;\nOnly after using up and releasing one's own share does the last portion of resources truly unleash.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5606,6 +5906,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "f2d77d1378630123512e46c68327025555d40076": {
+      "src": "尝试导出中立出口描述符，供任意下游（自有渲染管线、推理、合成）导入。\n默认返回 false 表示本实现不支持导出，下游应改走深拷贝或 ReadbackToCpu。",
+      "dst": "Attempt to export a neutral exit descriptor for any downstream import (self-owned rendering pipeline, inference, composition).\nBy default, returning false means this implementation does not support export; downstream users should switch to deep copy or ReadbackToCpu.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "f3202726cb0064f85c9f735e6bbe32d6b16aee5f": {
       "src": "流时间基（`AVStream.time_base`）。ffmpeg 解码帧的 pts/dts 以此为单位，须透传给解码器\n写入 `AVCodecContext.pkt_timebase` 才能正确换算时间戳。解码后 `avFrame->time_base` /\n`ctx->time_base` 常为 0，不能直接用于换算（否则帧时间戳全 0）。",
       "dst": "Flow time base (`AVStream.time_base`). The pts/dts of ffmpeg decoding frames are used as units and must be transmitted to the decoder\nWrite `AVCodecContext.pkt_timebase` to correctly convert the timestamp. After decoding `avFrame->time_base` /\n`ctx->time_base` is often 0 and cannot be used directly for conversion (otherwise, all frame timestamps are 0).",
@@ -5711,6 +6017,12 @@
     "f83f97be88ea21f2c344744d48ea9fb698594931": {
       "src": "PCM（无压缩原始音频）。",
       "dst": "PCM (Uncompressed Original Audio).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "f84c47103fa1d32102bff11ff1cb08f2a2682a2a": {
+      "src": "Linux dma_buf 文件描述符（VAAPI 等导出，跨设备导入）。",
+      "dst": "Linux dma_buf file descriptors (exported via VAAPI, cross-device import).",
       "engine": "edge-free",
       "reviewed": false
     },

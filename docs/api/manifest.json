@@ -12,8 +12,8 @@
       "dir": "src/Infrastructure/LingFan.Media.Extensions"
     }
   ],
-  "typeCount": 116,
-  "pageCount": 104,
+  "typeCount": 119,
+  "pageCount": 107,
   "types": [
     {
       "name": "AspectRatioMode",
@@ -305,6 +305,22 @@
       "project": "abstractions"
     },
     {
+      "name": "FrameAccessMode",
+      "kind": "enum",
+      "namespace": "LingFan.Media.Abstractions",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Enums/FrameAccessMode.cs",
+      "page": "api/abstractions/enums-frameaccessmode",
+      "pageZh": "zh/api/abstractions/enums-frameaccessmode",
+      "symbol": "LingFan.Media.Abstractions.FrameAccessMode",
+      "members": [
+        "ReadOnlyBorrow",
+        "OwnedTransfer",
+        "SharedReference"
+      ],
+      "sourceHash": "485791e50505f1f1c691424aad3f6a9271ceae29e2ac407eded58badb0492874",
+      "project": "abstractions"
+    },
+    {
       "name": "GPUApiType",
       "kind": "enum",
       "namespace": "LingFan.Media.Abstractions",
@@ -316,9 +332,10 @@
         "D3D11",
         "Vulkan",
         "Metal",
-        "OpenGL"
+        "OpenGL",
+        "Unknown"
       ],
-      "sourceHash": "7bb4ec8120e3446d7eec68b6f88e3a49ba2eebe15c1fa0ac2326d89a476a82b9",
+      "sourceHash": "a19de09a012c8e8e9e20b4ebeb24b67611da95a0856da4a3c602f8d2b7620326",
       "project": "abstractions"
     },
     {
@@ -374,7 +391,7 @@
         "IOSurface",
         "VulkanImage"
       ],
-      "sourceHash": "66806bc401f1a4d86ed382da2b4b3e97955e18f40226900f6c1a667a19404a54",
+      "sourceHash": "12ee25326b1cec4aa46cbc37bd6c82705f9ba763505c004d74a4e18c5035df96",
       "project": "abstractions"
     },
     {
@@ -402,7 +419,7 @@
         "PlanePitches",
         "LifetimeOwner"
       ],
-      "sourceHash": "66806bc401f1a4d86ed382da2b4b3e97955e18f40226900f6c1a667a19404a54",
+      "sourceHash": "12ee25326b1cec4aa46cbc37bd6c82705f9ba763505c004d74a4e18c5035df96",
       "project": "abstractions"
     },
     {
@@ -673,7 +690,7 @@
         "Rent",
         "Return"
       ],
-      "sourceHash": "0cdfe3abda0ae43c5a6fba67c3451ba1157da6a4d9c40cf6f742417c65d1ce5f",
+      "sourceHash": "12554fcf4ea1e2fb2cfb003e3317a96021907cfee62889125b15005cb3402e44",
       "project": "abstractions"
     },
     {
@@ -687,7 +704,7 @@
       "members": [
         "SetFramePool"
       ],
-      "sourceHash": "ddf6d19ea6b808a9a90c58faa37aa7a4b4be42dced5f0cf7ec889d22c0f88148",
+      "sourceHash": "746f09c41d27f420e58a225d4ba2bb774027b831cf029ea7d0174bc2021f2ab5",
       "project": "abstractions"
     },
     {
@@ -701,9 +718,11 @@
       "members": [
         "Width",
         "Height",
-        "Format"
+        "Format",
+        "TryCopy",
+        "false"
       ],
-      "sourceHash": "69a4ac71c67744014c6697ed0d5bad8e2d2841a540d2d16a893b4a28774f44ac",
+      "sourceHash": "f005133d43a2a6c2be815e9da28a03ab2dd59c048522607f00e3d127ee6b4679",
       "project": "abstractions"
     },
     {
@@ -758,7 +777,7 @@
         "IsImportSupported",
         "null"
       ],
-      "sourceHash": "66806bc401f1a4d86ed382da2b4b3e97955e18f40226900f6c1a667a19404a54",
+      "sourceHash": "12ee25326b1cec4aa46cbc37bd6c82705f9ba763505c004d74a4e18c5035df96",
       "project": "abstractions"
     },
     {
@@ -772,9 +791,11 @@
       "members": [
         "NativeTextureHandle",
         "SubresourceIndex",
-        "ReadbackToCpu"
+        "ReadbackToCpu",
+        "TryExport",
+        "false"
       ],
-      "sourceHash": "d9397c7e6eff53a4d79e924a645866c1d8bcd2c6eb6c692d7d1c26fd2adc2320",
+      "sourceHash": "4ac98bfa65b7d17737e9121c582a87616bfb1ff79bc0507fe131e1ace363c734",
       "project": "abstractions"
     },
     {
@@ -1067,6 +1088,21 @@
       "project": "abstractions"
     },
     {
+      "name": "IShareableFrameResource",
+      "kind": "interface",
+      "namespace": "LingFan.Media.Abstractions",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IShareableFrameResource.cs",
+      "page": "api/abstractions/interfaces-frames-ishareableframeresource",
+      "pageZh": "zh/api/abstractions/interfaces-frames-ishareableframeresource",
+      "symbol": "LingFan.Media.Abstractions.IShareableFrameResource",
+      "members": [
+        "TryRetain",
+        "Release"
+      ],
+      "sourceHash": "d7327aca43ea1067d23860edc299b81aef0df58ffa1a2ebe28bad99a5339a086",
+      "project": "abstractions"
+    },
+    {
       "name": "ISharedGpuSurfaceSource",
       "kind": "interface",
       "namespace": "LingFan.Media.Abstractions",
@@ -1144,7 +1180,7 @@
       "members": [
         "TryExportSurfaceToDmaBuf"
       ],
-      "sourceHash": "5ffabed71895f360f2312bc83bd4ed32c1376d7a8f232c30146b5770f937b70f",
+      "sourceHash": "fc20276f27f1f758a4efea5b6ce1a12f9deed9062bb3ed40ac432eb44b78e152",
       "project": "abstractions"
     },
     {
@@ -1625,9 +1661,10 @@
         "IOSurfaceRef",
         "AndroidHardwareBuffer",
         "VulkanNativeImage",
-        "GlTexture"
+        "GlTexture",
+        "LinuxDmaBufFd"
       ],
-      "sourceHash": "5c7098fc5376b902bd5cef4cd5bc162cb064795ed875faa9a70e10f28fce0d7f",
+      "sourceHash": "127587a323b73e9a2d8d937b5fdabdb4f2670cdffe931d80afeaddec03cf03db",
       "project": "abstractions"
     },
     {
@@ -1670,7 +1707,7 @@
         "B8G8R8A8UNorm",
         "R8G8B8A8UNorm"
       ],
-      "sourceHash": "5c7098fc5376b902bd5cef4cd5bc162cb064795ed875faa9a70e10f28fce0d7f",
+      "sourceHash": "127587a323b73e9a2d8d937b5fdabdb4f2670cdffe931d80afeaddec03cf03db",
       "project": "abstractions"
     },
     {
@@ -1717,6 +1754,37 @@
       "name": "struct",
       "kind": "record",
       "namespace": "LingFan.Media.Abstractions",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/FrameExportDescriptor.cs",
+      "page": "api/abstractions/models-frames-frameexportdescriptor",
+      "pageZh": "zh/api/abstractions/models-frames-frameexportdescriptor",
+      "symbol": "LingFan.Media.Abstractions.struct",
+      "members": [
+        "MemorySize",
+        "MemoryOffset",
+        "NativeImage",
+        "NativeDeviceMemory",
+        "NativeImageLayout",
+        "NativeVkFormat",
+        "NativeQueueFamilyIndex",
+        "NativeImageUsage",
+        "NativeImageTiling",
+        "SubresourceIndex",
+        "ArrayLayers",
+        "DrmModifier",
+        "DrmFourcc",
+        "PlaneCount",
+        "PlaneFds",
+        "PlaneOffsets",
+        "PlanePitches",
+        "0"
+      ],
+      "sourceHash": "f19f2ff0df8007c1d307bada994f8855f86f5a51d0742a0a4e5d3b483af6c605",
+      "project": "abstractions"
+    },
+    {
+      "name": "struct",
+      "kind": "record",
+      "namespace": "LingFan.Media.Abstractions",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoColorInfo.cs",
       "page": "api/abstractions/models-frames-videocolorinfo",
       "pageZh": "zh/api/abstractions/models-frames-videocolorinfo",
@@ -1736,7 +1804,7 @@
       "members": [
         "0"
       ],
-      "sourceHash": "5c7098fc5376b902bd5cef4cd5bc162cb064795ed875faa9a70e10f28fce0d7f",
+      "sourceHash": "127587a323b73e9a2d8d937b5fdabdb4f2670cdffe931d80afeaddec03cf03db",
       "project": "abstractions"
     },
     {
@@ -1892,7 +1960,7 @@
         "PlaneOffsets",
         "PlanePitches"
       ],
-      "sourceHash": "5ffabed71895f360f2312bc83bd4ed32c1376d7a8f232c30146b5770f937b70f",
+      "sourceHash": "fc20276f27f1f758a4efea5b6ce1a12f9deed9062bb3ed40ac432eb44b78e152",
       "project": "abstractions"
     },
     {
@@ -2173,10 +2241,20 @@
       ]
     },
     {
+      "page": "api/abstractions/enums-frameaccessmode",
+      "pageZh": "zh/api/abstractions/enums-frameaccessmode",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Enums/FrameAccessMode.cs",
+      "sourceHash": "485791e50505f1f1c691424aad3f6a9271ceae29e2ac407eded58badb0492874",
+      "project": "abstractions",
+      "types": [
+        "FrameAccessMode"
+      ]
+    },
+    {
       "page": "api/abstractions/enums-gpuapitype",
       "pageZh": "zh/api/abstractions/enums-gpuapitype",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Enums/GPUApiType.cs",
-      "sourceHash": "7bb4ec8120e3446d7eec68b6f88e3a49ba2eebe15c1fa0ac2326d89a476a82b9",
+      "sourceHash": "a19de09a012c8e8e9e20b4ebeb24b67611da95a0856da4a3c602f8d2b7620326",
       "project": "abstractions",
       "types": [
         "GPUApiType"
@@ -2567,7 +2645,7 @@
       "page": "api/abstractions/interfaces-frames-iframepool",
       "pageZh": "zh/api/abstractions/interfaces-frames-iframepool",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IFramePool.cs",
-      "sourceHash": "0cdfe3abda0ae43c5a6fba67c3451ba1157da6a4d9c40cf6f742417c65d1ce5f",
+      "sourceHash": "12554fcf4ea1e2fb2cfb003e3317a96021907cfee62889125b15005cb3402e44",
       "project": "abstractions",
       "types": [
         "IFramePool"
@@ -2577,7 +2655,7 @@
       "page": "api/abstractions/interfaces-frames-iframepoolaware",
       "pageZh": "zh/api/abstractions/interfaces-frames-iframepoolaware",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IFramePoolAware.cs",
-      "sourceHash": "ddf6d19ea6b808a9a90c58faa37aa7a4b4be42dced5f0cf7ec889d22c0f88148",
+      "sourceHash": "746f09c41d27f420e58a225d4ba2bb774027b831cf029ea7d0174bc2021f2ab5",
       "project": "abstractions",
       "types": [
         "IFramePoolAware"
@@ -2587,7 +2665,7 @@
       "page": "api/abstractions/interfaces-frames-iframeresource",
       "pageZh": "zh/api/abstractions/interfaces-frames-iframeresource",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IFrameResource.cs",
-      "sourceHash": "69a4ac71c67744014c6697ed0d5bad8e2d2841a540d2d16a893b4a28774f44ac",
+      "sourceHash": "f005133d43a2a6c2be815e9da28a03ab2dd59c048522607f00e3d127ee6b4679",
       "project": "abstractions",
       "types": [
         "IFrameResource"
@@ -2597,7 +2675,7 @@
       "page": "api/abstractions/interfaces-frames-igpuframeproducer",
       "pageZh": "zh/api/abstractions/interfaces-frames-igpuframeproducer",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IGpuFrameProducer.cs",
-      "sourceHash": "66806bc401f1a4d86ed382da2b4b3e97955e18f40226900f6c1a667a19404a54",
+      "sourceHash": "12ee25326b1cec4aa46cbc37bd6c82705f9ba763505c004d74a4e18c5035df96",
       "project": "abstractions",
       "types": [
         "GpuFrameImportKind",
@@ -2609,17 +2687,27 @@
       "page": "api/abstractions/interfaces-frames-igputextureresource",
       "pageZh": "zh/api/abstractions/interfaces-frames-igputextureresource",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IGpuTextureResource.cs",
-      "sourceHash": "d9397c7e6eff53a4d79e924a645866c1d8bcd2c6eb6c692d7d1c26fd2adc2320",
+      "sourceHash": "4ac98bfa65b7d17737e9121c582a87616bfb1ff79bc0507fe131e1ace363c734",
       "project": "abstractions",
       "types": [
         "IGpuTextureResource"
       ]
     },
     {
+      "page": "api/abstractions/interfaces-frames-ishareableframeresource",
+      "pageZh": "zh/api/abstractions/interfaces-frames-ishareableframeresource",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IShareableFrameResource.cs",
+      "sourceHash": "d7327aca43ea1067d23860edc299b81aef0df58ffa1a2ebe28bad99a5339a086",
+      "project": "abstractions",
+      "types": [
+        "IShareableFrameResource"
+      ]
+    },
+    {
       "page": "api/abstractions/interfaces-frames-ivaapiexport",
       "pageZh": "zh/api/abstractions/interfaces-frames-ivaapiexport",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IVaApiExport.cs",
-      "sourceHash": "5ffabed71895f360f2312bc83bd4ed32c1376d7a8f232c30146b5770f937b70f",
+      "sourceHash": "fc20276f27f1f758a4efea5b6ce1a12f9deed9062bb3ed40ac432eb44b78e152",
       "project": "abstractions",
       "types": [
         "IVaApiExport",
@@ -2858,6 +2946,16 @@
       ]
     },
     {
+      "page": "api/abstractions/models-frames-frameexportdescriptor",
+      "pageZh": "zh/api/abstractions/models-frames-frameexportdescriptor",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/FrameExportDescriptor.cs",
+      "sourceHash": "f19f2ff0df8007c1d307bada994f8855f86f5a51d0742a0a4e5d3b483af6c605",
+      "project": "abstractions",
+      "types": [
+        "struct"
+      ]
+    },
+    {
       "page": "api/abstractions/models-frames-gputexturereadback",
       "pageZh": "zh/api/abstractions/models-frames-gputexturereadback",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/GpuTextureReadback.cs",
@@ -2941,7 +3039,7 @@
       "page": "api/abstractions/models-gpu-sharedgpusurfacedescriptor",
       "pageZh": "zh/api/abstractions/models-gpu-sharedgpusurfacedescriptor",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Gpu/SharedGpuSurfaceDescriptor.cs",
-      "sourceHash": "5c7098fc5376b902bd5cef4cd5bc162cb064795ed875faa9a70e10f28fce0d7f",
+      "sourceHash": "127587a323b73e9a2d8d937b5fdabdb4f2670cdffe931d80afeaddec03cf03db",
       "project": "abstractions",
       "types": [
         "SharedGpuHandleKind",

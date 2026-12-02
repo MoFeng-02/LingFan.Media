@@ -36,6 +36,8 @@ public interface IGpuFrameProducer
 **异步策略**：`TryImport` 为同步原生调用——GPU 纹理导入无 I/O await；
 实现保持同步，不补 async（补即伪异步）。
 
+**多注册匹配口径**：同 ApiType 有多个生产者注册时，消费方取注册序首个匹配（注册顺序即优先级）。
+
 ## 成员
 
 ### ApiType
@@ -53,6 +55,9 @@ bool TryImport(GpuFrameImportSource source, out IGpuTextureResource? texture);
 ```
 
 尝试将解码原生输出导入为本渲染器 GPU-API 纹理（零拷贝）。
+
+fd 所有权（Linux dma_buf）：返回 `false` 时生产者必须关闭 source 携带的全部已开启 fd
+（以 PlaneFds 为准，含 Handle）；返回 `true` 时 fd 由导入方消费后关闭（单一责任人，不做双保险）。
 
 **参数**
 

@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IFrameResource.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["IFrameResource", "Width", "Height", "Format"]
+symbols: ["IFrameResource", "Width", "Height", "Format", "TryCopy", "false"]
 lang: "en-US"
 ---
 # IFrameResource
@@ -57,3 +57,20 @@ PixelFormat Format { get; }
 ```
 
 Pixel format.
+
+### TryCopy
+
+```csharp
+bool TryCopy(out IFrameResource? copy);
+```
+
+Attempt to deep-copy media data to a new resource (coupling zero reference to the original resource). Returns false by default to indicate unsupported.
+
+Implementation requirements: GPU resource implementations should prioritize device-side copies of the same GPU API (blit to new resources,
+Implementing self-sustaining device context); When the device-side copy is unavailable, it rolls back the CPU read, resulting in CPU resources.
+Pixel format changes are self-reported as the product resource's Format. Slow rollback is an acceptable cost,
+However, do not bypass the GPU path when device-side copies are available.
+
+CPU resources are used for memory copying, preserving pixel format, line stride, and layout.
+
+Ownership of the product belongs to the caller (OwnedTransfer) and is released after use. Synchronous operation with no I/O.

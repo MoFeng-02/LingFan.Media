@@ -27,6 +27,7 @@ generator: "scripts/gen-api.mjs"
 | [`ColorTransfer`](/zh/api/abstractions/enums-colortransfer) | enum | 光电传输特性（OETF/EOTF 曲线），用于标识内容是否为 HDR。 |
 | [`ContainerFormat`](/zh/api/abstractions/enums-containerformat) | enum | 容器格式类型。 |
 | [`DecodePreferencePolicy`](/zh/api/abstractions/models-settings-decodepreferencepolicy) | class | 解码偏好策略：以"解码成本分"替代纯分辨率阈值，判断内容是否超出软件解码的实时能力， 从而决定应"优先硬件加速"。成本分 = 宽x高x帧率 x 编码复杂度权重 x 位深权重。 |
+| [`FrameAccessMode`](/zh/api/abstractions/enums-frameaccessmode) | enum | 帧访问模式（中立枚举）。声明当前帧包装或出口句柄的访问权与释放责任。 |
 | [`GPUApiType`](/zh/api/abstractions/enums-gpuapitype) | enum | GPU API 类型。 |
 | [`GpuDeviceCapabilities`](/zh/api/abstractions/models-gpu-gpudevicecapabilities) | class | GPU 设备能力（中立模型，跨层共享）。 |
 | [`GpuDeviceLostException`](/zh/api/abstractions/exceptions-gpudevicelostexception) | class | GPU 设备丢失异常（D3D11 `DXGI_ERROR_DEVICE_REMOVED`/`DEVICE_RESET`、 Vulkan `VK_ERROR_DEVICE_LOST` 等）。 |
@@ -70,6 +71,7 @@ generator: "scripts/gen-api.mjs"
 | [`IRealtimePacedOutput`](/zh/api/abstractions/interfaces-irealtimepacedoutput) | interface | 可实时节流的音频输出标记接口。无头（无硬件）音频输出实现它， 使 `IMediaPlayer` 在 `Fastest` 下关闭实时节流 （瞬时提交、尽快处理完）。 真实硬件输出（WASAPI 等）由硬件节奏限速，无需实现本接口。 |
 | [`IRendererHealth`](/zh/api/abstractions/interfaces-renderers-irendererhealth) | interface | 渲染器运行期健康通知契约。 |
 | [`IRenderTarget`](/zh/api/abstractions/interfaces-renderers-irendertarget) | interface | 渲染目标接口。 |
+| [`IShareableFrameResource`](/zh/api/abstractions/interfaces-frames-ishareableframeresource) | interface | 可共享帧资源（可选能力接口）。实现本接口的帧资源支持引用计数延长寿命， 是帧层 Retain 与 Clone 操作的底层原语。 消费方以 pattern matching 探测本接口；未实现即不支持共享，须走深拷贝或同步拷贝。 |
 | [`ISharedGpuSurfaceSource`](/zh/api/abstractions/interfaces-gpu-isharedgpusurfacesource) | interface | 共享 GPU 表面源（中立契约）。把一帧视频写入一块**可被宿主 UI 合成器直接导入**的 跨设备共享 GPU 纹理，从而实现「无空域、纯控件级」的 GPU 上屏。 |
 | [`ISharedGpuSurfaceSourceFactory`](/zh/api/abstractions/interfaces-gpu-isharedgpusurfacesource) | interface | `ISharedGpuSurfaceSource` 的工厂（中立契约）。经 DI 注册多个实现， 由消费方按「宿主合成器支持的句柄类型」挑选可用者。 |
 | [`ISubtitleDecoder`](/zh/api/abstractions/interfaces-decoders-isubtitledecoder) | interface | 字幕解码器接口。 |
@@ -105,6 +107,7 @@ generator: "scripts/gen-api.mjs"
 | [`SharedGpuSurfaceFormat`](/zh/api/abstractions/models-gpu-sharedgpusurfacedescriptor) | enum | 共享 GPU 表面的像素格式（中立枚举）。 |
 | [`SharedGpuSyncMode`](/zh/api/abstractions/models-gpu-sharedgpusyncmodel) | enum | 共享 GPU 表面的同步模型（中立枚举，跨 GPU API）。 |
 | [`SoftwareFrameResource`](/zh/api/abstractions/models-frames-softwareframeresource) | class | CPU 内存帧资源。实现 `IFrameResource`。 |
+| [`struct`](/zh/api/abstractions/models-frames-frameexportdescriptor) | record | 中立帧出口描述符（纯数据值对象）。描述一块可被任意下游（自有渲染管线、推理、合成）导入的帧资源。 泛化共享表面描述符蓝本：保留源格式与色彩快照（不做 RGBA 收敛），可携带寿命钉扎与逐平面布局。 |
 | [`struct`](/zh/api/abstractions/models-frames-videocolorinfo) | record | 视频帧的色彩空间描述（由解码器从容器/输出格式透传，供渲染端选择正确的 YUV-&gt;RGB 转换）。 |
 | [`struct`](/zh/api/abstractions/models-gpu-sharedgpusurfacedescriptor) | record | 共享 GPU 表面描述符（中立值对象）。描述一块可被宿主合成器导入的跨设备共享纹理。 |
 | [`struct`](/zh/api/abstractions/models-gpu-sharedgpusyncmodel) | record | 共享 GPU 表面的信号量对（中立值对象）。用于 `Semaphores` 模型。 |

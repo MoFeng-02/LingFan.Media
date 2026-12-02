@@ -35,7 +35,7 @@ public sealed class VaApiDmaBufDescriptor
 ### Width
 
 ```csharp
-public int Width;
+public int Width { get; init; }
 ```
 
 表面像素宽（像素）。
@@ -43,7 +43,7 @@ public int Width;
 ### Height
 
 ```csharp
-public int Height;
+public int Height { get; init; }
 ```
 
 表面像素高（像素）。
@@ -51,7 +51,7 @@ public int Height;
 ### DrmFourcc
 
 ```csharp
-public uint DrmFourcc;
+public uint DrmFourcc { get; init; }
 ```
 
 DRM fourcc（如 `0x3231564E` = 'NV12'）。
@@ -59,7 +59,7 @@ DRM fourcc（如 `0x3231564E` = 'NV12'）。
 ### Modifier
 
 ```csharp
-public ulong Modifier;
+public ulong Modifier { get; init; }
 ```
 
 每对象 DRM 格式修饰符（composed 时单对象，所有平面共享）。
@@ -67,7 +67,7 @@ public ulong Modifier;
 ### ObjectCount
 
 ```csharp
-public int ObjectCount;
+public int ObjectCount { get; init; }
 ```
 
 对象数（dma_buf fd 数）。composed NV12 = 1；separate layers = 2。
@@ -75,7 +75,7 @@ public int ObjectCount;
 ### ObjectFds
 
 ```csharp
-public int[]? ObjectFds;
+public int[]? ObjectFds { get; init; }
 ```
 
 每对象的 dma_buf fd（长度 = `ObjectCount`）。
@@ -83,7 +83,7 @@ public int[]? ObjectFds;
 ### LayerCount
 
 ```csharp
-public int LayerCount;
+public int LayerCount { get; init; }
 ```
 
 层数（NV12 composed = 1 单层含 2 平面；separate = 2）。
@@ -91,7 +91,7 @@ public int LayerCount;
 ### PlaneObjectIndices
 
 ```csharp
-public uint[]? PlaneObjectIndices;
+public uint[]? PlaneObjectIndices { get; init; }
 ```
 
 每平面所属对象索引（长度随层数 x 4，实际有效数见各层 PlaneCount）。
@@ -99,7 +99,7 @@ public uint[]? PlaneObjectIndices;
 ### PlaneOffsets
 
 ```csharp
-public uint[]? PlaneOffsets;
+public uint[]? PlaneOffsets { get; init; }
 ```
 
 每平面在对象内的字节偏移（长度随层数 x 4）。
@@ -107,7 +107,7 @@ public uint[]? PlaneOffsets;
 ### PlanePitches
 
 ```csharp
-public uint[]? PlanePitches;
+public uint[]? PlanePitches { get; init; }
 ```
 
 每平面的行字节步幅（长度随层数 x 4）。

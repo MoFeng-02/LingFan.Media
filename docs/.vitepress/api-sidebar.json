@@ -41,6 +41,10 @@
               "link": "/api/abstractions/enums-containerformat"
             },
             {
+              "text": "FrameAccessMode",
+              "link": "/api/abstractions/enums-frameaccessmode"
+            },
+            {
               "text": "GPUApiType",
               "link": "/api/abstractions/enums-gpuapitype"
             },
@@ -285,6 +289,10 @@
                   "link": "/api/abstractions/interfaces-frames-igputextureresource"
                 },
                 {
+                  "text": "IShareableFrameResource",
+                  "link": "/api/abstractions/interfaces-frames-ishareableframeresource"
+                },
+                {
                   "text": "IVaApiExport",
                   "link": "/api/abstractions/interfaces-frames-ivaapiexport"
                 }
@@ -456,6 +464,10 @@
                 },
                 {
                   "text": "struct",
+                  "link": "/api/abstractions/models-frames-frameexportdescriptor"
+                },
+                {
+                  "text": "struct",
                   "link": "/api/abstractions/models-frames-videocolorinfo"
                 },
                 {
@@ -601,6 +613,10 @@
             {
               "text": "ContainerFormat",
               "link": "/zh/api/abstractions/enums-containerformat"
+            },
+            {
+              "text": "FrameAccessMode",
+              "link": "/zh/api/abstractions/enums-frameaccessmode"
             },
             {
               "text": "GPUApiType",
@@ -847,6 +863,10 @@
                   "link": "/zh/api/abstractions/interfaces-frames-igputextureresource"
                 },
                 {
+                  "text": "IShareableFrameResource",
+                  "link": "/zh/api/abstractions/interfaces-frames-ishareableframeresource"
+                },
+                {
                   "text": "IVaApiExport",
                   "link": "/zh/api/abstractions/interfaces-frames-ivaapiexport"
                 }
@@ -1015,6 +1035,10 @@
                 {
                   "text": "SoftwareFrameResource",
                   "link": "/zh/api/abstractions/models-frames-softwareframeresource"
+                },
+                {
+                  "text": "struct",
+                  "link": "/zh/api/abstractions/models-frames-frameexportdescriptor"
                 },
                 {
                   "text": "struct",

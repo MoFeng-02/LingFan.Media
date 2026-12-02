@@ -54,6 +54,10 @@ void Return(T frame);
 
 Return the frame instance to the pool.
 
+While frame resources are pinned to shared references (with unreleased Retain or Clone references), Return cannot reset or release the resources of that frame;
+Frame shells and resources are suspended as a whole, and only after the last reference is released do they perform the actual return (pooling in, not pooling release).
+During the suspension period, the pool can rent a new shell without affecting pipeline operation. Those who hold the last reference and return the count status are guaranteed by the atomic reconciliation.
+
 **Parameters**
 
 - `frame`: Previously obtained from this pool &lt;see cref="Rent"/&gt; frame; After returning, no further visits are permitted.

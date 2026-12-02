@@ -32,6 +32,8 @@ public interface IFramePoolAware<T> where T : class
 
 **异步策略**：同步配置——纯内存设置引用，无 I/O。
 
+**注入时序**：须在组件启动前调用；运行中更换须以 Volatile.Write/Interlocked 发布，保证消费线程可见。
+
 ## 成员
 
 ### SetFramePool

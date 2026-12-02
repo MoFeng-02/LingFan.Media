@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IGpuTextureResource.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["IGpuTextureResource", "NativeTextureHandle", "SubresourceIndex", "ReadbackToCpu"]
+symbols: ["IGpuTextureResource", "NativeTextureHandle", "SubresourceIndex", "ReadbackToCpu", "TryExport", "false"]
 lang: "zh-CN"
 ---
 # IGpuTextureResource
@@ -64,3 +64,25 @@ GpuTextureReadback ReadbackToCpu();
 实现负责创建暂存纹理、拷贝、Map 读取，并按源格式转换为 BGRA32。
 
 **返回**：CPU 回读结果（中立 `GpuTextureReadback`，由调用方 Dispose）。
+
+### Unknown
+
+```csharp
+GPUApiType ApiType => GPUApiType.Unknown;
+```
+
+本纹理所属 GPU API（实现自报）。默认 Unknown 表示未自报，
+消费方应走保守路径（CPU 回读），不得猜测。
+
+### TryExport
+
+```csharp
+bool TryExport(out FrameExportDescriptor descriptor);
+```
+
+尝试导出中立出口描述符，供任意下游（自有渲染管线、推理、合成）导入。
+默认返回 false 表示本实现不支持导出，下游应改走深拷贝或 ReadbackToCpu。
+
+成功时描述符内句柄与同步原语的存活期、释放责任按描述符字段语义表执行；
+失败时实现必须在返回前释放已产生的一切原生句柄（含 LifetimeOwner）。
+同步原生调用，无 I/O，保持同步。
