@@ -56,6 +56,17 @@ public sealed partial class OpenGLGpuFrameProducer : IGpuFrameProducer, IDisposa
         _logger = logger;
     }
 
+    /// <summary>
+    /// 能力预检：按实际支持的导入类型自报（与 <see cref="TryImport"/> 的平台/类型门控一致，不假绿）。
+    /// Windows 支持 D3D11 共享句柄、Linux 支持 dma_buf fd；其余类型/平台返回 false。
+    /// </summary>
+    public bool IsImportSupported(GpuFrameImportKind kind) => kind switch
+    {
+        GpuFrameImportKind.D3D11SharedHandle => OperatingSystem.IsWindows(),
+        GpuFrameImportKind.LinuxDmaBufFd => OperatingSystem.IsLinux(),
+        _ => false
+    };
+
     /// <inheritdoc/>
     public unsafe bool TryImport(GpuFrameImportSource source, out IGpuTextureResource? texture)
     {
