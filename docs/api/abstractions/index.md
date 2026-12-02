@@ -39,6 +39,7 @@ The contract layer: interfaces, models, enums, events and exceptions. Zero imple
 | [`IAudioOutput`](/api/abstractions/interfaces-outputs-iaudiooutput) | interface | Audio output interface. |
 | [`IAudioOutputFactory`](/api/abstractions/interfaces-outputs-iaudiooutputfactory) | interface | Audio output factory interface. |
 | [`IAudioSourceFormatAware`](/api/abstractions/interfaces-decoders-iaudiosourceformataware) | interface | Source audio format-aware interface. Optional implementation: **Pass-through** audio decoder (does not decode itself, PCM already produced by the depackaging layer) Receive the true PCM output format from the caller through this interface. |
+| [`IAudioTimeStretch`](/api/abstractions/interfaces-audio-iaudiotimestretch) | interface | Audio Tone Tone Time Stretch Engine (Double Speed Playback). Change the number of samples without changing the pitch. |
 | [`IBackendRegistry`](/api/abstractions/interfaces-player-ibackendregistry) | interface | Read-only backend registry: aggregates all registered backend groups (DI registration order = rollback priority). |
 | [`IBatchAudioSubmit`](/api/abstractions/interfaces-outputs-ibatchaudiosubmit) | interface | Optional batch audio submission capability (performance optimization feature interface). |
 | [`IBufferManager`](/api/abstractions/interfaces-core-ibuffermanager) | interface | Buffer manager interface. |

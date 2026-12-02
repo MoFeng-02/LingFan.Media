@@ -143,6 +143,16 @@
               "link": "/api/abstractions/interfaces-irealtimepacedoutput"
             },
             {
+              "text": "Audio",
+              "collapsed": true,
+              "items": [
+                {
+                  "text": "IAudioTimeStretch",
+                  "link": "/api/abstractions/interfaces-audio-iaudiotimestretch"
+                }
+              ]
+            },
+            {
               "text": "Codecs",
               "collapsed": true,
               "items": [
@@ -693,6 +703,16 @@
             {
               "text": "IRealtimePacedOutput",
               "link": "/zh/api/abstractions/interfaces-irealtimepacedoutput"
+            },
+            {
+              "text": "Audio",
+              "collapsed": true,
+              "items": [
+                {
+                  "text": "IAudioTimeStretch",
+                  "link": "/zh/api/abstractions/interfaces-audio-iaudiotimestretch"
+                }
+              ]
             },
             {
               "text": "Codecs",

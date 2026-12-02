@@ -236,6 +236,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "0a5216e81a1704a2d380aba55166e4eec72077bf": {
+      "src": "配置输入格式（采样率/声道/采样格式变化时重建内部状态）。",
+      "dst": "Configure input formats (sample rate/channels/rebuild internal state when sampling format changes).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "0a663edff29b9bbf65958735e0b278b428199bf9": {
       "src": "帧对象池接口。供解码器等组件复用帧实例，降低分配与 GC 压力。",
       "dst": "Frame object pool interface. Allows components such as decoders to reuse frame instances, reducing allocation and GC load.",
@@ -956,6 +962,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "2b0d4612ed296c510b4571047369e8c82badc5d3": {
+      "src": "音频保音调时间拉伸引擎（倍速播放）。改变样本数量而不改变音调。",
+      "dst": "Audio Tone Tone Time Stretch Engine (Double Speed Playback). Change the number of samples without changing the pitch.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "2b184e09e670e1d60b35d8a964c3e689a3835ca6": {
       "src": "是否携带同 device 直采样所需的全套原生参数（VkImage + VkDeviceMemory + 格式 + 布局）。",
       "dst": "Whether to carry the full set of native parameters required for direct sampling on the same device (VkImage + VkDeviceMemory + format + layout).",
@@ -1031,6 +1043,12 @@
     "2d401e02fee03a5439ec8dd8824dff449d6ba05b": {
       "src": "注册 Infrastructure Lifetime（Singleton）服务：\n\n- `IMediaStreamFactory` -> `MediaStreamFactory`\n\n- `IFormatDetector` -> `FormatDetector`（回退调度器 Open 前轻量探测格式）\n\n- `ICodecRegistry` -> `CodecRegistry`（静态映射表，纯内存）\n\n- `IMediaPlayerFactory` -> `BackendFallbackMediaPlayerFactory`（同一实例兼以 `IBackendRegistry` 对外）；\n核心组装工厂 `MediaPlayerFactory` 以 keyed `\"composer\"` 注册\n\n- `IMediaDemuxerFactory` **不在此注册**：由各后端 `AddXxx()` 经 TryAddEnumerable 集合注册；\n未注册任何后端时 Open 抛 `MediaBackendUnsupportedException`\n\n注册 Session Lifetime（Transient）播放器：\n\n- `IMediaPlayer`（每次解析通过 Factory.Create() 新建）\n\n注册 `IHttpClientFactory`（`AddHttpClient()`）供 `MediaStreamFactory` 网络流连接池管理，\n并配置命名 client `\"LingFanMedia\"` 与 `\"LingFanMedia_Insecure\"`（均挂 SSRF 连接防护）。\n\n注册 `IOptions<MediaOptions>` 与 `IOptions<MediaPlayerOptions>`（后者传播宿主配置的默认音量）。\n\n日志配置由消费方应用的 Host 负责（Extensions 层只依赖 `Logging.Abstractions`）。",
       "dst": "Register for Infrastructure Lifetime (Singleton) services:\n\n- `IMediaStreamFactory` -> `MediaStreamFactory`\n\n- `IFormatDetector` -> `FormatDetector` (Lightweight probe format before rollback scheduler open)\n\n- `ICodecRegistry` -> `CodecRegistry` (static mapping table, pure memory)\n\n- `IMediaPlayerFactory` -> `BackendFallbackMediaPlayerFactory` (the same instance also uses `IBackendRegistry` externally);\nCore assembly factory `MediaPlayerFactory` registered with keyed `\"composer\"`\n\n- `IMediaDemuxerFactory` **Not registered here**: Registered by each backend `AddXxx()` via the TryAddEnumerable collection;\nOpen throw `MediaBackendUnsupportedException` when no backend is registered\n\nRegister for Session Lifetime (Transient) Player:\n\n- `IMediaPlayer` (Create each parsing via Factory.Create())\n\nRegister `IHttpClientFactory`(`AddHttpClient()`) for `MediaStreamFactory` network flow connection pool management,\nAnd configure the named client `\"LingFanMedia\"` and `\"LingFanMedia_Insecure\"` (both equipped with SSRF connection protection).\n\nRegister `IOptions<MediaOptions>` and `IOptions<MediaPlayerOptions>` (the latter propagates the host's default volume).\n\nLog configuration is handled by the consumer-side app's Host (the Extensions layer only relies on `Logging.Abstractions`).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "2d4a4714de497267d6709e8fa9acc341ad59a1d4": {
+      "src": "音频域经保音调时间拉伸支持倍速，视频域按缩放后的主时钟呈现，两域独立生效。\n含音频轨的会话由音频提交进度锚定主时钟，拉伸使提交节奏随倍速缩放。\n\n**能力回退**：时间拉伸引擎不可用（如未注册提供拉伸的后端）时，含音频轨的会话\n倍速暂不生效，实现记录告警披露；纯视频会话不受影响。",
+      "dst": "The audio domain is extended by tuning and time preservation to support speed multiplier, while the video domain is displayed at the zoomed master clock, with both domains operating independently.\nSessions with audio tracks are anchored to the master clock by audio commit progress, and stretching causes the commit rhythm to scale at double speed.\n\n**Capability Rollback**: Sessions containing audio tracks when the time stretch engine is unavailable (e.g., unregistered backend providing stretching).\nSpeed multiplier is temporarily disabled, enabling record alert disclosure; Pure video sessions are not affected.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1862,6 +1880,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "4f8109842438ad4b55945b5e6885e8984cb35e0d": {
+      "src": "处理一帧：接管并 Dispose 输入帧，返回 0..N 个拉伸帧（原始媒体时间打标）。\nRate=1.0 时透传（返回单帧，不改变样本）。",
+      "dst": "Process one frame: take over and dispose the input frame, returning 0..N stretched frames (original media time marking).\nRate=1.0 transmits (returns a single frame without changing the sample).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "504a8b0e2e2aa9a95dacd231648862dbc4705aba": {
       "src": "解码原生输出类型。",
       "dst": "Decode native output types.",
@@ -1877,6 +1901,12 @@
     "50d63527e38385714e937296ad03df69731871f8": {
       "src": "新创建的字幕解码器实例（编解码器已按轨道预置）。",
       "dst": "Newly created subtitle decoder instance (codec preset by track).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "510ba9dad8881ba77753a802dfa4b16c4e74463d": {
+      "src": "目标倍速（1.0 = 透传）。由管线每轮从主时钟 Speed 同步。",
+      "dst": "Target speed (1.0 = pass-through). Synchronized by pipelines each turn from the master clock speed.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2960,6 +2990,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "843082d4126db3ccbe8ad77f6f45dc54d9e26ad8": {
+      "src": "引擎是否可用（能力自报）。不可用时调用方回退限制。",
+      "dst": "Whether the engine is available (capability self-reported). Caller rollback limit when unavailable.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "84bb936501c23515511dfb902e6564ffb5124ba7": {
       "src": "GPU 纹理句柄（如 D3D11 Texture2D / VkImage）。",
       "dst": "GPU texture handles (such as D3D11 Texture2D / VkImage).",
@@ -2969,6 +3005,12 @@
     "85a4c6c4652f7ce1e54136bb50d3adf41cb14dcc": {
       "src": "MIME 类型（可能为 null）。",
       "dst": "MIME type (may be null).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "85abe5a291028a330d48f789c922f2eceeb4e645": {
+      "src": "**1->N 语义**：时间拉伸改变样本数，一个输入帧可产出 0..N 个输出帧（内部缓冲）。\n输出帧的 `Timestamp` / `Duration` 按**原始媒体时间**打标\n（Duration = 输出样本数 / 采样率 * Rate），`FrameCount` / `Data`\n为拉伸后的实际样本。调用方按输出帧逐帧喂主时钟与输出，即可在原始媒体进度上按 Rate 推进。\n\n**所有权**：`Process` 接管输入帧所有权并 Dispose 它，返回新帧列表（调用方负责归还/释放）。\n\n**线程模型**：单线程（音频管线线程）调用，非线程安全。纯 CPU 同步处理，无 I/O、无 async。\n\n**能力自报**：`IsAvailable` 为 false 时引擎不可用，调用方应回退到已披露的倍速限制，不假绿。",
+      "dst": "**1->N Semantics**: Time stretching changes the number of samples; one input frame can produce 0..N output frames (internal buffer).\nOutput frames `Timestamp` / `Duration` are marked according to **Original Media Time**\n(Duration = output sample count / sample rate * Rate), `FrameCount` / `Data`\nThis is the actual sample after stretching. The caller feeds the master clock and output frame by frame by output frame, allowing the original media to advance by pressing Rate.\n\n**Ownership**: `Process` Takes over ownership of the input frame and disposes it, returning a new frame list (the caller is responsible for returning/releasing).\n\n**Thread Model**: Single-threaded (audio pipeline thread) calls, non-thread-safe. Pure CPU synchronous processing, no I/O, no async.\n\n**Self-Reporting**: `IsAvailable` If set to false, the engine is unavailable. The caller should revert to the disclosed speed limit, not falsely green.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5372,6 +5414,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "e83db1fb04438188f9c06926f2cfed298e4e4c67": {
+      "src": "流末冲刷：输出内部缓冲残留的拉伸尾巴（原始媒体时间打标）。",
+      "dst": "End flush: outputs the stretch tail residual from the internal buffer (raw media time marking).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "e86533034150c6650a4872032c2b838cdc5ece7f": {
       "src": "提供容器格式 → 编解码器的静态映射查询，供后端自动选择\n（`MediaOptions.EnableAutoBackendSelection`）与能力探测使用。\n\n纯内存静态表，全部同步：无 I/O、无 await，实现返回普通 `bool` /\n可空枚举，绝不包装为 `Task`（否则即伪异步）。\n\n仅引用跨层枚举 `ContainerFormat` / `VideoCodec` / `AudioCodec`\n（均为 Abstractions 已有类型），零外部引用，依赖倒置严守。",
       "dst": "Provides static mapping queries for container format → codecs for automatic backend selection\n(`MediaOptions.EnableAutoBackendSelection`) and ability detection for use.\n\nPure memory static table, fully synchronized: no I/O, no await, implements return to normal `bool` /\nCan be empty enumerated and never wrapped as `Task` (otherwise it is pseudo-asynchronous).\n\nOnly reference cross-level enumerations `ContainerFormat` / `VideoCodec` / `AudioCodec`\n(All are types already in Abstractions), zero external references, dependency inversion strictly enforced.",
@@ -5627,6 +5675,12 @@
     "f6b691ce4776897e944b5f19972fc6cc08faf05e": {
       "src": "异步根据媒体流创建对应的 IMediaDemuxer 实例。",
       "dst": "Asynchronously create the corresponding IMediaDemuxer instance based on the media stream.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "f7a193beafb57502baaad4e7d5f15875ac61295e": {
+      "src": "重置跨位置内部状态（Seek/Flush 后调用），回到初始静默态，不重分配缓冲。",
+      "dst": "Resets the internal state of cross-location (called after Seek/Flush call), returns to the initial silent state, and does not reassign buffers.",
       "engine": "edge-free",
       "reviewed": false
     },

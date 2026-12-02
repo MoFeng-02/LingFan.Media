@@ -39,6 +39,7 @@ generator: "scripts/gen-api.mjs"
 | [`IAudioOutput`](/zh/api/abstractions/interfaces-outputs-iaudiooutput) | interface | 音频输出接口。 |
 | [`IAudioOutputFactory`](/zh/api/abstractions/interfaces-outputs-iaudiooutputfactory) | interface | 音频输出工厂接口。 |
 | [`IAudioSourceFormatAware`](/zh/api/abstractions/interfaces-decoders-iaudiosourceformataware) | interface | 源音频格式感知接口。可选实现：**直通型**音频解码器（自身不做解码、由解封装层已产出 PCM） 通过此接口从调用方接收真实的 PCM 输出格式。 |
+| [`IAudioTimeStretch`](/zh/api/abstractions/interfaces-audio-iaudiotimestretch) | interface | 音频保音调时间拉伸引擎（倍速播放）。改变样本数量而不改变音调。 |
 | [`IBackendRegistry`](/zh/api/abstractions/interfaces-player-ibackendregistry) | interface | 只读后端注册表：聚合所有已注册的后端组（按 DI 注册顺序 = 回退优先级）。 |
 | [`IBatchAudioSubmit`](/zh/api/abstractions/interfaces-outputs-ibatchaudiosubmit) | interface | 可选音频批量提交能力（性能优化特性接口）。 |
 | [`IBufferManager`](/zh/api/abstractions/interfaces-core-ibuffermanager) | interface | 缓冲管理器接口。 |

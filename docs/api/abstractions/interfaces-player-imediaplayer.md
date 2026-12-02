@@ -171,11 +171,11 @@ float PlaybackRate { get; set; }
 
 Playback rate (1.0 = normal).
 
-**Current Limit**: Speed only applies to the free advance segment of the master clock. In conversations with audio tracks,
-The master clock is driven by audio submission progress, with no time stretch on the audio side; setting a non-1.0x speed does not change the actual playback rate
-(Implementation meeting recording alarm disclosure); Sessions without audio driving the master clock are displayed as scaled clocks.
+The audio domain is extended by tuning and time preservation to support speed multiplier, while the video domain is displayed at the zoomed master clock, with both domains operating independently.
+Sessions with audio tracks are anchored to the master clock by audio commit progress, and stretching causes the commit rhythm to scale at double speed.
 
-Full speed (audio preservation, tuning, time stretch + master clock coordination) is a planned feature.
+**Capability Rollback**: Sessions containing audio tracks when the time stretch engine is unavailable (e.g., unregistered backend providing stretching).
+Speed multiplier is temporarily disabled, enabling record alert disclosure; Pure video sessions are not affected.
 
 ### Mode
 
