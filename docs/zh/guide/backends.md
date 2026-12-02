@@ -40,7 +40,7 @@ flowchart TD
 |---|---|---|
 | FFmpeg | 是 | Windows：D3D11VA / DXVA2 → D3D11（及 Vulkan/OpenGL 导入）。Linux：VAAPI → dma-buf → Vulkan（驱动导入面受限时 OpenGL 回落 CPU 上传）。 |
 | MediaCodec | 是 | Android：Surface 输出 → AHardwareBuffer → GLES/EGL 桥接 → 同设备 Skia GPU 采样；保留 ByteBuffer CPU 路径作跨厂商回落。 |
-| Media Foundation | 否 | MFT 管线在此路径不暴露可导入的共享纹理；帧经 CPU 内存交回（管线固有属性，非缺陷）。 |
+| Media Foundation | 是 | Windows：DXVA → DXGI 共享纹理 → 由 D3D11 渲染器在解码器自有 D3D11 设备上导入（已验证；无 CPU 往返）。 |
 | LibVLC | 否 | 3.x 回调 API 交付 CPU 像素，故此路径用 CPU 拷贝。真零拷贝需 libvlc 4.0，尚未采用。 |
 
 此处「零拷贝」指解码帧从解码器到渲染器始终保持 GPU 资源（`IFrameResource`）形态，无 CPU 往返。当平台或驱动无法导入该表面时，渲染器回落到正确的 CPU 上传——画面仍正确，只是拷贝路径不同。
@@ -51,7 +51,7 @@ flowchart TD
 |---|---|---|
 | Windows | Media Foundation | 可用 |
 | Android | MediaCodec | 可用（真机已验证） |
-| Apple（macOS / iOS） | AVFoundation | 部分；尚未完整验证 |
+| Apple（macOS / iOS） | VideoToolbox / AudioToolbox | 暂缓——无 Apple 硬件；尚未验证 |
 | Linux | 无原生 | 使用 FFmpeg 配 VAAPI 硬解 |
 
 ## 未实现

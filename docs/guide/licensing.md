@@ -47,8 +47,8 @@ LGPL terms are satisfied without imposing LGPL on your own application code.
 
 Codec patents (H.264, H.265 / HEVC, AV1, etc.) are a separate matter from
 copyright licensing and are the user's responsibility to assess for their
-distribution (e.g. MPEG-LA, HEVC Advance pools). LingFan.Media does not grant any
-patent license.
+distribution (e.g. the Via LA AVC/AAC pools, and the Access Advance / VCL Advance
+HEVC/VVC pools). LingFan.Media does not grant any patent license.
 
 ## Authoritative notices
 

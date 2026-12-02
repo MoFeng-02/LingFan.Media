@@ -121,8 +121,9 @@ adapted into this project.
 
 ### 7.1 Scope of the project's own code
 
-The project's own code comprises exactly four categories and **contains no codec
-algorithm implementation**:
+The project's own code **contains no codec algorithm implementation**. Its
+media-pipeline code falls into the four categories below; other own code (audio DSP
+effects, UI controls, network/SSRF guards) likewise contains no codec implementation:
 
 | Category | Content | Boundary |
 | --- | --- | --- |

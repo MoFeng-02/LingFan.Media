@@ -38,7 +38,7 @@ LingFan.Media 自有代码以 **Apache-2.0** 许可。可选原生后端（FFmpe
 
 ## 专利风险
 
-编解码器专利（H.264、H.265 / HEVC、AV1 等）与版权许可是不同事项，由用户自行评估其分发（如 MPEG-LA、HEVC Advance 专利池）。LingFan.Media 不授予任何专利许可。
+编解码器专利（H.264、H.265 / HEVC、AV1 等）与版权许可是不同事项，由用户自行评估其分发（如 Via LA 的 AVC/AAC 专利池，以及 Access Advance / VCL Advance 的 HEVC/VVC 专利池）。LingFan.Media 不授予任何专利许可。
 
 ## 权威声明
 

@@ -47,7 +47,7 @@ Both are loaded dynamically at runtime; neither is statically linked. See
 |---|---|---|
 | FFmpeg | Yes | Windows: D3D11VA / DXVA2 → D3D11 (and Vulkan/OpenGL import). Linux: VAAPI → dma-buf → Vulkan (OpenGL falls back to CPU upload where the driver's import surface is limited). |
 | MediaCodec | Yes | Android: Surface output → AHardwareBuffer → GLES/EGL bridge → Skia GPU sampling on the same device; a ByteBuffer CPU path is retained as a cross-vendor fallback. |
-| Media Foundation | No | The MFT pipeline does not expose an importable shared texture for this path; frames are returned through CPU memory (a inherent property of the pipeline, not a defect). |
+| Media Foundation | Yes | Windows: DXVA → DXGI shared texture → imported on the decoder's own D3D11 device by the D3D11 renderer (validated; no CPU round-trip). |
 | LibVLC | No | The 3.x callback API delivers CPU pixels, so this path uses CPU copies. True zero-copy would require libvlc 4.0, which is not adopted. |
 
 "Zero-copy" here means the decoded frame stays as a GPU resource (`IFrameResource`)
@@ -61,7 +61,7 @@ picture is still correct, only the copy path differs.
 |---|---|---|
 | Windows | Media Foundation | Available |
 | Android | MediaCodec | Available (validated on device) |
-| Apple (macOS / iOS) | AVFoundation | Partial; not yet fully validated |
+| Apple (macOS / iOS) | VideoToolbox / AudioToolbox | On hold — no Apple hardware available; not yet validated |
 | Linux | None native | Uses FFmpeg with VAAPI hardware decode |
 
 ## Not implemented
