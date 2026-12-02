@@ -51,6 +51,12 @@ internal static partial class Program
                 return OpenOnlyResult(options, observation, sw);
             }
 
+            if (Math.Abs(options.PlaybackRate - 1.0f) > float.Epsilon)
+            {
+                player.PlaybackRate = options.PlaybackRate;
+                Console.WriteLine($"[RATE] PlaybackRate={options.PlaybackRate:0.##}（Open 后、Play 前设置）");
+            }
+
             await player.PlayAsync();
             Console.WriteLine();
             Console.WriteLine("  t(s)    pos(s)   videoFrames  audioFrames  state");

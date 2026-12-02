@@ -19,6 +19,7 @@ internal sealed class ProbeOptions
           --source file|stream|network  强制源类型（默认自动：URL 判 network，存在文件判 file；http 亦可写作 network）
           --nonseekable               （stream）包装为不可定位流，验证线性播放兜底
           --seek <秒>                 播放稳定后执行一次定位到指定秒（网络源实测 Range 定位）
+          --rate <倍率>               播放速率（默认 1.0；Open 后 Play 前设置，如 2 = 2 倍速）
           --open-only                 仅验证打开，不播放
           --headers "K:V;K2:V2"       （network）自定义请求头
           --cookie "n=v;n2=v2"        （network）Cookie
@@ -65,6 +66,9 @@ internal sealed class ProbeOptions
     /// <summary>定位目标；null 表示本次不执行定位。</summary>
     public TimeSpan? SeekTarget { get; init; }
 
+    /// <summary>播放速率（1.0 = 正常；Open 后 Play 前设置到播放器）。</summary>
+    public float PlaybackRate { get; init; } = 1.0f;
+
     /// <summary>
     /// 解析命令行。失败时返回 false 并给出可直接打印的错误/用法文本。
     /// </summary>
@@ -86,6 +90,17 @@ internal sealed class ProbeOptions
                 return false;
             }
             seekTarget = TimeSpan.FromSeconds(seekSeconds);
+        }
+
+        float playbackRate = 1.0f;
+        string? rateArgument = ParseOption(args, "--rate");
+        if (!string.IsNullOrWhiteSpace(rateArgument))
+        {
+            if (!float.TryParse(rateArgument, out playbackRate) || playbackRate <= 0)
+            {
+                error = $"--rate 需要正数倍率，实际: {rateArgument}";
+                return false;
+            }
         }
 
         if (string.IsNullOrWhiteSpace(sourceArgument))
@@ -136,6 +151,7 @@ internal sealed class ProbeOptions
             TimeoutArgument = ParseOption(args, "--timeout"),
             ReadTimeoutArgument = ParseOption(args, "--read-timeout"),
             SeekTarget = seekTarget,
+            PlaybackRate = playbackRate,
         };
         return true;
     }
@@ -150,7 +166,7 @@ internal sealed class ProbeOptions
     /// <summary>取第一个位置参数（跳过全部选项与选项值，避免把 "--seek 5" 的值误当源参数）。</summary>
     private static string? GetFirstPositional(string[] args)
     {
-        string[] valueOptions = { "--source", "--seek", "--headers", "--cookie", "--timeout", "--read-timeout" };
+        string[] valueOptions = { "--source", "--seek", "--rate", "--headers", "--cookie", "--timeout", "--read-timeout" };
         for (int i = 0; i < args.Length; i++)
         {
             if (valueOptions.Contains(args[i], StringComparer.Ordinal))
