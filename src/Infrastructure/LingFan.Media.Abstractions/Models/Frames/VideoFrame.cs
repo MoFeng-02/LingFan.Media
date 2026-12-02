@@ -45,6 +45,54 @@ public sealed class VideoFrame : IDisposableFrame
     /// <inheritdoc/>
     public bool IsDisposed { get; private set; }
 
+    /// <summary>访问模式（默认 OwnedTransfer；TryRetain/TryClone 后置 SharedReference）。</summary>
+    public FrameAccessMode AccessMode { get; internal set; } = FrameAccessMode.OwnedTransfer;
+
+    /// <summary>增加一份资源引用（原子）。资源不可共享或已释放返回 false。</summary>
+    public bool TryRetain()
+    {
+        if (Resource is IShareableFrameResource s && s.TryRetain())
+        {
+            AccessMode = FrameAccessMode.SharedReference;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>释放一份资源引用。资源不可共享返回 false。</summary>
+    public bool Release()
+    {
+        if (Resource is IShareableFrameResource s) return s.Release();
+        return false;
+    }
+
+    /// <summary>克隆一帧共享同一资源（隐含一份引用）；产物不从池租借、元数据值拷贝。不可共享返回 false。</summary>
+    public bool TryClone(out VideoFrame? clone)
+    {
+        if (Resource is IShareableFrameResource s && s.TryRetain())
+        {
+            clone = new VideoFrame(Width, Height, Format, Resource, Timestamp, Duration, KeyFrame, ColorInfo, RotationDegrees)
+            {
+                AccessMode = FrameAccessMode.SharedReference
+            };
+            return true;
+        }
+        clone = null;
+        return false;
+    }
+
+    /// <summary>拷贝一帧（委托资源层 TryCopy，零分支）；产物独立拥有。资源不支持拷贝返回 false。</summary>
+    public bool TryCopy(out VideoFrame? copy)
+    {
+        if (Resource != null && Resource.TryCopy(out var res) && res != null)
+        {
+            copy = new VideoFrame(Width, Height, Format, res, Timestamp, Duration, KeyFrame, ColorInfo, RotationDegrees);
+            return true;
+        }
+        copy = null;
+        return false;
+    }
+
     /// <summary>
     /// 初始化 <see cref="VideoFrame"/> 的新实例。
     /// </summary>
@@ -116,6 +164,7 @@ public sealed class VideoFrame : IDisposableFrame
         KeyFrame = keyFrame;
         ColorInfo = colorInfo;
         RotationDegrees = rotationDegrees;
+        AccessMode = FrameAccessMode.OwnedTransfer;
         IsDisposed = false;
     }
 

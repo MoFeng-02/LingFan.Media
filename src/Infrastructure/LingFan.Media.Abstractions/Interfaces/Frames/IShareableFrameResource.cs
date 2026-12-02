@@ -20,6 +20,6 @@ public interface IShareableFrameResource : IFrameResource
     /// <summary>尝试增加一份引用。资源已释放或不可共享时返回 false（不假绿）。</summary>
     bool TryRetain();
 
-    /// <summary>释放一份引用。计数归零时释放底层资源。必须与成功 TryRetain 或创建配对。</summary>
-    void Release();
+    /// <summary>释放一份引用。计数归零时释放底层资源。必须与成功 TryRetain 或创建配对。已释放返回 false。</summary>
+    bool Release();
 }

@@ -60,6 +60,16 @@ public sealed class FramePool<T> : IFramePool<T>, IDisposable where T : class
     {
         ArgumentNullException.ThrowIfNull(frame);
 
+        // 交叠挂起：资源仍被共享（计数>1）时不立即复用壳——先还创建者那份，
+        // 壳等待最后一份引用释放后续体归还（Return 重入，此时计数 0 走正常入池）。
+        if (frame is VideoFrame vf && vf.Resource is SoftwareFrameResource sr && sr.RefCount > 1)
+        {
+            System.Threading.Interlocked.Increment(ref _retSuspendBranch);
+            sr.SetLastReleaseCallback(() => Return(frame));
+            sr.Release();
+            return;
+        }
+
         if (_disposed)
         {
             System.Threading.Interlocked.Increment(ref _retDisposedBranch);
@@ -80,8 +90,8 @@ public sealed class FramePool<T> : IFramePool<T>, IDisposable where T : class
         _pool.Push(frame);
     }
 
-    // 泄漏对账：三分支命中计数（disposed/满池/入池）。
-    internal static long _retDisposedBranch, _retFullBranch, _retEnqueueBranch;
+    // 泄漏对账：三分支命中计数（disposed/满池/入池）+ 交叠挂起计数。
+    internal static long _retDisposedBranch, _retFullBranch, _retEnqueueBranch, _retSuspendBranch;
 
     /// <summary>
     /// 释放池中所有帧。池 Dispose 后 Return 的帧也会被 Dispose。

@@ -19,7 +19,7 @@ namespace LingFan.Media.Abstractions;
 /// </list>
 /// <para><b>AOT 兼容</b>：sealed 类，无反射，ArrayPool 为运行时内置 API。</para>
 /// </remarks>
-public sealed class SoftwareFrameResource : IFrameResource
+public sealed class SoftwareFrameResource : IFrameResource, IShareableFrameResource
 {
     // 有界私有池（headless 默认场景的关键内存治理点）：
     // 不用 ArrayPool<byte>.Shared——Shared 归还后会囤积大 buffer 不还 GC，
@@ -36,7 +36,11 @@ public sealed class SoftwareFrameResource : IFrameResource
 
     private byte[]? _rentedBuffer;
     private IDisposable? _dataOwner;
-    private bool _disposed;
+    private int _refCount = 1;
+    private Action? _onLastRelease;
+
+    /// <summary>当前引用计数（1=仅创建者；&gt;1=存在共享引用；0=已释放）。</summary>
+    public int RefCount => System.Threading.Volatile.Read(ref _refCount);
 
     /// <inheritdoc/>
     public int Width { get; }
@@ -60,10 +64,10 @@ public sealed class SoftwareFrameResource : IFrameResource
     /// 兼容历史构造函数。零拷贝路径传入原生 buffer 的实际 stride，
     /// 可能因对齐填充大于紧凑行宽，渲染方须按行拷贝。
     /// </summary>
-    public int Stride { get; }
+    public int Stride { get; internal set; }
 
     /// <inheritdoc/>
-    public bool IsDisposed => _disposed;
+    public bool IsDisposed => System.Threading.Volatile.Read(ref _refCount) <= 0;
 
     /// <summary>
     /// 从 <see cref="ArrayPool{T}"/> 租借内存创建实例，减少 GC 压力。
@@ -127,24 +131,61 @@ public sealed class SoftwareFrameResource : IFrameResource
         _dataOwner = dataOwner ?? throw new ArgumentNullException(nameof(dataOwner));
     }
 
-    /// <summary>释放内存资源（归还 ArrayPool buffer 或释放零拷贝所有者）。</summary>
-    public void Dispose()
+    /// <summary>增加一份共享引用（原子）。已释放返回 false。</summary>
+    public bool TryRetain()
     {
-        if (_disposed) return;
-        _disposed = true;
+        int cur;
+        do
+        {
+            cur = System.Threading.Volatile.Read(ref _refCount);
+            if (cur <= 0) return false;
+        } while (System.Threading.Interlocked.CompareExchange(ref _refCount, cur + 1, cur) != cur);
+        return true;
+    }
 
-        // 归还租借的 buffer 到私有有界池（仅 ArrayPool 构造函数创建的实例；超额囤积即由 GC 回收）
+    /// <summary>释放一份引用（原子）。归零时释放底层内存并触发最后释放续体。</summary>
+    public bool Release()
+    {
+        int cur;
+        do
+        {
+            cur = System.Threading.Volatile.Read(ref _refCount);
+            if (cur <= 0) return false;
+        } while (System.Threading.Interlocked.CompareExchange(ref _refCount, cur - 1, cur) != cur);
+        if (cur - 1 == 0) ReleaseUnderlying();
+        return true;
+    }
+
+    /// <summary>设置最后引用归零时的续体（帧池交叠挂起重回收接线用；归零释放底层后调用）。</summary>
+    public void SetLastReleaseCallback(Action callback) => _onLastRelease = callback;
+
+    private void ReleaseUnderlying()
+    {
         if (_rentedBuffer != null)
         {
             _pool.Return(_rentedBuffer);
             _rentedBuffer = null;
         }
-
-        // 释放零拷贝所有者（原生引用计数减一；仅零拷贝构造函数创建的实例）
         if (_dataOwner != null)
         {
             _dataOwner.Dispose();
             _dataOwner = null;
         }
+        _onLastRelease?.Invoke();
     }
+
+    /// <summary>CPU memcpy 拷贝（保留格式/Stride/布局），产物为独立拥有的新资源。</summary>
+    public bool TryCopy(out IFrameResource? copy)
+    {
+        if (IsDisposed) { copy = null; return false; }
+        var dst = new SoftwareFrameResource(Width, Height, Format, Data.Length);
+        Data.Span.CopyTo(dst.Data.Span);
+        dst.Stride = Stride;
+        dst.ColorInfo = ColorInfo;
+        copy = dst;
+        return true;
+    }
+
+    /// <summary>释放创建者那份引用（等价 <see cref="Release"/>；归零才释放底层）。</summary>
+    public void Dispose() => Release();
 }
