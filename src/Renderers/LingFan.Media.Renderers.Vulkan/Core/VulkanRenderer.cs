@@ -35,8 +35,7 @@ public interface IRendererProfiler
 /// 这是「有限超时替代无限等待」权衡的已知副作用，属预期行为而非死锁。</para>
 /// <para><b>帧环</b>：命令缓冲/围栏/imageAvailable 按 <c>FrameRingSize</c> 槽轮换，每帧 QueueSubmit 携带槽围栏；
 /// Present 只在复用槽前等待该围栏（即 N-1 帧前的 GPU 工作完成），不再每帧 <c>vkQueueWaitIdle</c>，
-/// GPU 执行与 CPU 录制并行。硬解 DPB 槽的「GPU 读完才复用」由 <c>VulkanVideoFrameResource.MarkRenderSubmitted</c>
-/// 把围栏交回解码器保证（见解码器 OnFrameReleased）。</para>
+/// GPU 执行与 CPU 录制并行。</para>
 /// <para><b>Linux Surface</b>：X11 / Wayland 经中性句柄类型 <c>X11WindowHandle</c> / <c>WaylandWindowHandle</c>
 /// （定义于 <c>LingFan.Media.Renderers.Shared</c>，非契约层）携带 Display* 指针，由
 /// <c>VulkanNative.CreateXlibSurfaceKHR</c> / <c>CreateWaylandSurfaceKHR</c> 创建 Surface；

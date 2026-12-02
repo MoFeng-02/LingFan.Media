@@ -101,5 +101,5 @@ public static unsafe partial class VulkanNative
     private static bool _deviceReady;
     private static readonly object _loadLock = new();
 
-    // 公开包装方法按功能域拆分至 VulkanNative.*.cs（部分类，编译期等价）；视频解码扩展见 VulkanNative.Video.cs。
+    // 公开包装方法按功能域拆分至 VulkanNative.*.cs（部分类，编译期等价）。
 }

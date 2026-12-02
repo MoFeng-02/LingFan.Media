@@ -23,8 +23,6 @@ internal sealed unsafe partial class VulkanRenderer
 
         bool swapchainIsBgra = _swapchainFormat == Format.B8G8R8A8Unorm;
         bool usedShaderPath = false;
-        // 硬解帧的跨队列同步信号量（video 队列解码完成 -> graphics 队列采样前等待）；软帧为空句柄。
-        Semaphore decodeDoneSem = default;
 
         // YUV 软帧走 GPU Shader 路径：由 Fragment Shader 采样 Y/U/V 平面并完成 YUV->RGB 转换，
         // 彻底消除 CPU 端逐像素转换。该路径使用 RenderPass，不需要 Transfer 布局屏障。
@@ -40,13 +38,9 @@ internal sealed unsafe partial class VulkanRenderer
             // Transfer 路径：BGRA/RGBA 软帧与 GPU 纹理零拷贝 Present。
             // Undefined->TransferDst 首屏障 srcStage 必须等于信号量 waitDstStageMask（TransferBit），
             // 才能与 imageAvailable 信号量的等待形成依赖链。
-            // 例外：硬解 DPB（VulkanVideoFrameResource）走 YCbCr RenderPass 路径，首阶段为
-            // DPB 布局屏障（AllCommands），waitStage 须 ColorAttachmentOutput（见 usedShaderPath 置位）。
-            bool dpbYcbcrPath = frame.Resource is VulkanVideoFrameResource;
             TransitionImageLayout(swapchainImage, ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
                 AccessFlags.None, AccessFlags.TransferWriteBit,
-                dpbYcbcrPath ? PipelineStageFlags.ColorAttachmentOutputBit : PipelineStageFlags.TransferBit,
-                PipelineStageFlags.TransferBit);
+                PipelineStageFlags.TransferBit, PipelineStageFlags.TransferBit);
 
             switch (frame.Resource)
             {
@@ -57,38 +51,6 @@ internal sealed unsafe partial class VulkanRenderer
                     break;
                 case VulkanImageResource vk:
                     BlitVulkanImageResource(vk, swapchainImage);
-                    break;
-                case VulkanVideoFrameResource vvfr:
-                    // 硬解 DPB 的 NV12 VkImage -> 经中性转换器（GPUShare.Vulkan）转 RGBA -> 再 blit 到 SwapChain。
-                    // 零拷贝、GPU 内 YUV->RGB，无 CPU 回读；转换器与下游 SwapChain 同格式以走零缩放 Copy 快路径。
-                    // 走 YCbCr 整图采样路径：部分驱动视频格式支持集 flags=0 不含 MUTABLE，
-                    // per-plane R8/R8G8 视图不可建（VUID-12397/01564）；整图多平面视图 + YCbCr 采样器
-                    // 一次 texture() 取回转换后 RGB，无需 MUTABLE。
-                    if (_nv12Converter is null)
-                        throw new InvalidOperationException("NV12→RGBA 转换器未初始化（Attach 失败）。");
-                    decodeDoneSem = vvfr.DecodeDoneSemaphore; // 跨队列依赖：等待 video 队列解码写入完成
-                    // 首阶段是 RenderPass 前的 DPB 布局屏障（AllCommands->FragmentShader），
-                    // imgAvail 等待阶段须覆盖它（ColorAttachmentOutput 不覆盖屏障，会 00067/09600）。
-                    usedShaderPath = true;
-                    // 按目标矩形尺寸渲染（非源尺寸）：YCbCr 采样在片元阶段按输出分辨率取样，
-                    // GPU 负载随输出像素数而非源像素数；源尺寸中转再 blit 缩放在大源小目标时开销显著。
-                    ComputeBlitRects(vvfr.Width, vvfr.Height, (int)_swapchainExtent.Width, (int)_swapchainExtent.Height, ScaleMode,
-                        out int hsX, out int hsY, out int hsW, out int hsH,
-                        out int hdX, out int hdY, out int hdW, out int hdH, out bool hClearBars);
-                    long tYcbcr = Stopwatch.GetTimestamp();
-                    // UniformToFill 的源裁剪经 push constant 传入采样坐标（纹理左下原点）：
-                    // 只采样 cover 裁剪区，GPU 负载仍随输出像素数；Uniform/Fill 源矩形=全帧。
-                    float uvSX = (float)hsW / vvfr.Width, uvSY = (float)hsH / vvfr.Height;
-                    float uvOX = (float)hsX / vvfr.Width;
-                    float uvOY = 1f - (float)(hsY + hsH) / vvfr.Height;
-                    _nv12Converter.ConvertViaYcbcr(_commandBuffer, vvfr.Image, vvfr.CurrentLayout, (uint)vvfr.SlotIndex,
-                        (uint)hdW, (uint)hdH, _swapchainFormat, _frameIndex, out var rgbaImage,
-                        uvSX, uvSY, uvOX, uvOY);
-                    // 信箱/裁剪：Uniform 的黑边与 UniformToFill 的源裁剪在 blit 矩形中体现（与软帧路径同源手法）。
-                    if (hClearBars)
-                        ClearSwapchainToBlack(swapchainImage);
-                    CopyRgbaRectToSwapchain(rgbaImage, hdX, hdY, hdW, hdH, swapchainImage);
-                    _profConvertTicks += Stopwatch.GetTimestamp() - tYcbcr;
                     break;
                 default:
                     throw new NotSupportedException(
@@ -118,55 +80,22 @@ internal sealed unsafe partial class VulkanRenderer
             ? PipelineStageFlags.ColorAttachmentOutputBit
             : PipelineStageFlags.TransferBit;
 
-        // 硬解帧：额外等待解码完成信号量（video 队列 -> graphics 队列跨队列依赖），
-        // waitDstStageMask = FragmentShaderBit（着色器采样为首个真正读取 DPB 的阶段）。
-        if (decodeDoneSem.Handle != 0)
+        SubmitInfo submitInfo = new()
         {
-            Semaphore[] waits = { imgAvail, decodeDoneSem };
-            PipelineStageFlags[] waitStages = { waitStage, PipelineStageFlags.FragmentShaderBit };
-            fixed (Semaphore* pWaits = waits)
-            fixed (PipelineStageFlags* pStages = waitStages)
-            {
-                SubmitInfo submitInfo = new()
-                {
-                    SType = StructureType.SubmitInfo,
-                    WaitSemaphoreCount = 2,
-                    PWaitSemaphores = pWaits,
-                    PWaitDstStageMask = pStages,
-                    CommandBufferCount = 1,
-                    PCommandBuffers = &cmd,
-                    SignalSemaphoreCount = 1,
-                    PSignalSemaphores = &renderFin,
-                };
-                result = VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)fence.Handle);
-            }
-        }
-        else
-        {
-            SubmitInfo submitInfo = new()
-            {
-                SType = StructureType.SubmitInfo,
-                WaitSemaphoreCount = 1,
-                PWaitSemaphores = &imgAvail,
-                PWaitDstStageMask = &waitStage,
-                CommandBufferCount = 1,
-                PCommandBuffers = &cmd,
-                SignalSemaphoreCount = 1,
-                PSignalSemaphores = &renderFin,
-            };
-            result = VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)fence.Handle);
-        }
+            SType = StructureType.SubmitInfo,
+            WaitSemaphoreCount = 1,
+            PWaitSemaphores = &imgAvail,
+            PWaitDstStageMask = &waitStage,
+            CommandBufferCount = 1,
+            PCommandBuffers = &cmd,
+            SignalSemaphoreCount = 1,
+            PSignalSemaphores = &renderFin,
+        };
+        result = VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)fence.Handle);
         ThrowIfDeviceLost(result, "vkQueueSubmit"); // QueueSubmit 是 TDR 设备丢失最常见的浮现点
         if (result != Result.Success)
             throw new InvalidOperationException($"vkQueueSubmit 失败: {result}");
         _frameInFlight[_frameIndex] = true;
-        if (decodeDoneSem.Handle != 0 && frame.Resource is VulkanVideoFrameResource decodedFrame)
-        {
-            decodedFrame.MarkDecodeWaitSubmitted();
-            // 围栏交回解码器：帧 Dispose 时若 GPU 尚未读完 DPB 槽，解码器在复用前等待本围栏
-            //（原由每帧 QueueWaitIdle 隐式保证，现由围栏显式保证）。
-            decodedFrame.MarkRenderSubmitted((nint)_device.Handle, (nint)fence.Handle);
-        }
     }
 
     /// <summary>

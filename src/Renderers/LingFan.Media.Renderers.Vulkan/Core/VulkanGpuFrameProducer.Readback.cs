@@ -123,7 +123,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             };
             fixed (Fence* pFence = &_readbackFence)
             {
-                // 第 4 参是 VkFence 句柄值（64 位不透明句柄），非结构指针（与 VulkanVideoGpuReadbackContext 同手法）。
+                // 第 4 参是 VkFence 句柄值（64 位不透明句柄），非结构指针。
                 if (VulkanNative.QueueSubmit(_graphicsQueue, 1, &submitInfo, (nint)_readbackFence.Handle) != Result.Success)
                     throw new InvalidOperationException("[VK-READBACK] QueueSubmit 失败");
                 if (VulkanNative.WaitForFences(_device, 1, pFence, 1, 5_000_000_000UL) != Result.Success)
