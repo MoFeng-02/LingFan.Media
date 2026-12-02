@@ -179,7 +179,7 @@ ProcessingMode Mode { get; set; }
 
 Headless / server-side processing mode (default `RealTime`, switchable `Fastest`).
 When setting `Fastest`, audio-video synchronization is disabled, and headless audio output is not throttled in real time,
-All video frames are released directly, suitable for batch processing scenarios such as offline ML inference where faster is better (no built-in encoder; not transcoding).
+All video frames are released directly, suitable for batch processing scenarios where transcoding or offline ML are faster and better.
 Can be set before or after `OpenAsync`; Set to take effect immediately after opening (synchronized memory operation, no I/O).
 
 ### Session
