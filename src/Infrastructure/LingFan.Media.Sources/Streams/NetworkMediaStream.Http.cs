@@ -25,7 +25,10 @@ public sealed partial class NetworkMediaStream
             using var request = BuildGetRequest(target);
             try
             {
-                newResponse = _httpClient.Send(request, timeoutCts.Token);
+                // 只等响应头（ResponseHeadersRead）：正文由后续流式 Read 消费。
+                // 默认 ResponseContentRead 会把 Range 剩余正文整体缓冲后才返回，
+                // 大文件/受限带宽下必然超时，且违背流式读取语义。
+                newResponse = _httpClient.Send(request, HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token);
             }
             catch (OperationCanceledException)
             {
