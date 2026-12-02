@@ -164,6 +164,10 @@ public sealed partial class MediaPlayer : IMediaPlayer
             _playbackRate = value;
             if (_clock != null)
                 _clock.Speed = value;
+            // 有音频输出时倍速暂不生效：主时钟由音频提交进度驱动，音频侧无时间拉伸。
+            // 如实告警披露限制（契约见 IMediaPlayer.PlaybackRate remarks）。
+            if (_audioOutput != null && Math.Abs(value - 1.0f) > float.Epsilon)
+                _logger.LogWarning("倍速 {Rate} 已设置，但当前会话含音频轨：主时钟由音频提交进度驱动，倍速暂不生效（音频无时间拉伸）", value);
         }
     }
 
