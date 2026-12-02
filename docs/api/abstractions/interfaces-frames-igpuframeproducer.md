@@ -69,7 +69,7 @@ FD ownership (Linux dma_buf): When returning `false`, the producer must close al
 ### IsImportSupported
 
 ```csharp
-bool IsImportSupported(GpuFrameImportKind kind) => true;
+bool IsImportSupported(GpuFrameImportKind kind) => false;
 ```
 
 Preflight: Whether this producer supports importing native decoding outputs of specified types (the decoder decides whether to enable the corresponding zero-copy path accordingly).
@@ -78,12 +78,12 @@ Preflight: Whether this producer supports importing native decoding outputs of s
 Determine AHB import feasibility before configuring to the ImageReader Surface), avoiding decoder consumption on paths destined to fail
 Reconstruction costs; `TryImport` Still the behavior criterion imported at runtime (dual criterion for ability self-report + behavioral side effects, not fake green).
 
-By default, optimistic returns `true` (compatible with existing consumer behavior: backed by the TryImport runtime).
+By default, it returns conservatively `false` (capability self-reporting is not false: if support is not explicitly declared, it is considered not supported,
+The decoder therefore does not enable the corresponding zero-copy path, avoiding wasting decoder rebuild costs on paths destined to fail).
 
-**Requirements for producers**: Default `true` is only a transitional caliber compatible with existing implementations, **not **
-Authorization for "Supported by All Types." New producers must override this method according to the actual supported `GpuFrameImportKind`;
-Not overwriting is considered a promise to the decoder that "all types can be imported with zero copy," and the decoder will enable the path that is destined to fail accordingly.
-It only fell back when TryImport returned `false` during runtime—during which the decoder rebuild cost was wasted.
+**Requirements for Producers**: Producers supporting a certain `GpuFrameImportKind` must override this method
+Return according to actual ability `true`; This precheck must be consistent with the platform/type gating of `TryImport`.
+Pretest passes are still backed by the TryImport runtime (dual criteria for ability self-report + behavioral side effects).
 
 **Parameters**
 

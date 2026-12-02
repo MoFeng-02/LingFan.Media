@@ -391,7 +391,7 @@
         "IOSurface",
         "VulkanImage"
       ],
-      "sourceHash": "12ee25326b1cec4aa46cbc37bd6c82705f9ba763505c004d74a4e18c5035df96",
+      "sourceHash": "3fed7f442bb095e31c88e8a49eba9fb5d423f5014f135ab906cdb0d0c78171fe",
       "project": "abstractions"
     },
     {
@@ -419,7 +419,7 @@
         "PlanePitches",
         "LifetimeOwner"
       ],
-      "sourceHash": "12ee25326b1cec4aa46cbc37bd6c82705f9ba763505c004d74a4e18c5035df96",
+      "sourceHash": "3fed7f442bb095e31c88e8a49eba9fb5d423f5014f135ab906cdb0d0c78171fe",
       "project": "abstractions"
     },
     {
@@ -777,7 +777,7 @@
         "IsImportSupported",
         "null"
       ],
-      "sourceHash": "12ee25326b1cec4aa46cbc37bd6c82705f9ba763505c004d74a4e18c5035df96",
+      "sourceHash": "3fed7f442bb095e31c88e8a49eba9fb5d423f5014f135ab906cdb0d0c78171fe",
       "project": "abstractions"
     },
     {
@@ -2683,7 +2683,7 @@
       "page": "api/abstractions/interfaces-frames-igpuframeproducer",
       "pageZh": "zh/api/abstractions/interfaces-frames-igpuframeproducer",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IGpuFrameProducer.cs",
-      "sourceHash": "12ee25326b1cec4aa46cbc37bd6c82705f9ba763505c004d74a4e18c5035df96",
+      "sourceHash": "3fed7f442bb095e31c88e8a49eba9fb5d423f5014f135ab906cdb0d0c78171fe",
       "project": "abstractions",
       "types": [
         "GpuFrameImportKind",

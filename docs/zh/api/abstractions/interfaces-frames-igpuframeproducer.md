@@ -69,7 +69,7 @@ fd 所有权（Linux dma_buf）：返回 `false` 时生产者必须关闭 source
 ### IsImportSupported
 
 ```csharp
-bool IsImportSupported(GpuFrameImportKind kind) => true;
+bool IsImportSupported(GpuFrameImportKind kind) => false;
 ```
 
 预检：本生产者是否支持导入指定类型的解码原生输出（解码器据此决定是否启用对应零拷贝路径）。
@@ -78,12 +78,12 @@ bool IsImportSupported(GpuFrameImportKind kind) => true;
 在 configure 到 ImageReader Surface 前判定 AHB 导入可行性），避免在注定失败的路径上消耗解码器
 重建成本；`TryImport` 仍是运行时导入的行为判据（能力自报 + 行为副作用双判据，不假绿）。
 
-默认实现乐观返回 `true`（与既有消费方行为兼容：由 TryImport 运行时兜底）。
+默认实现保守返回 `false`（能力自报不假绿：未显式声明支持即视为不支持，
+解码器据此不启用对应零拷贝路径，避免在注定失败的路径上浪费解码器重建成本）。
 
-**对生产者的要求**：默认 `true` 只是兼容既有实现的过渡口径，**不是**
-「全部类型都支持」的授权。新生产者必须按实际支持的 `GpuFrameImportKind` 覆写本方法；
-不覆写即视为向解码器承诺「所有类型都能零拷贝导入」，解码器会据此启用注定失败的路径，
-直到 TryImport 运行时返回 `false` 才回落——期间浪费的是解码器重建成本。
+**对生产者的要求**：支持某 `GpuFrameImportKind` 的生产者必须覆写本方法
+按实际能力返回 `true`；本预检须与 `TryImport` 的平台/类型门控一致。
+预检通过仍由 TryImport 运行时兜底（能力自报 + 行为副作用双判据）。
 
 **参数**
 

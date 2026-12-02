@@ -2630,6 +2630,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "6a49cdf7c51baba580c14c07fca35c48b7976a2e": {
+      "src": "**与 `TryImport` 的分工**：本方法是「路径启用前」的能力预检（如 Android 解码器\n在 configure 到 ImageReader Surface 前判定 AHB 导入可行性），避免在注定失败的路径上消耗解码器\n重建成本；`TryImport` 仍是运行时导入的行为判据（能力自报 + 行为副作用双判据，不假绿）。\n\n默认实现保守返回 `false`（能力自报不假绿：未显式声明支持即视为不支持，\n解码器据此不启用对应零拷贝路径，避免在注定失败的路径上浪费解码器重建成本）。\n\n**对生产者的要求**：支持某 `GpuFrameImportKind` 的生产者必须覆写本方法\n按实际能力返回 `true`；本预检须与 `TryImport` 的平台/类型门控一致。\n预检通过仍由 TryImport 运行时兜底（能力自报 + 行为副作用双判据）。",
+      "dst": "**Division of labor with `TryImport`**: This method is a pre-test of capabilities before path activation (such as Android decoders).\nDetermine AHB import feasibility before configuring to the ImageReader Surface), avoiding decoder consumption on paths destined to fail\nReconstruction costs; `TryImport` Still the behavior criterion imported at runtime (dual criterion for ability self-report + behavioral side effects, not fake green).\n\nBy default, it returns conservatively `false` (capability self-reporting is not false: if support is not explicitly declared, it is considered not supported,\nThe decoder therefore does not enable the corresponding zero-copy path, avoiding wasting decoder rebuild costs on paths destined to fail).\n\n**Requirements for Producers**: Producers supporting a certain `GpuFrameImportKind` must override this method\nReturn according to actual ability `true`; This precheck must be consistent with the platform/type gating of `TryImport`.\nPretest passes are still backed by the TryImport runtime (dual criteria for ability self-report + behavioral side effects).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "6a98214d784c27cbb4bd1d39bb9bb93820bae546": {
       "src": "恢复播放。",
       "dst": "Resume playback.",
