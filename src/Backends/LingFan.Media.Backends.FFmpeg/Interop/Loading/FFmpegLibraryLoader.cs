@@ -42,6 +42,7 @@ internal static partial class FF
                 RegisterResolver();
                 VerifyVersion();
                 VerifyExports();
+                VerifyLicense();
                 VerifyStructLayout();
                 _initState = 1;
             }

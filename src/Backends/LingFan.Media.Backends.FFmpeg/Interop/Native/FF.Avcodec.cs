@@ -30,6 +30,15 @@ internal static partial class FF
     [LibraryImport(LibAvcodec)]
     internal static unsafe partial void avcodec_flush_buffers(AVCodecContext* avctx);
 
+    // 运行时授权/构建配置探针（返回 const char*，以 IntPtr 承接后 PtrToStringAnsi，AOT 安全）。
+    // avcodec_license() 形如 "LGPL version 2.1 or later" / "GPL version 2 or later"；
+    // avcodec_configuration() 为构建配置串（含 --enable-gpl / --enable-nonfree 等）。供加载期 VerifyLicense 合规检查。
+    [LibraryImport(LibAvcodec)]
+    internal static partial IntPtr avcodec_license();
+
+    [LibraryImport(LibAvcodec)]
+    internal static partial IntPtr avcodec_configuration();
+
     [LibraryImport(LibAvcodec)]
     internal static unsafe partial int avcodec_decode_subtitle2(AVCodecContext* avctx, AVSubtitle* sub, int* got_sub_ptr, AVPacket* avpkt);
 

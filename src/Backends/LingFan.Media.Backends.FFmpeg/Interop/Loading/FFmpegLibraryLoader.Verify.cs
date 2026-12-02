@@ -18,6 +18,28 @@ internal static partial class FF
     }
 
     /// <summary>
+    /// 授权合规检查：读取所加载 FFmpeg 构建的 license（<c>avcodec_license</c>）与配置（<c>avcodec_configuration</c>）。
+    /// <b>nonfree</b> 构建不可再分发 → fail-fast；<b>GPL</b> 构建告警但不阻断——GPL 是宿主可接受的授权选择
+    /// （ffmpeg.org 官方构建默认即 GPL，硬阻断会打断既有可用环境）。本库按 LGPL 口径设计（THIRD_PARTY_NOTICES 第 1 节）。
+    /// </summary>
+    private static void VerifyLicense()
+    {
+        string license = Marshal.PtrToStringAnsi(avcodec_license()) ?? string.Empty;
+        string config = Marshal.PtrToStringAnsi(avcodec_configuration()) ?? string.Empty;
+
+        if (config.Contains("--enable-nonfree", StringComparison.Ordinal))
+            throw new InvalidOperationException(
+                "检测到 FFmpeg nonfree 构建（--enable-nonfree）：该构建不可再分发，与本库授权口径冲突。请改用 LGPL 构建。");
+
+        bool isGpl = config.Contains("--enable-gpl", StringComparison.Ordinal)
+            || (license.Contains("GPL", StringComparison.Ordinal) && !license.Contains("LGPL", StringComparison.Ordinal));
+        if (isGpl)
+            Console.Error.WriteLine(
+                $"[FFmpeg] 警告：加载的是 GPL 构建（license=\"{license}\"）。本库按 LGPL 口径设计（THIRD_PARTY_NOTICES §1）；" +
+                "GPL 构建会使整体作品受 GPL 约束，宿主须自行确认接受相应义务。如需 LGPL 义务隔离，请改用 LGPL 构建。");
+    }
+
+    /// <summary>
     /// 布局损坏防护：FFmpeg 头文件中的 <c>static inline</c> 函数（如 av_q2d/av_inv_q/av_make_q/av_cmp_q/av_gcd）
     /// 不导出到 DLL 符号表，若被误以 <c>[LibraryImport]</c> 声明，只有运行到该调用才会抛
     /// <see cref="EntryPointNotFoundException"/>（且栈很深、难定位）。这里在加载期一次性校验关键导出符号在其【应属库】中确实存在，
@@ -36,6 +58,7 @@ internal static partial class FF
             ("av_channel_layout_default", "avutil"), ("av_hwdevice_ctx_alloc", "avutil"),
             ("av_image_get_buffer_size", "avutil"), ("av_image_copy_to_buffer", "avutil"),
             ("avcodec_alloc_context3", "avcodec"), ("avcodec_open2", "avcodec"), ("avcodec_send_packet", "avcodec"),
+            ("avcodec_license", "avcodec"), ("avcodec_configuration", "avcodec"),
             ("avcodec_receive_frame", "avcodec"), ("av_packet_alloc", "avcodec"), ("av_bsf_alloc", "avcodec"),
             ("avformat_open_input", "avformat"), ("avformat_find_stream_info", "avformat"), ("av_read_frame", "avformat"),
             ("avformat_new_stream", "avformat"), ("avformat_close_input", "avformat"), ("avio_alloc_context", "avformat"),
