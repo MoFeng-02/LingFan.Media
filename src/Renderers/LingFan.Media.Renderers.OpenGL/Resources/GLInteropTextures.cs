@@ -76,6 +76,34 @@ public sealed unsafe class GLD3D11InteropTexture : IFrameResource, IGpuTextureRe
 
     int IGpuTextureResource.SubresourceIndex => _subresourceIndex;
 
+    /// <summary>
+    /// 拷贝本帧资源：底层 D3D11 存储设备侧拷贝优先（独立纹理），不可用时回退 CPU 回读（BGRA32）。
+    /// </summary>
+    /// <remarks>GL 侧纹理为逐帧现场注册的互操作视图、无长期句柄；拷贝落在底层 D3D11 存储上，
+    /// 产物为独立 D3D11 纹理（<see cref="GPUApiType.D3D11"/>）。</remarks>
+    public bool TryCopy(out IFrameResource? copy)
+    {
+        copy = null;
+        if (_disposed) return false;
+        IntPtr dstPtr = LingFan.Media.GPUShare.D3D11.Readback.D3D11TextureCopy.Copy(_d3dTexture.NativePointer, _subresourceIndex);
+        if (dstPtr != IntPtr.Zero)
+        {
+            copy = new LingFan.Media.GPUShare.D3D11.D3D11StandaloneTextureResource(dstPtr, Width, Height, Format);
+            return true;
+        }
+        try
+        {
+            var rb = ReadbackToCpu();
+            copy = new SoftwareFrameResource(rb.Width, rb.Height, PixelFormat.BGRA32, rb.Data, rb.Stride, rb);
+            return true;
+        }
+        catch (Exception)
+        {
+            copy = null;
+            return false;
+        }
+    }
+
     /// <inheritdoc/>
     public void Dispose()
     {

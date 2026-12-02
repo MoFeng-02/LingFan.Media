@@ -114,6 +114,26 @@ public sealed class MetalIOSurfaceTextureResource : IGpuTextureResource
         return cvTex;
     }
 
+    /// <summary>
+    /// 拷贝本帧资源：经 CPU 回读产出副本（BGRA32）。设备侧 blit 待 Apple GPU 端点实装；回读失败自报不支持。
+    /// </summary>
+    public bool TryCopy(out IFrameResource? copy)
+    {
+        copy = null;
+        if (_disposed) return false;
+        try
+        {
+            var rb = ReadbackToCpu();
+            copy = new SoftwareFrameResource(rb.Width, rb.Height, PixelFormat.BGRA32, rb.Data, rb.Stride, rb);
+            return true;
+        }
+        catch (Exception)
+        {
+            copy = null;
+            return false;
+        }
+    }
+
     /// <inheritdoc/>
     public GpuTextureReadback ReadbackToCpu()
     {

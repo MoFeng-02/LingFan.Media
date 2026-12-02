@@ -26,6 +26,27 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     /// <summary>自报 GPU API：Vulkan。</summary>
     public GPUApiType ApiType => GPUApiType.Vulkan;
 
+    /// <summary>
+    /// 拷贝本帧资源：经回读桥产出 CPU 副本（BGRA32）。设备侧 vkCmdCopyImage blit 待 Linux/GPU 端点实装；
+    /// 无回读桥时自报不支持（不假绿）。
+    /// </summary>
+    public bool TryCopy(out IFrameResource? copy)
+    {
+        copy = null;
+        if (_disposed || _readback is null) return false;
+        try
+        {
+            var rb = _readback(this);
+            copy = new SoftwareFrameResource(rb.Width, rb.Height, PixelFormat.BGRA32, rb.Data, rb.Stride, rb);
+            return true;
+        }
+        catch (Exception)
+        {
+            copy = null;
+            return false;
+        }
+    }
+
     /// <inheritdoc/>
     public int Width { get; }
 

@@ -54,6 +54,13 @@ public sealed unsafe class GLEglDmaBufTexture : IFrameResource, IGpuTextureResou
 
     int IGpuTextureResource.SubresourceIndex => _subresourceIndex;
 
+    /// <summary>拷贝：dma_buf GL 纹理设备侧 blit 与 CPU 回读均未实装（Linux 端点），自报不支持（不假绿）。</summary>
+    public bool TryCopy(out IFrameResource? copy)
+    {
+        copy = null;
+        return false;
+    }
+
     /// <inheritdoc/>
     /// <exception cref="NotSupportedException">CPU 回读未实现：dma_buf 零拷贝纹理由渲染器直接采样，不走 CPU 回读。
     /// 本类为单平面旧路径变体，NV12 已由 <see cref="GLDmaBufNv12Texture"/> 双平面实现替代（见类 remarks）。</exception>
@@ -147,6 +154,13 @@ public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureReso
     IntPtr IGpuTextureResource.NativeTextureHandle => (IntPtr)_yTexture;
 
     int IGpuTextureResource.SubresourceIndex => 0;
+
+    /// <summary>拷贝：dma_buf NV12 GL 纹理设备侧 blit 与 CPU 回读均未实装（Linux 端点），自报不支持（不假绿）。</summary>
+    public bool TryCopy(out IFrameResource? copy)
+    {
+        copy = null;
+        return false;
+    }
 
     /// <inheritdoc/>
     public GpuTextureReadback ReadbackToCpu()
