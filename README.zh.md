@@ -153,7 +153,7 @@ await player.DisposeAsync();
 
 - **帧路由统一**：每个解码出的视频帧都流经同一条帧通道。无头消费者通过 `VideoFrameAvailable` 事件借用帧；UI 渲染器把帧呈现给平台合成器。不存在第二条分歧投递路径。
 - **会话隔离**：每个 `IMediaPlayer` 拥有独立的会话（时钟、缓冲、管线）。基础设施工厂为单例；会话按播放器各自创建。
-- **处理模式**：`Mode = ProcessingMode.Fastest` 会关闭音视频同步与实时节流，用于批处理 / 离线场景（转码、ML 推理）；`RealTime` 为正常播放的默认模式。
+- **处理模式**：`Mode = ProcessingMode.Fastest` 会关闭音视频同步与实时节流，用于批处理 / 离线场景（ML 推理、帧分析）；`RealTime` 为正常播放的默认模式。注意：库无内置编码器——`Fastest` 只是加快出帧，并非转码。
 
 ## 使用注意事项
 

@@ -153,7 +153,7 @@ await player.DisposeAsync();
 
 - **Frame routing** is unified: every decoded video frame flows through one frame channel. A headless consumer borrows frames via the `VideoFrameAvailable` event; a UI renderer presents them to the platform compositor. There is no second, divergent delivery path.
 - **Session isolation**: each `IMediaPlayer` owns an independent session (clock, buffers, pipelines). Infrastructure factories are singletons; sessions are created per player.
-- **Processing modes**: `Mode = ProcessingMode.Fastest` disables A/V synchronization and real-time throttling for batch / offline scenarios (transcoding, ML inference); `RealTime` is the default for normal playback.
+- **Processing modes**: `Mode = ProcessingMode.Fastest` disables A/V synchronization and real-time throttling for batch / offline scenarios (ML inference, frame analysis); `RealTime` is the default for normal playback. Note: no encoder is built in — `Fastest` speeds up frame delivery, it does not transcode.
 
 ## Usage notes & caveats
 

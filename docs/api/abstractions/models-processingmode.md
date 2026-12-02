@@ -27,4 +27,4 @@ public enum ProcessingMode
 | Value | Description |
 | --- | --- |
 | `RealTime` | Real-time mode (default): The master clock advances at a true rhythm based on the audio, and video frames are judged by the synchronizer Present / Wait / Drop。 Used for headless previews or scenes that need to align with an external clock. |
-| `Fastest` | Fastest mode: Disable audio and video synchronization (all video frames are released directly), no real-time throttling for headless audio output (Submit instantly, process as soon as possible). Used for batch processing scenarios such as transcoding and offline ML inference, where the faster is better. |
+| `Fastest` | Fastest mode: Disable audio and video synchronization (all video frames are released directly), no real-time throttling for headless audio output (Submit instantly, process as soon as possible). Used for batch processing scenarios such as offline ML inference and frame analysis, where the faster is better. No encoder is built in: this mode accelerates frame delivery, not transcoding. |
