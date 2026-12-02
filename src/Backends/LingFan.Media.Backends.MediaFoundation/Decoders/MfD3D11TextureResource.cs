@@ -83,6 +83,36 @@ internal sealed class MfD3D11TextureResource : IGpuTextureResource
     }
 
     /// <summary>
+    /// 拷贝本帧资源：GPU 设备侧拷贝优先（独立新纹理），不可用时回退 CPU 回读（BGRA32）。
+    /// </summary>
+    public bool TryCopy(out IFrameResource? copy)
+    {
+        copy = null;
+        if (_disposed) return false;
+
+        // GPU blit 优先：拷入独立单切片纹理，脱离解码器纹理数组。
+        IntPtr dstPtr = LingFan.Media.GPUShare.D3D11.Readback.D3D11TextureCopy.Copy(_texturePtr, SubresourceIndex);
+        if (dstPtr != IntPtr.Zero)
+        {
+            copy = new LingFan.Media.GPUShare.D3D11.D3D11StandaloneTextureResource(dstPtr, Width, Height, Format);
+            return true;
+        }
+
+        // CPU 回读回退：回读结果（BGRA32）作为零拷贝所有者，随本资源释放归还池数组。
+        try
+        {
+            var rb = ReadbackToCpu();
+            copy = new SoftwareFrameResource(rb.Width, rb.Height, PixelFormat.BGRA32, rb.Data, rb.Stride, rb);
+            return true;
+        }
+        catch (Exception)
+        {
+            copy = null;
+            return false;
+        }
+    }
+
+    /// <summary>
     /// 释放 COM 纹理引用（由 <c>GetResource</c> 取得的引用）。
     /// </summary>
     public void Dispose()

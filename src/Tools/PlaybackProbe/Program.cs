@@ -54,6 +54,8 @@ internal static class Program
         bool fastest = args.Contains("--fastest");
         // 无头帧消费示例：用 ProcessingFrameSink 对每帧做实际计算（此处统计平均亮度）。
         bool analyze = args.Contains("--analyze");
+        // GPU 帧拷贝验收：对每个 GPU 帧调 TryCopy（设备侧拷贝优先），验证产物独立可读、原帧不受影响。
+        bool gpuCopy = args.Contains("--gpu-copy");
         // 单路装配开关（契约可空化后的运行时判据）：缺席一路的工厂集合 = 该路管线不装配。
         bool videoOnly = args.Contains("--video-only");
         bool audioOnly = args.Contains("--audio-only");
@@ -201,6 +203,46 @@ internal static class Program
             Console.WriteLine("帧消费    : --analyze → ProcessingFrameSink 对每帧计算平均亮度（无头数据分析示例）");
         }
 
+        // —— GPU 帧拷贝验收（--gpu-copy）：TryCopy 设备侧拷贝优先 + 独立性验证 ——
+        ProcessingFrameSink? copyChecker = null;
+        long copyTested = 0, copyGpuOk = 0, copyCpuOk = 0, copyFail = 0;
+        string? copyErr = null;
+        if (gpuCopy)
+        {
+            copyChecker = new ProcessingFrameSink(
+                onGpu: (gpu, _) =>
+                {
+                    Interlocked.Increment(ref copyTested);
+                    try
+                    {
+                        // 基线：原帧回读（coded 尺寸），同时证明原帧可读。
+                        using var orig = gpu.ReadbackToCpu();
+                        if (!gpu.TryCopy(out var copy) || copy == null) { Interlocked.Increment(ref copyFail); copyErr ??= "TryCopy 返回 false"; return; }
+                        using (copy)
+                        {
+                            if (copy is IGpuTextureResource gt)
+                            {
+                                using var rb = gt.ReadbackToCpu();
+                                if (rb.Width == orig.Width && rb.Height == orig.Height) Interlocked.Increment(ref copyGpuOk);
+                                else { Interlocked.Increment(ref copyFail); copyErr ??= $"GPU 拷贝尺寸不符 {rb.Width}x{rb.Height} vs {orig.Width}x{orig.Height}"; }
+                            }
+                            else if (copy is SoftwareFrameResource sw)
+                            {
+                                if (sw.Width == orig.Width && sw.Height == orig.Height) Interlocked.Increment(ref copyCpuOk);
+                                else { Interlocked.Increment(ref copyFail); copyErr ??= "CPU 回退尺寸不符"; }
+                            }
+                            else { Interlocked.Increment(ref copyFail); copyErr ??= $"拷贝产物类型异常 {copy.GetType().Name}"; }
+                        }
+                        // 独立性：拷贝释放后原帧仍可回读且尺寸不变。
+                        using var orig2 = gpu.ReadbackToCpu();
+                        if (orig2.Width != orig.Width) Interlocked.Increment(ref copyFail);
+                    }
+                    catch (Exception ex) { Interlocked.Increment(ref copyFail); copyErr ??= $"{ex.GetType().Name}: {ex.Message}"; }
+                });
+            copyChecker.Attach(player);
+            Console.WriteLine("帧拷贝    : --gpu-copy -> 对每 GPU 帧 TryCopy 并验证独立可读（设备侧拷贝优先）");
+        }
+
         player.VideoFrameAvailable += OnVideo;
         player.AudioDataAvailable += OnAudio;
         player.ErrorOccurred += (_, e) => Console.WriteLine($"[错误] {e.Message}");
@@ -250,6 +292,7 @@ internal static class Program
 
         await player.DisposeAsync();
         analyzer?.Dispose();
+        copyChecker?.Dispose();
 
         // —— 帧率自适应证据 ——
         Console.WriteLine();
@@ -307,6 +350,19 @@ internal static class Program
                     : analyzedGpu > 0
                         ? $"路径         : 混合（GPU 回读 {analyzedGpu} 帧 / CPU 直读 {analyzedCpu} 帧）"
                         : "路径         : 全程 CPU 帧 Span 直读，无回读开销（软解 / 无 GPU 场景）");
+        }
+        if (gpuCopy)
+        {
+            Console.WriteLine();
+            Console.WriteLine("=== GPU 帧拷贝验收（TryCopy 设备侧拷贝优先）===");
+            Console.WriteLine($"受测 GPU 帧  : {copyTested}");
+            Console.WriteLine($"GPU 拷贝成功 : {copyGpuOk}   CPU 回退成功 : {copyCpuOk}   失败 : {copyFail}");
+            if (copyErr != null) Console.WriteLine($"首条失败原因 : {copyErr}");
+            Console.WriteLine(copyTested > 0 && copyFail == 0
+                ? "判定         : PASS——每帧 TryCopy 产物独立可读、原帧不受影响"
+                : copyTested == 0
+                    ? "判定         : 无 GPU 帧可测（本次未产生 GPU 视频帧）"
+                    : "判定         : FAIL——存在拷贝失败或独立性破坏");
         }
         Console.WriteLine();
         Console.WriteLine("回退行为请见上方 [Playback] 日志：MF 不支持的源会显示「无法打开…回退下一顺位」→「已用后端 FFmpeg 打开」");
