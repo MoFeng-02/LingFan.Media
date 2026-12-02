@@ -171,6 +171,12 @@ float PlaybackRate { get; set; }
 
 Playback rate (1.0 = normal).
 
+**Current Limit**: Speed only applies to the free advance segment of the master clock. In conversations with audio tracks,
+The master clock is driven by audio submission progress, with no time stretch on the audio side; setting a non-1.0x speed does not change the actual playback rate
+(Implementation meeting recording alarm disclosure); Sessions without audio driving the master clock are displayed as scaled clocks.
+
+Full speed (audio preservation, tuning, time stretch + master clock coordination) is a planned feature.
+
 ### Mode
 
 ```csharp

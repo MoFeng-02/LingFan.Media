@@ -3272,6 +3272,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "912e7979aa1a56df07ee032547b1a5cf1830f02b": {
+      "src": "**当前限制**：倍速只作用于主时钟的自由推进段。含音频轨的会话中，\n主时钟由音频提交进度驱动、音频侧无时间拉伸，设置非 1.0 倍速不会改变实际播放速率\n（实现会记录告警披露）；无音频驱动主时钟的会话按缩放后的时钟呈现。\n\n完整倍速（音频保音调时间拉伸 + 主时钟协调）为规划中特性。",
+      "dst": "**Current Limit**: Speed only applies to the free advance segment of the master clock. In conversations with audio tracks,\nThe master clock is driven by audio submission progress, with no time stretch on the audio side; setting a non-1.0x speed does not change the actual playback rate\n(Implementation meeting recording alarm disclosure); Sessions without audio driving the master clock are displayed as scaled clocks.\n\nFull speed (audio preservation, tuning, time stretch + master clock coordination) is a planned feature.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "91663bddbf3d5b92ce6390bcf8451dfffab229ac": {
       "src": "RGBA 32位格式（R8G8B8A8）。",
       "dst": "RGBA 32-bit format (R8G8B8A8).",
