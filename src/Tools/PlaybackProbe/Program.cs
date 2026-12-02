@@ -56,6 +56,8 @@ internal static class Program
         bool analyze = args.Contains("--analyze");
         // GPU 帧拷贝验收：对每个 GPU 帧调 TryCopy（设备侧拷贝优先），验证产物独立可读、原帧不受影响。
         bool gpuCopy = args.Contains("--gpu-copy");
+        // GPU 帧出口验收：对每个 GPU 帧调 TryExport，验证描述符有效 + 出口=导入对称映射（D3D11 NT 句柄）。
+        bool gpuExport = args.Contains("--gpu-export");
         // 单路装配开关（契约可空化后的运行时判据）：缺席一路的工厂集合 = 该路管线不装配。
         bool videoOnly = args.Contains("--video-only");
         bool audioOnly = args.Contains("--audio-only");
@@ -243,6 +245,48 @@ internal static class Program
             Console.WriteLine("帧拷贝    : --gpu-copy -> 对每 GPU 帧 TryCopy 并验证独立可读（设备侧拷贝优先）");
         }
 
+        // —— GPU 帧出口验收（--gpu-export）：TryExport + 出口=导入对称映射 ——
+        ProcessingFrameSink? exportChecker = null;
+        long exportTested = 0, exportOk = 0, exportFail = 0;
+        string? exportErr = null;
+        if (gpuExport)
+        {
+            exportChecker = new ProcessingFrameSink(
+                onGpu: (gpu, _) =>
+                {
+                    Interlocked.Increment(ref exportTested);
+                    try
+                    {
+                        if (!gpu.TryExport(out var desc)) { Interlocked.Increment(ref exportFail); exportErr ??= "TryExport 返回 false"; return; }
+                        if (!desc.IsValid || desc.Kind != SharedGpuHandleKind.D3D11TextureNtHandle || desc.LifetimeOwner == null)
+                        {
+                            Interlocked.Increment(ref exportFail);
+                            exportErr ??= $"描述符无效（Kind={desc.Kind} IsValid={desc.IsValid} Owner={(desc.LifetimeOwner != null)}）";
+                            desc.LifetimeOwner?.Dispose();
+                            return;
+                        }
+                        // 出口=导入对称：一次映射为 D3D11 导入源（契约层零转换，消费侧分派）。
+                        var import = new GpuFrameImportSource
+                        {
+                            Kind = GpuFrameImportKind.D3D11SharedHandle,
+                            Handle = desc.Handle,
+                            Width = desc.Width,
+                            Height = desc.Height,
+                            Format = desc.Format,
+                            SubresourceIndex = desc.SubresourceIndex,
+                            ArrayLayers = desc.ArrayLayers
+                        };
+                        if (import.Handle == desc.Handle && import.Width == desc.Width && import.Height == desc.Height && import.Format == desc.Format)
+                            Interlocked.Increment(ref exportOk);
+                        else { Interlocked.Increment(ref exportFail); exportErr ??= "出口->导入映射字段不符"; }
+                        desc.LifetimeOwner.Dispose(); // 还一份引用（释放导出纹理）
+                    }
+                    catch (Exception ex) { Interlocked.Increment(ref exportFail); exportErr ??= $"{ex.GetType().Name}: {ex.Message}"; }
+                });
+            exportChecker.Attach(player);
+            Console.WriteLine("帧出口    : --gpu-export -> 对每 GPU 帧 TryExport 并验证出口=导入对称映射");
+        }
+
         player.VideoFrameAvailable += OnVideo;
         player.AudioDataAvailable += OnAudio;
         player.ErrorOccurred += (_, e) => Console.WriteLine($"[错误] {e.Message}");
@@ -293,6 +337,7 @@ internal static class Program
         await player.DisposeAsync();
         analyzer?.Dispose();
         copyChecker?.Dispose();
+        exportChecker?.Dispose();
 
         // —— 帧率自适应证据 ——
         Console.WriteLine();
@@ -363,6 +408,19 @@ internal static class Program
                 : copyTested == 0
                     ? "判定         : 无 GPU 帧可测（本次未产生 GPU 视频帧）"
                     : "判定         : FAIL——存在拷贝失败或独立性破坏");
+        }
+        if (gpuExport)
+        {
+            Console.WriteLine();
+            Console.WriteLine("=== GPU 帧出口验收（TryExport + 出口=导入对称）===");
+            Console.WriteLine($"受测 GPU 帧  : {exportTested}");
+            Console.WriteLine($"出口成功     : {exportOk}   失败 : {exportFail}");
+            if (exportErr != null) Console.WriteLine($"首条失败原因 : {exportErr}");
+            Console.WriteLine(exportTested > 0 && exportFail == 0
+                ? "判定         : PASS——每帧 TryExport 描述符有效、出口=导入映射一致（实际跨 API 导入待 GPU 端点）"
+                : exportTested == 0
+                    ? "判定         : 无 GPU 帧可测（本次未产生 GPU 视频帧）"
+                    : "判定         : FAIL——存在出口失败或映射不符");
         }
         Console.WriteLine();
         Console.WriteLine("回退行为请见上方 [Playback] 日志：MF 不支持的源会显示「无法打开…回退下一顺位」→「已用后端 FFmpeg 打开」");

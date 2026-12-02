@@ -78,6 +78,13 @@ public sealed class D3D11StandaloneTextureResource : IGpuTextureResource
         }
     }
 
+    /// <summary>导出中立出口描述符（DXGI 共享 NT 句柄，供下游一次映射为 D3D11 导入源）。</summary>
+    public bool TryExport(out FrameExportDescriptor descriptor)
+    {
+        if (_disposed) { descriptor = default; return false; }
+        return D3D11FrameExporter.TryExport(_texturePtr, 0, Width, Height, Format, out descriptor);
+    }
+
     /// <inheritdoc/>
     public void Dispose()
     {

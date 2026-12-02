@@ -112,6 +112,13 @@ internal sealed class MfD3D11TextureResource : IGpuTextureResource
         }
     }
 
+    /// <summary>导出中立出口描述符（DXGI 共享 NT 句柄，供下游一次映射为 D3D11 导入源）。</summary>
+    public bool TryExport(out FrameExportDescriptor descriptor)
+    {
+        if (_disposed) { descriptor = default; return false; }
+        return LingFan.Media.GPUShare.D3D11.D3D11FrameExporter.TryExport(_texturePtr, SubresourceIndex, Width, Height, Format, out descriptor);
+    }
+
     /// <summary>
     /// 释放 COM 纹理引用（由 <c>GetResource</c> 取得的引用）。
     /// </summary>
