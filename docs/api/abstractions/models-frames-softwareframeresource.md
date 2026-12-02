@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/SoftwareFrameResource.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["SoftwareFrameResource", "Width", "Height", "Format", "Data", "ColorInfo", "Stride", "_disposed", "Dispose"]
+symbols: ["SoftwareFrameResource", "Width", "Height", "Format", "Data", "ColorInfo", "Stride", "TryRetain", "Release", "SetLastReleaseCallback", "TryCopy", "Dispose"]
 lang: "en-US"
 ---
 # SoftwareFrameResource
@@ -19,7 +19,7 @@ CPU memory frame resources. Implement `IFrameResource`.
 ```csharp
 namespace LingFan.Media.Abstractions;
 
-public sealed class SoftwareFrameResource : IFrameResource
+public sealed class SoftwareFrameResource : IFrameResource, IShareableFrameResource
 ```
 
 ## Remarks
@@ -39,6 +39,14 @@ Lifecycle is controlled by a neutral `IDisposable` owner (this layer does not de
 **AOT Compatible**: sealed class, non-reflective, ArrayPool is a built-in API at runtime.
 
 ## Members
+
+### Read
+
+```csharp
+public int RefCount => System.Threading.Volatile.Read(ref _refCount);
+```
+
+Current reference count (1=Creator only; &gt;1 = Shared references exist; 0 = released).
 
 ### Width
 
@@ -83,17 +91,17 @@ Frame color space description (can be empty; Passed through by the decoder, the 
 ### Stride
 
 ```csharp
-public int Stride { get; }
+public int Stride { get; internal set; }
 ```
 
 Number of row bytes (stride) on plane 0. `0` means not specified—data is a compact layout (width x bytes per pixel),
 Compatible with historical constructors. Passing the actual stride of the native buffer via a zero-copy path,
 Because alignment padding may be greater than the compact line width, renderers must copy line by line.
 
-### _disposed
+### Read
 
 ```csharp
-public bool IsDisposed => _disposed;
+public bool IsDisposed => System.Threading.Volatile.Read(ref _refCount) <= 0;
 ```
 
 Inherits documentation from its base contract.
@@ -152,10 +160,42 @@ The lifecycle is controlled by `dataOwner`.
 - `dataOwner`: Native memory owner (neutral&lt;see cref="IDisposable"/&gt;, backend passes in reference count handle).
 When Disposing, the owner is released, and the native reference count is minus one. Once the owner is released, access to &lt;see cref="Data"/&gt; is prohibited.
 
+### TryRetain
+
+```csharp
+public bool TryRetain();
+```
+
+Add a shared reference (atom). Released returns false.
+
+### Release
+
+```csharp
+public bool Release();
+```
+
+Release a reference (atom). Releasing underlying memory upon zeroing and triggering the final release of the continuation.
+
+### SetLastReleaseCallback
+
+```csharp
+public void SetLastReleaseCallback(Action callback) => _onLastRelease = callback;
+```
+
+Set the continuation when the last reference is zeroed (frame pool overlap, hang re-recovery, and wiring wiring; Called after zeroing and releasing the underlying layer).
+
+### TryCopy
+
+```csharp
+public bool TryCopy(out IFrameResource? copy);
+```
+
+CPU memcpy copy (preserve format/stride/layout), resulting in independently owned new resources.
+
 ### Dispose
 
 ```csharp
-public void Dispose();
+public void Dispose() => Release();
 ```
 
-Release memory resources (return the ArrayPool buffer or release the zero-copy owner).
+Release the creator's reference (equivalent to `Release`; Only after resetting to zero does the underlying layer be released).

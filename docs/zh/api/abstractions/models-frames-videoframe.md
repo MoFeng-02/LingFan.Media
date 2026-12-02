@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoFrame.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["VideoFrame", "Width", "Height", "Format", "Resource", "Timestamp", "Duration", "KeyFrame", "ColorInfo", "RotationDegrees", "IsDisposed", "Reset", "Dispose"]
+symbols: ["VideoFrame", "Width", "Height", "Format", "Resource", "Timestamp", "Duration", "KeyFrame", "ColorInfo", "RotationDegrees", "IsDisposed", "AccessMode", "TryRetain", "Release", "TryClone", "TryCopy", "Reset", "Dispose"]
 lang: "zh-CN"
 ---
 # VideoFrame
@@ -115,6 +115,46 @@ public bool IsDisposed { get; private set; }
 ```
 
 继承自基契约的文档。
+
+### AccessMode
+
+```csharp
+public FrameAccessMode AccessMode { get; internal set; } = FrameAccessMode.OwnedTransfer;
+```
+
+访问模式（默认 OwnedTransfer；TryRetain/TryClone 后置 SharedReference）。
+
+### TryRetain
+
+```csharp
+public bool TryRetain();
+```
+
+增加一份资源引用（原子）。资源不可共享或已释放返回 false。
+
+### Release
+
+```csharp
+public bool Release();
+```
+
+释放一份资源引用。资源不可共享返回 false。
+
+### TryClone
+
+```csharp
+public bool TryClone(out VideoFrame? clone);
+```
+
+克隆一帧共享同一资源（隐含一份引用）；产物不从池租借、元数据值拷贝。不可共享返回 false。
+
+### TryCopy
+
+```csharp
+public bool TryCopy(out VideoFrame? copy);
+```
+
+拷贝一帧（委托资源层 TryCopy，零分支）；产物独立拥有。资源不支持拷贝返回 false。
 
 ### 构造函数
 

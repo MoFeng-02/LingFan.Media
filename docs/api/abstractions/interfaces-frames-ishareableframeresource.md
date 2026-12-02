@@ -52,7 +52,7 @@ Try adding a citation. Returns false when the resource has been released or is n
 ### Release
 
 ```csharp
-void Release();
+bool Release();
 ```
 
-Release a reference. Release underlying resources when the count reaches zero. Must be successfully TryRetain or create a pair.
+Release a reference. Release underlying resources when the count reaches zero. Must be successfully TryRetain or create a pair. Released returns false.

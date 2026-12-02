@@ -52,7 +52,7 @@ bool TryRetain();
 ### Release
 
 ```csharp
-void Release();
+bool Release();
 ```
 
-释放一份引用。计数归零时释放底层资源。必须与成功 TryRetain 或创建配对。
+释放一份引用。计数归零时释放底层资源。必须与成功 TryRetain 或创建配对。已释放返回 false。

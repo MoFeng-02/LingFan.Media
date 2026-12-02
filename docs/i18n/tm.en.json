@@ -2036,6 +2036,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "52b38d3fdbdf8d3728d2681df760faebb9def12a": {
+      "src": "释放一份资源引用。资源不可共享返回 false。",
+      "dst": "Release a resource reference. Resource not shareable returns false.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "5391587c29b27c432c5c8e4ed71075378b1a714b": {
       "src": "计算视频轨道的解码成本分（加权像素/秒）。返回 0 表示信息不足（如轨道信息为空）。",
       "dst": "Calculate the decoding cost of video tracks (weighted pixels per second). Returning 0 indicates insufficient information (e.g., track information is empty).",
@@ -2096,6 +2102,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "555762966588e32f7f9ebf41db47c050f4a6e0a6": {
+      "src": "释放一份引用（原子）。归零时释放底层内存并触发最后释放续体。",
+      "dst": "Release a reference (atom). Releasing underlying memory upon zeroing and triggering the final release of the continuation.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "55980013195984bff29555f281181037c99c8ccf": {
       "src": "音频输出接口。",
       "dst": "Audio output interface.",
@@ -2117,6 +2129,12 @@
     "560201b1c9b3422ee30595dfeefa71f405d2600b": {
       "src": "帧的色彩空间描述（可空；渲染端据此选 YUV->RGB 矩阵，null 时用默认矩阵，见 `VideoColorInfo`）。",
       "dst": "Frame color space description (can be empty; The rendering side selects the YUV->RGB matrix accordingly, and uses the default matrix when null, see `VideoColorInfo`).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "56124aab7f93f9a79dc5828ec70935a87aa93374": {
+      "src": "克隆一帧共享同一资源（隐含一份引用）；产物不从池租借、元数据值拷贝。不可共享返回 false。",
+      "dst": "Clone a frame to share the same resource (implicit a reference); Artifacts are not leased from the pool, and metadata values are copied. Returns false if unshareable.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2507,6 +2525,12 @@
     "6623808d4f40fe8244c6ffe6d07da4be383311a1": {
       "src": "作为 Abstractions 中立桥，供 Avalonia / Outputs 等层查询 GPU 能力或获取纹理句柄，\n而无需引用具体渲染器模块（如 Renderers.D3D11），严守依赖倒置。\n\n**异步策略**：`InitializeAsync` 为接口契约——当底层共享 GPU 设备已由\n工厂（如 `D3D11RendererFactory`）创建、本方法仅做能力查询（同步 COM 调用）**无真实 I/O await** 时，\n实现返回 `CompletedTask`（非伪异步，因无隐藏阻塞）。若某后端实现中确需异步初始化，\n则一路 `await` 实现真异步。判断口诀：方法体有无真实 await → 有则 async，无则 Task.CompletedTask。",
       "dst": "Acts as a neutral bridge for Abstractions, allowing layers like Avalonia / Outputs to query GPU capabilities or obtain texture handles,\nWithout referencing specific renderer modules (e.g., Renderers.D3D11), strictly adhere to dependency inversion.\n\n**Asynchronous Strategy**: `InitializeAsync` is an interface contract—when the underlying shared GPU device has already been used\nWhen a factory (such as `D3D11RendererFactory`) is created, this method only performs capability queries (synchronous COM calls) **no real I/O await**,\nImplements return `CompletedTask` (non-pseudo-asynchronous, since there are no hidden blocks). If asynchronous initialization is indeed required in a backend implementation,\nThen one path `await` achieves true asynchronous. Diagnosis Mnemonic: Whether the method body has a true await → If yes, async; if not, Task.CompletedTask.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "66a99bfbfb46ed6f0b327af9b9a142501452f15a": {
+      "src": "CPU memcpy 拷贝（保留格式/Stride/布局），产物为独立拥有的新资源。",
+      "dst": "CPU memcpy copy (preserve format/stride/layout), resulting in independently owned new resources.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -3074,6 +3098,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "80d5009b7c785bf8195eda20f77f8908100b42b7": {
+      "src": "拷贝一帧（委托资源层 TryCopy，零分支）；产物独立拥有。资源不支持拷贝返回 false。",
+      "dst": "Copy one frame (delegate resource layer TryCopy, zero branches); The product is independently owned. Resource does not support copying, returns false.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "8129d0ccd1f6138c4a8fb3062a110a8184004c0e": {
       "src": "本表面使用的跨设备同步模型（与产出它的 <see cref=\"ISharedGpuSurfaceSource.SyncMode\"/> 一致）。\n消费方据此选择对应的提交方式（keyed mutex / 信号量），各后端互不跨界。",
       "dst": "The cross-device synchronization model used by this surface (consistent with the <see cref=\"ISharedGpuSurfaceSource.SyncMode\"/> that produces it).\nThe consumer selects the corresponding submission method (keyed mutex / semaphore), and the backend does not cross boundaries.",
@@ -3275,6 +3305,12 @@
     "885258ee624bf5088a87883faa1ae7ea0c6b28c4": {
       "src": "自定义流。",
       "dst": "Custom flow.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "88605f22ff87afdd4b2f205ff0995b1d5c91aa93": {
+      "src": "释放创建者那份引用（等价 `Release`；归零才释放底层）。",
+      "dst": "Release the creator's reference (equivalent to `Release`; Only after resetting to zero does the underlying layer be released).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -3521,6 +3557,12 @@
     "91b57c50e0cf94c815033598713963e80fd0e93f": {
       "src": "共享表面源。",
       "dst": "Shared surface source.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "91b95f10cb68f3a84a1b217d540934d3297c499d": {
+      "src": "访问模式（默认 OwnedTransfer；TryRetain/TryClone 后置 SharedReference）。",
+      "dst": "Access mode (default OwnedTransfer; TryRetain/TryClone post-SharedReference).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4334,6 +4376,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "b080612776aa951c511574aacc45054e7f55c970": {
+      "src": "释放一份引用。计数归零时释放底层资源。必须与成功 TryRetain 或创建配对。已释放返回 false。",
+      "dst": "Release a reference. Release underlying resources when the count reaches zero. Must be successfully TryRetain or create a pair. Released returns false.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "b09062cce2e8dacf468a3a704ac5cec02d5c4767": {
       "src": "已知实现：\n\n- `SoftwareFrameResource`（CPU 内存帧，纯托管实现，位于本契约层）\n- GPU 纹理帧由各渲染/后端模块实现，例如 VulkanImageResource、MetalTextureResource（分属对应渲染工程）\n- 平台特定原生帧（如 Android 的 AHardwareBuffer、Apple 的 CVPixelBuffer/IOSurface）由对应平台模块实现，不在此契约层\n\nRenderer 侧用 pattern matching 匹配类型，AOT 安全。",
       "dst": "Known implementations:\n\n- `SoftwareFrameResource` (CPU memory frames, purely managed implementation, located at this contract layer)\n- GPU texture frames are implemented by various rendering/backend modules, such as VulkanImageResource and MetalTextureResource (corresponding to the rendering project)\n- Platform-specific native frames (such as Android's AHardwareBuffer, Apple's CVPixelBuffer/IOSurface) are implemented by their respective platform modules and are not at this contract layer\n\nThe renderer side uses pattern matching to match types, ensuring AOT security.",
@@ -4406,6 +4454,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "b3be0c9ea8a8d7be58ad1e76fac9083d8f16fc3c": {
+      "src": "增加一份共享引用（原子）。已释放返回 false。",
+      "dst": "Add a shared reference (atom). Released returns false.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "b3ec63ba3237f099de7f6da2dfb2bdde2b89a8f0": {
       "src": "下一个数据包；`null` 表示流结束。",
       "dst": "Next packet; `null` indicates the end of the stream.",
@@ -4475,6 +4529,12 @@
     "b5d53c46d1cee0195616fd7ab57a8aa8dd17736b": {
       "src": "**失败语义**：定位失败必须**抛异常**而不是静默返回——当前实现先触发\n`ErrorOccurred`（`SeekFailed`）再抛出原异常，调用方据此可只处理异常、\n也可只订阅事件。\n\n**前置条件**：媒体源须已成功打开且状态非 Opening/Error——此时没有可定位的解封装器，\n定位无从执行。违反前置条件抛 `InvalidOperationException`（守卫拒绝，不发错误事件、\n不动时钟与缓冲）。\n\n**精度**：上层只承诺「已下发定位请求」，落点精度由解封装器决定\n（见 `IMediaDemuxer.SeekAsync` 的返回值语义）。",
       "dst": "**Failure Semantics**: Location failure requires **throwing an exception** instead of returning silently—the current implementation triggers first\n`ErrorOccurred`(`SeekFailed`) and throws the original exception, allowing the caller to handle only the exception,\nYou can also subscribe to events only.\n\n**Prerequisite**: The media source must have been successfully opened and the status is not Opening/Error—there is no locative decapsulator available at this time,\nPositioning cannot be performed. Violation of prerequisites throws `InvalidOperationException` (Guard refuses, no error event issued,\nStill clock and buffer).\n\n**Accuracy**: The upper layer only promises \"positioning request issued,\" and the placement accuracy is determined by the unpacker\n(See the return value semantics of `IMediaDemuxer.SeekAsync`).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "b5e80bcf3eb215c1b3aafe6232dc1a829f9400d1": {
+      "src": "当前引用计数（1=仅创建者；>1=存在共享引用；0=已释放）。",
+      "dst": "Current reference count (1=Creator only; >1 = Shared references exist; 0 = released).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5444,6 +5504,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "de6ddcb78090b8a3b3cf193629402a94f3651a21": {
+      "src": "设置最后引用归零时的续体（帧池交叠挂起重回收接线用；归零释放底层后调用）。",
+      "dst": "Set the continuation when the last reference is zeroed (frame pool overlap, hang re-recovery, and wiring wiring; Called after zeroing and releasing the underlying layer).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "de73fbeb8925cec779b2b35abcfbc2a371c03d54": {
       "src": "缓冲进度变更事件。",
       "dst": "Buffer progress change events.",
@@ -5831,6 +5897,12 @@
     "ef3a7256c2e791456629bc01c6c44d27d3db2f9b": {
       "src": "SDR 视频（BT.709 / BT.601 标称）。",
       "dst": "SDR video (BT.709 / BT.601 nominal).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "ef3c65bd3601f0e0258d245d4e9c1921840f354d": {
+      "src": "增加一份资源引用（原子）。资源不可共享或已释放返回 false。",
+      "dst": "Add a resource reference (atomic). Resource cannot be shared or released returns false.",
       "engine": "edge-free",
       "reviewed": false
     },

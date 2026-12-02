@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoFrame.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["VideoFrame", "Width", "Height", "Format", "Resource", "Timestamp", "Duration", "KeyFrame", "ColorInfo", "RotationDegrees", "IsDisposed", "Reset", "Dispose"]
+symbols: ["VideoFrame", "Width", "Height", "Format", "Resource", "Timestamp", "Duration", "KeyFrame", "ColorInfo", "RotationDegrees", "IsDisposed", "AccessMode", "TryRetain", "Release", "TryClone", "TryCopy", "Reset", "Dispose"]
 lang: "en-US"
 ---
 # VideoFrame
@@ -115,6 +115,46 @@ public bool IsDisposed { get; private set; }
 ```
 
 Inherits documentation from its base contract.
+
+### AccessMode
+
+```csharp
+public FrameAccessMode AccessMode { get; internal set; } = FrameAccessMode.OwnedTransfer;
+```
+
+Access mode (default OwnedTransfer; TryRetain/TryClone post-SharedReference).
+
+### TryRetain
+
+```csharp
+public bool TryRetain();
+```
+
+Add a resource reference (atomic). Resource cannot be shared or released returns false.
+
+### Release
+
+```csharp
+public bool Release();
+```
+
+Release a resource reference. Resource not shareable returns false.
+
+### TryClone
+
+```csharp
+public bool TryClone(out VideoFrame? clone);
+```
+
+Clone a frame to share the same resource (implicit a reference); Artifacts are not leased from the pool, and metadata values are copied. Returns false if unshareable.
+
+### TryCopy
+
+```csharp
+public bool TryCopy(out VideoFrame? copy);
+```
+
+Copy one frame (delegate resource layer TryCopy, zero branches); The product is independently owned. Resource does not support copying, returns false.
 
 ### Constructor
 

@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/SoftwareFrameResource.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["SoftwareFrameResource", "Width", "Height", "Format", "Data", "ColorInfo", "Stride", "_disposed", "Dispose"]
+symbols: ["SoftwareFrameResource", "Width", "Height", "Format", "Data", "ColorInfo", "Stride", "TryRetain", "Release", "SetLastReleaseCallback", "TryCopy", "Dispose"]
 lang: "zh-CN"
 ---
 # SoftwareFrameResource
@@ -19,7 +19,7 @@ CPU 内存帧资源。实现 `IFrameResource`。
 ```csharp
 namespace LingFan.Media.Abstractions;
 
-public sealed class SoftwareFrameResource : IFrameResource
+public sealed class SoftwareFrameResource : IFrameResource, IShareableFrameResource
 ```
 
 ## 备注
@@ -39,6 +39,14 @@ FFmpegVideoDecoder 在软件解码路径中需要创建 SoftwareFrameResource。
 **AOT 兼容**：sealed 类，无反射，ArrayPool 为运行时内置 API。
 
 ## 成员
+
+### Read
+
+```csharp
+public int RefCount => System.Threading.Volatile.Read(ref _refCount);
+```
+
+当前引用计数（1=仅创建者；&gt;1=存在共享引用；0=已释放）。
 
 ### Width
 
@@ -83,17 +91,17 @@ public VideoColorInfo? ColorInfo { get; set; }
 ### Stride
 
 ```csharp
-public int Stride { get; }
+public int Stride { get; internal set; }
 ```
 
 平面 0 的行字节数（stride）。`0` 表示未指定——数据为紧凑布局（宽度 x 每像素字节数），
 兼容历史构造函数。零拷贝路径传入原生 buffer 的实际 stride，
 可能因对齐填充大于紧凑行宽，渲染方须按行拷贝。
 
-### _disposed
+### Read
 
 ```csharp
-public bool IsDisposed => _disposed;
+public bool IsDisposed => System.Threading.Volatile.Read(ref _refCount) <= 0;
 ```
 
 继承自基契约的文档。
@@ -152,10 +160,42 @@ public SoftwareFrameResource(int width, int height, PixelFormat format,
 - `dataOwner`：原生内存所有者（中立 &lt;see cref="IDisposable"/&gt;，后端传入引用计数句柄）。
 Dispose 时释放该所有者，原生引用计数减一。所有者释放后不得再访问 &lt;see cref="Data"/&gt;。
 
+### TryRetain
+
+```csharp
+public bool TryRetain();
+```
+
+增加一份共享引用（原子）。已释放返回 false。
+
+### Release
+
+```csharp
+public bool Release();
+```
+
+释放一份引用（原子）。归零时释放底层内存并触发最后释放续体。
+
+### SetLastReleaseCallback
+
+```csharp
+public void SetLastReleaseCallback(Action callback) => _onLastRelease = callback;
+```
+
+设置最后引用归零时的续体（帧池交叠挂起重回收接线用；归零释放底层后调用）。
+
+### TryCopy
+
+```csharp
+public bool TryCopy(out IFrameResource? copy);
+```
+
+CPU memcpy 拷贝（保留格式/Stride/布局），产物为独立拥有的新资源。
+
 ### Dispose
 
 ```csharp
-public void Dispose();
+public void Dispose() => Release();
 ```
 
-释放内存资源（归还 ArrayPool buffer 或释放零拷贝所有者）。
+释放创建者那份引用（等价 `Release`；归零才释放底层）。
