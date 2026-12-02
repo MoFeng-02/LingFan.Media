@@ -105,6 +105,7 @@ internal sealed partial class MFDemuxer
                 // 失败/未启用 则 _decodedVideoStreamIndex 保持 -1，该流继续输出压缩裸流，走原 MFVideoDecoder MFT 路径。
                 // EnableReaderDecodeFusion=false 是零拷贝定界开关：主动放弃一体化，把解码交回自管 MFT，
                 //    用两条路径的帧落点差异判定「读回」发生在 SourceReader 封装层还是 MFT/驱动层。
+                bool readerDecodesThisStream = false;
                 if (!_options.EnableReaderDecodeFusion && _decodedVideoStreamIndex < 0)
                 {
                     _logger.LogWarning(
@@ -119,11 +120,18 @@ internal sealed partial class MFDemuxer
                         _decodedVideoWidth = width;
                         _decodedVideoHeight = height;
                         _decodedVideoStride = decodedStride;
+                        readerDecodesThisStream = true;
 
                         // 拓扑既已成型，立刻取证 SourceReader 真实建了什么 MFT 链（零拷贝失效成因定位）。
                         DiagnoseStreamTransformChain(readerPtr, index);
                     }
                 }
+
+                // 读回未做解码一体（开关关闭 / 未请求硬件 / NV12 协商失败）的视频流，
+                // 必须显式选中并把原生压缩类型设为当前媒体类型，否则 ReadSample 返回
+                // MF_E_INVALIDMEDIATYPE(0xC00D36B4)、视频帧恒 0。压缩样本交 MFVideoDecoder 自管 MFT。
+                if (!readerDecodesThisStream)
+                    TryConfigureVideoStreamToCompressed(readerPtr, index, mediaTypePtr);
 
                 track = new MediaTrack
                 {

@@ -124,6 +124,53 @@ internal sealed partial class MFDemuxer
     }
 
     /// <summary>
+    /// 把指定视频流配置为**压缩裸流直通**输出（选中流 + 将原生压缩类型设为当前媒体类型）。
+    /// </summary>
+    /// <param name="readerPtr">IMFSourceReader*。</param>
+    /// <param name="streamIndex">MF 流索引。</param>
+    /// <param name="nativeType">该流的原生压缩媒体类型（GetNativeMediaType 索引 0 所得，调用方持有）。</param>
+    /// <returns>配置成功返回 <see langword="true"/>；失败返回 <see langword="false"/>。</returns>
+    /// <remarks>
+    /// <para>SourceReader 不会为未显式设定当前媒体类型的流自动建管线：缺当前类型时
+    /// ReadSample 返回 MF_E_INVALIDMEDIATYPE(0xC00D36B4)。凡读回不做解码一体（NV12 协商
+    /// 未启用或失败）的视频流，都必须在此把原生压缩类型设为当前类型并选中，
+    /// 下游 MFVideoDecoder 自管 MFT 才能拿到压缩样本自行解码。</para>
+    /// <para>同步（native 分类）：全为 COM 调用，无 I/O。</para>
+    /// </remarks>
+    private bool TryConfigureVideoStreamToCompressed(IntPtr readerPtr, int streamIndex, IntPtr nativeType)
+    {
+        // SetStreamSelection = 绝对槽 4 -> slotIndex 1（与 NV12/音频同）。
+        int hr = MfVTable.Get<IMFSourceReader_SetStreamSelection>(readerPtr, 1)(readerPtr, (uint)streamIndex, true);
+        if (hr < 0)
+        {
+            _logger.LogWarning("[MF-D3D] 视频流 {Index} 压缩直通 SetStreamSelection 失败 HRESULT=0x{HR:X8}", streamIndex, hr);
+            return false;
+        }
+
+        // SetCurrentMediaType = 绝对槽 7 -> slotIndex 4；第二参数保留 DWORD* 必须 NULL。
+        hr = MfVTable.Get<IMFSourceReader_SetCurrentMediaType>(readerPtr, 4)(readerPtr, (uint)streamIndex, IntPtr.Zero, nativeType);
+        if (hr < 0)
+        {
+            _logger.LogWarning("[MF-D3D] 视频流 {Index} 压缩直通 SetCurrentMediaType 失败 HRESULT=0x{HR:X8}", streamIndex, hr);
+            return false;
+        }
+
+        _logger.LogInformation("[MF-D3D] 视频流 {Index} 已配置为压缩裸流直通（当前类型=原生压缩类型，交 MFVideoDecoder 自管 MFT 解码）", streamIndex);
+
+        // 取证：回读 MF 实际采纳的当前子类型，确认直通类型确为压缩格式（而非被改写）。
+        int hrCur = MfVTable.Get<IMFSourceReader_GetCurrentMediaType>(readerPtr, 3)(readerPtr, (uint)streamIndex, out IntPtr curType);
+        if (hrCur >= 0 && curType != IntPtr.Zero)
+        {
+            var getGuid = MfVTable.Get<IMFMediaType_GetGuid>(curType, 7);
+            Guid subKey = MFConstants.MF_MT_SUBTYPE;
+            getGuid(curType, ref subKey, out Guid curSub);
+            _logger.LogInformation("[MF-D3D] 视频流 {Index} 压缩直通回读当前子类型={Subtype}", streamIndex, curSub);
+            Marshal.Release(curType);
+        }
+        return true;
+    }
+
+    /// <summary>
     /// 把指定音频流协商为**解码后 PCM** 输出，并回读 MF 实测采纳的格式。
     /// </summary>
     /// <param name="readerPtr">IMFSourceReader*。</param>

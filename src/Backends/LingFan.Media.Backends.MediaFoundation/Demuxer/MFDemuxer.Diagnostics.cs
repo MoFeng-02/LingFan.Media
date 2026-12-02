@@ -27,6 +27,15 @@ internal sealed partial class MFDemuxer
     {
         hardwareRequested = false;
 
+        // 零拷贝定界开关关闭解码一体时，SourceReader 须以空属性创建（压缩裸流直通）：
+        // 挂 D3D 管理器 + 硬件变换会令读回尝试建硬解拓扑，压缩当前类型下 ReadSample
+        // 返回 MF_E_INVALIDMEDIATYPE(0xC00D36B4)。解码交回 MFVideoDecoder 自管 MFT（自带管理器）。
+        if (!_options.EnableReaderDecodeFusion)
+        {
+            _logger.LogDebug("[MF-D3D] EnableReaderDecodeFusion=false -> SourceReader 空属性创建（压缩裸流直通，不挂 D3D 管理器/硬件变换）");
+            return IntPtr.Zero;
+        }
+
         var provider = _dxgiManagerProvider;
         if (provider is null)
         {
