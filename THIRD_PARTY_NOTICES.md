@@ -17,10 +17,13 @@ Platform validation status and the backend matrix are documented in the
 
 - **Purpose**: demuxing (`libavformat`), decoding (`libavcodec`), scaling/pixel conversion
   (`libswscale`), resampling (`libswresample`), utilities (`libavutil`).
-- **Build requirement**: **LGPL shared builds only** (no `--enable-gpl` /
-  `--enable-nonfree`). Recommended: the `lgpl-shared` variants of BtbN FFmpeg Builds
-  (<https://github.com/BtbN/FFmpeg-Builds/releases>). gyan.dev `full_build-shared` /
-  `essentials_build` contain GPL/static components and are not suitable for this project.
+- **Build guidance**: the library is designed around **LGPL shared builds** (recommended:
+  the `lgpl-shared` variants of BtbN FFmpeg Builds, <https://github.com/BtbN/FFmpeg-Builds/releases>).
+  The license is checked at load time: a `--enable-nonfree` build is non-redistributable and
+  rejected outright; a GPL (`--enable-gpl`) build triggers a warning but is not blocked —
+  whether to accept the resulting GPL obligations is the host's own decision. gyan.dev
+  `full_build-shared` / `essentials_build` are GPL and partly static (the static components
+  also break LGPL replaceability), so they are not recommended.
 - **Loading**: the project's own bindings (`[LibraryImport]` + `NativeLibrary`) load the
   shared libraries at runtime. The path is configurable via
   `FFmpegOptions.FFmpegLibraryPath` (default: application base directory); users can
@@ -70,7 +73,7 @@ Platform validation status and the backend matrix are documented in the
   attach to the distributed native binaries and are borne by their distributor.
 - **Continuing compliance conditions**:
   1. Keep dynamic linking; never statically merge the native libraries.
-  2. Use LGPL shared builds only (no GPL FFmpeg builds; no GPL-only VLC modules).
+  2. The library is designed around LGPL builds: a GPL FFmpeg build is detected and warned at load time, and whether to accept GPL obligations is the host's own decision; VLC loads only LGPL engine modules, never GPL-only modules.
   3. Ship this notice with products and provide FFmpeg / LibVLC source availability.
   4. Keep the shared libraries replaceable. On mobile platforms (iOS/Android) where
      store sandboxing prevents in-place replacement, provide the corresponding library

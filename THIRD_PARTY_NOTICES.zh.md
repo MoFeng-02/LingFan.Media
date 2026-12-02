@@ -15,10 +15,11 @@
 
 - **用途**：解封装（`libavformat`）、解码（`libavcodec`）、缩放/像素转换（`libswscale`）、
   重采样（`libswresample`）、工具（`libavutil`）。
-- **构建要求**：仅使用 **LGPL 共享构建**（未启用 `--enable-gpl` / `--enable-nonfree`）。
-  推荐 BtbN FFmpeg Builds 的 `lgpl-shared` 变体
-  （<https://github.com/BtbN/FFmpeg-Builds/releases>）。gyan.dev 的 `full_build-shared` /
-  `essentials_build` 含 GPL/静态成分，不适用于本项目。
+- **构建口径**：本库按 **LGPL 共享构建**设计（推荐 BtbN FFmpeg Builds 的 `lgpl-shared` 变体，
+  <https://github.com/BtbN/FFmpeg-Builds/releases>）。加载期检查授权：`--enable-nonfree`
+  构建不可再分发，直接拒绝；检测到 GPL（`--enable-gpl`）构建会警告但不阻断，是否接受由此
+  产生的 GPL 义务由宿主自行决定。gyan.dev 的 `full_build-shared` / `essentials_build` 为 GPL
+  且含静态成分（静态成分另会破坏 LGPL 可替换性），不推荐。
 - **加载方式**：自写绑定（`[LibraryImport]` + `NativeLibrary`）在运行时动态加载共享库；
   路径经 `FFmpegOptions.FFmpegLibraryPath` 配置（默认应用程序基目录），共享库可由用户
   独立替换/升级，无需重编译本项目。
@@ -57,7 +58,7 @@
   的原生二进制，由该二进制的分发者承担。
 - **持续合规前提**：
   1. 保持动态链接，不静态合并原生库；
-  2. 仅使用 LGPL 共享构建（FFmpeg 不得改用 GPL 构建；VLC 不加载 GPL 专属模块）；
+  2. 本库按 LGPL 口径设计：检测到 GPL FFmpeg 构建会警告，是否接受 GPL 义务由宿主自行决定；VLC 仅加载 LGPL 引擎模块，不加载 GPL 专属模块；
   3. 随产品附带本声明文件，并提供 FFmpeg / LibVLC 源码获取途径；
   4. 保证共享库可替换。移动端（iOS/Android）受商店沙箱限制时，按 LGPL 第 6 条随产品
      提供对应库源码与可重链的目标文件，使接受者具备重链能力。

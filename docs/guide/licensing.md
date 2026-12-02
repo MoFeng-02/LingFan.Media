@@ -22,11 +22,13 @@ libraries under LGPL 2.1 Section 6.
 Because the libraries are dynamically linked and replaceable by the user, the
 LGPL terms are satisfied without imposing LGPL on your own application code.
 
-## Only LGPL builds — no GPL
+## LGPL by design — GPL warned, host decides
 
-- **FFmpeg:** use an LGPL shared build (e.g. the BtbN `lgpl-shared` artifacts),
-  configured without `--enable-gpl` / `--enable-nonfree`. Do **not** use GPL
-  builds such as gyan.dev `full_build-shared` / `essentials_build`.
+- **FFmpeg:** the library is designed around LGPL shared builds (e.g. the BtbN
+  `lgpl-shared` artifacts). The license is checked at load time: a `--enable-nonfree` build
+  is non-redistributable and rejected; a GPL build triggers a warning but is not blocked —
+  whether to accept the resulting GPL obligations is the host's own decision. gyan.dev
+  `full_build-shared` / `essentials_build` are GPL and partly static, so not recommended.
 - **LibVLC:** only the LGPL engine playback modules are loaded. GPL components
   (streaming / transcode / UI modules, `libdvdcss`) are not loaded.
 
@@ -35,7 +37,7 @@ LGPL terms are satisfied without imposing LGPL on your own application code.
 | Requirement | How it is met |
 |---|---|
 | Dynamic linking | FFmpeg and LibVLC are loaded at runtime, not statically linked. |
-| No GPL code path | Only LGPL builds / modules are used. |
+| GPL stance | Designed around LGPL; a GPL FFmpeg build is warned at load time and the host decides whether to accept GPL obligations; VLC loads no GPL modules. |
 | User can replace the library | `FFmpegOptions.FFmpegLibraryPath` (and the loader search order) lets the user point at their own build. |
 | Notices ship with the product | `THIRD_PARTY_NOTICES.md` is included with distributions. |
 | FFmpeg source unmodified | The shared build is used as-is; no FFmpeg source changes. |

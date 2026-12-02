@@ -18,9 +18,9 @@ LingFan.Media 自有代码以 **Apache-2.0** 许可。可选原生后端（FFmpe
 
 由于这些库动态链接且可由用户替换，LGPL 条款得以满足，而不会把 LGPL 强加于你自己的应用代码。
 
-## 仅 LGPL 构建——无 GPL
+## 按 LGPL 设计——GPL 告警、宿主自决
 
-- **FFmpeg：** 使用 LGPL 共享构建（如 BtbN `lgpl-shared` 产物），配置不含 `--enable-gpl` / `--enable-nonfree`。**不要**使用 gyan.dev `full_build-shared` / `essentials_build` 等 GPL 构建。
+- **FFmpeg：** 本库按 LGPL 口径设计，推荐 LGPL 共享构建（如 BtbN `lgpl-shared` 产物）。加载期检查授权：nonfree 构建不可再分发、直接拒绝；检测到 GPL 构建会警告但不阻断，是否接受 GPL 义务由宿主自行决定。gyan.dev `full_build-shared` / `essentials_build` 为 GPL 且含静态成分，不推荐。
 - **LibVLC：** 仅加载 LGPL 引擎播放模块。不加载 GPL 组件（流媒体 / 转码 / UI 模块、`libdvdcss`）。
 
 ## 合规清单
@@ -28,7 +28,7 @@ LingFan.Media 自有代码以 **Apache-2.0** 许可。可选原生后端（FFmpe
 | 要求 | 如何满足 |
 |---|---|
 | 动态链接 | FFmpeg 与 LibVLC 运行时加载，不静态链接。 |
-| 无 GPL 代码路径 | 仅使用 LGPL 构建 / 模块。 |
+| GPL 口径 | 按 LGPL 设计；FFmpeg GPL 构建加载期告警、宿主自决是否接受 GPL 义务；VLC 不加载 GPL 模块。 |
 | 用户可替换库 | `FFmpegOptions.FFmpegLibraryPath`（及加载器搜索序）让用户指向自己的构建。 |
 | 声明随产品分发 | `THIRD_PARTY_NOTICES.md` 随发行版包含。 |
 | FFmpeg 源码未改 | 共享构建原样使用；不改 FFmpeg 源码。 |
