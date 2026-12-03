@@ -19,7 +19,7 @@ components present, not yet complete; **Not available** = no implementation.
 
 | Platform | Overall | Decoding backends | GPU renderers | Audio outputs | GPU zero-copy |
 |---|---|---|---|---|---|
-| Windows | Validated | Media Foundation, FFmpeg, LibVLC | D3D11, Vulkan, OpenGL | WASAPI | FFmpeg → D3D11 / Vulkan validated; OpenGL implemented; Media Foundation uses CPU path |
+| Windows | Validated | Media Foundation, FFmpeg, LibVLC | D3D11, Vulkan, OpenGL | WASAPI | FFmpeg → D3D11 / Vulkan validated; OpenGL implemented; Media Foundation → DXGI shared texture → D3D11 validated (software decode falls back to CPU frames) |
 | Linux | Validated | FFmpeg (VAAPI), LibVLC (implemented) | Vulkan, OpenGL | OpenAL | VAAPI → dma-buf → Vulkan validated (Intel iHD); OpenGL falls back to CPU upload where driver import is limited |
 | Android | Validated (on device) | MediaCodec (hardware `c2` preferred) | Skia GPU via GLES / EGL bridge | OpenSL ES, AAudio | MediaCodec → Surface / AHardwareBuffer → GLES/EGL → Skia same-device sampling; ByteBuffer CPU fallback retained |
 | macOS | Partial | AVFoundation (partial) | Metal (partial) | AVAudioEngine (partial) | Not yet validated |
@@ -32,9 +32,11 @@ WebRTC and GStreamer are explicitly out of scope (see [Backends](/guide/backends
 The reference platform. Media Foundation, FFmpeg and LibVLC all open local and
 network sources. FFmpeg hardware decode (D3D11VA / DXVA2) imports into D3D11 and
 Vulkan without a CPU round-trip; on mixed-GPU machines the Vulkan physical device
-is aligned to the D3D11 default adapter automatically. Media Foundation returns
-frames through CPU memory because its MFT pipeline does not expose an importable
-shared texture for this path — this is inherent to the pipeline, not a defect.
+is aligned to the D3D11 default adapter automatically. Media Foundation hardware
+decode (DXVA) delivers DXGI shared textures that the D3D11 renderer imports on
+the decoder's own D3D11 device — a validated zero-copy path with no CPU
+round-trip; software decode or formats without a DXGI output fall back to CPU
+frames.
 
 ## Linux
 

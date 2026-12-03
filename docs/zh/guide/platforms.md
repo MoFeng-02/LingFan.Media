@@ -15,7 +15,7 @@ lang: zh
 
 | 平台 | 总体 | 解码后端 | GPU 渲染器 | 音频输出 | GPU 零拷贝 |
 |---|---|---|---|---|---|
-| Windows | 已验证 | Media Foundation、FFmpeg、LibVLC | D3D11、Vulkan、OpenGL | WASAPI | FFmpeg → D3D11 / Vulkan 已验证；OpenGL 已实现；Media Foundation 走 CPU 路径 |
+| Windows | 已验证 | Media Foundation、FFmpeg、LibVLC | D3D11、Vulkan、OpenGL | WASAPI | FFmpeg → D3D11 / Vulkan 已验证；OpenGL 已实现；Media Foundation → DXGI 共享纹理 → D3D11 已验证（软解回落 CPU 帧） |
 | Linux | 已验证 | FFmpeg（VAAPI）、LibVLC（已实现） | Vulkan、OpenGL | OpenAL | VAAPI → dma-buf → Vulkan 已验证（Intel iHD）；驱动导入受限时 OpenGL 回落 CPU 上传 |
 | Android | 已验证（真机） | MediaCodec（优先硬件 `c2`） | 经 GLES / EGL 桥接的 Skia GPU | OpenSL ES、AAudio | MediaCodec → Surface / AHardwareBuffer → GLES/EGL → 同设备 Skia 采样；保留 ByteBuffer CPU 回落 |
 | macOS | 部分 | AVFoundation（部分） | Metal（部分） | AVAudioEngine（部分） | 尚未验证 |
@@ -25,7 +25,7 @@ WebRTC 与 GStreamer 明确不在范围（见[解码后端](/zh/guide/backends)�
 
 ## Windows
 
-参考平台。Media Foundation、FFmpeg 与 LibVLC 都能打开本地与网络源。FFmpeg 硬解（D3D11VA / DXVA2）无 CPU 往返地导入 D3D11 与 Vulkan；混合显卡机器上 Vulkan 物理设备自动对齐 D3D11 默认适配器。Media Foundation 经 CPU 内存交回帧，因其 MFT 管线在此路径不暴露可导入的共享纹理——这是管线固有属性，非缺陷。
+参考平台。Media Foundation、FFmpeg 与 LibVLC 都能打开本地与网络源。FFmpeg 硬解（D3D11VA / DXVA2）无 CPU 往返地导入 D3D11 与 Vulkan；混合显卡机器上 Vulkan 物理设备自动对齐 D3D11 默认适配器。Media Foundation 硬解（DXVA）交付 DXGI 共享纹理，由 D3D11 渲染器在解码器自有 D3D11 设备上导入——已验证的零拷贝路径，无 CPU 往返；软解或无 DXGI 输出的格式回落 CPU 帧。
 
 ## Linux
 
