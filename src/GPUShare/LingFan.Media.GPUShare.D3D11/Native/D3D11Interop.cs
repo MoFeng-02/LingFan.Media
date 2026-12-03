@@ -47,6 +47,13 @@ public static unsafe partial class D3D11Interop
     public static readonly Guid IID_IDXGIResource1 = new("30961379-4609-4a41-998e-54fe567ee0c1");
     /// <summary>IDXGIKeyedMutex 的 IID。</summary>
     public static readonly Guid IID_IDXGIKeyedMutex = new("9d8e1289-d7b3-465f-8126-250e349af85d");
+    /// <summary>IDXGISurface 的 IID（权威：Windows SDK <c>shared/dxgi.h</c> 的 <c>DEFINE_GUID(IID_IDXGISurface, ...)</c>）。</summary>
+    /// <remarks>
+    /// 用途：把 D3D11 纹理降级成「表面」交给 Direct2D / Win2D。D2D 的
+    /// <c>ID2D1DeviceContext::CreateBitmapFromDxgiSurface</c> 只认 <c>IDXGISurface</c>，
+    /// 而本仓纹理一律以裸 <c>ID3D11Texture2D*</c> 传递，故渲染侧需要这一步 QueryInterface。
+    /// </remarks>
+    public static readonly Guid IID_IDXGISurface = new("cafcb56c-6ac3-4889-bf47-9e23bbd260ec");
 
     /// <summary>ID3D11InfoQueue 的 IID（调试层消息队列）。</summary>
     public static readonly Guid IID_ID3D11InfoQueue = new("1f9f3a8a-6d32-4ed9-9ab5-3423d4e0c1e7");

@@ -113,7 +113,12 @@ public sealed partial class D3D11Nv12ToRgbaConverter : IDisposable
                 Format = D3D11Interop.FormatB8G8R8A8Unorm,
                 SampleDesc = new DxgiSampleDesc { Count = 1, Quality = 0 },
                 Usage = 0, // D3D11_USAGE_DEFAULT
-                BindFlags = D3D11Interop.BindRenderTarget,
+                // RenderTarget：VideoProcessorBlt 的输出视图硬性要求（D3D11_VIDEO_PROCESSOR_OUTPUT_VIEW）。
+                // ShaderResource：跨 API 消费方（Direct2D / Win2D 的 CreateBitmapFromDxgiSurface）要求
+                //   被采样的纹理带 D3D11_BIND_SHADER_RESOURCE，否则 CreateBitmap 直接失败。
+                //   两者共存是 D3D11 明确允许的组合，不改变 VideoProcessor 的行为，也不影响已有的
+                //   「导入为共享句柄」消费路径（那条路径走 OpenSharedResource1 + CopyResource，不查 BindFlags）。
+                BindFlags = D3D11Interop.BindRenderTarget | D3D11Interop.BindShaderResource,
                 CPUAccessFlags = 0,
                 // NT 句柄：渲染器侧经 ID3D11Device1.OpenSharedResource1 打开（仅接受 NT 句柄）。
                 MiscFlags = D3D11Interop.RgbaTextureMiscFlags, // SharedKeyedMutex | SharedNTHandle
