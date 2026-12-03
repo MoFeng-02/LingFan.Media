@@ -50,7 +50,9 @@ Session (Transient): Only register `IMediaPlayer`; internal components are manua
 
 - `AddD3D11Renderer()` -&gt; `IVideoRendererFactory`
 
-- `AddWasapiOutput()` -&gt; `IAudioOutputFactory`
+- `AddWasapiOutput()` / `AddAAudioOutput()` / `AddOpenSlesOutput()` / `AddAvAudioEngineOutput()` /
+`AddCoreAudioOutput()` / `AddOpenALOutput()` -&gt; `IAudioOutputFactory`
+(True voice production is implemented by platform selection, all provided by `LingFan.Media.Outputs`; `AddSilentAudioOutput()` is the NoOp that discards the samples)
 
 This method is a synchronous configuration with no I/O or asynchronous.
 

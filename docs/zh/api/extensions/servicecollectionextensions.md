@@ -50,7 +50,9 @@ Session（Transient）：仅注册 `IMediaPlayer`，内部组件由 Factory 手�
 
 - `AddD3D11Renderer()` -&gt; `IVideoRendererFactory`
 
-- `AddWasapiOutput()` -&gt; `IAudioOutputFactory`
+- `AddWasapiOutput()` / `AddAAudioOutput()` / `AddOpenSlesOutput()` / `AddAvAudioEngineOutput()` /
+`AddCoreAudioOutput()` / `AddOpenALOutput()` -&gt; `IAudioOutputFactory`
+（按平台选真实发声实现，均由 `LingFan.Media.Outputs` 提供；`AddSilentAudioOutput()` 则是丢弃采样的 NoOp）
 
 此方法为同步配置，无 I/O、无异步。
 

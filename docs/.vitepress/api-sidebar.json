@@ -377,6 +377,10 @@
                   "link": "/api/abstractions/interfaces-renderers-irendertarget"
                 },
                 {
+                  "text": "IRenderTargetRedrawRequest",
+                  "link": "/api/abstractions/interfaces-renderers-irendertargetredrawrequest"
+                },
+                {
                   "text": "IVideoRenderer",
                   "link": "/api/abstractions/interfaces-renderers-ivideorenderer"
                 },
@@ -949,6 +953,10 @@
                 {
                   "text": "IRenderTarget",
                   "link": "/zh/api/abstractions/interfaces-renderers-irendertarget"
+                },
+                {
+                  "text": "IRenderTargetRedrawRequest",
+                  "link": "/zh/api/abstractions/interfaces-renderers-irendertargetredrawrequest"
                 },
                 {
                   "text": "IVideoRenderer",

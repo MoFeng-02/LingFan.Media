@@ -12,8 +12,8 @@
       "dir": "src/Infrastructure/LingFan.Media.Extensions"
     }
   ],
-  "typeCount": 119,
-  "pageCount": 107,
+  "typeCount": 120,
+  "pageCount": 108,
   "types": [
     {
       "name": "AspectRatioMode",
@@ -1088,6 +1088,20 @@
       "project": "abstractions"
     },
     {
+      "name": "IRenderTargetRedrawRequest",
+      "kind": "interface",
+      "namespace": "LingFan.Media.Abstractions",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Renderers/IRenderTargetRedrawRequest.cs",
+      "page": "api/abstractions/interfaces-renderers-irendertargetredrawrequest",
+      "pageZh": "zh/api/abstractions/interfaces-renderers-irendertargetredrawrequest",
+      "symbol": "LingFan.Media.Abstractions.IRenderTargetRedrawRequest",
+      "members": [
+        "RequestRedraw"
+      ],
+      "sourceHash": "29a88f25ecd014bcc3aa7d4cf59c1143b9ae019398e39556b9b824dcad666428",
+      "project": "abstractions"
+    },
+    {
       "name": "IShareableFrameResource",
       "kind": "interface",
       "namespace": "LingFan.Media.Abstractions",
@@ -2149,7 +2163,7 @@
         "AddLingFanMedia",
         "AddLingFanMedia"
       ],
-      "sourceHash": "f9d6262c30d5230939343b9991c01d02f97b00693b5c72b28b0dc9ec913b72cb",
+      "sourceHash": "077b8bc9e14edeea2ccfe16092e7b312140c08117011a4818c289398b347950e",
       "project": "extensions"
     },
     {
@@ -2874,6 +2888,16 @@
       ]
     },
     {
+      "page": "api/abstractions/interfaces-renderers-irendertargetredrawrequest",
+      "pageZh": "zh/api/abstractions/interfaces-renderers-irendertargetredrawrequest",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Renderers/IRenderTargetRedrawRequest.cs",
+      "sourceHash": "29a88f25ecd014bcc3aa7d4cf59c1143b9ae019398e39556b9b824dcad666428",
+      "project": "abstractions",
+      "types": [
+        "IRenderTargetRedrawRequest"
+      ]
+    },
+    {
       "page": "api/abstractions/interfaces-renderers-ivideorenderer",
       "pageZh": "zh/api/abstractions/interfaces-renderers-ivideorenderer",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Renderers/IVideoRenderer.cs",
@@ -3244,7 +3268,7 @@
       "page": "api/extensions/servicecollectionextensions",
       "pageZh": "zh/api/extensions/servicecollectionextensions",
       "source": "src/Infrastructure/LingFan.Media.Extensions/ServiceCollectionExtensions.cs",
-      "sourceHash": "f9d6262c30d5230939343b9991c01d02f97b00693b5c72b28b0dc9ec913b72cb",
+      "sourceHash": "077b8bc9e14edeea2ccfe16092e7b312140c08117011a4818c289398b347950e",
       "project": "extensions",
       "types": [
         "ServiceCollectionExtensions"

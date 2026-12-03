@@ -71,6 +71,7 @@ generator: "scripts/gen-api.mjs"
 | [`IRealtimePacedOutput`](/zh/api/abstractions/interfaces-irealtimepacedoutput) | interface | 可实时节流的音频输出标记接口。无头（无硬件）音频输出实现它， 使 `IMediaPlayer` 在 `Fastest` 下关闭实时节流 （瞬时提交、尽快处理完）。 真实硬件输出（WASAPI 等）由硬件节奏限速，无需实现本接口。 |
 | [`IRendererHealth`](/zh/api/abstractions/interfaces-renderers-irendererhealth) | interface | 渲染器运行期健康通知契约。 |
 | [`IRenderTarget`](/zh/api/abstractions/interfaces-renderers-irendertarget) | interface | 渲染目标接口。 |
+| [`IRenderTargetRedrawRequest`](/zh/api/abstractions/interfaces-renderers-irendertargetredrawrequest) | interface | 渲染目标的「请求重绘」能力（可选契约）。 |
 | [`IShareableFrameResource`](/zh/api/abstractions/interfaces-frames-ishareableframeresource) | interface | 可共享帧资源（可选能力接口）。实现本接口的帧资源支持引用计数延长寿命， 是帧层 Retain 与 Clone 操作的底层原语。 消费方以 pattern matching 探测本接口；未实现即不支持共享，须走深拷贝或同步拷贝。 |
 | [`ISharedGpuSurfaceSource`](/zh/api/abstractions/interfaces-gpu-isharedgpusurfacesource) | interface | 共享 GPU 表面源（中立契约）。把一帧视频写入一块**可被宿主 UI 合成器直接导入**的 跨设备共享 GPU 纹理，从而实现「无空域、纯控件级」的 GPU 上屏。 |
 | [`ISharedGpuSurfaceSourceFactory`](/zh/api/abstractions/interfaces-gpu-isharedgpusurfacesource) | interface | `ISharedGpuSurfaceSource` 的工厂（中立契约）。经 DI 注册多个实现， 由消费方按「宿主合成器支持的句柄类型」挑选可用者。 |
