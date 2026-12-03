@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:media="clr-namespace:LingFan.Media.Maui;assembly=LingFan.Media.Maui"
+             x:Class="LingFan.Media.MauiProbe.MainPage"
+             Title="LingFan.Media MAUI 零拷贝探针">
+
+    <Grid RowDefinitions="*,Auto" Padding="12" RowSpacing="10">
+
+        <!-- 被测控件：Win2D CanvasControl 作为平台视图，帧在同一 D3D11 设备上被 D2D 直接采样绘制。
+             不创建子窗口、不挖孔，控件本身就是一块普通布局元素。 -->
+        <Border Grid.Row="0"
+                Stroke="{AppThemeBinding Light=#33000000, Dark=#33FFFFFF}"
+                StrokeThickness="1"
+                BackgroundColor="Black">
+            <media:VideoView x:Name="Video"
+                             AspectRatioMode="Uniform" />
+        </Border>
+
+        <VerticalStackLayout Grid.Row="1" Spacing="8">
+            <Label x:Name="StatusLabel"
+                   Text="等待打开媒体"
+                   FontSize="13"
+                   LineBreakMode="WordWrap" />
+
+            <Label x:Name="StatsLabel"
+                   Text=""
+                   FontSize="12"
+                   TextColor="{AppThemeBinding Light=#666666, Dark=#AAAAAA}" />
+
+            <HorizontalStackLayout Spacing="8">
+                <Button x:Name="OpenBtn" Text="打开并播放" Clicked="OnOpenClicked" />
+                <Button x:Name="PauseBtn" Text="暂停" Clicked="OnPauseClicked" IsEnabled="False" />
+                <Button x:Name="StopBtn" Text="停止" Clicked="OnStopClicked" IsEnabled="False" />
+            </HorizontalStackLayout>
+        </VerticalStackLayout>
+
+    </Grid>
+
+</ContentPage>

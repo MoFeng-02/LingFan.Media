@@ -1,0 +1,116 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<!-- 承重墙：空 TargetFramework 覆写 Directory.Build.props 的单值 net10.0，多目标（TargetFrameworks）才会生效——勿删。 -->
+		<TargetFramework></TargetFramework>
+		<!-- 平台目标按宿主裁剪：每个 TFM 都需要对应的 MAUI 工作负载（maui-windows / maui-android /
+		     maui-ios / maui-maccatalyst），缺任一个都会让整包构建报 NETSDK1147。
+		     默认只启用当前宿主已装工作负载的目标；需要交叉构建时显式开启对应开关。 -->
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">net10.0-windows10.0.19041.0</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
+		<TargetFrameworks Condition="'$(EnableAndroidTargets)' == 'true'">$(TargetFrameworks);net10.0-android</TargetFrameworks>
+		<TargetFrameworks Condition="'$(EnableAppleTargets)' == 'true'">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
+
+		<!-- Note for MacCatalyst:
+		The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
+		When specifying both architectures, use the plural <RuntimeIdentifiers> instead of the singular <RuntimeIdentifier>.
+		The Mac App Store will NOT accept apps with ONLY maccatalyst-arm64 indicated;
+		either BOTH runtimes must be indicated or ONLY macatalyst-x64. -->
+		<!-- For example: <RuntimeIdentifiers>maccatalyst-x64;maccatalyst-arm64</RuntimeIdentifiers> -->
+
+		<OutputType>Exe</OutputType>
+		<RootNamespace>LingFan.Media.MauiProbe</RootNamespace>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+
+		<!-- XAML 编译不显式指定 inflator：留空即走 MAUI 的配置默认（Debug=Runtime，Release=XamlC），
+		     两者都不会启用 SourceGen。SourceGen 会为 Resources/Styles/*.xaml 生成新的 public 类型
+		     （如 __TypeC2320AD638CC5BEC），这类生成代码无法补 XML 注释，会撞上全仓 CS1591 文档门禁；
+		     显式写死 XamlC 又会触发 MAUI1001 警告（提示 Hot Reload 能力下降），故两条路都避开。 -->
+
+		<!-- 文档门禁例外（MAUI 层规则优先）：本工程是 Exe 探针应用，不是可打包库，没有对外 API 参考面；
+		     MAUI 的 XAML 工具链会为 Resources/Styles/*.xaml 生成 public 类型（如 __TypeC2320AD638CC5BEC），
+		     生成代码无法携带 /// 注释，门禁在此不可满足。故仅本工程关闭 XML 文档文件生成——
+		     TreatWarningsAsErrors 保持开启，真实警告仍升级为错误；本工程自写代码照常写 /// 注释。 -->
+		<GenerateDocumentationFile>false</GenerateDocumentationFile>
+
+		<!-- Display name -->
+		<ApplicationTitle>LingFan.Media.MauiProbe</ApplicationTitle>
+
+		<!-- App Identifier -->
+		<ApplicationId>com.companyname.lingfan.media.mauiprobe</ApplicationId>
+
+		<!-- Versions -->
+		<ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+		<ApplicationVersion>1</ApplicationVersion>
+
+		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
+		<WindowsPackageType>None</WindowsPackageType>
+
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">21.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- App Icon -->
+		<MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
+
+		<!-- Splash Screen -->
+		<MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#512BD4" BaseSize="128,128" />
+
+		<!-- Images -->
+		<MauiImage Include="Resources\Images\*" />
+		<MauiImage Update="Resources\Images\dotnet_bot.png" Resize="True" BaseSize="300,185" />
+		
+		<!-- Custom Fonts -->
+		<MauiFont Include="Resources\Fonts\*" />
+
+		<!-- Raw Assets (also remove the "Resources\Raw" prefix) -->
+		<MauiAsset Include="Resources\Raw\**" LogicalName="%(RecursiveDir)%(Filename)%(Extension)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.0" />
+	</ItemGroup>
+
+	<!-- 探针要验证的是「MAUI 控件内零拷贝上屏」整条链路，故必须引真实后端与渲染器：
+	     FFmpeg（D3D11VA 硬解产出 D3D11 纹理）+ D3D11 渲染器（提供共享 ID3D11Device 给 Win2D 复用）
+	     + MAUI 控件层（VideoView / handler / Win2D 渲染器）。 -->
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\UI\Maui\LingFan.Media.Maui\LingFan.Media.Maui.csproj" />
+		<ProjectReference Include="..\..\..\Backends\LingFan.Media.Backends.FFmpeg\LingFan.Media.Backends.FFmpeg.csproj" />
+		<ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.D3D11\LingFan.Media.Renderers.D3D11.csproj" />
+		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Sources\LingFan.Media.Sources.csproj" />
+		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
+		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
+		<ProjectReference Include="..\..\..\Outputs\LingFan.Media.Outputs\LingFan.Media.Outputs.csproj" />
+	</ItemGroup>
+
+	<!-- 测试素材随输出：探针播放 Resources/Video 下的样本。 -->
+	<ItemGroup>
+		<None Include="..\..\..\..\Resources\Video\sample.mp4" Link="Resources\Video\sample.mp4" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<!-- 原生 ffmpeg 共享库：与 HeadfulPlaybackProbe 同一套复制规则（含去版本号别名，
+	     否则自写 FF 加载器按简单名映射失败 → 首个 ffmpeg.* 调用静默崩，退出码 127）。 -->
+	<Target Name="CopyFFmpegNative" AfterTargets="Build" Condition="'$(OutDir)' != ''">
+		<ItemGroup>
+			<FFmpegDll Include="$(MSBuildProjectDirectory)\..\..\..\..\ThirdParty\ffmpeg\*\bin\*.dll" />
+			<FFmpegDll>
+				<Alias>$([System.Text.RegularExpressions.Regex]::Replace('%(Filename)', '-[0-9]+', ''))</Alias>
+			</FFmpegDll>
+		</ItemGroup>
+		<Copy SourceFiles="@(FFmpegDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="'@(FFmpegDll)' != ''" />
+		<Copy SourceFiles="@(FFmpegDll)" DestinationFiles="@(FFmpegDll->'$(OutDir)%(Alias)%(Extension)')" SkipUnchangedFiles="true" Condition="'@(FFmpegDll)' != ''" />
+		<Message Condition="'@(FFmpegDll)' != ''" Text="[FFMPEG] 已复制 @(FFmpegDll-&gt;Count()) 个 ffmpeg 原生 DLL (+无版本别名) 到输出目录" Importance="high" />
+		<Message Condition="'@(FFmpegDll)' == ''" Text="[FFMPEG] 未找到 ThirdParty/ffmpeg/*/bin/*.dll，请先解包合规的 ffmpeg 共享构建（见 THIRD_PARTY_NOTICES.md）。" Importance="high" />
+	</Target>
+
+</Project>

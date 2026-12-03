@@ -1,0 +1,202 @@
+using LingFan.Media.Abstractions;
+using LingFan.Media.Sources;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Maui.Dispatching;
+using Microsoft.Extensions.Logging;
+
+namespace LingFan.Media.MauiProbe;
+
+/// <summary>
+/// 零拷贝上屏探针页：把 FFmpeg 硬解帧经 MAUI <c>VideoView</c>（Win2D 画布）直出。
+/// </summary>
+/// <remarks>
+/// <para><b>探针要回答的问题</b>：MAUI 控件内能否做到「0 拷贝 + 无空域 + 控件级直出」。
+/// 判定依据不是「有没有画面」，而是日志与计数里出现：</para>
+/// <list type="number">
+/// <item><description>渲染器链最终选中 <c>Win2DVideoRendererFactory</c>（而非回退）；</description></item>
+/// <item><description>帧走 <c>ConvertGpuFrame</c>（硬解纹理 → D2D 位图），而不是 CPU 缓冲兜底；</description></item>
+/// <item><description>连续无 <c>Unhealthy</c>，帧计数持续增长。</description></item>
+/// </list>
+/// <para><b>为什么由页面持 IServiceProvider 并显式赋给控件</b>：MAUI 控件不是 DI 构造的，
+/// 没有构造注入通道；<c>VideoView.Services</c> 就是这条显式注入缝（与 Avalonia 层同构）。</para>
+/// </remarks>
+public partial class MainPage : ContentPage
+{
+    private readonly IServiceProvider _services;
+    private readonly ILogger<MainPage>? _logger;
+    private IMediaPlayer? _player;
+    private IDispatcherTimer? _statsTimer;
+    private bool _busy;
+
+    /// <summary>构造探针页。</summary>
+    /// <param name="services">应用服务容器（解析播放器工厂与日志）。</param>
+    public MainPage(IServiceProvider services)
+    {
+        InitializeComponent();
+        _services = services;
+        _logger = services.GetService<ILogger<MainPage>>();
+
+        // 控件不是 DI 构造的，服务容器只能显式注入。
+        Video.Services = services;
+
+        // 自动开播：探针的价值在于「跑起来就能看结论」，不该依赖人手点一下。
+        Loaded += OnPageLoaded;
+    }
+
+    private async void OnPageLoaded(object? sender, EventArgs e)
+    {
+        Loaded -= OnPageLoaded;
+        await Task.Delay(300);
+        OnOpenClicked(this, EventArgs.Empty);
+    }
+
+    private async void OnOpenClicked(object? sender, EventArgs e)
+    {
+        if (_busy)
+        {
+            return;
+        }
+
+        _busy = true;
+        OpenBtn.IsEnabled = false;
+        try
+        {
+            await DisposePlayerAsync();
+
+            string path = Path.Combine(AppContext.BaseDirectory, "Resources", "Video", "sample.mp4");
+            if (!File.Exists(path))
+            {
+                StatusLabel.Text = $"找不到测试素材：{path}";
+                return;
+            }
+
+            IMediaPlayerFactory factory = _services.GetRequiredService<IMediaPlayerFactory>();
+            IMediaPlayer player = factory.Create();
+            _player = player;
+            player.StateChanged += OnPlayerStateChanged;
+            player.ErrorOccurred += OnPlayerError;
+
+            StatusLabel.Text = "正在打开…";
+            await player.OpenAsync(new FileMediaSource(path), CancellationToken.None);
+
+            // 先挂播放器再播：VideoView 在 Player 变化时会重新订阅 VideoFrameAvailable。
+            Video.Player = player;
+            StatusLabel.Text = $"已打开 {player.Duration:g}，正在播放…";
+
+            await player.PlayAsync();
+
+            PauseBtn.IsEnabled = true;
+            StopBtn.IsEnabled = true;
+            StartStats();
+        }
+        catch (Exception ex)
+        {
+            StatusLabel.Text = $"失败：{ex.Message}";
+            _logger?.LogError(ex, "探针打开媒体失败。");
+        }
+        finally
+        {
+            _busy = false;
+            OpenBtn.IsEnabled = true;
+        }
+    }
+
+    private async void OnPauseClicked(object? sender, EventArgs e)
+    {
+        if (_player is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_player.State == MediaState.Playing)
+            {
+                await _player.PauseAsync();
+                PauseBtn.Text = "继续";
+            }
+            else
+            {
+                await _player.PlayAsync();
+                PauseBtn.Text = "暂停";
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusLabel.Text = $"暂停/继续失败：{ex.Message}";
+        }
+    }
+
+    private async void OnStopClicked(object? sender, EventArgs e)
+    {
+        await DisposePlayerAsync();
+        Video.Player = null;
+        StatusLabel.Text = "已停止";
+        StatsLabel.Text = string.Empty;
+        PauseBtn.IsEnabled = false;
+        StopBtn.IsEnabled = false;
+        PauseBtn.Text = "暂停";
+    }
+
+    private void OnPlayerStateChanged(object? sender, MediaStateChangedEventArgs e)
+    {
+        // 事件来自解码线程，切回 UI 线程再碰控件。
+        Dispatcher.Dispatch(() =>
+        {
+            if (e.NewState == MediaState.Ended)
+            {
+                StatusLabel.Text = "播放结束";
+                PauseBtn.IsEnabled = false;
+            }
+        });
+    }
+
+    private void OnPlayerError(object? sender, MediaErrorEventArgs e)
+    {
+        Dispatcher.Dispatch(() => StatusLabel.Text = $"播放错误：{e.Message}");
+    }
+
+    private void StartStats()
+    {
+        _statsTimer?.Stop();
+        IDispatcherTimer timer = Dispatcher.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(500);
+        timer.Tick += (_, _) =>
+        {
+            if (_player is null)
+            {
+                return;
+            }
+
+            StatsLabel.Text =
+                $"位置 {_player.Position:hh\\:mm\\:ss} / {_player.Duration:hh\\:mm\\:ss}　" +
+                $"状态 {_player.State}　渲染器 {Video.ActiveRendererFactory?.Name ?? "未就绪"}";
+        };
+        timer.Start();
+        _statsTimer = timer;
+    }
+
+    private async Task DisposePlayerAsync()
+    {
+        _statsTimer?.Stop();
+        _statsTimer = null;
+
+        if (_player is null)
+        {
+            return;
+        }
+
+        _player.StateChanged -= OnPlayerStateChanged;
+        _player.ErrorOccurred -= OnPlayerError;
+        IMediaPlayer player = _player;
+        _player = null;
+        try
+        {
+            await player.DisposeAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "释放播放器时抛出异常（忽略）。");
+        }
+    }
+}
