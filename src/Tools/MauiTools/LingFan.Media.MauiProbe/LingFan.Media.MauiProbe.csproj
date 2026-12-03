@@ -27,12 +27,12 @@
 
 		<!-- XAML 编译不显式指定 inflator：留空即走 MAUI 的配置默认（Debug=Runtime，Release=XamlC），
 		     两者都不会启用 SourceGen。SourceGen 会为 Resources/Styles/*.xaml 生成新的 public 类型
-		     （如 __TypeC2320AD638CC5BEC），这类生成代码无法补 XML 注释，会撞上全仓 CS1591 文档门禁；
+		     （如 __TypeC2320AD638CC5BEC），这类生成代码无法补 XML 注释，会触发 CS1591 且全仓将警告视为错误；
 		     显式写死 XamlC 又会触发 MAUI1001 警告（提示 Hot Reload 能力下降），故两条路都避开。 -->
 
-		<!-- 文档门禁例外（MAUI 层规则优先）：本工程是 Exe 探针应用，不是可打包库，没有对外 API 参考面；
+		<!-- XML 文档生成例外说明：本工程是 Exe 探针应用，不是可打包库，没有对外 API 参考面；
 		     MAUI 的 XAML 工具链会为 Resources/Styles/*.xaml 生成 public 类型（如 __TypeC2320AD638CC5BEC），
-		     生成代码无法携带 /// 注释，门禁在此不可满足。故仅本工程关闭 XML 文档文件生成——
+		     生成代码无法携带 /// 注释，公开成员 XML 注释要求在此不可满足。故仅本工程关闭 XML 文档文件生成——
 		     TreatWarningsAsErrors 保持开启，真实警告仍升级为错误；本工程自写代码照常写 /// 注释。 -->
 		<GenerateDocumentationFile>false</GenerateDocumentationFile>
 
@@ -80,27 +80,45 @@
 		<PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.0" />
 	</ItemGroup>
 
-	<!-- 探针要验证的是「MAUI 控件内零拷贝上屏」整条链路，故必须引真实后端与渲染器：
-	     FFmpeg（D3D11VA 硬解产出 D3D11 纹理）+ D3D11 渲染器（提供共享 ID3D11Device 给 Win2D 复用）
-	     + MAUI 控件层（VideoView / handler / Win2D 渲染器）。 -->
+	<!-- 探针要验证的是「MAUI 控件内零拷贝上屏」整条链路，故必须引真实后端与渲染器。
+	     两条平台通道的依赖集不同，按 TFM 分开引用，避免把 Windows 资产带进 Android 包、
+	     也避免 Android 的 MediaCodec 绑定污染 Windows 构建。 -->
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\UI\Maui\LingFan.Media.Maui\LingFan.Media.Maui.csproj" />
-		<ProjectReference Include="..\..\..\Backends\LingFan.Media.Backends.FFmpeg\LingFan.Media.Backends.FFmpeg.csproj" />
-		<ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.D3D11\LingFan.Media.Renderers.D3D11.csproj" />
 		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Sources\LingFan.Media.Sources.csproj" />
 		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
 		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
 		<ProjectReference Include="..\..\..\Outputs\LingFan.Media.Outputs\LingFan.Media.Outputs.csproj" />
 	</ItemGroup>
 
-	<!-- 测试素材随输出：探针播放 Resources/Video 下的样本。 -->
-	<ItemGroup>
+	<!-- Windows：FFmpeg 的 D3D11VA 硬解产出可被 D2D 直接采样的 D3D11 纹理（真零拷贝），
+	     D3D11 渲染器提供共享 ID3D11Device 给 Win2D 复用。 -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+		<ProjectReference Include="..\..\..\Backends\LingFan.Media.Backends.FFmpeg\LingFan.Media.Backends.FFmpeg.csproj" />
+		<ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.D3D11\LingFan.Media.Renderers.D3D11.csproj" />
+	</ItemGroup>
+
+	<!-- Android：MediaCodec 硬解产出 AHardwareBuffer（RGBA），GLES 渲染器经 EGLImage
+	     导入为 GL 纹理后直接采样上屏，全程不经 CPU。 -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<ProjectReference Include="..\..\..\Backends\LingFan.Media.Backends.MediaCodec\LingFan.Media.Backends.MediaCodec.csproj" />
+		<ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.OpenGLES\LingFan.Media.Renderers.OpenGLES.csproj" />
+	</ItemGroup>
+
+	<!-- 测试素材随输出：Windows 直接放输出目录（文件系统路径可直接播）。 -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
 		<None Include="..\..\..\..\Resources\Video\sample.mp4" Link="Resources\Video\sample.mp4" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 
+	<!-- Android 的素材必须打进 APK 资产（APK 内没有可写的「输出目录」），
+	     运行时先解到缓存目录再交给播放器。 -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<MauiAsset Include="..\..\..\..\Resources\Video\sample.mp4" Link="Resources\Video\sample.mp4" LogicalName="Resources/Video/sample.mp4" />
+	</ItemGroup>
+
 	<!-- 原生 ffmpeg 共享库：与 HeadfulPlaybackProbe 同一套复制规则（含去版本号别名，
-	     否则自写 FF 加载器按简单名映射失败 → 首个 ffmpeg.* 调用静默崩，退出码 127）。 -->
-	<Target Name="CopyFFmpegNative" AfterTargets="Build" Condition="'$(OutDir)' != ''">
+	     否则自写 FF 加载器按简单名映射失败，首个 ffmpeg.* 调用静默崩溃，退出码 127）。 -->
+	<Target Name="CopyFFmpegNative" AfterTargets="Build" Condition="'$(OutDir)' != '' AND $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
 		<ItemGroup>
 			<FFmpegDll Include="$(MSBuildProjectDirectory)\..\..\..\..\ThirdParty\ffmpeg\*\bin\*.dll" />
 			<FFmpegDll>

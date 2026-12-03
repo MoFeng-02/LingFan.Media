@@ -14,7 +14,7 @@ namespace LingFan.Media.MauiProbe;
 /// 判定依据不是「有没有画面」，而是日志与计数里出现：</para>
 /// <list type="number">
 /// <item><description>渲染器链最终选中 <c>Win2DVideoRendererFactory</c>（而非回退）；</description></item>
-/// <item><description>帧走 <c>ConvertGpuFrame</c>（硬解纹理 → D2D 位图），而不是 CPU 缓冲兜底；</description></item>
+/// <item><description>帧走 <c>ConvertGpuFrame</c>（硬解纹理转 D2D 位图），而不是 CPU 缓冲兜底；</description></item>
 /// <item><description>连续无 <c>Unhealthy</c>，帧计数持续增长。</description></item>
 /// </list>
 /// <para><b>为什么由页面持 IServiceProvider 并显式赋给控件</b>：MAUI 控件不是 DI 构造的，
@@ -43,14 +43,31 @@ public partial class MainPage : ContentPage
         Loaded += OnPageLoaded;
     }
 
-    private async void OnPageLoaded(object? sender, EventArgs e)
+    // 事件处理器一律 void 壳 + 独立 async Task 方法（异常在方法内兜住）：
+    // 不用 async void，避免异常绕过调用方直接击穿进程。
+    private void OnPageLoaded(object? sender, EventArgs e)
     {
         Loaded -= OnPageLoaded;
-        await Task.Delay(300);
-        OnOpenClicked(this, EventArgs.Empty);
+        _ = AutoOpenAsync();
     }
 
-    private async void OnOpenClicked(object? sender, EventArgs e)
+    private async Task AutoOpenAsync()
+    {
+        try
+        {
+            await Task.Delay(300);
+            await OpenPlayerAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusLabel.Text = $"自动开播失败：{ex.Message}";
+            _logger?.LogError(ex, "探针自动开播失败。");
+        }
+    }
+
+    private void OnOpenClicked(object? sender, EventArgs e) => _ = OpenPlayerAsync();
+
+    private async Task OpenPlayerAsync()
     {
         if (_busy)
         {
@@ -63,7 +80,7 @@ public partial class MainPage : ContentPage
         {
             await DisposePlayerAsync();
 
-            string path = Path.Combine(AppContext.BaseDirectory, "Resources", "Video", "sample.mp4");
+            string path = await ResolveSamplePathAsync();
             if (!File.Exists(path))
             {
                 StatusLabel.Text = $"找不到测试素材：{path}";
@@ -101,7 +118,9 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async void OnPauseClicked(object? sender, EventArgs e)
+    private void OnPauseClicked(object? sender, EventArgs e) => _ = TogglePauseAsync();
+
+    private async Task TogglePauseAsync()
     {
         if (_player is null)
         {
@@ -127,15 +146,25 @@ public partial class MainPage : ContentPage
         }
     }
 
-    private async void OnStopClicked(object? sender, EventArgs e)
+    private void OnStopClicked(object? sender, EventArgs e) => _ = StopPlayerAsync();
+
+    private async Task StopPlayerAsync()
     {
-        await DisposePlayerAsync();
-        Video.Player = null;
-        StatusLabel.Text = "已停止";
-        StatsLabel.Text = string.Empty;
-        PauseBtn.IsEnabled = false;
-        StopBtn.IsEnabled = false;
-        PauseBtn.Text = "暂停";
+        try
+        {
+            await DisposePlayerAsync();
+            Video.Player = null;
+            StatusLabel.Text = "已停止";
+            StatsLabel.Text = string.Empty;
+            PauseBtn.IsEnabled = false;
+            StopBtn.IsEnabled = false;
+            PauseBtn.Text = "暂停";
+        }
+        catch (Exception ex)
+        {
+            StatusLabel.Text = $"停止失败：{ex.Message}";
+            _logger?.LogError(ex, "探针停止失败。");
+        }
     }
 
     private void OnPlayerStateChanged(object? sender, MediaStateChangedEventArgs e)
@@ -171,9 +200,48 @@ public partial class MainPage : ContentPage
             StatsLabel.Text =
                 $"位置 {_player.Position:hh\\:mm\\:ss} / {_player.Duration:hh\\:mm\\:ss}　" +
                 $"状态 {_player.State}　渲染器 {Video.ActiveRendererFactory?.Name ?? "未就绪"}";
+
+            // 真机 logcat 不可读时，链失败原因经内存日志汇显示在状态栏。
+            if (ProbeLogSink.LatestWarning is { } warning)
+                StatsLabel.Text += $"\n链日志 {warning}";
+            if (ProbeLogSink.LatestDiag is { } diag)
+                StatsLabel.Text += $"\n诊断 {diag}";
         };
         timer.Start();
         _statsTimer = timer;
+    }
+
+    /// <summary>
+    /// 解析测试素材的实际路径。
+    /// </summary>
+    /// <returns>可直接交给 <c>FileMediaSource</c> 的文件系统路径。</returns>
+    /// <remarks>
+    /// <para><b>两个平台的素材位置不同</b>：Windows 的素材随构建复制到输出目录，文件系统路径直接可播；
+    /// Android 的素材是 APK 资产（<c>MauiAsset</c>），APK 内没有可读的文件系统路径，
+    /// 必须先经 <c>FileSystem.OpenAppPackageFileAsync</c> 解到缓存目录。</para>
+    /// <para>解析失败返回空串，由调用方如实报「找不到素材」，不做静默兜底。</para>
+    /// </remarks>
+    private static async Task<string> ResolveSamplePathAsync()
+    {
+#if ANDROID
+        const string assetName = "Resources/Video/sample.mp4";
+        string target = Path.Combine(FileSystem.CacheDirectory, "sample.mp4");
+
+        try
+        {
+            await using Stream source = await FileSystem.OpenAppPackageFileAsync(assetName);
+            await using FileStream destination = File.Create(target);
+            await source.CopyToAsync(destination);
+            return target;
+        }
+        catch (FileNotFoundException)
+        {
+            return string.Empty;
+        }
+#else
+        await Task.CompletedTask;
+        return Path.Combine(AppContext.BaseDirectory, "Resources", "Video", "sample.mp4");
+#endif
     }
 
     private async Task DisposePlayerAsync()

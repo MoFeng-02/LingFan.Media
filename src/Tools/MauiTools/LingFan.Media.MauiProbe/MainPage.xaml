@@ -26,6 +26,7 @@
             <Label x:Name="StatsLabel"
                    Text=""
                    FontSize="12"
+                   LineBreakMode="WordWrap"
                    TextColor="{AppThemeBinding Light=#666666, Dark=#AAAAAA}" />
 
             <HorizontalStackLayout Spacing="8">
