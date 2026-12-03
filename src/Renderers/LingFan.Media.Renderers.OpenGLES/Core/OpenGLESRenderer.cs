@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using LingFan.Media.Abstractions;
+using LingFan.Media.GPUShare.Android;
 using LingFan.Media.Renderers.OpenGLES.Context;
 using Microsoft.Extensions.Logging;
 
@@ -31,7 +32,7 @@ namespace LingFan.Media.Renderers.OpenGLES;
 /// 二者皆非伪异步（无 <c>Task.Run</c> 包同步、无 await 硬阻塞）。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，无反射；GLES 调用经 <see cref="GlesNative"/>（零反射 [LibraryImport]，libGLESv2 直接导出）。</para>
 /// </remarks>
-public sealed class OpenGLESRenderer : IVideoRenderer
+public sealed partial class OpenGLESRenderer : IVideoRenderer
 {
     private readonly object _gate = new();
     private readonly ILogger? _logger;
@@ -42,7 +43,19 @@ public sealed class OpenGLESRenderer : IVideoRenderer
     private bool _attached;
     private bool _disposed;
     private int _presentSeq;
+    private long _hardwareFrameCount;
     private AspectRatioMode _scaleMode = AspectRatioMode.Uniform;
+
+    /// <summary>
+    /// 渲染目标的重绘请求（能力自报的可选契约 <see cref="IRenderTargetRedrawRequest"/>）。
+    /// </summary>
+    /// <remarks>
+    /// <para>写完一帧、交换缓冲之后调用一次，触发宿主下一拍上屏。
+    /// Android 的 <c>TextureView</c> 不会因为缓冲被写入就自动重绘，缺这一步会表现为
+    /// 像素回读正常、交换缓冲无错、画面却始终全黑。</para>
+    /// <para>认不出该能力的目标（离屏、渲染器自管重绘循环）就跳过，不报错。</para>
+    /// </remarks>
+    private IRenderTargetRedrawRequest? _redrawRequest;
 
     // 有头 GPU vsync 呈现：1 个刷新周期（60Hz 约等于 16.67ms）
     private static readonly TimeSpan PresentationLatencyValue = TimeSpan.FromMilliseconds(16.67);
@@ -118,6 +131,9 @@ public sealed class OpenGLESRenderer : IVideoRenderer
                 // Android 上屏窗口为 ANativeWindow*（opaque，经 IRenderTarget.NativeHandle 以 Pointer 传入的单一 IntPtr）。
                 _context = new AndroidEglContext(window, _logger);
 
+                // 重绘请求是可选能力，用类型判定（能力自报）：宿主不提供就跳过。
+                _redrawRequest = target as IRenderTargetRedrawRequest;
+
                 _attachedWidth = target.Width;
                 _attachedHeight = target.Height;
                 _shaderPipeline = new GlesShaderPipeline(_logger);
@@ -161,75 +177,8 @@ public sealed class OpenGLESRenderer : IVideoRenderer
             _attachedWidth = 0;
             _attachedHeight = 0;
             _attached = false;
+            _redrawRequest = null;
             _logger?.LogDebug("OpenGLES 渲染器已解绑渲染目标");
-        }
-    }
-
-    /// <inheritdoc />
-    public void Present(VideoFrame frame)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(frame);
-
-        lock (_gate)
-        {
-            if (_disposed) return; // 竞态兜底：Dispose 已在锁外置位，丢弃本帧避免触碰已释放上下文
-            if (!_attached || _context is null || _shaderPipeline is null)
-            {
-                throw new InvalidOperationException("渲染器未附加渲染目标，无法 Present。");
-            }
-
-            _context.MakeCurrent();
-            try
-            {
-                switch (frame.Resource)
-                {
-                    case SoftwareFrameResource sw:
-                        // 统一走 Shader 路径：GPU 缩放（frame->target）+ YUV->RGB / RGB 直通
-                        _shaderPipeline.Present(sw, _attachedWidth, _attachedHeight, _scaleMode);
-                        break;
-
-                    case IGpuTextureResource:
-                        // GLES GPU 纹理零拷贝路径为未来增强（GLES 离屏设备上下文 + 共享组具备后再补）。
-                        throw new NotSupportedException(
-                            "OpenGLES 渲染器当前不支持 GPU 纹理零拷贝路径（IGpuTextureResource）。" +
-                            "该路径属未来零拷贝增强。");
-
-                    default:
-                        throw new NotSupportedException(
-                            $"不支持的帧资源类型：{frame.Resource?.GetType().Name ?? "null"}。" +
-                            "OpenGLES 渲染器支持 SoftwareFrameResource。");
-                }
-
-                _context.SwapBuffers();
-                _presentSeq++;
-            }
-            finally
-            {
-                // GLES 上下文线程亲和：渲染完毕后解绑，交还上下文使 Detach/Dispose（主线程）可安全重新绑定。
-                _context.ReleaseCurrent();
-            }
-        }
-    }
-
-    /// <inheritdoc />
-    public void Clear()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        lock (_gate)
-        {
-            if (_disposed || !_attached || _context is null || _shaderPipeline is null) return;
-
-            _context.MakeCurrent();
-            try
-            {
-                _shaderPipeline.Clear(_attachedWidth, _attachedHeight);
-                _context.SwapBuffers();
-            }
-            finally
-            {
-                _context.ReleaseCurrent();
-            }
         }
     }
 

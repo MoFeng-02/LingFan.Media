@@ -62,6 +62,9 @@ internal static unsafe partial class GlesNative
     [LibraryImport("EGL", EntryPoint = "eglBindAPI")]
     public static partial int eglBindAPI(uint api);
 
+    [LibraryImport("EGL", EntryPoint = "eglQueryString")]
+    public static partial nint eglQueryString(nint display, int name);
+
     [LibraryImport("EGL", EntryPoint = "eglGetDisplay")]
     public static partial nint eglGetDisplay(nint displayId);
 
@@ -85,6 +88,9 @@ internal static unsafe partial class GlesNative
 
     [LibraryImport("EGL", EntryPoint = "eglGetError")]
     public static partial int eglGetError();
+
+    [LibraryImport("EGL", EntryPoint = "eglQuerySurface")]
+    public static partial int eglQuerySurface(nint display, nint surface, int attribute, int* value);
 
     [LibraryImport("EGL", EntryPoint = "eglDestroyContext")]
     public static partial int eglDestroyContext(nint display, nint context);
@@ -114,6 +120,9 @@ internal static unsafe partial class GlesNative
 
     [LibraryImport("GLES", EntryPoint = "glGetError")]
     public static partial uint glGetError();
+
+    [LibraryImport("GLES", EntryPoint = "glReadPixels")]
+    public static partial void glReadPixels(int x, int y, int width, int height, uint format, uint type, void* pixels);
 
     [LibraryImport("GLES", EntryPoint = "glFlush")]
     public static partial void glFlush();

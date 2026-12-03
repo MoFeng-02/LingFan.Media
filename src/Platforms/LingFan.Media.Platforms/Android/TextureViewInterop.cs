@@ -47,6 +47,71 @@ public sealed unsafe partial class TextureViewInterop : IDisposable
         ANativeWindowAcquire(_window);
     }
 
+    /// <summary>
+    /// 从 Java <c>android/view/Surface</c> 提取 <c>ANativeWindow*</c>。
+    /// </summary>
+    /// <param name="jniEnv">JNIEnv 指针（宿主经 <c>JNIEnv.Handle</c> 取得）。</param>
+    /// <param name="javaSurface"><c>android/view/Surface</c> 的 jobject（局部或全局引用均可）。</param>
+    /// <returns>原生窗口指针；失败返回 <see cref="IntPtr.Zero"/>。</returns>
+    /// <remarks>
+    /// <para><b>为什么放在本类</b>：签名只涉及两个 <see cref="IntPtr"/>，不出现任何 Android Java 托管类型，
+    /// 故纯 net10.0 库也能承载；这样「Java Surface 到原生窗口」这一步在仓内只有一处实现。</para>
+    /// <para><b>引用计数</b>：<c>ANativeWindow_fromSurface</c> 返回的指针已自带 +1 引用，
+    /// 消费方用完必须 <c>ANativeWindow_release</c>。<see cref="Attach"/> 会再 acquire 一次，
+    /// 因此宿主应先 <see cref="Attach"/> 再 release 掉这里返回的那一份，或直接把它交给 <see cref="Attach"/> 后不再单独 release。</para>
+    /// </remarks>
+    public static IntPtr FromSurface(IntPtr jniEnv, IntPtr javaSurface)
+    {
+        if (!OperatingSystem.IsAndroid())
+            throw new PlatformNotSupportedException("ANativeWindow 提取仅支持 Android。");
+        if (jniEnv == IntPtr.Zero || javaSurface == IntPtr.Zero)
+            return IntPtr.Zero;
+
+        return ANativeWindowFromSurface(jniEnv, javaSurface);
+    }
+
+    /// <summary>
+    /// 释放一个裸 <c>ANativeWindow*</c> 的引用（不经过实例状态）。
+    /// </summary>
+    /// <param name="window">要释放的窗口指针，可为 <see cref="IntPtr.Zero"/>（此时无操作）。</param>
+    /// <remarks>
+    /// 用于配对 <see cref="FromSurface"/> 的返回值：那条路径拿到的指针自带 +1 引用，
+    /// 但本类实例的 <see cref="Attach"/> 会再 acquire 一次，语义不匹配。
+    /// 直接用本方法释放，引用计数才与 <c>fromSurface</c> 一一对应。
+    /// </remarks>
+    public static void Release(nint window)
+    {
+        if (window == IntPtr.Zero)
+            return;
+        if (!OperatingSystem.IsAndroid())
+            throw new PlatformNotSupportedException("ANativeWindow 释放仅支持 Android。");
+
+        ANativeWindowRelease(window);
+    }
+
+    /// <summary>
+    /// 设置裸 <c>ANativeWindow*</c> 的缓冲几何（不经过实例状态）。
+    /// </summary>
+    /// <param name="window">目标窗口指针。</param>
+    /// <param name="width">缓冲宽度（像素）。</param>
+    /// <param name="height">缓冲高度（像素）。</param>
+    /// <param name="pixelFormat">ANativeWindow 像素格式（如 <c>WINDOW_FORMAT_RGBA_8888 = 1</c>）。</param>
+    /// <returns><c>ANativeWindow_setBuffersGeometry</c> 的原始返回码，0 表示成功。</returns>
+    /// <remarks>
+    /// 提供无状态重载的原因：调用方往往只持有 <see cref="FromSurface"/> 返回的裸指针，
+    /// 为一次几何设置去构造 <see cref="TextureViewInterop"/> 实例并 <see cref="Attach"/>
+    /// 会额外改变引用计数，容易失衡。
+    /// </remarks>
+    public static int SetBuffersGeometry(nint window, int width, int height, int pixelFormat)
+    {
+        if (window == IntPtr.Zero)
+            return -1;
+        if (!OperatingSystem.IsAndroid())
+            throw new PlatformNotSupportedException("ANativeWindow 几何设置仅支持 Android。");
+
+        return ANativeWindowSetBuffersGeometry(window, width, height, pixelFormat);
+    }
+
     /// <summary>解绑并释放 <c>ANativeWindow</c> 引用（release 减少引用计数）。</summary>
     public void Detach()
     {
@@ -92,6 +157,9 @@ public sealed unsafe partial class TextureViewInterop : IDisposable
 
     [LibraryImport("libandroid.so", EntryPoint = "ANativeWindow_setBuffersGeometry")]
     private static partial int ANativeWindowSetBuffersGeometry(IntPtr window, int width, int height, int format);
+
+    [LibraryImport("libandroid.so", EntryPoint = "ANativeWindow_fromSurface")]
+    private static partial IntPtr ANativeWindowFromSurface(IntPtr env, IntPtr surface);
 
     private static void ThrowIfNotAndroid()
     {

@@ -40,6 +40,7 @@ internal sealed unsafe partial class GlesShaderPipeline
             uint fsNv = CompileShader(GlFragmentShader, NvFragmentSource);
 
             _rgbProgram = LinkProgram(vs, fsRgb, out _rgbUTex, out _rgbUIsBgra, "uTex", "uIsBgra");
+            _rgbURotation = GetUniformLoc(_rgbProgram, "uRotation");
             _yuvProgram = LinkProgram(vs, fsYuv, out _yuvUY, out _yuvUU, "uY", "uU");
             _yuvUV = GetUniformLoc(_yuvProgram, "uV");
             _nvProgram = LinkProgram(vs, fsNv, out _nvUY, out _nvUUV, "uY", "uUV");

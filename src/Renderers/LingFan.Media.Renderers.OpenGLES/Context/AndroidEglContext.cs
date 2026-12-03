@@ -32,12 +32,31 @@ internal sealed unsafe class AndroidEglContext : IGlContext
     private const uint EglNone = 0x3038;
     private const uint EglContextClientVersion = 0x3098;
     private const uint EglOpenglEsApi = 0x30A2;      // EGL_OPENGL_ES_API（区别于桌面 EGL_OPENGL_API = 0x30A0）
+    private const int EglVendor = 0x3053;            // EGL_VENDOR
+    private const int EglVersion = 0x3054;           // EGL_VERSION
+    private const int EglClientApis = 0x308D;        // EGL_CLIENT_APIS
     private static readonly nint EglDefaultDisplay = nint.Zero; // EGL_DEFAULT_DISPLAY
 
     private nint _display;
     private nint _surface;
     private nint _context;
     private readonly ILogger? _logger;
+
+    /// <summary>交换缓冲失败日志的条数上限：避免每帧刷屏。</summary>
+    private const int SwapFailureLogLimit = 5;
+
+    /// <summary>诊断开关：环境变量 LINGFAN_GLES_DIAG=1 时记录前几次交换成功（进程级，只读一次）。</summary>
+    private static readonly bool DiagEnabled =
+        Environment.GetEnvironmentVariable("LINGFAN_GLES_DIAG") == "1";
+
+    /// <summary>交换成功诊断日志的条数上限。</summary>
+    private const int SwapSuccessDiagLimit = 3;
+
+    /// <summary>交换缓冲成功次数。</summary>
+    private int _swapSuccessCount;
+
+    /// <summary>交换缓冲失败次数。</summary>
+    private int _swapFailureCount;
 
     public int GlMajor { get; private set; } = 3;
     public int GlMinor { get; private set; } = 0; // GLES 次版本（3.0）
@@ -72,9 +91,21 @@ internal sealed unsafe class AndroidEglContext : IGlContext
 
     private void CreateOnDisplay(nint window)
     {
-        // Android 必须绑定 GLES API（非桌面 GL API）
+        // Android 必须绑定 GLES API（非桌面 GL API）。
+        // EGL 规范规定：display 初始化后的初始渲染 API 就是 EGL_OPENGL_ES_API，
+        // 故这次调用是幂等的「确认」而非「切换」。部分模拟器的 EGL 实现（EGL_emulation）
+        // 会对这个合法值返回 EGL_BAD_PARAMETER，此时不应终止流程：
+        // 真正的判据是随后的 eglCreateContext（客户端版本 3）与着色器编译，那里失败才是真失败。
         if (GlesNative.eglBindAPI(EglOpenglEsApi) == 0)
-            throw new InvalidOperationException("EGL：eglBindAPI(EGL_OPENGL_ES_API) 失败（无法绑定 GLES）。");
+        {
+            int err = GlesNative.eglGetError();
+            _logger?.LogDebug(
+                "EGL：eglBindAPI(EGL_OPENGL_ES_API=0x{Api:X}) 返回失败，eglGetError=0x{Err:X8}；"
+                + "按规范该 API 本就是初始化后的默认值，继续创建上下文；"
+                + "display 自报 vendor={Vendor} version={Version} clientAPIs={Apis}。",
+                EglOpenglEsApi, err,
+                QueryDisplayString(EglVendor), QueryDisplayString(EglVersion), QueryDisplayString(EglClientApis));
+        }
 
         int[] configAttribs =
         {
@@ -116,11 +147,37 @@ internal sealed unsafe class AndroidEglContext : IGlContext
         if (GlesNative.eglMakeCurrent(_display, _surface, _surface, _context) == 0)
             throw new InvalidOperationException($"EGL：eglMakeCurrent 失败（0x{GlesNative.eglGetError():X8}）。");
 
+        // 窗口表面实际尺寸一次性取证：与控件尺寸不符即表面绑错窗口或几何未生效。
+        int surfW = 0, surfH = 0;
+        GlesNative.eglQuerySurface(_display, _surface, 0x3057, &surfW);
+        GlesNative.eglQuerySurface(_display, _surface, 0x3056, &surfH);
+        _logger?.LogInformation(
+            "EGL(Android)：窗口表面实际尺寸 {W}x{H}（display=0x{D:X} surface=0x{S:X}）。",
+            surfW, surfH, _display, _surface);
+
         // GLES 全部函数由 libGLESv2 直接导出（加载期解析），无需 LoadModern。
 
         // 释放：GLES 上下文具线程亲和性。创建于 Attach 线程，渲染在管线线程 Present 中发生，
         // 需在此解绑，使渲染线程可经 MakeCurrent 重新绑定。
         GlesNative.eglMakeCurrent(_display, nint.Zero, nint.Zero, nint.Zero);
+    }
+
+    /// <summary>
+    /// 查询 EGL display 的字符串信息（<c>eglQueryString(display, name)</c>）。
+    /// </summary>
+    /// <param name="name">EGL 查询名（如 <c>EGL_VENDOR</c> / <c>EGL_VERSION</c> / <c>EGL_CLIENT_APIS</c>）。</param>
+    /// <returns>字符串；查询失败时返回提示文案。</returns>
+    /// <remarks>
+    /// 仅用于诊断输出：EGL 核心字符串是零终止 UTF-8。
+    /// </remarks>
+    private string QueryDisplayString(int name)
+    {
+        nint ptr = GlesNative.eglQueryString(_display, name);
+        if (ptr == nint.Zero)
+            return "<查询失败>";
+
+        string? text = Marshal.PtrToStringUTF8(ptr);
+        return string.IsNullOrEmpty(text) ? "<空>" : text;
     }
 
     public void MakeCurrent()
@@ -131,7 +188,33 @@ internal sealed unsafe class AndroidEglContext : IGlContext
 
     public void ReleaseCurrent() => GlesNative.eglMakeCurrent(_display, nint.Zero, nint.Zero, nint.Zero);
 
-    public void SwapBuffers() => GlesNative.eglSwapBuffers(_display, _surface);
+    public void SwapBuffers()
+    {
+        // 诊断：交换缓冲失败会让「画好了但上不了屏」，必须把返回值与错误码暴露出来，
+        // 否则现象与「根本没画」完全无法区分。
+        int ok = GlesNative.eglSwapBuffers(_display, _surface);
+        if (ok != 0)
+        {
+            _swapSuccessCount++;
+            if (DiagEnabled && _swapSuccessCount <= SwapSuccessDiagLimit)
+            {
+                _logger?.LogInformation(
+                    "EGL：eglSwapBuffers 成功第 {N} 次（surface=0x{S:X}，swap 后错误码 0x{E:X4}）。",
+                    _swapSuccessCount, _surface, GlesNative.eglGetError());
+            }
+            return;
+        }
+
+        _swapFailureCount++;
+        int error = GlesNative.eglGetError();
+        if (_swapFailureCount <= SwapFailureLogLimit)
+        {
+            _logger?.LogWarning(
+                "EGL：eglSwapBuffers 失败（错误码 0x{Error:X4}，display=0x{Display:X} surface=0x{Surface:X}，"
+                + "累计失败 {Fail} 次 / 成功 {Ok} 次）。",
+                error, _display, _surface, _swapFailureCount, _swapSuccessCount);
+        }
+    }
 
     public void Dispose()
     {

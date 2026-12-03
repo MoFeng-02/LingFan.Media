@@ -54,79 +54,6 @@ internal sealed unsafe partial class GlesShaderPipeline : IDisposable
     private const int GlArrayBuffer = 0x8892;
     private const int GlStaticDraw = 0x88E4;
 
-    // 顶点着色器：与桌面 OpenGL 同源（GLES 3.0 支持 layout(location) + in/out）。
-    private const string VertexShaderSource = """
-        #version 300 es
-        layout(location = 0) in vec2 aPos;
-        layout(location = 1) in vec2 aUV;
-        out vec2 vUV;
-        void main() {
-            vUV = aUV;
-            gl_Position = vec4(aPos, 0.0, 1.0);
-        }
-        """;
-
-    // RGB 路径：BGRA 数据经 .bgra 还原为显示顺序（与 D3D11 B8G8R8A8 直通语义一致）
-    private const string RgbFragmentSource = """
-        #version 300 es
-        precision highp float;
-        in vec2 vUV;
-        out vec4 fragColor;
-        uniform sampler2D uTex;
-        uniform int uIsBgra;
-        void main() {
-            vec4 c = texture(uTex, vUV);
-            fragColor = (uIsBgra == 1) ? c.bgra : c;
-        }
-        """;
-
-    // YUV 三平面（BT.601 全范围，系数与 D3D11 YuvToRgb 一致，色彩不漂移）
-    // BT.601 系数模板（可读真源落点 Targets/Colorimetry/Bt601FullRange.props，构建期注入生成 Bt601Shaders.YuvFragmentSource）
-    private const string YuvFragmentSourceTemplate = """
-        #version 300 es
-        precision highp float;
-        in vec2 vUV;
-        out vec4 fragColor;
-        uniform sampler2D uY;
-        uniform sampler2D uU;
-        uniform sampler2D uV;
-        void main() {
-            float y = texture(uY, vUV).r;
-            float u = texture(uU, vUV).r;
-            float v = texture(uV, vUV).r;
-            float r = y + 1.402 * (v - 0.5);
-            float g = y - 0.344136 * (u - 0.5) - 0.714136 * (v - 0.5);
-            float b = y + 1.772 * (u - 0.5);
-            fragColor = vec4(clamp(r, 0.0, 1.0), clamp(g, 0.0, 1.0), clamp(b, 0.0, 1.0), 1.0);
-        }
-        """;
-
-    private static string YuvFragmentSource => Bt601Shaders.YuvFragmentSource;
-
-    // NV12/NV21 半平面（UV 交错；uSwap 区分 NV12(U=R,V=G) 与 NV21(V=R,U=G)）
-    // BT.601 系数模板（可读真源落点 Targets/Colorimetry/Bt601FullRange.props，构建期注入生成 Bt601Shaders.NvFragmentSource）
-    private const string NvFragmentSourceTemplate = """
-        #version 300 es
-        precision highp float;
-        in vec2 vUV;
-        out vec4 fragColor;
-        uniform sampler2D uY;
-        uniform sampler2D uUV;
-        uniform int uSwap;
-        void main() {
-            float y = texture(uY, vUV).r;
-            vec2 uv = texture(uUV, vUV).rg;
-            float u = (uSwap == 1) ? uv.g : uv.r;
-            float v = (uSwap == 1) ? uv.r : uv.g;
-            float r = y + 1.402 * (v - 0.5);
-            float g = y - 0.344136 * (u - 0.5) - 0.714136 * (v - 0.5);
-            float b = y + 1.772 * (u - 0.5);
-            fragColor = vec4(clamp(r, 0.0, 1.0), clamp(g, 0.0, 1.0), clamp(b, 0.0, 1.0), 1.0);
-        }
-        """;
-
-    private static string NvFragmentSource => Bt601Shaders.NvFragmentSource;
-
     private readonly ILogger? _logger;
     private bool _disposed;
     private bool _initialized;
@@ -146,6 +73,7 @@ internal sealed unsafe partial class GlesShaderPipeline : IDisposable
     private uint _rgbProgram;
     private int _rgbUTex;
     private int _rgbUIsBgra;
+    private int _rgbURotation;
     private uint _yuvProgram;
     private int _yuvUY;
     private int _yuvUU;
@@ -226,6 +154,7 @@ internal sealed unsafe partial class GlesShaderPipeline : IDisposable
                 GlesNative.glUniform1i(_rgbUTex, 0);
                 // RGB24 为直序 RGB（无需 BGR 交换）；仅 BGRA32 经 .bgra 还原显示顺序。
                 GlesNative.glUniform1i(_rgbUIsBgra, sw.Format == PixelFormat.BGRA32 ? 1 : 0);
+                GlesNative.glUniform1i(_rgbURotation, 0);
                 GlesNative.glDrawArrays(GlTriangleStrip, 0, 4);
                 break;
 
@@ -251,6 +180,12 @@ internal sealed unsafe partial class GlesShaderPipeline : IDisposable
             default:
                 throw new NotSupportedException(
                     $"OpenGLES Shader 管线不支持像素格式 {sw.Format}。支持 BGRA32/RGBA32/RGB24/YUV420P/YUV422P/YUV444P/NV12/NV21。");
+        }
+
+        // 诊断（默认关闭，LINGFAN_GLES_DIAG=1 启用）：前几帧回读中心像素，区分「画成黑」与「画对但没上屏」。
+        if (ShouldDiagnoseSoftwareFrame())
+        {
+            ReadbackSoftwareCenterPixel(dstWidth, dstHeight, vx, vy, vw, vh, sw);
         }
     }
 

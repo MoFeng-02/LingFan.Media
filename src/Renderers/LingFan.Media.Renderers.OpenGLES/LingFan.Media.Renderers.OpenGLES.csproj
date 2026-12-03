@@ -12,6 +12,10 @@
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Composition\LingFan.Media.Composition.csproj" />
     <ProjectReference Include="..\LingFan.Media.Renderers.Shared\LingFan.Media.Renderers.Shared.csproj" />
+    <!-- AHB 零拷贝上屏：AndroidHardwareBufferFrameResource（中立资源类型，net10.0 资产）
+         与 EglImageInterop（EGLImage 导入为 GL 纹理）。均为纯 nint 句柄 + [LibraryImport]，
+         不引入 Android 托管绑定，故 net10.0 消费方可用。 -->
+    <ProjectReference Include="..\..\GPUShare\LingFan.Media.GPUShare.Android\LingFan.Media.GPUShare.Android.csproj" />
   </ItemGroup>
 
 
