@@ -82,9 +82,15 @@
     <Project Path="src/Tools/AvaloniaTools/LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools.iOS/LingFan.Media.AvaloniaTools.iOS.csproj" />
     <Project Path="src/Tools/AvaloniaTools/LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools.csproj" />
   </Folder>
+  <Folder Name="/Tools/MauiTools/">
+    <Project Path="src/Tools/MauiTools/LingFan.Media.MauiProbe/LingFan.Media.MauiProbe.csproj" />
+  </Folder>
   <Folder Name="/UI/" />
   <Folder Name="/UI/Avalonia/">
     <Project Path="src/UI/Avalonia/LingFan.Media.Avalonia/LingFan.Media.Avalonia.csproj" />
     <Project Path="src/UI/Avalonia/LingFan.Media.Avalonia.Android/LingFan.Media.Avalonia.Android.csproj" />
+  </Folder>
+  <Folder Name="/UI/Maui/">
+    <Project Path="src/UI/Maui/LingFan.Media.Maui/LingFan.Media.Maui.csproj" />
   </Folder>
 </Solution>
