@@ -15,7 +15,7 @@ namespace LingFan.Media.Maui.Platforms.Windows;
 /// 再经 CsWinRT 的 <c>MarshalInspectable&lt;T&gt;.FromAbi</c> 转成投影对象。</para>
 /// <para><b>函数名易错</b>：表面那个叫 <c>CreateDirect3D11SurfaceFromDXGISurface</c>，
 /// 写成 <c>CreateDirect3DSurfaceFromDXGISurface</c> 会在运行时拿到 0 句柄（导出不存在），
-/// 且不报错——已用 GetProcAddress 实测确认过拼写。</para>
+/// 且不报错。拼写以 Windows SDK 头文件 <c>direct3d11.interop.h</c> 的导出声明为准。</para>
 /// <para>AOT 兼容：源生成 <see cref="LibraryImportAttribute"/>，无运行时封送代码生成。</para>
 /// </remarks>
 internal static partial class Direct3D11Interop

@@ -30,7 +30,9 @@ namespace LingFan.Media.Extensions;
 /// <para>- <c>AddFFmpeg()</c> / <c>AddMediaFoundation()</c> / <c>AddVLCNative()</c> -> 各以 TryAddEnumerable 集合注册
 /// <see cref="IMediaDemuxerFactory"/> / <see cref="IVideoDecoderFactory"/> / <see cref="IAudioDecoderFactory"/> / <see cref="ISubtitleDecoderFactory"/>（可多后端并存，按注册顺序回退）</para>
 /// <para>- <c>AddD3D11Renderer()</c> -> <see cref="IVideoRendererFactory"/></para>
-/// <para>- <c>AddWasapiOutput()</c> -> <see cref="IAudioOutputFactory"/></para>
+/// <para>- <c>AddWasapiOutput()</c> / <c>AddAAudioOutput()</c> / <c>AddOpenSlesOutput()</c> / <c>AddAvAudioEngineOutput()</c> /
+/// <c>AddCoreAudioOutput()</c> / <c>AddOpenALOutput()</c> -> <see cref="IAudioOutputFactory"/>
+/// （按平台选真实发声实现，均由 <c>LingFan.Media.Outputs</c> 提供；<c>AddSilentAudioOutput()</c> 则是丢弃采样的 NoOp）</para>
 /// <para>此方法为同步配置，无 I/O、无异步。</para>
 /// </remarks>
 public static class ServiceCollectionExtensions
