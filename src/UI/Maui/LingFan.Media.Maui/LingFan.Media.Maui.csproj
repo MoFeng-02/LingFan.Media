@@ -23,7 +23,7 @@
 
 		<!-- XAML 膨胀器保持默认（Debug=Runtime / Release=XamlC）：
 		     显式写 SourceGen 会让 Resources/Styles/*.xaml 生成 __TypeXXXXXXXX 这类 public 类型，
-		     生成代码无法携带 /// 注释，撞 CS1591 文档门禁；显式写 XamlC 又会产生 MAUI1001
+		     生成代码无法携带 /// 注释，会触发 CS1591（公开成员缺 XML 注释）且全仓将警告视为错误；显式写 XamlC 又会产生 MAUI1001
 		     （Hot Reload 能力下降）警告并被 TreatWarningsAsErrors 升级为错误。故留空不写。 -->
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
@@ -42,10 +42,19 @@
 	</ItemGroup>
 
 	<!-- Windows 专属 GPU 互操作依赖：只在 windows TFM 下引用，避免其它平台被 D3D11 资产污染。
-	     GPUShare.D3D11 提供 NV12→BGRA 的 VideoProcessor 转换与手写 vtable 互操作原语（public）；
+	     GPUShare.D3D11 提供 NV12 转 BGRA 的 VideoProcessor 转换与手写 vtable 互操作原语（public）；
 	     本层不引用 Renderers.D3D11——共享 ID3D11Device 经契约 IGpuDeviceContext 取得，依赖倒置严守。 -->
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
 		<ProjectReference Include="..\..\..\GPUShare\LingFan.Media.GPUShare.D3D11\LingFan.Media.GPUShare.D3D11.csproj" />
+	</ItemGroup>
+
+	<!-- Android 专属依赖：GLES 渲染器（AHB 零拷贝上屏）+ 平台互操作（TextureView 到 ANativeWindow）。
+	     Renderers.OpenGLES 是 net10.0 单值 TFM，其内部经 ProjectReference 目标框架协商取
+	     GPUShare.Android 的 net10.0 资产（纯 nint 句柄 + [LibraryImport]，不引 Android 托管绑定），
+	     故这里无需重复引用 GPUShare.Android。 -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
+		<ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.OpenGLES\LingFan.Media.Renderers.OpenGLES.csproj" />
+		<ProjectReference Include="..\..\..\Platforms\LingFan.Media.Platforms\LingFan.Media.Platforms.csproj" />
 	</ItemGroup>
 
 </Project>

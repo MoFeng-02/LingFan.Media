@@ -96,11 +96,40 @@ public sealed partial class MauiVideoPlatformView : WinGrid, IMauiRenderSurface
     public AspectRatioMode AspectRatio { get; set; } = AspectRatioMode.Uniform;
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Windows 上恒为 true：Win2D <see cref="CanvasControl"/> 的绘制面由 XAML 合成器分配，
+    /// 不存在「原生窗口异步就绪」这一阶段——控件一加载就能画（未加载时 Present 会被渲染器自行丢弃）。
+    /// </remarks>
+    public bool IsAvailable => true;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// <see cref="RenderHandleType.None"/>：Windows 走「画布通道」——渲染器经 <see cref="IMauiRenderSurface.Canvas"/>
+    /// 拿到 <see cref="CanvasControl"/>，把帧画进它的绘制会话，不涉及任何原生窗口句柄。
+    /// </remarks>
+    public RenderHandleType HandleType => RenderHandleType.None;
+
+    /// <inheritdoc/>
+    /// <remarks>画布通道下无原生句柄可交出，恒为 0；渲染器不得读取。</remarks>
+    public nint NativeHandle => 0;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// 永不触发（<see cref="IsAvailable"/> 恒 true，没有「就绪/失效」的状态迁移）。
+    /// 用显式访问器而不是事件字段：后者在从未 raise 时会触发 CS0067（本仓警告即错误）。
+    /// </remarks>
+    public event EventHandler? AvailabilityChanged
+    {
+        add { _ = value; }
+        remove { _ = value; }
+    }
+
+    /// <inheritdoc/>
     public void RequestRedraw()
     {
         // Invalidate 只能在 UI 线程调；渲染线程投递时必须编组。
         // 注意：不能用方法组 _canvas.Invalidate 直接传给 TryEnqueue——CsWinRT 为该委托建 marshaler 时
-        // 会在 AsValue 上抛 InvalidCastException（实测），必须包成 lambda 再投递。
+        // 会在 AsValue 上抛 InvalidCastException，必须包成 lambda 再投递。
         if (_canvas.DispatcherQueue.HasThreadAccess)
         {
             _canvas.Invalidate();
@@ -136,10 +165,10 @@ public sealed partial class MauiVideoPlatformView : WinGrid, IMauiRenderSurface
     /// <param name="d3d11DevicePtr">裸 <c>ID3D11Device*</c>。</param>
     /// <returns>包装后的 CanvasDevice；无法包装时返回 null。</returns>
     /// <remarks>
-    /// 链路：<c>ID3D11Device</c> → QueryInterface <c>IDXGIDevice</c> →
-    /// <c>CreateDirect3D11DeviceFromDXGIDevice</c>（d3d11.dll 导出）得 <c>IInspectable*</c> →
-    /// <c>MarshalInspectable&lt;IDirect3DDevice&gt;.FromAbi</c> 转 WinRT 投影 →
-    /// <c>CanvasDevice.CreateFromDirect3D11Device</c>。
+    /// 链路：先对 <c>ID3D11Device</c> QueryInterface 得 <c>IDXGIDevice</c>，
+    /// 经 <c>CreateDirect3D11DeviceFromDXGIDevice</c>（d3d11.dll 导出）得 <c>IInspectable*</c>，
+    /// 用 <c>MarshalInspectable&lt;IDirect3DDevice&gt;.FromAbi</c> 转 WinRT 投影，
+    /// 最后交给 <c>CanvasDevice.CreateFromDirect3D11Device</c>。
     /// 中间两个 COM 引用在拿到投影对象后即可释放（投影对象自己持有一份）。
     /// </remarks>
     private static unsafe CanvasDevice? CreateCanvasDevice(IntPtr d3d11DevicePtr)

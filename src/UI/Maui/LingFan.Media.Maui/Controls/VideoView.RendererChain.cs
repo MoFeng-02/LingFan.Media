@@ -31,6 +31,14 @@ public sealed partial class VideoView
         if (_platformSurface is null)
             return;
 
+        // 表面尚未就绪（Android TextureView 的 SurfaceTexture 是异步回调就绪的）：
+        // 此刻 Attach 必然抛异常并被拉黑，等真就绪时已无渲染器可用。等 AvailabilityChanged 再建链。
+        if (!_platformSurface.IsAvailable)
+        {
+            _logger?.LogDebug("平台表面尚未就绪，推迟建立渲染器链（等待 AvailabilityChanged）。");
+            return;
+        }
+
         if (_services is null)
         {
             _logger?.LogWarning(
@@ -127,7 +135,7 @@ public sealed partial class VideoView
         });
     }
 
-    /// <summary>拆除当前渲染器（退订健康事件 → Detach → Dispose）。</summary>
+    /// <summary>拆除当前渲染器（依次退订健康事件、Detach、Dispose）。</summary>
     /// <remarks>
     /// 顺序不可换：先退订再 Dispose，否则渲染器在 Dispose 过程中上报的 Unhealthy
     /// 会打到已经换掉的新实例上（若 _renderer 已置空则无害，但退订仍能省掉一次无谓编组）。
