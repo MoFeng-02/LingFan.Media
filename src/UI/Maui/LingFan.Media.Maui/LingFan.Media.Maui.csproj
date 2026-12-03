@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<!-- 承重墙：空 TargetFramework 覆写 Directory.Build.props 的单值 net10.0，多目标（TargetFrameworks）才会生效——勿删。
+		     与 src/GPUShare/LingFan.Media.GPUShare.Android 同一写法：不覆写则 TFM 退化为 net10.0，
+		     MAUI 平台资产（WindowsAppSDK / Android 绑定 / Apple 绑定）全部不进资产图，构建必失败。 -->
+		<TargetFramework></TargetFramework>
+		<!-- 平台目标按宿主裁剪：每个 TFM 都需要对应的 MAUI 工作负载（maui-windows / maui-android /
+		     maui-ios / maui-maccatalyst），缺任一个都会让整包构建报 NETSDK1147。
+		     默认只启用当前宿主已装工作负载的目标；需要交叉构建时显式开启对应开关。 -->
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">net10.0-windows10.0.19041.0</TargetFrameworks>
+		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
+		<TargetFrameworks Condition="'$(EnableAndroidTargets)' == 'true'">$(TargetFrameworks);net10.0-android</TargetFrameworks>
+		<TargetFrameworks Condition="'$(EnableAppleTargets)' == 'true'">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
+
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<!-- Windows 平台实现需要 [LibraryImport]（源生成 P/Invoke，AOT 友好）与裸指针访问：
+		     两者都要求 /unsafe。仅本工程开启，不影响其它层。 -->
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+		<!-- XAML 膨胀器保持默认（Debug=Runtime / Release=XamlC）：
+		     显式写 SourceGen 会让 Resources/Styles/*.xaml 生成 __TypeXXXXXXXX 这类 public 类型，
+		     生成代码无法携带 /// 注释，撞 CS1591 文档门禁；显式写 XamlC 又会产生 MAUI1001
+		     （Hot Reload 能力下降）警告并被 TreatWarningsAsErrors 升级为错误。故留空不写。 -->
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">21.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
+		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Composition\LingFan.Media.Composition.csproj" />
+	</ItemGroup>
+
+	<!-- Windows 专属 GPU 互操作依赖：只在 windows TFM 下引用，避免其它平台被 D3D11 资产污染。
+	     GPUShare.D3D11 提供 NV12→BGRA 的 VideoProcessor 转换与手写 vtable 互操作原语（public）；
+	     本层不引用 Renderers.D3D11——共享 ID3D11Device 经契约 IGpuDeviceContext 取得，依赖倒置严守。 -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+		<ProjectReference Include="..\..\..\GPUShare\LingFan.Media.GPUShare.D3D11\LingFan.Media.GPUShare.D3D11.csproj" />
+	</ItemGroup>
+
+</Project>
