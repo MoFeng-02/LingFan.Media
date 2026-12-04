@@ -40,6 +40,7 @@ public sealed partial class SkiaVideoPresenter
                 // 直到阶段 2 结束显式归还。这是消除半帧覆写的根本保证。
                 snapshot = _pending;
                 _pending = null;
+                _inFlight++;
                 sw = _pendingW;
                 sh = _pendingH;
             }
@@ -114,6 +115,7 @@ public sealed partial class SkiaVideoPresenter
                     int freeDepth;
                     int overwritten;
                     int skipped;
+                    int poolSkipped;
                     lock (_gate)
                     {
                         freeDepth = _free.Count;
@@ -121,11 +123,13 @@ public sealed partial class SkiaVideoPresenter
                         _framesOverwritten = 0;
                         skipped = _framesSkipped;
                         _framesSkipped = 0;
+                        poolSkipped = _framesPoolSkipped;
+                        _framesPoolSkipped = 0;
                     }
                     _logger?.LogInformation(
                         "[SKIA-UPLOAD] 位图 Lock+拷贝性能: 样本={N} 平均={AvgMs:F2}ms/帧 尺寸={W}x{H} " +
-                        "缓冲池自由={Free} 未渲染被顶掉={Ovr} 跳过转换={Skip}（后两者>0 即渲染线程落后于管线）",
-                        _uploadSamples, avgMs, sw, sh, freeDepth, overwritten, skipped);
+                        "缓冲池自由={Free} 未渲染被顶掉={Ovr} 跳过转换={Skip} 池空在途跳帧={PoolSkip}（后三者>0 即渲染线程落后于管线）",
+                        _uploadSamples, avgMs, sw, sh, freeDepth, overwritten, skipped, poolSkipped);
                     _uploadSamples = 0;
                     _uploadTicks = 0;
                 }
@@ -153,7 +157,11 @@ public sealed partial class SkiaVideoPresenter
 
             // 像素已全部拷进位图，snapshot 不再有读者 —— 此刻才归还自由队列。
             // 归还前 Present 只能从 _free 取缓冲，拿不到这块，因此不存在「拷贝到一半被覆写」。
-            lock (_gate) { ReturnBuffer(snapshot); }
+            lock (_gate)
+            {
+                _inFlight--;
+                ReturnBuffer(snapshot);
+            }
         }
 
         if (_bitmap is not null && _bitmapW > 0 && _bitmapH > 0)

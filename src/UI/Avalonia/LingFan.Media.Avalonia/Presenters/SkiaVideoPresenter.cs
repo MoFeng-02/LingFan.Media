@@ -57,6 +57,10 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
     private const int MaxFreeBuffers = 3;
     /// <summary>尚未被渲染线程取走就被下一帧顶掉的帧数（渲染线程落后的直接度量）。</summary>
     private int _framesOverwritten;
+    /// <summary>渲染线程独占持有（已取走、尚未归还）的缓冲数。只在 <c>_gate</c> 内增减。</summary>
+    private int _inFlight;
+    /// <summary>池空且在途而跳过的帧数（慢合成下避免每帧新租大数组的 LOH churn）。</summary>
+    private int _framesPoolSkipped;
     /// <summary>因上一帧未被取走而<b>跳过转换直接丢弃</b>的帧数（省下的转换次数）。</summary>
     private int _framesSkipped;
     /// <summary><c>_pending</c> 落定的时刻，用于判定它是否已"太旧"必须刷新。</summary>

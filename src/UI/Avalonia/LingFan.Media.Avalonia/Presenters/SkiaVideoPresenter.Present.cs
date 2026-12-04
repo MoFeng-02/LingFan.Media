@@ -42,6 +42,16 @@ public sealed partial class SkiaVideoPresenter
                         return;
                     }
 
+                    // 池空在途跳帧：渲染线程慢（如模拟器宿主合成）时长时间独占缓冲不归还，
+                    // _free 恒空；此刻再租缓冲只能每帧新分配大数组（LOH），gen2 GC 停顿
+                    // 落在呈现线程上，与丢帧互为因果形成自激螺旋。这些帧渲染线程本来也
+                    // 取不走，跳过视觉等价，且把分配上限钉死在池容量。
+                    if (_free.Count == 0 && _inFlight > 0)
+                    {
+                        _framesPoolSkipped++;
+                        return;
+                    }
+
                     byte[] buf = RentBuffer(w * h * 4);
                     long convStart = Stopwatch.GetTimestamp();
                     unsafe
@@ -124,6 +134,13 @@ public sealed partial class SkiaVideoPresenter
                 int w = rb.Width, h = rb.Height;
                 lock (_gate)
                 {
+                    // 与软件帧分支同规则：池空且在途时跳帧，避免每帧新租大数组（LOH churn）。
+                    if (_free.Count == 0 && _inFlight > 0)
+                    {
+                        _framesPoolSkipped++;
+                        return;
+                    }
+
                     byte[] buf = RentBuffer(w * h * 4);
                     unsafe
                     {
