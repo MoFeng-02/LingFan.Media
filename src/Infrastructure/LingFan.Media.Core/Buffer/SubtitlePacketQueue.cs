@@ -13,6 +13,7 @@ namespace LingFan.Media.Core;
 public sealed class SubtitlePacketQueue
 {
     private Channel<MediaPacket> _channel;
+    private readonly int _capacity;
 
     /// <summary>
     /// 初始化 <see cref="SubtitlePacketQueue"/> 的新实例。
@@ -20,12 +21,8 @@ public sealed class SubtitlePacketQueue
     /// <param name="capacity">最大容量（包数），默认 100。</param>
     public SubtitlePacketQueue(int capacity = 100)
     {
-        _channel = Channel.CreateBounded<MediaPacket>(new BoundedChannelOptions(capacity)
-        {
-            FullMode = BoundedChannelFullMode.DropWrite,
-            SingleReader = true,
-            SingleWriter = false
-        });
+        _capacity = capacity;
+        _channel = CreateChannel(capacity);
     }
 
     /// <summary>当前队列长度。</summary>
@@ -34,6 +31,13 @@ public sealed class SubtitlePacketQueue
     /// <summary>
     /// 入队。所有权从生产者转移到队列。
     /// </summary>
+    /// <remarks>
+    /// 队列满时返回 false 且不接管所有权——调用方必须据此释放包。
+    /// 通道用 Wait 模式而非 DropWrite：DropWrite 下 <c>TryWrite</c> 丢弃仍返回 true，
+    /// 调用方无从得知包已被丢弃，包既不进队也不释放。
+    /// </remarks>
+    /// <param name="packet">待入队的数据包。</param>
+    /// <returns>入队成功返回 true；队列满或已完成返回 false。</returns>
     public bool TryEnqueue(MediaPacket packet)
     {
         return _channel.Writer.TryWrite(packet);
@@ -70,14 +74,20 @@ public sealed class SubtitlePacketQueue
     /// 重置队列。将已 Complete 的队列恢复为可写入状态。
     /// 用于 Seek after stream end 场景。
     /// </summary>
+    /// <remarks>重置后容量沿用构造时的取值，不退回默认值。</remarks>
     public void Reset()
     {
         while (_channel.Reader.TryRead(out var packet))
             packet.Dispose();
 
-        _channel = Channel.CreateBounded<MediaPacket>(new BoundedChannelOptions(100)
+        _channel = CreateChannel(_capacity);
+    }
+
+    private static Channel<MediaPacket> CreateChannel(int capacity)
+    {
+        return Channel.CreateBounded<MediaPacket>(new BoundedChannelOptions(capacity)
         {
-            FullMode = BoundedChannelFullMode.DropWrite,
+            FullMode = BoundedChannelFullMode.Wait,
             SingleReader = true,
             SingleWriter = false
         });

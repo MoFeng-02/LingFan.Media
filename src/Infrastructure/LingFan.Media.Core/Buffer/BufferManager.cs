@@ -213,7 +213,9 @@ public sealed partial class BufferManager : IBufferManager
         OnBufferProgressChanged();
 
         // 启动后台读取线程（持续填充包队列）
-        var readyTcs = new TaskCompletionSource<bool>();
+        // 完成源必须异步续传：同步续传会让 StartAsync 的 await 在读取循环的线程上内联恢复，
+        // 故障分支里 TrySetException 之后的内联抛出会截断后续的故障上报，订阅方收不到通知。
+        var readyTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         _readerTask = Task.Run(() => ReaderLoopAsync(_cts.Token, ct, readyTcs));
 
         // 等待 Ready 或流结束或取消

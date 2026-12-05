@@ -19,14 +19,19 @@ public sealed class NoOpAudioOutput : IAudioOutput, IRealtimePacedOutput
 {
     private float _volume = 1.0f;
     private bool _paceRealTime = true;
+    private volatile bool _paused;
 
     // 无头实时节流锚点：以「首帧提交时刻(wall)」为基准，按「已提交采样数 / 采样率」推算真实播放进度。
-    // 不依赖帧 Timestamp/Duration（MF 解封装/解码器给出的时间戳可能不可靠，全 0 或基于压缩包），
-    // 否则 delay<=0 不 sleep -> 音频瞬间提交完 -> SyncTo 把主时钟瞬间拉到片尾 -> Position 立即到顶、管线瞬间 EOF。
+    // 不依赖帧 Timestamp/Duration：MF 解封装/解码器给出的时间戳可能不可靠（全 0 或基于压缩包）。
+    // 依赖它们会使节流延时恒为非正数，音频瞬间提交完毕并把主时钟推到片尾，管线随即 EOF。
     private DateTime _anchorWall = default;
     private bool _anchored;
     private long _submittedSamples;
     private int _sampleRate;
+    // 暂停窗口补偿：暂停期间墙钟继续走，恢复后把锚点后移暂停时长，
+    // 否则恢复瞬间节流目标已落后墙钟一个暂停窗口，音频以追赶速度连续提交（主时钟前跳、视频整批误判落后）。
+    private DateTime _pauseStartWall;
+    private TimeSpan _pausedAccum = TimeSpan.Zero;
 
     /// <inheritdoc />
     public void Initialize(int sampleRate, int channels)
@@ -38,10 +43,10 @@ public sealed class NoOpAudioOutput : IAudioOutput, IRealtimePacedOutput
 
     /// <inheritdoc />
     /// <remarks>
-    /// 模拟真实音频输出的实时背压：以首帧时间戳为锚点按真实节奏阻塞提交，使音频管线
-    /// （单线程 decode->submit 循环）被实时限速，主时钟随真实时间推进而非瞬间跑完。
+    /// 模拟真实音频输出的实时背压：以首帧提交的墙钟时刻为锚点、按已提交采样数推算的真实进度阻塞提交，
+    /// 使音频管线（单线程 decode->submit 循环）被实时限速，主时钟随真实时间推进。
     /// 主时钟由音频管线 <c>OnAudioFrameSubmitted</c> 驱动（基准 = 帧结束时间戳）；
-    /// 若无背压，无头下音频会瞬间提交完、时钟飙到片尾，视频帧全被判“落后->Drop”，sink 收不到帧。
+    /// 若无背压，无头下音频瞬间提交完毕、主时钟直接到达片尾，视频帧全部被判落后丢弃，sink 收不到帧。
     /// 阻塞语义与 <see cref="IAudioOutput"/> 契约一致（缓冲满时同步阻塞背压是正常机制，非伪异步）。
     /// </remarks>
     public void Submit(AudioFrame frame)
@@ -52,42 +57,55 @@ public sealed class NoOpAudioOutput : IAudioOutput, IRealtimePacedOutput
 
         // 兜底：若初始化时采样率未就绪（如 AAC 在 avcodec_open2 后 ctx->sample_rate 仍为 0，
         // 解码器 OutputSampleRate 透传为 0），改用帧自带的采样率（解码后 avFrame->sample_rate 恒正确）
-        // 做实时背压，否则 played 恒为 0 -> 不 sleep -> 音频瞬间提交完 -> SyncTo 把主时钟飙到片尾。
+        // 做实时背压；否则已播放时长恒为 0，节流不生效，音频瞬间提交完毕并把主时钟推到片尾。
         if (_sampleRate <= 0 && frame.SampleRate > 0)
             _sampleRate = frame.SampleRate;
 
-        // 锚定首帧：记录“首帧在此 wall 时刻开始消费”，后续以「累计提交采样数 / 采样率」推算真实播放进度。
-        // 关键：MF 解封装/解码器给出的帧 Timestamp/Duration 可能不可靠（全 0 或基于压缩包大小），
-        // 若以其为锚点则 delay 恒 <=0 -> 不 sleep -> 音频瞬间提交完 -> Synchronizer 用 SyncTo 把主时钟
-        // 瞬间拉到片尾 -> Position 立即到顶、管线立即 EOF（表现为几秒播完整段视频的假完成）。
-        // 改用「累计采样 / 采样率」与采样率强绑定，与帧时间戳无关，实时节奏恒定可靠，
+        // 锚定首帧：记录「首帧在此墙钟时刻开始消费」，后续以「累计提交采样数 / 采样率」推算真实播放进度。
+        // MF 解封装/解码器给出的帧 Timestamp/Duration 可能不可靠（全 0 或基于压缩包大小），以它为锚点会使节流延时恒为非正数；
+        // 「累计采样 / 采样率」与采样率强绑定、与帧时间戳无关，实时节奏恒定，
         // 与真实 WASAPI 由硬件节奏限速语义一致。
         if (!_anchored)
         {
             _anchored = true;
             _anchorWall = DateTime.UtcNow;
+            _pausedAccum = TimeSpan.Zero;
             Interlocked.Exchange(ref _submittedSamples, 0);
             return;
         }
 
         Interlocked.Add(ref _submittedSamples, frame.FrameCount);
         var played = _sampleRate > 0 ? (double)_submittedSamples / _sampleRate : 0d;
-        var target = _anchorWall + TimeSpan.FromSeconds(played);
+        var target = _anchorWall + _pausedAccum + TimeSpan.FromSeconds(played);
         var delay = target - DateTime.UtcNow;
         if (delay > TimeSpan.Zero)
             Thread.Sleep(delay);
     }
 
     /// <inheritdoc />
-    public void Pause() { }
+    public void Pause()
+    {
+        if (_paused)
+            return;
+        _paused = true;
+        _pauseStartWall = DateTime.UtcNow;
+    }
 
     /// <inheritdoc />
-    public void Resume() { }
+    public void Resume()
+    {
+        if (!_paused)
+            return;
+        _paused = false;
+        // 锚点后移整个暂停窗口：恢复后节流目标与暂停前连续，不追赶。
+        _pausedAccum += DateTime.UtcNow - _pauseStartWall;
+    }
 
     /// <inheritdoc />
     public void Flush()
     {
         _anchored = false;
+        _pausedAccum = TimeSpan.Zero;
         Interlocked.Exchange(ref _submittedSamples, 0);
     }
 

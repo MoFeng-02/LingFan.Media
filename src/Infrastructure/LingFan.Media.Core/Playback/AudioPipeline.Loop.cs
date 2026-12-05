@@ -152,6 +152,17 @@ public sealed partial class AudioPipeline
                     if (Volatile.Read(ref _runId) != runId)
                         break;
 
+                    // 暂停期间读到「通道已关闭」不是流末：预读取不受暂停约束，本地小文件在暂停窗口内
+                    // 被读尽并关闭通道属正常时序。此时按流末收尾会把暂停误报成自然完成（恢复后无声、
+                    // 完成门控提前聚合）。保持暂停驻留，等恢复/定位后再判定：定位会作废本轮（上方代号
+                    // 检查退场），恢复则重新读通道——仍关闭且无积压才是真流末。
+                    if (_isPaused)
+                    {
+                        _pauseAckTcs?.TrySetResult(true);
+                        await Task.Delay(10, ct);
+                        continue;
+                    }
+
                     // 流结束：所有采样已提交，冲刷时间拉伸尾巴后标记自然完成并退出，finally 中触发 Completed 事件。
                     FlushStretchTail(ct);
                     if (EosDiagEnabled)
@@ -183,7 +194,10 @@ public sealed partial class AudioPipeline
                 // 【关键】前瞻中每解码一帧即穿插一次提交——设备缓冲水库
                 // 由本线程独占供血，解码阶段若零提交，水库被 DAC 定速抽干 -> 欠载（音频咔哒 +
                 // 主时钟停走 -> 视频帧卡顿）。穿插提交维持充足在途水位，解码慢/抖不再欠载。
-                while (_sampleQueue.Count < PrerollFrames && _packetQueue.Reader.TryRead(out var next))
+                // 暂停即停前瞻：DecodeAndEnqueueAsync 的暂停双重检查会 Dispose 取出的包，
+                // 若前瞻继续 TryRead，会在暂停窗口内把整条包通道抽干并逐包丢弃——
+                // 恢复后通道已空且关闭，音频被误判流末（无声），视频却仍有积压照常播放。
+                while (!_isPaused && _sampleQueue.Count < PrerollFrames && _packetQueue.Reader.TryRead(out var next))
                 {
                     // 每预取走一个包都要计入：这一轮 while 常连续取走多个包，漏采会把最小值抬高。
                     SamplePacketDepth();
