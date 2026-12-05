@@ -39,6 +39,11 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Install Android workload
+        # nuget.slnx 含 net10.0-android 工程（MediaCodec / GPUShare.Android / Avalonia.Android）。
+        # runner 镜像不保证预装 android 工作负载，显式安装避免 NETSDK1147。
+        run: dotnet workload install android --skip-manifest-update
+
       - name: Cache NuGet packages
         uses: actions/cache@v4
         with:
