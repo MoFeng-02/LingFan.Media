@@ -132,6 +132,18 @@ internal static partial class Program
         int saveFrames = (int)ParseDouble(args, "--save-frames", 0);
         string saveDir = ParseOption(args, "--save-dir")
             ?? Path.Combine(Directory.GetCurrentDirectory(), "TestInfo", "Diagnostics", "HeadfulPlaybackProbe");
+        // 时序场景（暂停/恢复调度 + 时间窗帧落盘）：全部缺省时探针行为不变。
+        var scenario = ScenarioOptions.Parse(args);
+        if (scenario.Enabled)
+        {
+            // 场景需要逐帧同步/时钟观测，诊断开关与 --full 同口径（须在构建播放器前设置）。
+            Environment.SetEnvironmentVariable("LINGFAN_SYNC_DIAG", "1");
+            Environment.SetEnvironmentVariable("LINGFAN_EOS_DIAG", "1");
+            Environment.SetEnvironmentVariable("LINGFAN_AUDIO_DIAG", "1");
+            Console.WriteLine($"[SCEN] pause-at={scenario.PauseAt} resume-after={scenario.ResumeAfter} " +
+                              $"dump-head={scenario.DumpHead} dump-at={scenario.DumpAt} dump-for={scenario.DumpFor} " +
+                              $"dump-tail={scenario.DumpTail} silent-audio={scenario.SilentAudio}");
+        }
         string? file = ParseOption(args, "--file");
         double seconds = ParseDouble(args, "--seconds", 12);
         // 缩小混叠对照实验：平面纹理已开 MipLevels=0 + GenerateMips（mipmap 三线性抑制摩尔纹）；
@@ -166,7 +178,7 @@ internal static partial class Program
 
         var (sp, player, countingFactory) = BuildPlayer(
             backendArg!, rendererArg, hwMode, verbose, doVideo, doAudio,
-            enableCategory, exclusiveMode, pollingMode, saveFrames, saveDir);
+            enableCategory, exclusiveMode, pollingMode, saveFrames, saveDir, scenario.SilentAudio);
         await using var _sp = sp;
 
         // 音频进度观测量：累计进入提交链的采样数（区分「真丢帧」与「时钟 lag」）
@@ -247,8 +259,15 @@ internal static partial class Program
                 };
             }
 
+            // 场景状态与帧出口落盘：在 PlayAsync 之前订阅，起播首帧（PTS≈0）即可入窗；
+            // 墙钟随订阅启动，约等于起播时刻（PlayAsync 内部预滚动 absorbed 在首帧前）。
+            ScenarioState? scenState = scenario.Enabled
+                ? AttachScenarioDump(player, scenario, saveDir)
+                : null;
+
             await player.PlayAsync();
             Console.WriteLine("  PlayAsync 完成，开始轮询…");
+            scenState?.Wall.Restart();
 
             var startPos = player.Position;
             var poll = Stopwatch.StartNew();
@@ -257,6 +276,9 @@ internal static partial class Program
             while (true)
             {
                 await Task.Delay(500);
+                if (scenState is not null)
+                    await TickScenarioAsync(player, scenario, scenState,
+                        Interlocked.Read(ref submittedSamples), sampleRate);
                 if (doVideo && countingFactory?.Last is not null)
                     presentCount = countingFactory.Last.PresentCount;
                 if (visible || verbose)
@@ -282,7 +304,12 @@ internal static partial class Program
                 }
                 else if (poll.Elapsed.TotalSeconds >= seconds)
                 {
-                    break;
+                    // 场景模式：暂停占用的墙钟不计入播放时长预算（否则恢复后提前退出，看不到尾段）。
+                    double scenExtra = 0;
+                    if (scenState is { Paused: true }) scenExtra += scenario.ResumeAfter;
+                    if (scenState is { Paused2: true }) scenExtra += scenario.ResumeAfter;
+                    if (poll.Elapsed.TotalSeconds >= seconds + scenExtra)
+                        break;
                 }
             }
 

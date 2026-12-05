@@ -35,7 +35,8 @@ internal static partial class Program
     /// <summary>构建后端/渲染器/音频输出 DI 容器与播放器（含计数装饰器）。容器由调用方负责释放。</summary>
     private static (ServiceProvider Sp, IMediaPlayer Player, CountingVideoRendererFactory? Counting) BuildPlayer(
         string? backendArg, string rendererArg, bool hwMode, bool verbose, bool doVideo, bool doAudio,
-        bool enableCategory, bool exclusiveMode, bool pollingMode, int saveFrames, string saveDir)
+        bool enableCategory, bool exclusiveMode, bool pollingMode, int saveFrames, string saveDir,
+        bool silentAudio = false)
     {
         var loggerFactory = LoggerFactory.Create(b => b
             .AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "[HH:mm:ss.fff] "; })
@@ -132,7 +133,8 @@ internal static partial class Program
         }
 
         // —— 音频侧 ——
-        if (doAudio)
+        // --silent-audio：用 NoOp 实时节流输出替换 WASAPI（复现无真实音频设备的宿主装配，如 MAUI 探针）。
+        if (doAudio && !silentAudio)
             builder.AddWasapiOutput(o =>
             {
                 o.EnableBackgroundCapableSession = enableCategory;

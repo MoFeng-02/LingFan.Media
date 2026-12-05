@@ -4,6 +4,8 @@ using LingFan.Media.Consumers;
 using LingFan.Media.Extensions;
 using LingFan.Media.Maui;
 using Microsoft.Extensions.Logging;
+using LingFan.Media.Backends.MediaFoundation;
+
 
 #if WINDOWS
 using LingFan.Media.Backends.FFmpeg;
@@ -64,7 +66,9 @@ public static class MauiProgram
         MediaBuilder media = builder.Services.AddLingFanMedia();
 
 #if WINDOWS
-        media.AddFFmpeg(o =>
+        media
+            .AddMediaFoundation()
+            .AddFFmpeg(o =>
         {
             o.FFmpegLibraryPath = AppContext.BaseDirectory;
             o.LogLevel = 16; // AV_LOG_ERROR：探针只关心错误，避免刷屏
@@ -89,4 +93,3 @@ public static class MauiProgram
         return builder.Build();
     }
 }
-
