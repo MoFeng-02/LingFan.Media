@@ -1,0 +1,227 @@
+using AwesomeAssertions;
+using LingFan.Media.Abstractions;
+
+namespace LingFan.Media.Abstractions.Tests;
+
+/// <summary>
+/// <see cref="VideoFrame"/> 的访问模式与所有权：Retain/Clone 走共享引用、Copy 走独立拷贝、
+/// Reset 先释放旧资源再复位、Dispose 幂等。
+/// </summary>
+/// <remarks>
+/// 这些语义决定「帧被渲染线程和管线同时持有」时资源何时真正释放。
+/// 访问模式标错会让某一方提前释放纹理，表现为随机黑屏而非稳定失败。
+/// </remarks>
+public sealed class VideoFrameTests
+{
+    private static SoftwareFrameResource Resource() =>
+        new(4, 4, PixelFormat.YUV420P, new byte[64]);
+
+    private static VideoFrame Frame(IFrameResource? resource = null) =>
+        new(4, 4, PixelFormat.YUV420P, resource ?? Resource(),
+            TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(33), true);
+
+    /// <summary>新建帧为所有权转移模式（唯一所有者）。</summary>
+    [Fact]
+    public void NewFrame_AccessModeIsOwnedTransfer()
+    {
+        Frame().AccessMode.Should().Be(FrameAccessMode.OwnedTransfer);
+    }
+
+    /// <summary>TryRetain 成功后访问模式转为共享引用，底层计数加一。</summary>
+    [Fact]
+    public void TryRetain_Succeeds_SwitchesToSharedReference()
+    {
+        var resource = Resource();
+        VideoFrame frame = Frame(resource);
+
+        frame.TryRetain().Should().BeTrue();
+
+        frame.AccessMode.Should().Be(FrameAccessMode.SharedReference);
+        resource.RefCount.Should().Be(2);
+    }
+
+    /// <summary>资源不可共享时 TryRetain 返回 false，访问模式不变。</summary>
+    [Fact]
+    public void TryRetain_NonShareableResource_ReturnsFalse()
+    {
+        VideoFrame frame = Frame(new PlainResource());
+
+        frame.TryRetain().Should().BeFalse();
+
+        frame.AccessMode.Should().Be(FrameAccessMode.OwnedTransfer);
+    }
+
+    /// <summary>已释放的资源上 TryRetain 返回 false（不虚报成功）。</summary>
+    [Fact]
+    public void TryRetain_DisposedResource_ReturnsFalse()
+    {
+        var resource = Resource();
+        VideoFrame frame = Frame(resource);
+        resource.Release();
+
+        frame.TryRetain().Should().BeFalse();
+    }
+
+    /// <summary>TryClone 共享同一资源实例并多持一份引用，产物为共享引用模式。</summary>
+    [Fact]
+    public void TryClone_SharesResourceAndRetains()
+    {
+        var resource = Resource();
+        VideoFrame frame = Frame(resource);
+
+        frame.TryClone(out VideoFrame? clone).Should().BeTrue();
+
+        clone.Should().NotBeNull();
+        clone!.Resource.Should().BeSameAs(resource);
+        clone.AccessMode.Should().Be(FrameAccessMode.SharedReference);
+        resource.RefCount.Should().Be(2);
+    }
+
+    /// <summary>克隆产物元数据按值复制，不共享可写属性。</summary>
+    [Fact]
+    public void TryClone_CopiesMetadataByValue()
+    {
+        var rotated = new VideoFrame(8, 6, PixelFormat.NV12, Resource(),
+            TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(40), false,
+            new VideoColorInfo(ColorStandard.Bt709, ColorRange.Limited, ColorTransfer.SdrVideo), 90);
+
+        rotated.TryClone(out VideoFrame? clone).Should().BeTrue();
+
+        clone!.Width.Should().Be(8);
+        clone.Height.Should().Be(6);
+        clone.Format.Should().Be(PixelFormat.NV12);
+        clone.Timestamp.Should().Be(TimeSpan.FromSeconds(2));
+        clone.Duration.Should().Be(TimeSpan.FromMilliseconds(40));
+        clone.KeyFrame.Should().BeFalse();
+        clone.RotationDegrees.Should().Be(90);
+        clone.ColorInfo.Should().Be(rotated.ColorInfo);
+    }
+
+    /// <summary>资源不可共享时 TryClone 返回 false，clone 为 null。</summary>
+    [Fact]
+    public void TryClone_NonShareableResource_ReturnsFalse()
+    {
+        VideoFrame frame = Frame(new PlainResource());
+
+        frame.TryClone(out VideoFrame? clone).Should().BeFalse();
+
+        clone.Should().BeNull();
+    }
+
+    /// <summary>TryCopy 产物独立拥有资源，源帧释放后副本仍可用。</summary>
+    [Fact]
+    public void TryCopy_ProducesIndependentResource()
+    {
+        var resource = Resource();
+        VideoFrame frame = Frame(resource);
+
+        frame.TryCopy(out VideoFrame? copy).Should().BeTrue();
+
+        copy!.Resource.Should().NotBeSameAs(resource);
+        copy.AccessMode.Should().Be(FrameAccessMode.OwnedTransfer);
+
+        frame.Dispose();
+        copy.IsDisposed.Should().BeFalse();
+        copy.Dispose();
+    }
+
+    /// <summary>资源不支持拷贝时 TryCopy 返回 false。</summary>
+    [Fact]
+    public void TryCopy_NonCopyableResource_ReturnsFalse()
+    {
+        VideoFrame frame = Frame(new PlainResource());
+
+        frame.TryCopy(out VideoFrame? copy).Should().BeFalse();
+
+        copy.Should().BeNull();
+    }
+
+    /// <summary>无参构造出的空壳资源为 null、格式为 YUV420P，供帧池填充。</summary>
+    [Fact]
+    public void DefaultConstructor_ProducesEmptyShell()
+    {
+        var shell = new VideoFrame();
+
+        shell.Resource.Should().BeNull();
+        shell.Format.Should().Be(PixelFormat.YUV420P);
+        shell.IsDisposed.Should().BeFalse();
+    }
+
+    /// <summary>Reset 先释放旧资源再填充新值，并把 IsDisposed 复位。</summary>
+    [Fact]
+    public void Reset_ReleasesOldResourceAndClearsDisposedFlag()
+    {
+        var oldResource = Resource();
+        var shell = new VideoFrame();
+        shell.Reset(4, 4, PixelFormat.YUV420P, oldResource, TimeSpan.Zero, TimeSpan.Zero, false);
+        shell.Dispose();
+        shell.IsDisposed.Should().BeTrue();
+
+        var newResource = Resource();
+        shell.Reset(8, 8, PixelFormat.BGRA32, newResource, TimeSpan.FromSeconds(1),
+            TimeSpan.FromMilliseconds(16), true);
+
+        oldResource.IsDisposed.Should().BeTrue();
+        shell.IsDisposed.Should().BeFalse();
+        shell.Resource.Should().BeSameAs(newResource);
+        shell.Width.Should().Be(8);
+        shell.Format.Should().Be(PixelFormat.BGRA32);
+        shell.KeyFrame.Should().BeTrue();
+        shell.AccessMode.Should().Be(FrameAccessMode.OwnedTransfer);
+    }
+
+    /// <summary>Dispose 幂等：重复调用不抛，底层资源只释放一次。</summary>
+    [Fact]
+    public void Dispose_CalledTwice_IsIdempotent()
+    {
+        var resource = Resource();
+        VideoFrame frame = Frame(resource);
+
+        frame.Dispose();
+        frame.Dispose();
+
+        frame.IsDisposed.Should().BeTrue();
+        resource.RefCount.Should().Be(0);
+    }
+
+    /// <summary>Dispose 级联释放资源；仍有共享引用时底层不销毁。</summary>
+    [Fact]
+    public void Dispose_WithCloneOutstanding_KeepsResourceAlive()
+    {
+        var resource = Resource();
+        VideoFrame frame = Frame(resource);
+        frame.TryClone(out VideoFrame? clone);
+
+        frame.Dispose();
+
+        resource.RefCount.Should().Be(1);
+        resource.IsDisposed.Should().BeFalse();
+        clone!.IsDisposed.Should().BeFalse();
+    }
+
+    /// <summary>无资源的空壳 Dispose 不抛（消费方按 pattern matching 访问资源）。</summary>
+    [Fact]
+    public void Dispose_ShellWithoutResource_DoesNotThrow()
+    {
+        var shell = new VideoFrame();
+
+        var act = () => shell.Dispose();
+
+        act.Should().NotThrow();
+        shell.IsDisposed.Should().BeTrue();
+    }
+
+    /// <summary>最小可释放资源实现：不支持共享也不支持拷贝。</summary>
+    private sealed class PlainResource : IFrameResource
+    {
+        public int Width => 4;
+
+        public int Height => 4;
+
+        public PixelFormat Format => PixelFormat.YUV420P;
+
+        public void Dispose()
+        {
+        }
+    }
+}

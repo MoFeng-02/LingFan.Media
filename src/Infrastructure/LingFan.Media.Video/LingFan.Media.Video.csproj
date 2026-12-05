@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
@@ -7,5 +7,12 @@
   <PropertyGroup>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 帧格式判定是模块内工具，不对外暴露；
+         单元测试需验证「哪些格式算打包软件帧」这一处理器共同前提，
+         故按仓内既有先例开 IVT，不把工具类型提升为 public。 -->
+    <InternalsVisibleTo Include="LingFan.Media.Video.Tests" />
+  </ItemGroup>
 
 </Project>

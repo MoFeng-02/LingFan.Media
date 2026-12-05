@@ -11,6 +11,9 @@
 	<ItemGroup>
 		<!-- MediaBuilder 的 internal 构造与变换链属性仅供组合根 Extensions 访问 -->
 		<InternalsVisibleTo Include="LingFan.Media.Extensions" />
+		<!-- 单元测试需验证「管线配置被翻译成哪两条委托」——变换链与重置钩子是组合根与 Core 之间的内部契约，
+		     不对外暴露；按仓内既有先例开 IVT，不把这些属性提升为 public。 -->
+		<InternalsVisibleTo Include="LingFan.Media.Extensions.Tests" />
 	</ItemGroup>
 
 	<PropertyGroup>

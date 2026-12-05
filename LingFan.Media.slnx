@@ -93,4 +93,16 @@
   <Folder Name="/UI/Maui/">
     <Project Path="src/UI/Maui/LingFan.Media.Maui/LingFan.Media.Maui.csproj" />
   </Folder>
+  <Folder Name="/Test/">
+    <Project Path="src/Test/LingFan.Media.Abstractions.Tests/LingFan.Media.Abstractions.Tests.csproj" />
+    <Project Path="src/Test/LingFan.Media.Audio.Tests/LingFan.Media.Audio.Tests.csproj" />
+    <Project Path="src/Test/LingFan.Media.Core.Tests/LingFan.Media.Core.Tests.csproj" />
+    <Project Path="src/Test/LingFan.Media.Extensions.Tests/LingFan.Media.Extensions.Tests.csproj" />
+    <Project Path="src/Test/LingFan.Media.Formats.MP4.Tests/LingFan.Media.Formats.MP4.Tests.csproj" />
+    <Project Path="src/Test/LingFan.Media.Formats.Tests/LingFan.Media.Formats.Tests.csproj" />
+    <Project Path="src/Test/LingFan.Media.Playback.Tests/LingFan.Media.Playback.Tests.csproj" />
+    <Project Path="src/Test/LingFan.Media.Sources.Tests/LingFan.Media.Sources.Tests.csproj" />
+    <Project Path="src/Test/LingFan.Media.TestSupport/LingFan.Media.TestSupport.csproj" />
+    <Project Path="src/Test/LingFan.Media.Video.Tests/LingFan.Media.Video.Tests.csproj" />
+  </Folder>
 </Solution>

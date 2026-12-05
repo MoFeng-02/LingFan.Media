@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 容器格式探测与元数据提取的单元测试工程。
+       测的是「算得对不对」：魔数签名匹配、MPEG-TS 同步字节扫描、EBML DocType 解包、
+       编码标识串搜索、元数据字段归一。
+       真设备链路（解封装器打开真实文件、解码、上屏）归探针，不在此重复。 -->
+  <PropertyGroup>
+    <!-- MTP（Microsoft.Testing.Platform）要求测试工程是可执行程序 -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.3" />
+    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageReference Include="NSubstitute" Version="6.2.0" />
+    <PackageReference Include="coverlet.MTP" Version="10.1.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Formats\LingFan.Media.Formats.csproj" />
+    <ProjectReference Include="..\LingFan.Media.TestSupport\LingFan.Media.TestSupport.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,23 @@
+<Project>
+
+  <!-- Chain to the repo-root Directory.Build.props so TargetFramework / LangVersion /
+       TreatWarningsAsErrors still apply to every project under src/Test.
+       子目录若不放本文件，MSBuild 会向上找到仓库根 props（也能工作）；
+       显式透传是为了让测试工程的差异化开关集中在一处，且不遮蔽根配置。 -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <!-- 测试工程不打包发布 -->
+    <IsPackable>false</IsPackable>
+
+    <!-- 测试代码不是对外 API 面：不生成文档注释文件（CS1591 不适用于测试类/测试方法） -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+
+    <!-- 测试宿主进程不是 AOT 发布目标：关闭裁剪/AOT 分析器，避免对 xUnit 反射路径误报 -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 测试替身与测试数据构造器。
+       不是测试工程（没有测试用例、不被 dotnet test 发现），只被各测试工程引用。
+       放在这里而不是各测试工程内复制，是因为「同一替身被两个以上工程需要」时，
+       复制出来的两份会各自漂移，最终谁也不知道哪份是真的。 -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

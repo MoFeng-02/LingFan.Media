@@ -9,6 +9,13 @@
     <ProjectReference Include="..\LingFan.Media.Composition\LingFan.Media.Composition.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 解封装实现全为 internal（box/采样表解析器不对外暴露）：
+         单元测试工程需直接构造字节载荷验证解析语义，故按仓内既有先例开 IVT，
+         不把实现类型提升为 public。 -->
+    <InternalsVisibleTo Include="LingFan.Media.Formats.MP4.Tests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <IsPackable>true</IsPackable>
   </PropertyGroup>

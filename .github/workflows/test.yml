@@ -1,0 +1,94 @@
+name: Unit Tests
+
+# 单元测试闸门：跑 src/Test/ 下全部测试工程。
+#
+# 为什么不用 `dotnet test --solution LingFan.Media.slnx`：该解决方案含 Android / MAUI
+# 工程，需要 `android` 与 `maui` 工作负载，而闸门不该为了跑纯托管测试去装几个 GB 的
+# 工作负载，也不该让移动端工具链问题把逻辑层测试判红。测试工程只依赖 Infrastructure
+# 下的纯托管程序集，因此按目录枚举逐个 `--project` 调用。
+#
+# 为什么不在仓里再加一个只含测试的 .slnx：那会让「有哪些测试工程」出现两份登记
+# （主 slnx 一份、测试 slnx 一份），新增工程时容易漏改。目录枚举只有 src/Test/ 一个真源。
+#
+# 为什么排除 TestSupport：它不是测试工程，只是跨工程共用的替身库，`dotnet test` 会
+# 因找不到测试适配器而失败。
+
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'global.json'
+      - 'Directory.Build.props'
+      - '.github/workflows/test.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'global.json'
+      - 'Directory.Build.props'
+      - '.github/workflows/test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unit-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Run unit tests
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', '**/Directory.Packages.props', '**/nuget.config') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Run unit tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          # 测试工程一律以 .Tests 结尾；TestSupport 等共用库不参与。
+          $projects = Get-ChildItem -Path 'src/Test' -Directory |
+            Where-Object { $_.Name -like '*.Tests' } |
+            ForEach-Object { Join-Path $_.FullName ($_.Name + '.csproj') } |
+            Where-Object { Test-Path $_ } |
+            Sort-Object
+
+          if (-not $projects) {
+            Write-Error 'src/Test 下没有找到任何 .Tests 工程。'
+            exit 1
+          }
+
+          Write-Host "将运行 $($projects.Count) 个测试工程："
+          $projects | ForEach-Object { Write-Host "  $_" }
+
+          # 逐个工程跑。MTP（Microsoft.Testing.Platform）的 --project 只接受单个参数，
+          # 因此不能一次传多个；任一工程失败立即终止，避免后半段的红被前一段的绿掩盖。
+          foreach ($project in $projects) {
+            Write-Host "::group::$project"
+            dotnet test --project $project --no-progress
+            $code = $LASTEXITCODE
+            Write-Host "::endgroup::"
+            if ($code -ne 0) {
+              Write-Error "测试工程失败（退出码 $code）：$project"
+              exit $code
+            }
+          }
+
+          Write-Host '全部测试工程通过。'

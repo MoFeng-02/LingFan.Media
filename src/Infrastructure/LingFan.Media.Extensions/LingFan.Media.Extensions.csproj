@@ -15,4 +15,10 @@
 		<IsPackable>true</IsPackable>
 	</PropertyGroup>
 
+	<ItemGroup>
+		<!-- 编解码支持表是模块内实现，不对外暴露；单元测试需直接验证「哪个容器配哪些编码」这一静态契约，
+		     故按仓内既有先例开 IVT，不把实现类型提升为 public。 -->
+		<InternalsVisibleTo Include="LingFan.Media.Extensions.Tests" />
+	</ItemGroup>
+
 </Project>

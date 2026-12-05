@@ -8,4 +8,11 @@
     <IsPackable>true</IsPackable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- 后端分组规则与回退记忆键是模块内实现细节，不对外暴露；
+         单元测试需直接验证「按名聚合」与「记忆命中」这类不经过公开入口的语义，
+         故按仓内既有先例开 IVT，不把这些类型提升为 public。 -->
+    <InternalsVisibleTo Include="LingFan.Media.Playback.Tests" />
+  </ItemGroup>
+
 </Project>
