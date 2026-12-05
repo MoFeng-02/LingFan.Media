@@ -30,8 +30,13 @@ internal static class MfDxgiTextureExtractor
     /// <param name="height">帧高（显示尺寸）。</param>
     /// <param name="format">像素格式（DXVA 标准输出为 <see cref="PixelFormat.NV12"/>）。</param>
     /// <param name="hresult">回填最后一次失败的 HRESULT（成功为 0），供调用方一次性诊断日志使用。</param>
-    /// <returns>成功返回持有纹理引用的资源；不是 DXGI buffer 或提取失败返回 <see langword="null"/>。</returns>
-    /// <remarks>同步（native 分类）：全部为 COM 调用，无 I/O await，不补 async。</remarks>
+    /// <returns>成功返回持有纹理与 buffer 保活引用的资源；不是 DXGI buffer 或提取失败返回 <see langword="null"/>。</returns>
+    /// <remarks>
+    /// <para>同步（native 分类）：全部为 COM 调用，无 I/O await，不补 async。</para>
+    /// <para><b>切片保活</b>：成功时对本 buffer AddRef 一份交给资源持有（Dispose 时 Release）。
+    /// MF 解码器按 sample/buffer 引用计数复用 DXVA 表面切片，仅持纹理 COM 引用保不住切片内容；
+    /// 钉住 buffer 才能保证渲染完成前切片不被下一帧覆写（与 FFmpeg D3D11VA 的 AVFrame 保活同构）。</para>
+    /// </remarks>
     internal static MfD3D11TextureResource? TryExtract(
         IntPtr buffer, int width, int height, PixelFormat format, out int hresult)
     {
@@ -73,7 +78,10 @@ internal static class MfDxgiTextureExtractor
                 return null; // finally 中释放 tex（GetResource 已 AddRef）
             }
 
-            var resource = new MfD3D11TextureResource(tex, width, height, format, (int)sub);
+            // 切片保活：AddRef 来源 buffer 并移交资源持有。仅持纹理引用保不住切片内容——
+            // MF 按 buffer 引用计数复用表面，buffer 释放后解码器即可把本切片写给下一帧。
+            Marshal.AddRef(buffer);
+            var resource = new MfD3D11TextureResource(tex, width, height, format, (int)sub, buffer);
             tex = IntPtr.Zero; // 所有权已转移给 resource，finally 不再释放
             return resource;
         }

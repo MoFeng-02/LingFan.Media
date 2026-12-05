@@ -18,14 +18,20 @@ namespace LingFan.Media.Backends.MediaFoundation.Decoders;
 /// <para><b>零拷贝链路</b>：MF 硬件 MFT -> IMFSample(DXGI 纹理) -> MfD3D11TextureResource（IGpuTextureResource）
 /// -> D3D11Renderer CopySubresourceRegion -> BackBuffer -> SwapChain -> 显示（有头）；
 /// 或 -> ProcessingFrameSink OnGpu（无头 GPU 回调）。</para>
-/// <para><b>ReadbackToCpu（已实现）</b>：MF DXVA 硬解纹理经 Vortice 回读为 BGRA32，供 Skia 软渲染兜底路径消费
-/// （打通「GPU 解码 + 控件内 WriteableBitmap 上屏」链路）。</para>
+/// <para><b>ReadbackToCpu</b>：MF DXVA 硬解纹理经 Vortice 回读为 BGRA32，供 Skia 软渲染兜底路径消费，
+/// 使 GPU 解码的帧也能在控件内以 WriteableBitmap 上屏。</para>
 /// <para><b>异步策略</b>：全部同步（sync/native 分类）——COM Release 为同步原生调用，无 I/O await。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，无反射，实现中立 <see cref="IGpuTextureResource"/> 契约。</para>
 /// </remarks>
 internal sealed class MfD3D11TextureResource : IGpuTextureResource
 {
     private readonly IntPtr _texturePtr;
+    // DXVA 切片保活：持有提取来源的 IMFMediaBuffer 引用（GetBufferByIndex 已 AddRef）。
+    // MF 解码器的表面复用由 sample/buffer 引用计数控制，ID3D11Texture2D 的 COM 引用只保
+    // 「纹理对象不销毁」，保不住「切片内容不被下一帧覆写」。必须钉住 buffer 到本资源释放，
+    // 否则渲染线程稍后采样到的是几帧之后的画面（抽帧/跳场景/尾段循环闪烁）。
+    // 与 FFmpeg D3D11VA 的 AVFrame buf[0] 切片保活同构。
+    private readonly IntPtr _bufferOwner;
     private bool _disposed;
 
     /// <summary>自报 GPU API：D3D11。</summary>
@@ -54,7 +60,13 @@ internal sealed class MfD3D11TextureResource : IGpuTextureResource
     /// <param name="height">纹理高度。</param>
     /// <param name="format">像素格式（DXVA 标准输出 NV12）。</param>
     /// <param name="subresourceIndex">纹理数组索引（DXVA 输出纹理数组切片）。</param>
-    internal MfD3D11TextureResource(IntPtr texturePtr, int width, int height, PixelFormat format, int subresourceIndex)
+    /// <param name="bufferOwner">
+    /// 提取来源的 IMFMediaBuffer COM 指针（已 AddRef，所有权转移给本实例，Dispose 时 Release）。
+    /// 持有它钉住 DXVA 切片占用权，阻止解码器在渲染完成前把该切片复用给下一帧。
+    /// 传 <see cref="IntPtr.Zero"/> 表示调用方无法提供保活（不推荐：切片可能被提前复用）。
+    /// </param>
+    internal MfD3D11TextureResource(IntPtr texturePtr, int width, int height, PixelFormat format, int subresourceIndex,
+        IntPtr bufferOwner = default)
     {
         if (texturePtr == IntPtr.Zero)
             throw new ArgumentNullException(nameof(texturePtr));
@@ -62,6 +74,7 @@ internal sealed class MfD3D11TextureResource : IGpuTextureResource
             throw new ArgumentOutOfRangeException(nameof(width), "纹理尺寸必须为正数。");
 
         _texturePtr = texturePtr;
+        _bufferOwner = bufferOwner;
         Width = width;
         Height = height;
         Format = format;
@@ -70,14 +83,14 @@ internal sealed class MfD3D11TextureResource : IGpuTextureResource
 
     /// <inheritdoc/>
     /// <remarks>
-    /// <para>MF DXVA 硬解纹理 CPU 回读（NV12->BGRA），供 Skia 软渲染兜底路径消费——打通
-    /// 「GPU 解码 + 控件内 WriteableBitmap 上屏」链路，保持 GPU 解码不退回软件解码。</para>
+    /// <para>MF DXVA 硬解纹理 CPU 回读（NV12->BGRA），供 Skia 软渲染兜底路径消费，
+    /// 使 GPU 解码的帧也能在控件内以 WriteableBitmap 上屏，不必退回软件解码。</para>
     /// <para>本类持有纹理 COM 指针（GetResource 已 AddRef、Dispose Release），
     /// 故 Vortice 包装 <c>srcTexture</c> 与本实例共享同一指针、无 finalizer，<b>绝不 Dispose</b> 以免重复 Release。</para>
     /// </remarks>
     public GpuTextureReadback ReadbackToCpu()
     {
-        // 回读唯一实现收敛于 GPUShare.D3D11.D3D11TextureReadback（staging + Map + NV12->BGRA）。
+        // 回读实现在 GPUShare.D3D11.D3D11TextureReadback（staging + Map + NV12->BGRA）。
         // 纹理 COM 引用归本类所有（构造 AddRef / Dispose Release），共享实现不改变引用计数。
         return LingFan.Media.GPUShare.D3D11.Readback.D3D11TextureReadback.Read(_texturePtr, SubresourceIndex, Format);
     }
@@ -120,12 +133,18 @@ internal sealed class MfD3D11TextureResource : IGpuTextureResource
     }
 
     /// <summary>
-    /// 释放 COM 纹理引用（由 <c>GetResource</c> 取得的引用）。
+    /// 释放 COM 引用：先放 buffer 保活（切片占用权归还解码器），再放纹理对象引用。
+    /// 顺序与 FFmpeg D3D11VA 资源一致——切片回池期间纹理对象必须仍存活。
     /// </summary>
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
+
+        if (_bufferOwner != IntPtr.Zero)
+        {
+            Marshal.Release(_bufferOwner);
+        }
 
         if (_texturePtr != IntPtr.Zero)
         {
