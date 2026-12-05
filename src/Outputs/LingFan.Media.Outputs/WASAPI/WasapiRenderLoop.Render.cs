@@ -189,6 +189,7 @@ internal sealed partial class WasapiRenderLoop
 
             writtenFrames += (int)toWrite;
             _submittedSamples += toWrite;   // 诊断：累计成功提交的采样帧数
+            _streamSubmittedSamples += toWrite;   // 本次 Start 以来的写入量（暂停锚点用）
 
             // 消除起播静默窗：首段真实 PCM 落入设备缓冲后立即启动引擎，抓取的是真实数据而非静音。
             // 在每段写入后检查（而非整帧写完后），保证后续分段等待时引擎已在消费，等待必有进展。
@@ -288,4 +289,3 @@ internal sealed partial class WasapiRenderLoop
         return hr < 0 ? 0 : padding;
     }
 }
-

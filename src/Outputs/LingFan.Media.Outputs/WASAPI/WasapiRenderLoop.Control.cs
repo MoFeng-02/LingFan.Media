@@ -15,8 +15,16 @@ internal sealed partial class WasapiRenderLoop
         if (!_initialized || _audioClientPtr == IntPtr.Zero) return;
         RunControl(() =>
         {
+            // 先取「已播媒体秒数」再停设备：恢复时作为主时钟媒体域偏移，使设备游标
+            // 经 Reset 归零后仍能续上媒体时间线（见 Resume / CaptureStartAnchor）。
+            // 幂等：重复 Pause（设备已停）不得用清空后的缓冲重算锚点，否则恢复位置回退。
+            if (_deviceRunning)
+                _playedAtPauseSec = _mediaOffsetSec + CurrentStreamPlayedSec();
             int hr = _audioClientStop!(_audioClientPtr);
             _deviceRunning = false;
+            // 暂停即冻结播放墙钟：GetPlaybackPositionDirect 以 wallElapsed 做可闻近似与
+            // bias 校准锚，暂停期间继续走表会让恢复后的时钟把暂停时长计入播放进度。
+            _startStopwatch?.Stop();
             // AUDCLNT_E_DEVICE_INVALIDATED（设备移除）与 AUDCLNT_E_NOT_INITIALIZED（未初始化）
             // 在 Stop() 上下文中均可安全忽略；其余失败码仍告警。
             if (hr < 0
@@ -41,6 +49,10 @@ internal sealed partial class WasapiRenderLoop
         if (!_initialized || _audioClientPtr == IntPtr.Zero) return;
         RunControl(() =>
         {
+            // 恢复/重播统一「停止->清空->启动」：Reset 丢弃未播残留（重播防上一遍尾音混入；
+            // 暂停恢复防已提交未播的旧样本在墙钟基准归零后被当作新播放重放）。
+            // 恢复路径的连续性由主时钟媒体域偏移承接（见 CaptureStartAnchor(MediaOffsetSec)），
+            // 被丢弃的至多一个设备缓冲（约 100ms）样本属可接受的恢复瞬态。
             // 1. 停止（幂等，忽略返回：Stop 在任意合法态均安全）
             _audioClientStop!(_audioClientPtr);
             // 2. 清空残留缓冲（不改动客户端 Running/Stopped 状态，仅丢弃未播样本）
@@ -57,11 +69,9 @@ internal sealed partial class WasapiRenderLoop
             _prerollPending = false;
             _primeTcs = null;
 
-            // 捕获启动锚点。Start 后立刻读一次设备游标作为本流
-            // 「已播放量」的零点，主时钟后续用 (devicePosition - 锚点) 得到本流真实播放秒数，
-            // 消除共享模式 devicePosition 启动即带的任意累计偏移。重播时 Stop->Reset->Start
-            // 会重新调用本方法，锚点随之刷新（Reset 后游标归零，新锚点约等于旧锚点，差值连续）。
-            CaptureStartAnchor();
+            // 捕获启动锚点：墙钟基准归零重计，主时钟媒体域偏移设为本次 Start 前的已播秒数
+            // （设备游标经 Reset 归零后从 0 重新累计，加偏移即续上媒体时间线；首播偏移为 0）。
+            CaptureStartAnchor(_playedAtPauseSec);
         });
     }
 

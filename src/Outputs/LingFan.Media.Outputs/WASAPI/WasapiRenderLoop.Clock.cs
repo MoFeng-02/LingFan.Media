@@ -76,17 +76,17 @@ internal sealed partial class WasapiRenderLoop
         // 音画同步校准：共享模式 IAudioClock::GetPosition 的 devicePosition 含音频引擎「抓取领先」
         // （Start 后瞬间预取一段数据进系统混音缓冲）。该领先对 GetCurrentPadding（仅本 IAudioClient
         // 设备缓冲，小于等于bufferSize约等于100ms）与 GetStreamLatency（返回 0）均不可见，故直接减锚点/
-        // 填充/延迟整段无效。现以墙钟为锚：引擎领先稳定后（起播瞬态过后，CalibMinSec = 300ms）锁定 bias = rawSec -
-        // wallElapsed（引擎领先+常偏），主时钟减此值即得真实可闻位置（约等于墙钟，与视频 PTS 同源）。
+        // 填充/延迟整段无效。以墙钟为锚：引擎领先稳定后（起播瞬态过后，CalibMinSec = 300ms）锁定
+        // bias = rawSec - wallElapsed（引擎领先+常偏），主时钟减此值即得真实可闻位置（约等于墙钟，与视频 PTS 同源）。
         // 瞬态期（wallElapsed < CalibMinSec）devicePosition约等于墙钟，直接以墙钟为准，避免相位跳变。
-        // 稳态锁定引擎领先：若在「devicePosition 尚未与墙钟锁步」的起播瞬态就捕获 bias 并永久减回，
-        // 此刻 devicePosition 落后墙钟一个瞬态量（bias 为负）-> 减负数 = 变相给主时钟加上该量 ->
-        // 音频时钟比真实可闻位置快同一量 -> 视频按此时钟提前呈现。因此必须等偏差稳定后再锁定：
-        // 主时钟应反映真实可闻位置。devicePosition->可闻 的延迟（引擎领先 L）在稳态时
-        // 等于 (devicePosition - 墙钟) 的锁定值；起播瞬态该值为负且持续收敛，故须等其稳定后再锁定。
-        // 稳定判据：连续两次采样偏差 < 1ms，即引擎已与墙钟锁步、L 不再漂移。锁定后 bias 即为稳态 L，
-        // 主时钟减此值即得真实可闻位置（与视频 PTS 同源）， skew 归零。
+        // 必须等偏差稳定后再锁定：起播瞬态 devicePosition 落后墙钟一个瞬态量（bias 为负），此时锁定并永久减回，
+        // 等于给主时钟加上该量，音频时钟会比真实可闻位置快同一量，视频据此提前呈现。
+        // 稳定判据：连续两次采样偏差 < 1ms，即引擎已与墙钟锁步、领先量不再漂移；锁定后 bias 即为稳态领先，
+        // 主时钟减此值即得真实可闻位置（与视频 PTS 同源），skew 归零。
         double wallElapsed = _startStopwatch?.Elapsed.TotalSeconds ?? 0.0;
+        // 媒体域偏移：暂停恢复后设备游标经 Reset 从 0 重新累计，加偏移续上媒体时间线。
+        // 瞬态近似与稳态输出都必须带上它，否则恢复瞬间主时钟回跳到 0 附近，视频整批误判超前/落后。
+        double mediaOffset = Volatile.Read(ref _mediaOffsetSec);
         const double CalibMinSec = 0.3;       // 过引擎起转瞬态再开始采样
         const double CalibStableEps = 0.001;  // 1ms 内偏差视为已稳态（引擎与墙钟锁步）
         double cand = rawSec - wallElapsed;   // 稳态时 = 引擎领先 L（devicePosition->可闻的真实延迟）
@@ -94,7 +94,7 @@ internal sealed partial class WasapiRenderLoop
         if (wallElapsed < CalibMinSec)
         {
             // 起转瞬态：devicePosition 尚未与墙钟锁步，直接以墙钟为可闻近似
-            double a0 = wallElapsed - pendingSec - _streamLatencySec;
+            double a0 = mediaOffset + wallElapsed - pendingSec - _streamLatencySec;
             return TimeSpan.FromSeconds(a0 > 0 ? a0 : 0.0);
         }
 
@@ -113,11 +113,11 @@ internal sealed partial class WasapiRenderLoop
             {
                 // 仍收敛中：暂存候选，audible 继续以墙钟近似（避免瞬态偏置污染主时钟）
                 Volatile.Write(ref _calibratedBias, cand);
-                double a0 = wallElapsed - pendingSec - _streamLatencySec;
+                double a0 = mediaOffset + wallElapsed - pendingSec - _streamLatencySec;
                 return TimeSpan.FromSeconds(a0 > 0 ? a0 : 0.0);
             }
         }
-        double audibleSec = rawSec - Volatile.Read(ref _calibratedBias) - pendingSec - _streamLatencySec;
+        double audibleSec = mediaOffset + rawSec - Volatile.Read(ref _calibratedBias) - pendingSec - _streamLatencySec;
         return TimeSpan.FromSeconds(audibleSec > 0 ? audibleSec : 0.0);
     }
 
@@ -126,19 +126,25 @@ internal sealed partial class WasapiRenderLoop
     /// 用于起播后锁定音频引擎「抓取领先」偏移（<see cref="GetPlaybackPositionDirect"/> 的 bias 校准）。
     /// 重播（Ended->Playing）时 Stop->Reset->Start 会重新调用本方法，基准与锁定标志随之刷新。
     /// </summary>
-    private void CaptureStartAnchor()
+    /// <param name="mediaOffsetSec">
+    /// 主时钟媒体域偏移（秒）：本次 Start 前已播放的媒体秒数。设备游标经 Reset 从 0 重新累计，
+    /// 加此偏移续上媒体时间线。首播/重播传 0；暂停恢复传暂停时刻的已播秒数。
+    /// </param>
+    private void CaptureStartAnchor(double mediaOffsetSec = 0.0)
     {
         // 记录 Start 时刻墙钟基准（用于起播后锁定引擎领先偏移）
         _startStopwatch?.Stop();
         _startStopwatch = System.Diagnostics.Stopwatch.StartNew();
         Volatile.Write(ref _biasLatched, false);
         Volatile.Write(ref _calibratedBias, 0.0);
+        Volatile.Write(ref _mediaOffsetSec, mediaOffsetSec);
+        _streamSubmittedSamples = 0;   // 设备游标已 Reset 归零，本段写入量随之归零
         // 主时钟武装：本遍播放音频已 Start，GetPlaybackPositionDirect 自此返回真实可闻位置。
         // （重播起点经 ResetPlaybackClock 置 false，确保预滚动/门控窗口内主时钟恒定=0。）
         _clockArmed = true;
         // 音频时钟保持纯可闻位置，不做任何前移补偿；
         // LINGFAN_SYNC_LEAD_MS 的提前量补偿由 VideoPipeline 作用在「呈现延迟」变量上。
-        _logger.LogInformation("[WASAPI-ANCHOR] 启动墙钟基准已记录（用于校准引擎领先偏移）");
+        _logger.LogInformation("[WASAPI-ANCHOR] 启动墙钟基准已记录（用于校准引擎领先偏移，媒体域偏移={OffsetSec:F3}s）", mediaOffsetSec);
     }
 
     /// <summary>
@@ -154,7 +160,22 @@ internal sealed partial class WasapiRenderLoop
         _clockArmed = false;
         Volatile.Write(ref _biasLatched, false);
         Volatile.Write(ref _calibratedBias, 0.0);
+        Volatile.Write(ref _mediaOffsetSec, 0.0);
+        _playedAtPauseSec = 0.0;
         _startStopwatch?.Stop();
     }
-}
 
+    /// <summary>
+    /// 本次 Start 以来设备已消费的媒体秒数（不含媒体域偏移）。
+    /// 以「本段写入采样 - 未播 padding」换算，暂停时刻取值即真实已播位置；
+    /// 设备游标（IAudioClock）在共享模式含引擎抓取领先，不适合做暂停锚点。
+    /// 仅渲染线程内调用（Pause 经 RunControl 封送）。
+    /// </summary>
+    private double CurrentStreamPlayedSec()
+    {
+        if (_sampleRate <= 0)
+            return 0.0;
+        long played = _streamSubmittedSamples - GetCurrentPaddingFrames();
+        return played > 0 ? played / (double)_sampleRate : 0.0;
+    }
+}

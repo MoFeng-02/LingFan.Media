@@ -13,7 +13,7 @@ namespace LingFan.Media.Outputs.Wasapi;
 /// <para><b>线程模型</b>：构造后由 <see cref="InitializeAsync"/> 启动唯一 STA 线程（COINIT_APARTMENTTHREADED）。
 /// 该线程在 <c>CoInitializeEx</c> 之后进入渲染循环：消费控制消息（Initialize/Pause/...）与音频帧，
 /// 所有 COM 调用（CoCreateInstance/GetMixFormat/Initialize/GetBuffer/ReleaseBuffer/GetPosition）均在同一线程。
-/// WASAPI 要求 IAudioClient 在 STA 公寓创建与使用，MTA 下 GetMixFormat/Initialize 会触发原生访问违规（ACCESS_VIOLATION），
+/// WASAPI 要求 IAudioClient 在 STA 公寓创建与使用，MTA 下 GetMixFormat/Initialize 会触发原生访问违规，
 /// 故 STA 线程唯一性不可破坏。</para>
 /// <para><b>异步策略</b>：</para>
 /// <list type="bullet">
@@ -33,8 +33,8 @@ namespace LingFan.Media.Outputs.Wasapi;
 /// <para><b>资源所有权</b>：IMMDeviceEnumerator/IMMDevice/IAudioClient/IAudioRenderClient/ISimpleAudioVolume/IAudioClock
 /// 的原生指针均由本类持有（Session 级），Dispose 时通过 Marshal.Release(IntPtr) 逆序释放。
 /// 事件句柄（EventWaitHandle）由本类创建并持有，Dispose 时释放。</para>
-/// <para><b>Submit 所有权</b>：语义保持——Submit 不接管帧所有权，不 Dispose 帧。调用方（AudioPipeline）负责 Return 到 FramePool 或 Dispose。</para>
-/// <para><b>增强</b>：独占模式（IsFormatSupported 协商 + 错误处理）、事件驱动（SetEventHandle + WaitOne 替代 Sleep 轮询）、
+/// <para><b>Submit 所有权</b>：Submit 不接管帧所有权，不 Dispose 帧。调用方（AudioPipeline）负责 Return 到 FramePool 或 Dispose。</para>
+/// <para><b>支持的模式</b>：独占模式（IsFormatSupported 协商 + 错误处理）、事件驱动（SetEventHandle + WaitOne 替代 Sleep 轮询）、
 /// 多格式直出（GetMixFormat 检测 + S16/S32/F32 直出）。</para>
 /// </remarks>
 [SupportedOSPlatform("windows")]
@@ -90,7 +90,7 @@ internal sealed partial class WasapiRenderLoop
     // 共享模式 IAudioClock::GetPosition 的 devicePosition 含音频引擎「抓取领先」（Start 后瞬间预取
     // 进系统混音缓冲），该领先对 GetCurrentPadding（仅本 IAudioClient 设备缓冲，小于等于bufferSize约等于100ms）
     // 与 GetStreamLatency（本地返回 0）均不可见，故直接减锚点/填充/延迟整段无效。
-    // 改为以墙钟为锚：起播瞬态过后（Clock 段 CalibMinSec = 300ms）锁定 bias = rawSec - wallElapsed（引擎领先+常偏），
+    // 因此以墙钟为锚：起播瞬态过后（Clock 段 CalibMinSec = 300ms）锁定 bias = rawSec - wallElapsed（引擎领先+常偏），
     // 主时钟减此值即得真实可闻位置（约等于墙钟，与视频 PTS 同源）。三者跨线程（渲染线程写、时钟线程读）均用 Volatile 访问。
     private System.Diagnostics.Stopwatch? _startStopwatch;
     private double _calibratedBias;
@@ -113,11 +113,21 @@ internal sealed partial class WasapiRenderLoop
     // 绝不空等超时（否则 Pause 后的残留帧会逐帧空耗 BufferWaitTimeoutMs，拖慢控制消息响应）。
     private volatile bool _deviceRunning;
 
-    // 诊断计数器（纯观察，不影响音频逻辑）：定位"听感卡顿/断续"成因。
+    // 诊断计数器（纯观察，不影响音频逻辑）：用于排查"听感卡顿/断续"。
     // submittedSamples = 实际成功写入 WASAPI 的累计采样帧数；droppedFrames = 缓冲满(available==0)丢弃的帧数。
     private long _submittedSamples;
     private int _submittedFrames;
     private long _droppedFrames;
+
+    // 主时钟媒体域偏移（秒）：本次设备 Start 前已播放的媒体秒数。设备游标经 Reset 从 0
+    // 重新累计，GetPlaybackPositionDirect 加此偏移续上媒体时间线（暂停恢复不回到 0）。
+    // 渲染线程写（CaptureStartAnchor/ResetPlaybackClock），时钟读线程经 Volatile 读。
+    private double _mediaOffsetSec;
+    // 暂停时刻的已播媒体秒数（含历史偏移）：Resume 把它作为新的媒体域偏移。仅渲染线程读写。
+    private double _playedAtPauseSec;
+    // 本次设备 Start 以来累计写入的采样帧数：与 _submittedSamples（会话累计）分离，
+    // 供暂停锚点按「写入 - 未播 padding」取本段真实已播秒数。仅渲染线程读写。
+    private long _streamSubmittedSamples;
 
     // 冷启动诊断（WASAPI_OPEN_DIAG=1 时启用）：拆开 InitializeAsync/Initialize 各 COM 步耗时，定位 OpenAsync 启动耗时来源。
     private readonly bool _openDiag = System.Environment.GetEnvironmentVariable("WASAPI_OPEN_DIAG") == "1";
@@ -236,4 +246,3 @@ internal sealed partial class WasapiRenderLoop
     /// <inheritdoc cref="WasapiOutput.DeviceSampleFormat"/>
     public SampleFormat DeviceSampleFormat => _deviceSampleFormat;
 }
-
