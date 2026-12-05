@@ -59,6 +59,25 @@ jobs:
           "PACKAGE_VERSION=$version" >> $env:GITHUB_ENV
           Write-Host "Resolved PACKAGE_VERSION=$version"
 
+          # 发布通道：预发布号（-alpha/-beta/-rc）走 alpha.slnx（Apple 功能面），
+          # 稳定号走 nuget.slnx。alpha 流打包后把对稳定包的依赖版本钉扎到最近稳定 tag
+          # （scripts/pin-prerelease-deps.ps1），保证安装时 restore 指向在架版本。
+          if ($version -match '-') {
+            "PACK_SLNX=alpha.slnx" >> $env:GITHUB_ENV
+            "IS_PRERELEASE=true" >> $env:GITHUB_ENV
+            # 稳定依赖版本 = 最近一个稳定 tag（无预发布后缀）
+            $stableTag = git tag -l 'v*' | Where-Object { $_ -notmatch '-' } |
+              Sort-Object { [version]$_.Substring(1) } | Select-Object -Last 1
+            if (-not $stableTag) { Write-Error "No stable tag found for prerelease dependency pinning"; exit 1 }
+            $stableVersion = $stableTag.Substring(1)
+            "STABLE_VERSION=$stableVersion" >> $env:GITHUB_ENV
+            Write-Host "Prerelease channel: stable deps pinned to $stableVersion"
+          } else {
+            "PACK_SLNX=nuget.slnx" >> $env:GITHUB_ENV
+            "IS_PRERELEASE=false" >> $env:GITHUB_ENV
+            "STABLE_VERSION=" >> $env:GITHUB_ENV
+          }
+
           # 提取纯数字版本（去掉 -alpha/-beta/-rc 等预发布后缀）
           # 专门用于 AssemblyVersion / FileVersion，解决 CS7034/CS7035 编译错误
           $cleanVersion = $version -replace '-.*$', ''
@@ -72,11 +91,11 @@ jobs:
           Write-Host "Resolved ASSEMBLY_VERSION=$cleanVersion"
 
       - name: Restore
-        run: dotnet restore nuget.slnx
+        run: dotnet restore ${{ env.PACK_SLNX }}
 
       - name: Build
         run: >-
-          dotnet build nuget.slnx -c Release --no-restore
+          dotnet build ${{ env.PACK_SLNX }} -c Release --no-restore
           -p:Version=${{ env.PACKAGE_VERSION }}
           -p:InformationalVersion=${{ env.PACKAGE_VERSION }}
           -p:AssemblyVersion=${{ env.ASSEMBLY_VERSION }}
@@ -84,12 +103,33 @@ jobs:
           -p:ContinuousIntegrationBuild=true
           -p:Deterministic=true
 
-      - name: Pack
+      - name: Pack (stable channel)
+        if: env.IS_PRERELEASE == 'false'
         run: >-
           dotnet pack nuget.slnx -c Release --no-build --no-restore
           -o ./artifacts
           -p:Version=${{ env.PACKAGE_VERSION }}
           -p:PackageVersion=${{ env.PACKAGE_VERSION }}
+
+      - name: Pack (prerelease channel)
+        if: env.IS_PRERELEASE == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [xml]$slnx = Get-Content 'alpha.slnx' -Raw
+          foreach ($p in $slnx.Solution.Folder.Project) {
+            if (-not $p.Path) { continue }
+            dotnet pack $p.Path -c Release -o ./artifacts --nologo `
+              -p:Version=${{ env.PACKAGE_VERSION }} `
+              -p:PackageVersion=${{ env.PACKAGE_VERSION }}
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Pin stable dependency versions (prerelease channel)
+        # alpha 包对稳定包的依赖版本钉扎到最近稳定 tag，保证 restore 指向在架版本。
+        if: env.IS_PRERELEASE == 'true'
+        shell: pwsh
+        run: ./scripts/pin-prerelease-deps.ps1 -ArtifactsDir ./artifacts -StableVersion ${{ env.STABLE_VERSION }}
 
       - name: List packed packages
         shell: pwsh
@@ -184,8 +224,11 @@ jobs:
           }
           Write-Host "Creating release $tag with $($assets.Count) NuGet asset(s) ..."
           # --generate-notes 会自动生成基于 commits 的 release notes
+          $prereleaseFlag = @()
+          if ($version -match '-') { $prereleaseFlag = @('--prerelease') }
           gh release create $tag `
             --title "LingFan.Media $version" `
             --generate-notes `
             --verify-tag `
+            @prereleaseFlag `
             @assets

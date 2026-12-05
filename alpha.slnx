@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/Apple/">
+    <Project Path="src/Apple/LingFan.Media.Apple.Shared/LingFan.Media.Apple.Shared.csproj" />
+    <Project Path="src/Backends/LingFan.Media.Backends.Apple/LingFan.Media.Backends.Apple.csproj" />
+    <Project Path="src/GPUShare/LingFan.Media.GPUShare.Apple/LingFan.Media.GPUShare.Apple.csproj" />
+    <Project Path="src/Renderers/LingFan.Media.Renderers.Metal/LingFan.Media.Renderers.Metal.csproj" />
+    <Project Path="src/Presenters/LingFan.Media.Presenters.Metal/LingFan.Media.Presenters.Metal.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.AppleAudioUnit/LingFan.Media.Outputs.AppleAudioUnit.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.CoreAudio/LingFan.Media.Outputs.CoreAudio.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.AvAudioEngine/LingFan.Media.Outputs.AvAudioEngine.csproj" />
+  </Folder>
+</Solution>

@@ -14,7 +14,6 @@
     <Project Path="src/Infrastructure/LingFan.Media.Video/LingFan.Media.Video.csproj" />
   </Folder>
   <Folder Name="/Backends/">
-    <Project Path="src/Backends/LingFan.Media.Backends.Apple/LingFan.Media.Backends.Apple.csproj" />
     <Project Path="src/Backends/LingFan.Media.Backends.FFmpeg/LingFan.Media.Backends.FFmpeg.csproj" />
     <Project Path="src/Backends/LingFan.Media.Backends.MediaCodec/LingFan.Media.Backends.MediaCodec.csproj" />
     <Project Path="src/Backends/LingFan.Media.Backends.MediaFoundation/LingFan.Media.Backends.MediaFoundation.csproj" />
@@ -25,7 +24,6 @@
   </Folder>
   <Folder Name="/Renderers/">
     <Project Path="src/Renderers/LingFan.Media.Renderers.D3D11/LingFan.Media.Renderers.D3D11.csproj" />
-    <Project Path="src/Renderers/LingFan.Media.Renderers.Metal/LingFan.Media.Renderers.Metal.csproj" />
     <Project Path="src/Renderers/LingFan.Media.Renderers.OpenGL/LingFan.Media.Renderers.OpenGL.csproj" />
     <Project Path="src/Renderers/LingFan.Media.Renderers.OpenGLES/LingFan.Media.Renderers.OpenGLES.csproj" />
     <Project Path="src/Renderers/LingFan.Media.Renderers.Shared/LingFan.Media.Renderers.Shared.csproj" />
@@ -37,9 +35,6 @@
     <Project Path="src/Outputs/LingFan.Media.Outputs.OpenAL/LingFan.Media.Outputs.OpenAL.csproj" />
     <Project Path="src/Outputs/LingFan.Media.Outputs.AAudio/LingFan.Media.Outputs.AAudio.csproj" />
     <Project Path="src/Outputs/LingFan.Media.Outputs.OpenSles/LingFan.Media.Outputs.OpenSles.csproj" />
-    <Project Path="src/Outputs/LingFan.Media.Outputs.AppleAudioUnit/LingFan.Media.Outputs.AppleAudioUnit.csproj" />
-    <Project Path="src/Outputs/LingFan.Media.Outputs.CoreAudio/LingFan.Media.Outputs.CoreAudio.csproj" />
-    <Project Path="src/Outputs/LingFan.Media.Outputs.AvAudioEngine/LingFan.Media.Outputs.AvAudioEngine.csproj" />
     <Project Path="src/Outputs/LingFan.Media.Outputs.Alsa/LingFan.Media.Outputs.Alsa.csproj" />
   </Folder>
   <Folder Name="/GPUShare/">
@@ -47,13 +42,9 @@
     <Project Path="src/GPUShare/LingFan.Media.GPUShare.EGL/LingFan.Media.GPUShare.EGL.csproj" />
     <Project Path="src/GPUShare/LingFan.Media.GPUShare.Vulkan/LingFan.Media.GPUShare.Vulkan.csproj" />
     <Project Path="src/GPUShare/LingFan.Media.GPUShare.Android/LingFan.Media.GPUShare.Android.csproj" />
-    <Project Path="src/GPUShare/LingFan.Media.GPUShare.Apple/LingFan.Media.GPUShare.Apple.csproj" />
   </Folder>
   <Folder Name="/Platforms/">
     <Project Path="src/Platforms/LingFan.Media.Platforms/LingFan.Media.Platforms.csproj" />
-  </Folder>
-  <Folder Name="/Apple/">
-    <Project Path="src/Apple/LingFan.Media.Apple.Shared/LingFan.Media.Apple.Shared.csproj" />
   </Folder>
   <Folder Name="/UI/" />
   <Folder Name="/UI/Avalonia/">

@@ -22,6 +22,7 @@
   </Folder>
   <Folder Name="/Presenters/">
     <Project Path="src/Presenters/LingFan.Media.Presenters/LingFan.Media.Presenters.csproj" />
+    <Project Path="src/Presenters/LingFan.Media.Presenters.Metal/LingFan.Media.Presenters.Metal.csproj" />
   </Folder>
   <Folder Name="/Renderers/">
     <Project Path="src/Renderers/LingFan.Media.Renderers.D3D11/LingFan.Media.Renderers.D3D11.csproj" />

@@ -9,7 +9,7 @@ namespace LingFan.Media.Presenters;
 /// （Windows/Android=IntPtr，Linux=X11/Wayland 中性句柄，Apple=CAMetalLayer*/NSView*），
 /// 不能统一重包成仅接受 IntPtr 的 <see cref="GpuRenderTarget"/>。
 /// </summary>
-internal sealed class ResizedRenderTarget : IRenderTarget
+public sealed class ResizedRenderTarget : IRenderTarget
 {
     private readonly IRenderTarget _original;
 
