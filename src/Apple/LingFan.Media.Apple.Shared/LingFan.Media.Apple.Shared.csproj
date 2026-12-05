@@ -10,7 +10,9 @@
       平台安全性由 OpenAsync / Attach 内的 OperatingSystem.IsMacOS() / IsIOS() 运行时门控保障。
     -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <IsPackable>false</IsPackable>
+    <!-- 独立发包：Backends.Apple / Renderers.Metal / GPUShare.Apple 的 NuGet 依赖均指向本包，
+         不随包发布会使上述包的安装依赖断链。 -->
+    <IsPackable>true</IsPackable>
   </PropertyGroup>
 
 </Project>
