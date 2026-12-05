@@ -24,37 +24,37 @@ public static class ServiceCollectionExtensions
 
 ## Remarks
 
-使用模式：
+Usage Mode:
 
 ```csharp
-services.AddLingFanMedia().AddFFmpeg().AddD3D11Renderer().AddWasapiOutput();
+services. AddLingFanMedia(). AddFFmpeg(). AddD3D11Renderer(). AddWasapiOutput();
 ```
 
-**生命周期模型**：
+**Lifecycle Model**:
 
-Infrastructure（Singleton）：无状态工厂 / 共享资源。
+Infrastructure (Singleton): stateless factory / shared resource.
 
-- `IMediaStreamFactory` -&gt; `MediaStreamFactory`（持有 `IHttpClientFactory`）
+- `IMediaStreamFactory` -&gt; `MediaStreamFactory` (hold `IHttpClientFactory`)
 
-- `IMediaDemuxerFactory` -&gt; 由各后端 `AddXxx()` 经 TryAddEnumerable 集合注册（支持多后端并存回退）
+- `IMediaDemuxerFactory` -&gt; Registered by each backend `AddXxx()` via the TryAddEnumerable collection (supports multi-backend simultaneous rollback)
 
-- `IMediaPlayerFactory` -&gt; `BackendFallbackMediaPlayerFactory`（运行时回退调度；
-同一实例同时以 `IBackendRegistry` 对外。核心组装工厂 `MediaPlayerFactory` 以 keyed `"composer"` 注册，供回退调度器选定后端组后建 Session）
+- `IMediaPlayerFactory` -&gt; `BackendFallbackMediaPlayerFactory` (runtime rollback scheduling;
+The same instance is simultaneously exposed with `IBackendRegistry`. Core assembly factory `MediaPlayerFactory` registered as keyed `"composer"` for the backend scheduler to select a backend group and then create a session)
 
-Session（Transient）：仅注册 `IMediaPlayer`，内部组件由 Factory 手动 new 不走 DI。
+Session (Transient): Only register `IMediaPlayer`; internal components are manually new by the Factory without going through DI.
 
-**以下工厂由各子模块扩展方法注册（不在 AddLingFanMedia 中）**：
+**The following factories are registered by submodule extension methods (not in AddLingFanMedia)**:
 
-- `AddFFmpeg()` / `AddMediaFoundation()` / `AddVLCNative()` -&gt; 各以 TryAddEnumerable 集合注册
-`IMediaDemuxerFactory` / `IVideoDecoderFactory` / `IAudioDecoderFactory` / `ISubtitleDecoderFactory`（可多后端并存，按注册顺序回退）
+- `AddFFmpeg()` / `AddMediaFoundation()` / `AddVLCNative()` -&gt; Each registered as a TryAddEnumerable collection
+`IMediaDemuxerFactory` / `IVideoDecoderFactory` / `IAudioDecoderFactory` / `ISubtitleDecoderFactory` (Multiple backends can coexist, rollback in registration order)
 
 - `AddD3D11Renderer()` -&gt; `IVideoRendererFactory`
 
 - `AddWasapiOutput()` / `AddAAudioOutput()` / `AddOpenSlesOutput()` / `AddAvAudioEngineOutput()` /
 `AddCoreAudioOutput()` / `AddOpenALOutput()` -&gt; `IAudioOutputFactory`
-（按平台选真实发声实现，均由 `LingFan.Media.Outputs` 提供；`AddSilentAudioOutput()` 则是丢弃采样的 NoOp）
+(True voice production is implemented by platform selection, all provided by `LingFan.Media.Outputs`; `AddSilentAudioOutput()` is the NoOp that discards the samples)
 
-此方法为同步配置，无 I/O、无异步。
+This method is a synchronous configuration with no I/O or asynchronous.
 
 ## Members
 

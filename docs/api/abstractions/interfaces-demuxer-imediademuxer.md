@@ -85,11 +85,11 @@ Task<bool> SeekAsync(TimeSpan position, CancellationToken ct = default);
 
 Locate to the specified location. `true` Only indicates "Location request accepted" and does not guarantee exact placement.
 
-**返回值语义**：`true` 表示请求被接受、后续读取从新位置继续；容器通常只能定位到关键帧/块边界，**不等于**已精确落在 `position`。需要精确落点的一方必须读回实际位置确认，或自行丢弃目标时间之前的帧。
+**Return value semantics**: `true` indicates the request is accepted and subsequent reads resume from a new location; Containers usually only locate keyframes/block boundaries, **not equating** to exactly falling at `position`. The party requiring precise landing must either read back the actual position confirmation or discard frames before the target time themselves.
 
-**失败语义**：容器本身不可定位时返回 `false`，不抛异常。
+**Failure Semantics**: Returns `false` when the container itself is unlocated, without throwing exceptions.
 
-**状态语义**：已释放（`Dispose` / `DisposeAsync` 之后）时调用**必须**抛 `ObjectDisposedException`。「已创建但尚未 `OpenAsync`」与「`Close` 之后尚未释放」两种状态本接口**不统一规定**：实现可返回 `false`，也可抛 `InvalidOperationException`，但必须在自身文档写明所采用的一种；调用方不得依赖任何一侧的具体行为，应先保证 `OpenAsync` 成功、并在释放后不再调用。
+**State Semantics**: When released (after `Dispose` / `DisposeAsync`), the call must be **thrown to `ObjectDisposedException`. There are two states: "Created but not yet `OpenAsync`" and "Not yet released after `Close`". This interface **does not have uniform rules**: implementations can return `false` or throw `InvalidOperationException`, but the one used must be specified in the documentation; The caller must not rely on the specific actions of either side; they must first ensure that `OpenAsync` succeeds and does not invoke again after release.
 
 **Parameters**
 

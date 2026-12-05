@@ -24,11 +24,11 @@ public sealed class GpuTextureReadback : IDisposable
 
 ## Remarks
 
-由 `ReadbackToCpu` 返回，承载紧凑 BGRA32 像素数据（stride = 宽 x 4，无行内填充），供 SkiaVideoPresenter 直接写入 WriteableBitmap。
+Returned from `ReadbackToCpu`, carrying compact BGRA32 pixel data (stride = width x 4, no inline padding) for SkiaVideoPresenter to write directly to the WriteableBitmap.
 
-**生命周期**：回读数据为托管 `byte`[] 快照，与原生 GPU 纹理解耦，调用方以 `using` 释放即可。本类型不持有原生句柄，避免与 GPU 帧资源双重释放——帧所有权始终由 VideoPipeline 的 ReturnFrame 闭环。
+**Lifecycle**: Readback data is a managed `byte`[] snapshot, decoupled from native GPU texture, and the caller releases it via `using`. This type does not hold native handles, avoiding dual release with GPU frame resources—frame ownership is always closed in the ReturnFrame loop of VideoPipeline.
 
-**池化支持**：生产者可经池化构造传入 `ArrayPool{T}` 租借数组，`Dispose` 时自动归还，消除每帧回读的大数组分配（1080p 每帧约 8MB，直接分配会落到 LOH）。`ArrayPool{T}` 为 BCL 中立类型，契约层零外部引用约束不受影响。消费方必须在 `using` 作用域内完成对 `Data` 的读取（归还后数据失效）。
+**Pooling Support**: Producers can pass in the `ArrayPool{T}` leased array via pooling construct, which is automatically returned when `Dispose` is used, eliminating large array allocations for frame readbacks (1080p is about 8MB per frame; direct allocation will go to LOH). `ArrayPool{T}` is a BCL-neutral type, and the contract layer has zero external reference constraints that are unaffected. The consumer must complete the read of `Data` within the scope of `using` (data becomes invalid after return).
 
 ## Members
 
@@ -94,7 +94,7 @@ Initialize the readback result.
 public GpuTextureReadback(int width, int height, PixelFormat format, byte[] pooledData, int stride, int dataLength);
 ```
 
-池化构造——包装 `ArrayPool{T}` 租借数组（租借数组通常长于所需，经 `dataLength` 截取有效区间），`Dispose` 时自动归还池。
+Pooling Construction—wrap `ArrayPool{T}` leased arrays (leased arrays are usually longer than needed, and are intercepted by `dataLength` for valid intervals), and automatically return to the pool at `Dispose`.
 
 **Parameters**
 

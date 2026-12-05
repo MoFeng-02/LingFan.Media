@@ -24,13 +24,13 @@ public interface IGpuDeviceContext
 
 ## Remarks
 
-作为 Abstractions 中立桥，供 Avalonia / Outputs 等层查询 GPU 能力或获取纹理句柄，
-而无需引用具体渲染器模块（如 Renderers.D3D11），严守依赖倒置。
+Acts as a neutral bridge for Abstractions, allowing layers like Avalonia / Outputs to query GPU capabilities or obtain texture handles,
+Without referencing specific renderer modules (e.g., Renderers.D3D11), strictly adhere to dependency inversion.
 
-**异步策略**：`InitializeAsync` 为接口契约——当底层共享 GPU 设备已由
-工厂（如 `D3D11RendererFactory`）创建、本方法仅做能力查询（同步 COM 调用）**无真实 I/O await** 时，
-实现返回 `CompletedTask`（非伪异步，因无隐藏阻塞）。若某后端实现中确需异步初始化，
-则一路 `await` 实现真异步。判断口诀：方法体有无真实 await -&gt; 有则走 async，无则返回 Task.CompletedTask。
+**Asynchronous Strategy**: `InitializeAsync` is an interface contract—when the underlying shared GPU device has already been used
+When a factory (such as `D3D11RendererFactory`) is created, this method only performs capability queries (synchronous COM calls) **no real I/O await**,
+Implements return `CompletedTask` (non-pseudo-asynchronous, since there are no hidden blocks). If asynchronous initialization is indeed required in a backend implementation,
+Then one path `await` achieves true asynchronous. Diagnosis mnemonic: Whether the method body is true await -&gt; If yes, async is used; if not, returns Task.CompletedTask.
 
 ## Members
 
@@ -111,11 +111,11 @@ Only the Vulkan backend makes sense; When not a Vulkan backend or a single queue
 bool SupportsVideoProfileIndependent => false;
 ```
 
-设备是否已启用 video-maintenance1 能力（Vulkan `VK_KHR_video_maintenance1` 的
-`videoMaintenance1` 特性）。启用后 DPB 图像可带
-`VK_IMAGE_CREATE_VIDEO_PROFILE_INDEPENDENT_BIT_KHR`，绕过「flags 属于驱动格式支持集的子集」
-检查（VUID-06811），使 per-plane 视图所需的 MUTABLE_FORMAT 在支持集 flags=0 的驱动上仍合法。
-非 Vulkan 后端恒 `false`。默认 false（未覆写该属性的实现按不支持处理）。
+Whether the device has enabled the video-maintenance1 capability (Vulkan `VK_KHR_video_maintenance1`).
+`videoMaintenance1` Features). After enabled, DPB images can be brought in
+`VK_IMAGE_CREATE_VIDEO_PROFILE_INDEPENDENT_BIT_KHR`, bypass "flags are a subset of the driver format support set"
+Check (VUID-06811) to ensure that the required MUTABLE_FORMAT for per-plane views is still valid on drivers supporting set flags=0.
+Non-Vulkan backends are always `false`. Default is false (implementations that do not override this property are considered unsupported).
 
 ### IsInitialized
 

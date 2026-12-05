@@ -12,8 +12,8 @@ lang: "en-US"
 
 Source: [`FrameExportDescriptor.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/FrameExportDescriptor.cs)
 
-中立帧出口描述符（纯数据值对象）。描述一块可被任意下游（自有渲染管线、推理、合成）导入的帧资源。
-沿用共享表面描述符的结构蓝本：保留源格式与色彩快照（不做 RGBA 收敛），可携带寿命钉扎与逐平面布局。
+Neutral frame export descriptor (pure data value object). Describes a frame resource that can be imported by any downstream (own rendering pipeline, inference, synthesis).
+Uses the shared surface descriptor structural blueprint: retains source format and color snapshots (without RGBA convergence), supports lifetime pinning and planar layout.
 
 ## Declaration
 
@@ -39,21 +39,21 @@ public readonly record struct FrameExportDescriptor(
 
 ## Remarks
 
-**字段语义表（按 Kind 分派，唯一约定）**：基表与共享表面描述符相同，LinuxDmaBufFd 行另有约定——Handle=主 fd、PlaneFds/PlaneOffsets/PlanePitches 必填、DrmModifier/DrmFourcc 必填、MemorySize 按导入路径需要。表外原生字段保持 0；同一字段不得承载两种含义，消费方必须先看 Kind 再解引用。
+**Field semantic table (assigned by Kind, unique convention)**: The base table is the same as the shared surface descriptor. The Linux DmaBufFd row has a different convention—Handle=main fd, PlaneFds/PlaneOffsets/PlanePitches required, DrmModifier/DrmFourcc required, MemorySize as needed by import path. Out-of-table native fields remain at 0; the same field cannot carry two meanings, and consumers must first read Kind before dereference.
 
-**句柄存活期**：AccessMode=ReadOnlyBorrow 时句柄归生产者，有效期至下一次导出或生产者释放，跨调用持有须自行 dup / CFRetain 并担责；AccessMode=SharedReference 时描述符携带 LifetimeOwner，下游用完 Dispose 它即还一份引用。
+**Handle Lifetime**: When AccessMode=ReadOnlyBorrow, the handle belongs to the producer and is valid until the next export or release by the producer. Cross-call holding requires dup/CFRetain and responsibility; When AccessMode=SharedReference, the descriptor carries LifetimeOwner; downstream users dispose it and return a reference.
 
-**LifetimeOwner 转移语义**（与导入源同口径）：交出后调用方不得再释放；接收方消费失败必须在返回前 Dispose，成功则挂接到自身资源寿命。
+**LifetimeOwner Transfer Semantics** (same caliber as import source): After handing over, the caller cannot release it again; If the receiver fails to consume it, it must be disposed before returning; if successful, it is hooked to its own resource lifetime.
 
-**出口=导入对称**：本描述符字段与 GpuFrameImportSource 一一对应，下游可一次映射为导入源喂给自有管线；契约层不提供转换方法（零实现），映射由消费侧一次分派完成。
+**Export = Import Symmetry**: This descriptor field corresponds one-to-one with GpuFrameImportSource, allowing downstream to be fed to your own pipeline by importing the source at once; The contract layer does not provide conversion methods (zero implementation); mapping is done one-time by the consumer side.
 
-**同步访问协议（四步，每次访问动态执行）**：1 acquire——Semaphores 模型 wait ConsumerWaitHandle，KeyedMutex 模型以 ConsumerAcquireKey 取锁，None 模型须平台明确保证顺序；2 use——采样/拷贝/推理；3 signal——Semaphores 模型 signal ConsumerSignalHandle，KeyedMutex 模型以 ConsumerReleaseKey 交还（只 acquire 不 signal 会让生产者永久阻塞）；4 release——释放自己那份引用（SharedReference）或按借用约定归还。
+**Synchronous Access Protocol (Four steps, executed dynamically each time)**: 1 acquire—Semaphores model waits ConsumerWaitHandle, KeyedMutex model uses ConsumerAcquireKey to lock locks, None model requires platform explicit guarantee order; 2 use — sample/copy/inference; 3 signal—Semaphores model signal ConsumerSignalHandle, KeyedMutex model returns as ConsumerReleaseKey (acquiring without signal will permanently block producers); 4 release—release your own reference (SharedReference) or return it according to the borrowing agreement.
 
-**引用计数与同步正交**：资源活着不等于 GPU 已写完；计数管 CPU 侧寿命，每次访问仍须走本协议。同步状态不固化进帧对象——描述符携带的是原语句柄（静态），wait/signal 是每次访问的动态动作。
+**Reference count and synchronous orthogonal**: Living resources do not mean the GPU has finished writing; The counter pipe has a CPU-side lifespan, and each access must still follow this protocol. Synchronous state does not solidify the frame-entering object—the descriptor carries the original handle (static), and wait/signal is a dynamic action for each access.
 
-**与共享表面描述符的分工**：后者服务宿主 UI 合成器路径（RGBA 收敛、源持有句柄）；本类型面向任意下游（保留源格式与色彩、可携带寿命钉扎）。两型并存，后端按消费场景择一填充。
+**Division of labor with shared surface descriptors**: the latter serves the host UI compositor path (RGBA convergence, source holds handle); This type is designed for any downstream (retaining source format and color, portable lifetime pinning). Both types coexist, with the backend filling one based on consumption scenarios.
 
-**AOT 兼容**：readonly record struct，无反射、无装箱路径。
+**AOT Compatible**: readonly record struct, no reflection, no boxing path.
 
 ## Members
 

@@ -26,15 +26,15 @@ public interface IShareableFrameResource : IFrameResource
 
 ## Remarks
 
-计数语义：创建时计数为 1（创建者持有）；TryRetain 成功加一；Release 减一；计数归零时释放底层资源（含挂接的寿命钉扎所有者）。
+Count semantics: count is 1 when created (held by the creator); TryRetain success adds one; Release minus one; When the count reaches zero, the underlying resource (including the lifetime pinning of the attached owner) is released.
 
-Dispose 等价于释放创建者持有的那一份引用（幂等）；仍有其他引用时底层资源不释放，最后一份 Release 时才真正释放。
+Dispose is equivalent to releasing the reference held by the creator (idempotent); When there are other references, the underlying resources are not released; the final release is the actual release.
 
-寿命钉扎复用导入源 LifetimeOwner 范式：资源把导入期钉扎所有者挂接在自身寿命上，计数归零释放时一并 Dispose 该所有者；不发明第二套寿命机制。
+Lifetime pinning multiplexing import source LifetimeOwner paradigm: The resource attaches the import-period pinned owner to its own lifetime, and when the count reaches zero and releases, Dispose the owner together; No second lifetime mechanism was invented.
 
-线程：TryRetain 与 Release 必须可从任意线程调用（原子计数）。
+Threads: TryRetain and Release must be callable from any thread (atomic count).
 
-异步策略：纯内存原子操作，同步，不补异步签名。
+Asynchronous policy: pure memory atomic operations, synchronous, no asynchronous signatures.
 
 ## Members
 
@@ -44,7 +44,7 @@ Dispose 等价于释放创建者持有的那一份引用（幂等）；仍有其
 bool TryRetain();
 ```
 
-尝试增加一份引用。资源已释放或不可共享时返回 false。
+Try adding a citation. Returns false when the resource has been released or is not shareable.
 
 ### Release
 

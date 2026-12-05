@@ -24,10 +24,10 @@ public interface IMediaPlayerFactory
 
 ## Remarks
 
-工厂自身为 Singleton（无状态）。每次 Create() 返回新实例（Session 级，Transient）。
+The factory itself is Singleton (stateless). Each time Create() returns a new instance (Session level, Transient).
 
-`Create(IMediaDemuxerFactory, IVideoDecoderFactory, IAudioDecoderFactory, ISubtitleDecoderFactory?)` 重载显式指定后端组，
-供中间件 / 高级消费方手动组合或运行时回退使用——该重载只依赖契约接口，不引用任何具体后端，严守依赖倒置。
+`Create(IMediaDemuxerFactory, IVideoDecoderFactory, IAudioDecoderFactory, ISubtitleDecoderFactory?)` Overload explicitly specified backend groups,
+For manual combination or runtime rollback by middleware/advanced consumers—this overload relies solely on contract interfaces, does not reference any specific backend, and strictly adheres to dependency inversion.
 
 ## Members
 

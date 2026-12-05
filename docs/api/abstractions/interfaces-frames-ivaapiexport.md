@@ -54,7 +54,7 @@ Surface pixel height (pixels).
 public uint DrmFourcc { get; init; }
 ```
 
-DRM fourcc（NV12 等）。
+DRM fourcc (NV12, etc.).
 
 ### Modifier
 

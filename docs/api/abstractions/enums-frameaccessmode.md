@@ -24,13 +24,13 @@ public enum FrameAccessMode
 
 ## Remarks
 
-`ReadOnlyBorrow`：提供方（管线/源）释放，不可跨线程或跨调用持有，回调返回或下一次写入后失效——只读消费回调的入参。
+`ReadOnlyBorrow`: Released by the provider (pipeline/source), cannot be held across threads or calls, invalidated after callback return or next write—read-only consumption of callback parameters.
 
-`OwnedTransfer`：当前持有者释放，单所有者内可跨调用持有，Dispose 后失效——管线主干帧与导入源的寿命钉扎。
+`OwnedTransfer`: Released by the current holder, can be held across calls within a single owner, invalidated after Dispose — pipeline backbone frame and import source lifetime pinning.
 
-`SharedReference`：各持有者各还一份引用，可跨线程持有，最后一份 Release 后底层资源才释放——Clone 产物、Retain 钉扎中的帧、带寿命钉扎的出口描述符。
+`SharedReference`: Each holder returns a reference, allowing cross-thread holding. The underlying resources are released after the final release—Clone products, frames in Retain pinning, and exit descriptors with lifetime pinning.
 
-ReadOnlyBorrow 不获得延寿权；延长寿命必须走显式 Retain/Clone 通道。
+ReadOnlyBorrow does not grant life extension; Extending lifespan requires using the visible Retain/Clone channel.
 
 ## Values
 

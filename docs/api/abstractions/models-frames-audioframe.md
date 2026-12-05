@@ -24,16 +24,16 @@ public sealed class AudioFrame : IDisposableFrame
 
 ## Remarks
 
-Span 访问模式：
+Span access mode:
 
 ```csharp
-ReadOnlySpan&lt;float&gt; samples = MemoryMarshal.Cast&lt;byte, float&gt;(frame.Data.Span);
-ReadOnlySpan&lt;short&gt; samples = MemoryMarshal.Cast&lt;byte, short&gt;(frame.Data.Span);
+ReadOnlySpan&lt;float&gt; samples = MemoryMarshal.Cast&lt;byte, float&gt;(frame. Data.Span);
+ReadOnlySpan&lt;short&gt; samples = MemoryMarshal.Cast&lt;byte, short&gt;(frame. Data.Span);
 ```
 
-属性使用 internal set，`Reset` 方法供解码器复用帧实例（帧池化）。
+The property uses the internal set,`Reset` method for the decoder to reuse frame instances (framepooling).
 
-**零拷贝支持**：`Data` 可直接映射原生引用计数 buffer，所有者以中立 `IDisposable` 经 `Reset` 传入；`Dispose` 与下一次 `Reset` 均会释放所有者（原生引用计数减一）。所有者释放后不得再访问 `Data`。
+**zero-copy support**: `Data` can directly map native reference count buffers, with the owner passing in as neutral `IDisposable` via `Reset`; Both `Dispose` and the next `Reset` release the owner (native reference count minus one). Once the owner releases it, access to `Data` is prohibited.
 
 ## Members
 

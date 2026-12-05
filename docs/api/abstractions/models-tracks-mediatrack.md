@@ -24,8 +24,8 @@ public sealed class MediaTrack
 
 ## Remarks
 
-Codec 用 `VideoCodec` / `AudioCodec` / `SubtitleCodec`
-三个独立可空属性表达，不用泛型。
+Codec with `VideoCodec` / `AudioCodec` / `SubtitleCodec`
+Three independent nullable attributes are expressed, without generics.
 
 ## Members
 

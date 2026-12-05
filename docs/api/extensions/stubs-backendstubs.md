@@ -12,7 +12,7 @@ lang: "en-US"
 
 Source: [`BackendStubs.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/Stubs/BackendStubs.cs)
 
-WebRTC 后端配置选项（桩；该后端不支持，类型仅用于保持 API 形状）。
+WebRTC backend configuration options (stubs; This backend is not supported; the type is only used to preserve API shapes).
 
 ## Declaration
 

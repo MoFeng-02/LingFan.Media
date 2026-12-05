@@ -24,13 +24,13 @@ public sealed class SoftwareFrameResource : IFrameResource, IShareableFrameResou
 
 ## Remarks
 
-**为什么放在 Abstractions**：Backends.FFmpeg 只引用 Abstractions，而其 FFmpegVideoDecoder 在软件解码路径中必须创建 SoftwareFrameResource；放到 Renderers 模块会让 Backends 无法访问。
+**Why put it in Abstractions**: Backends.FFmpeg only references Abstractions, while its FFmpegVideoDecoder must create a SoftwareFrameResource in the software decoding path; Placing it in the Renderers module will make Backends inaccessible.
 
-**内存所有权**：`Data` 表示资源拥有该内存。FFmpeg 软解拷贝路径先由 av_frame_get_buffer 分配、拷贝进 `Memory{T}`，再 av_frame_free 释放原生帧；常规路径从 ArrayPool 租借/归还以减少 GC 压力（60fps 下每秒约 60 帧）；零拷贝路径下 `Data` 直接映射原生引用计数 buffer，生命周期由中立 `IDisposable` 所有者控制，本层不依赖任何后端类型。
+**Memory Ownership**: `Data` indicates the resource owns the memory. The FFmpeg software decoup copy path is first allocated and copied by av_frame_get_buffer into `Memory{T}`, then av_frame_free releases native frames; Regular paths are rented/returned from ArrayPool to reduce GC pressure (about 60 frames per second at 60fps); Under zero-copy paths, `Data` directly maps native reference counts to buffers, with lifecycle controlled by the neutral `IDisposable` owner, and this layer does not depend on any backend types.
 
-`Dispose` 归还 ArrayPool buffer 或释放零拷贝所有者（原生引用计数减一）。
+`Dispose` Return the ArrayPool buffer or release the owner of the zero-copy (native reference count minus one).
 
-**AOT 兼容**：sealed 类，无反射，ArrayPool 为运行时内置 API。
+**AOT Compatible**: sealed class, non-reflective, ArrayPool is a built-in API at runtime.
 
 ## Members
 
@@ -88,7 +88,7 @@ Frame color space description (can be empty; Passed through by the decoder, the 
 public int Stride { get; internal set; }
 ```
 
-平面 0 的行字节数（stride）。`0` 表示未指定——数据为紧凑布局（宽度 x 每像素字节数）；零拷贝路径传入原生 buffer 的实际 stride，可能因对齐填充大于紧凑行宽，渲染方须按行拷贝。
+Number of row bytes (stride) on plane 0. `0` means not specified—data is a compact layout (width x bytes per pixel); The actual stride passed to the native buffer via zero-copy path may have alignment padding greater than the compact line width, forcing renderers to copy line by line.
 
 ### Read
 
@@ -106,7 +106,7 @@ public SoftwareFrameResource(int width, int height, PixelFormat format, int data
 
 Create instances from `ArrayPool{T}` Leased memory to reduce GC pressure.
 
-调用方通过 `Data`.`Span` 写入数据；Dispose 时自动归还数组到 `ArrayPool{T}`。
+The caller writes data via `Data`.`Span`; Automatically returns the array to `ArrayPool{T}` during Dispose.
 
 **Parameters**
 
@@ -121,7 +121,7 @@ Create instances from `ArrayPool{T}` Leased memory to reduce GC pressure.
 public SoftwareFrameResource(int width, int height, PixelFormat format, Memory<byte> data);
 ```
 
-使用外部提供的 `Memory{T}` 创建实例（不租借 ArrayPool）。
+Create instances using externally provided `Memory{T}` (do not rent ArrayPool).
 
 **Parameters**
 
@@ -137,7 +137,7 @@ public SoftwareFrameResource(int width, int height, PixelFormat format,
     Memory<byte> data, int stride, IDisposable dataOwner);
 ```
 
-零拷贝构造：`data` 直接映射原生引用计数 buffer，生命周期由 `dataOwner` 控制。
+Zero-copy construction: `data` directly maps native reference count buffers, with lifecycle controlled by `dataOwner`.
 
 **Parameters**
 
@@ -146,7 +146,7 @@ public SoftwareFrameResource(int width, int height, PixelFormat format,
 - `format`: Pixel format.
 - `data`: Data view mapped to native memory (without copying).
 - `stride`: Number of row bytes on plane 0 (native buffer actual stride, may include alignment padding).
-- `dataOwner`: 原生内存所有者（中立 &lt;see cref="IDisposable"/&gt;，后端传入引用计数句柄）。Dispose 时释放该所有者，原生引用计数减一；所有者释放后不得再访问 &lt;see cref="Data"/&gt;。
+- `dataOwner`: Native memory owner (neutral&lt;see cref="IDisposable"/&gt;, backend passes in reference count handle). When Disposing, the owner is released, and the native reference count is minus one; Once the owner is released, access to &lt;see cref="Data"/&gt; is prohibited.
 
 ### TryRetain
 

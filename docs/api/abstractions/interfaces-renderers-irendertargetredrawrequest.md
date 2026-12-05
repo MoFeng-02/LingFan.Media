@@ -24,11 +24,11 @@ public interface IRenderTargetRedrawRequest
 
 ## Remarks
 
-**为什么是可选契约而不写进 `IRenderTarget`**：只有「内容由渲染器主动写入画布、需要宿主合成器再刷一拍」的渲染目标才需要它（例如 Android 的 `TextureView`、Windows 的 Win2D `CanvasControl`）。离屏目标、由渲染器自己驱动重绘循环的目标都不需要，给它们加强制成员只会强迫出无意义的空实现。
+**Why is it optional contract not written to `IRenderTarget`**: Only rendering targets where "content is actively written to the canvas by the renderer and require the host compositor to re-burn" require it (for example, Android `TextureView`, Windows Win2D `CanvasControl`). Off-screen targets and targets driven by the renderer itself for redraw loops are unnecessary; strengthening them only forces meaningless empty implementations.
 
-**渲染器侧的用法**：渲染器写完一帧、提交缓冲之后调用一次，触发宿主下一拍上屏。渲染器用 `target is IRenderTargetRedrawRequest` 能力自报，认不出就跳过——渲染器骨架里因此不出现任何平台类型，符合「适配器无状态、能力自报」的上屏边界原则。
+**Renderer-side usage**: After the renderer writes a frame and submits the buffer, it is called once to trigger the host's next move to the screen. The renderer uses `target is IRenderTargetRedrawRequest` to self-report capabilities; if unrecognized, it is skipped—so no platform types appear in the renderer skeleton, following the upper-screen boundary principle of "adapter stateless, capability self-reporting."
 
-**线程模型**：实现须自行把调用编组到宿主 UI 线程；重复调用应可由平台合成调度合并。
+**Thread Model**: Implementation requires grouping calls into the host UI thread yourself; Repeated calls should be mergable by platform synthesis scheduling.
 
 ## Members
 
