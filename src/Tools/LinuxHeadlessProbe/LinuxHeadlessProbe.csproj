@@ -25,7 +25,7 @@
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Sources\LingFan.Media.Sources.csproj" />
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
-    <ProjectReference Include="..\..\Outputs\LingFan.Media.Outputs\LingFan.Media.Outputs.csproj" />
+    <ProjectReference Include="..\..\Outputs\LingFan.Media.Outputs.OpenAL\LingFan.Media.Outputs.OpenAL.csproj" />
   </ItemGroup>
 
   <ItemGroup>

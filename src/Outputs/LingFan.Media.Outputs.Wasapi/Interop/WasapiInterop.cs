@@ -46,14 +46,8 @@ internal static partial class WasapiInterop
 {
     // 常量
 
-    /// <summary>COINIT_MULTITHREADED：多线程单元，COM 对象可跨线程访问。</summary>
-    public const uint COINIT_MULTITHREADED = 0x0;
 
-    /// <summary>COINIT_APARTMENTTHREADED：单线程单元。</summary>
-    public const uint COINIT_APARTMENTTHREADED = 0x2;
 
-    /// <summary>RPC_E_CHANGED_MODE：线程已初始化为不同的 COM 单元模式。</summary>
-    public const int RPC_E_CHANGED_MODE = unchecked((int)0x80010106);
 
     /// <summary>CLSCTX_ALL：所有类上下文。</summary>
     public const int CLSCTX_ALL = 0x17;
@@ -179,14 +173,6 @@ internal static partial class WasapiInterop
 
     // P/Invoke
 
-    // PreserveSig=true（默认）——必须保留HRESULT返回值，
-    // 因为 RPC_E_CHANGED_MODE 是失败HRESULT但需要特殊处理（不抛异常而是跳过CoUninitialize），
-    // PreserveSig=false 会让marshaler自动抛COMException，导致RPC_E_CHANGED_MODE分支不可达。
-    [LibraryImport("ole32.dll")]
-    public static partial int CoInitializeEx(IntPtr pvReserved, uint dwCoInit);
-
-    [LibraryImport("ole32.dll")]
-    public static partial void CoUninitialize();
 
     [LibraryImport("ole32.dll")]
     public static partial int CoCreateInstance(

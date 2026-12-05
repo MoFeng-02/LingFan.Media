@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
 
+using LingFan.Media.Outputs.Shared.Com;
+
 namespace LingFan.Media.Outputs.Wasapi;
 
 /// <summary>

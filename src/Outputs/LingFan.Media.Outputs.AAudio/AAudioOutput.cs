@@ -2,6 +2,8 @@ using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
+using LingFan.Media.Outputs.Shared.Pcm;
+
 namespace LingFan.Media.Outputs.AAudio;
 
 /// <summary>
@@ -140,7 +142,7 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
         {
             Span<byte> dst = rented.AsSpan(0, byteLength);
             src.CopyTo(dst);
-            ApplyGainS16(dst, _volume);
+            PcmGain.ApplyS16(dst, _volume);
             WriteAll(dst, frame.FrameCount);
         }
         finally
@@ -171,13 +173,6 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
         }
     }
 
-    /// <summary>对 S16 交错 PCM 应用线性增益（就地缩放）。</summary>
-    private static void ApplyGainS16(Span<byte> pcm, float gain)
-    {
-        Span<short> samples = MemoryMarshal.Cast<byte, short>(pcm);
-        for (int i = 0; i < samples.Length; i++)
-            samples[i] = (short)Math.Clamp((int)(samples[i] * gain), short.MinValue, short.MaxValue);
-    }
 
     /// <inheritdoc/>
     public void Pause()

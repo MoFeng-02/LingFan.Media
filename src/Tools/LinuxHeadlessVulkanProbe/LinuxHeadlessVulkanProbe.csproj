@@ -31,7 +31,7 @@
     <!-- Linux VAAPI 零拷贝导出（IVaApiExport → VaApiInterop）：仅 Linux 调用，注册后请求硬解即启用真实零拷贝硬解。 -->
     <ProjectReference Include="..\..\Platforms\LingFan.Media.Platforms\LingFan.Media.Platforms.csproj" />
     <!-- 音频输出（openal 真实出声 / silent 数据出餐，由 audio 参数选择） -->
-    <ProjectReference Include="..\..\Outputs\LingFan.Media.Outputs\LingFan.Media.Outputs.csproj" />
+    <ProjectReference Include="..\..\Outputs\LingFan.Media.Outputs.OpenAL\LingFan.Media.Outputs.OpenAL.csproj" />
   </ItemGroup>
 
   <ItemGroup>

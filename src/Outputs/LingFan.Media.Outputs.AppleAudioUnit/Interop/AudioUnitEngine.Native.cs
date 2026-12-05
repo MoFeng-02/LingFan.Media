@@ -8,7 +8,7 @@ namespace LingFan.Media.Outputs.AppleAudioUnit;
 /// </summary>
 [SupportedOSPlatform("macos")]
 [SupportedOSPlatform("ios")]
-internal sealed unsafe partial class AudioUnitEngine
+public sealed unsafe partial class AudioUnitEngine
 {
     private const string AudioToolboxLibrary = "/System/Library/Frameworks/AudioToolbox.framework/AudioToolbox";
 

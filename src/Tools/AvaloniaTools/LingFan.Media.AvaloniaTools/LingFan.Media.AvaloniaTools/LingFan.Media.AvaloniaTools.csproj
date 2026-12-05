@@ -51,7 +51,8 @@
 		<!-- Android 后端（MediaExtractor + MediaCodec）不在此引用：其为 100% Android 特化（net10.0-android），
 		     由 net10.0-android 入口工程直接引用并经 Extensions 平台注册钩子（MediaBuilderPlatformRegistrar）注入。 -->
 		<ProjectReference Include="..\..\..\..\Renderers\LingFan.Media.Renderers.D3D11\LingFan.Media.Renderers.D3D11.csproj" />
-		<ProjectReference Include="..\..\..\..\Outputs\LingFan.Media.Outputs\LingFan.Media.Outputs.csproj" />
+		<ProjectReference Include="..\..\..\..\Outputs\LingFan.Media.Outputs.Wasapi\LingFan.Media.Outputs.Wasapi.csproj" />
+		<ProjectReference Include="..\..\..\..\Outputs\LingFan.Media.Outputs.OpenSles\LingFan.Media.Outputs.OpenSles.csproj" />
 		<ProjectReference Include="..\..\..\..\Presenters\LingFan.Media.Presenters\LingFan.Media.Presenters.csproj" />
 	</ItemGroup>
 </Project>

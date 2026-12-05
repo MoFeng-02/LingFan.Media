@@ -2,25 +2,25 @@ using System.Collections.Concurrent;
 using System.Runtime.ExceptionServices;
 using System.Runtime.Versioning;
 
-namespace LingFan.Media.Outputs.Wasapi;
+namespace LingFan.Media.Outputs.Shared.Com;
 
 /// <summary>
 /// 专用 STA COM 工作线程（单一职责组件）：提供"一个线程、一个 COM 单元、所有调用同线程"的执行上下文。
 /// </summary>
 /// <remarks>
 /// <para><b>唯一职责</b>：线程与 COM 单元的生命周期管理 + 工作项投递。本类<b>不认识任何 WASAPI 概念</b>，
-/// 不持有任何 COM 指针——持有者是使用它的组件（如 <see cref="WasapiAudioEngine"/>）。</para>
+/// 不持有任何 COM 指针——持有者是使用它的组件（如 WASAPI 音频引擎）。</para>
 /// <para><b>COM 单元亲和</b>：在专用线程上创建的 COM 对象，其 <c>Release</c> 必须
 /// (1)在同一线程执行、(2)先于该线程的 <c>CoUninitialize</c>。本类通过
 /// <see cref="Shutdown"/> 的 <c>releaseOnWorker</c> 回调保证这一顺序：回调在工作线程内执行完毕后，
 /// 线程 proc 的 <c>finally</c> 才调用 <c>CoUninitialize</c>。</para>
-/// <para><b>与 <see cref="WasapiRenderLoop"/> 的关系</b>：RenderLoop 有自己内建的 STA 线程（还兼做音频帧写入、
-/// 关闭信号、背压等），不使用本类；本类是给"纯控制类"COM 组件（如 <see cref="WasapiAudioEngine"/>）
+/// <para><b>与 WASAPI 渲染循环的关系</b>：渲染循环有自己内建的 STA 线程（还兼做音频帧写入、
+/// 关闭信号、背压等），不使用本类；本类是给"纯控制类"COM 组件（如 WASAPI 音频引擎）
 /// 用的最小 STA 执行上下文实现。</para>
 /// <para><b>AOT</b>：无反射、无 <c>[ComImport]</c>，仅 <c>Thread</c> + 队列 + 事件。</para>
 /// </remarks>
 [SupportedOSPlatform("windows")]
-internal sealed class StaComWorker : IDisposable
+public sealed class StaComWorker : IDisposable
 {
     private readonly ConcurrentQueue<WorkItem> _queue = new();
     private readonly AutoResetEvent _signal = new(false);
@@ -140,7 +140,7 @@ internal sealed class StaComWorker : IDisposable
 
     private void ThreadProc()
     {
-        WasapiInterop.CoInitializeEx(IntPtr.Zero, WasapiInterop.COINIT_APARTMENTTHREADED);
+        ComApartment.CoInitializeEx(IntPtr.Zero, ComApartment.COINIT_APARTMENTTHREADED);
         _ready.Set();
         try
         {
@@ -179,7 +179,7 @@ internal sealed class StaComWorker : IDisposable
         }
         finally
         {
-            WasapiInterop.CoUninitialize();
+            ComApartment.CoUninitialize();
         }
     }
 

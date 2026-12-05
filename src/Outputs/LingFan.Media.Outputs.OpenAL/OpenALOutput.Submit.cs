@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.Runtime.Versioning;
 
+using LingFan.Media.Outputs.Shared.Pcm;
+
 namespace LingFan.Media.Outputs.OpenAL;
 
 /// <summary>
@@ -54,7 +56,7 @@ internal sealed unsafe partial class OpenALOutput
             try
             {
                 Span<short> dst = MemoryMarshal.Cast<byte, short>(rented.AsSpan(0, s16ByteLength));
-                ConvertToS16(frame.Data.Span, dst, frame.SampleFormat);
+                PcmS16.ConvertTo(frame.Data.Span, dst, frame.SampleFormat);
                 fixed (byte* p = rented)
                 {
                     QueueConvertedFrame(p, s16ByteLength, frameCount);
@@ -158,28 +160,6 @@ internal sealed unsafe partial class OpenALOutput
             Volatile.Write(ref _lastStepQpc, System.Diagnostics.Stopwatch.GetTimestamp());
     }
 
-    /// <summary>将 S32/F32 PCM 归一到交错 S16（OpenAL core 通用格式）。</summary>
-    private static void ConvertToS16(ReadOnlySpan<byte> src, Span<short> dst, SampleFormat format)
-    {
-        switch (format)
-        {
-            case SampleFormat.S16:
-                MemoryMarshal.Cast<byte, short>(src).CopyTo(dst);
-                break;
-            case SampleFormat.S32:
-                var s32 = MemoryMarshal.Cast<byte, int>(src);
-                for (int i = 0; i < dst.Length; i++)
-                    dst[i] = (short)(s32[i] >> 16);
-                break;
-            case SampleFormat.F32:
-                var f32 = MemoryMarshal.Cast<byte, float>(src);
-                for (int i = 0; i < dst.Length; i++)
-                    dst[i] = (short)Math.Clamp(f32[i] * 32768f, -32768f, 32767f);
-                break;
-            default:
-                throw new NotSupportedException($"不支持的采样格式：{format}");
-        }
-    }
 
     private readonly struct QueuedBuffer
     {

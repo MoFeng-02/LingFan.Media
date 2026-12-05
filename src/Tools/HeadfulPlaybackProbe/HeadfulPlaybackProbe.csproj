@@ -54,7 +54,7 @@
 		     hw + ffmpeg 时经 D3D11 共享句柄导入（走 GPUShare.D3D11），Vulkan 侧另做 GPU LUID 对齐。 -->
 		<ProjectReference Include="..\..\Renderers\LingFan.Media.Renderers.Vulkan\LingFan.Media.Renderers.Vulkan.csproj" />
 		<ProjectReference Include="..\..\Renderers\LingFan.Media.Renderers.OpenGL\LingFan.Media.Renderers.OpenGL.csproj" />
-		<ProjectReference Include="..\..\Outputs\LingFan.Media.Outputs\LingFan.Media.Outputs.csproj" />
+		<ProjectReference Include="..\..\Outputs\LingFan.Media.Outputs.Wasapi\LingFan.Media.Outputs.Wasapi.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

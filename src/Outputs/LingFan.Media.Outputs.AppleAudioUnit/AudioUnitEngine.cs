@@ -7,8 +7,8 @@ namespace LingFan.Media.Outputs.AppleAudioUnit;
 /// </summary>
 /// <remarks>
 /// <para>职责：通过 AudioToolbox AudioUnit v2 C API 播放交错 S16 PCM。
-/// <see cref="CoreAudio.CoreAudioOutput"/>（macOS，kAudioUnitSubType_DefaultOutput）与
-/// <see cref="AVAudioEngine.AvAudioEngineOutput"/>（iOS，kAudioUnitSubType_RemoteIO）共用本引擎
+/// <c>CoreAudioOutput</c>（macOS，kAudioUnitSubType_DefaultOutput）与
+/// <c>AvAudioEngineOutput</c>（iOS，kAudioUnitSubType_RemoteIO）共用本引擎
 /// （走 RemoteIO 共用 AudioUnit 路径，不走 Obj-C AVAudioEngine 封装）。</para>
 /// <para><b>数据模型</b>：AudioUnit 为拉模式——注册 <c>AURenderCallback</c>，CoreAudio 实时线程回调拉取 PCM；
 /// <see cref="Submit"/> 推入托管环形缓冲（500ms 容量），缓冲满时阻塞等待（带 2 秒超时）自带背压；
@@ -26,13 +26,13 @@ namespace LingFan.Media.Outputs.AppleAudioUnit;
 /// </remarks>
 [SupportedOSPlatform("macos")]
 [SupportedOSPlatform("ios")]
-internal sealed unsafe partial class AudioUnitEngine : IDisposable
+public sealed unsafe partial class AudioUnitEngine : IDisposable
 {
     // AudioUnit 常量（AudioToolbox/AUComponent.h，FourCC）
     /// <summary>kAudioUnitSubType_DefaultOutput（'def '，macOS 默认输出设备）。</summary>
-    internal const uint SubTypeDefaultOutput = 0x64656620;
+    public const uint SubTypeDefaultOutput = 0x64656620;
     /// <summary>kAudioUnitSubType_RemoteIO（'rioc'，iOS 音频硬件 I/O）。</summary>
-    internal const uint SubTypeRemoteIO = 0x72696F63;
+    public const uint SubTypeRemoteIO = 0x72696F63;
 
     private const uint TypeOutput = 0x61756F75;          // kAudioUnitType_Output 'auou'
     private const uint ManufacturerApple = 0x6170706C;   // kAudioUnitManufacturer_Apple 'appl'
@@ -64,14 +64,14 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
 
     /// <param name="componentSubType"><see cref="SubTypeDefaultOutput"/>（macOS）或 <see cref="SubTypeRemoteIO"/>（iOS）。</param>
     /// <param name="displayName">错误消息前缀（如 "CoreAudio" / "AVAudioEngine(RemoteIO)"）。</param>
-    internal AudioUnitEngine(uint componentSubType, string displayName)
+    public AudioUnitEngine(uint componentSubType, string displayName)
     {
         _componentSubType = componentSubType;
         _displayName = displayName;
     }
 
     /// <summary>标记外层 InitializeAsync 契约已完成（同步、无 I/O）。</summary>
-    internal void MarkReady()
+    public void MarkReady()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_readyForInit)
@@ -80,7 +80,7 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
     }
 
     /// <summary>创建 AudioUnit、设置流格式、注册渲染回调并启动播放。同步原生调用。</summary>
-    internal void Initialize(int sampleRate, int channels)
+    public void Initialize(int sampleRate, int channels)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_readyForInit)
@@ -174,7 +174,7 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
     }
 
     /// <summary>暂停播放（AudioOutputUnitStop，同步）。</summary>
-    internal void Pause()
+    public void Pause()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_initialized || _audioUnit == IntPtr.Zero) return;
@@ -182,7 +182,7 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
     }
 
     /// <summary>恢复播放（AudioOutputUnitStart，同步）。</summary>
-    internal void Resume()
+    public void Resume()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_initialized || _audioUnit == IntPtr.Zero) return;
@@ -190,7 +190,7 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
     }
 
     /// <summary>清空环形缓冲中未播放的数据（同步、纯内存）。</summary>
-    internal void Flush()
+    public void Flush()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_initialized) return;
@@ -202,7 +202,7 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
     }
 
     /// <summary>播放位置：渲染回调已消费的数据帧数换算时间（同步、纯内存）。</summary>
-    internal TimeSpan GetPlaybackPosition()
+    public TimeSpan GetPlaybackPosition()
     {
         if (!_initialized || _sampleRate <= 0) return TimeSpan.Zero;
         long frames = Interlocked.Read(ref _framesRendered);
@@ -210,7 +210,7 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
     }
 
     /// <summary>延迟估算：环形缓冲容量时长（同步、纯内存）。</summary>
-    internal TimeSpan Latency
+    public TimeSpan Latency
     {
         get
         {
@@ -220,7 +220,7 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
     }
 
     /// <summary>音量（0.0~1.0，软件增益，Submit 时应用）。</summary>
-    internal float Volume
+    public float Volume
     {
         get => _volume;
         set

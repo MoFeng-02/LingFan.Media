@@ -89,7 +89,6 @@
 		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Sources\LingFan.Media.Sources.csproj" />
 		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
 		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
-		<ProjectReference Include="..\..\..\Outputs\LingFan.Media.Outputs\LingFan.Media.Outputs.csproj" />
 	</ItemGroup>
 
 	<!-- Windows：FFmpeg 的 D3D11VA 硬解产出可被 D2D 直接采样的 D3D11 纹理（真零拷贝），

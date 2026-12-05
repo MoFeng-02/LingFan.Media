@@ -5,7 +5,6 @@ using LingFan.Media.Abstractions;
 using LingFan.Media.Backends.Apple;
 using LingFan.Media.Consumers;
 using LingFan.Media.Extensions;
-using LingFan.Media.Outputs.CoreAudio;
 using LingFan.Media.Renderers.Metal;
 using LingFan.Media.Sources;
 using Microsoft.Extensions.DependencyInjection;

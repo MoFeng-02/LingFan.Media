@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Runtime.Versioning;
 
+using LingFan.Media.Outputs.Shared.Com;
+
 namespace LingFan.Media.Outputs.Wasapi;
 
 // WasapiRenderLoop 的 Render 职责段（部分类，由 WasapiRenderLoop.cs 按职责拆分，编译期等价）。
@@ -12,7 +14,7 @@ internal sealed partial class WasapiRenderLoop
 {
     private void RenderThreadProc()
     {
-        WasapiInterop.CoInitializeEx(IntPtr.Zero, WasapiInterop.COINIT_APARTMENTTHREADED);
+        ComApartment.CoInitializeEx(IntPtr.Zero, ComApartment.COINIT_APARTMENTTHREADED);
         _started.Set();
         LogOpen("STA线程CoInit完成");
         try
@@ -80,7 +82,7 @@ internal sealed partial class WasapiRenderLoop
         }
         finally
         {
-            WasapiInterop.CoUninitialize();
+            ComApartment.CoUninitialize();
         }
     }
 

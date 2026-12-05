@@ -32,7 +32,15 @@
     <Project Path="src/Renderers/LingFan.Media.Renderers.Vulkan/LingFan.Media.Renderers.Vulkan.csproj" />
   </Folder>
   <Folder Name="/Outputs/">
-    <Project Path="src/Outputs/LingFan.Media.Outputs/LingFan.Media.Outputs.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.Shared/LingFan.Media.Outputs.Shared.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.Wasapi/LingFan.Media.Outputs.Wasapi.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.OpenAL/LingFan.Media.Outputs.OpenAL.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.AAudio/LingFan.Media.Outputs.AAudio.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.OpenSles/LingFan.Media.Outputs.OpenSles.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.AppleAudioUnit/LingFan.Media.Outputs.AppleAudioUnit.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.CoreAudio/LingFan.Media.Outputs.CoreAudio.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.AvAudioEngine/LingFan.Media.Outputs.AvAudioEngine.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.Alsa/LingFan.Media.Outputs.Alsa.csproj" />
   </Folder>
   <Folder Name="/GPUShare/">
     <Project Path="src/GPUShare/LingFan.Media.GPUShare.D3D11/LingFan.Media.GPUShare.D3D11.csproj" />

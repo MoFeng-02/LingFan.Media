@@ -22,7 +22,7 @@
     <!-- 刻意「只引音频输出链路」：不引 MediaFoundation / Sources / Consumers，
          从工程引用层面就保证「本探针不可能牵扯解码」，使阴性结果具备排除力。 -->
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
-    <ProjectReference Include="..\..\Outputs\LingFan.Media.Outputs\LingFan.Media.Outputs.csproj" />
+    <ProjectReference Include="..\..\Outputs\LingFan.Media.Outputs.Wasapi\LingFan.Media.Outputs.Wasapi.csproj" />
   </ItemGroup>
 
 </Project>

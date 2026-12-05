@@ -2,6 +2,8 @@ using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
+using LingFan.Media.Outputs.Shared.Pcm;
+
 namespace LingFan.Media.Outputs.AppleAudioUnit;
 
 /// <summary>
@@ -9,7 +11,7 @@ namespace LingFan.Media.Outputs.AppleAudioUnit;
 /// </summary>
 [SupportedOSPlatform("macos")]
 [SupportedOSPlatform("ios")]
-internal sealed unsafe partial class AudioUnitEngine
+public sealed unsafe partial class AudioUnitEngine
 {
     // 环形缓冲（托管，回调与 Submit 经 _gate 同步）
     private readonly object _gate = new();
@@ -19,7 +21,7 @@ internal sealed unsafe partial class AudioUnitEngine
     private int _count;
 
     /// <summary>提交音频帧：软件增益后写入环形缓冲（满时阻塞背压，2 秒超时）。同步边界（原生调用）；不接管帧所有权。</summary>
-    internal void Submit(AudioFrame frame)
+    public void Submit(AudioFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -50,7 +52,7 @@ internal sealed unsafe partial class AudioUnitEngine
         {
             Span<byte> dst = rented.AsSpan(0, byteLength);
             src.CopyTo(dst);
-            ApplyGainS16(dst, _volume);
+            PcmGain.ApplyS16(dst, _volume);
             WriteToRing(dst);
         }
         finally
@@ -149,11 +151,4 @@ internal sealed unsafe partial class AudioUnitEngine
         return NoErr;
     }
 
-    /// <summary>对 S16 交错 PCM 应用线性增益（就地缩放）。</summary>
-    private static void ApplyGainS16(Span<byte> pcm, float gain)
-    {
-        Span<short> samples = MemoryMarshal.Cast<byte, short>(pcm);
-        for (int i = 0; i < samples.Length; i++)
-            samples[i] = (short)Math.Clamp((int)(samples[i] * gain), short.MinValue, short.MaxValue);
-    }
 }
