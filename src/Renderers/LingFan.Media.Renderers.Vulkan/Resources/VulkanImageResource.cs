@@ -28,7 +28,7 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
 
     /// <summary>
     /// 拷贝本帧资源：经回读桥产出 CPU 副本（BGRA32）。设备侧 vkCmdCopyImage blit 待 Linux/GPU 端点实装；
-    /// 无回读桥时自报不支持（不假绿）。
+    /// 无回读桥时自报不支持。
     /// </summary>
     public bool TryCopy(out IFrameResource? copy)
     {
@@ -57,7 +57,7 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     public PixelFormat Format { get; }
 
     /// <summary>导入纹理的子资源 / 切片索引（D3D11 纹理数组时对应 <c>avFrame->data[1]</c>）。
-    /// 出餐侧 <see cref="VulkanRenderer.BlitVulkanImageResource(VulkanImageResource, Image)"/> 据此选 <c>baseArrayLayer</c>。</summary>
+    /// 呈现侧 <see cref="VulkanRenderer.BlitVulkanImageResource(VulkanImageResource, Image)"/> 据此选 <c>baseArrayLayer</c>。</summary>
     public int SubresourceIndex => _subresourceIndex;
 
     /// <summary>Vulkan 图像句柄。</summary>

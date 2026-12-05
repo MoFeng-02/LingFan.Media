@@ -4,8 +4,8 @@ namespace LingFan.Media.Abstractions;
 /// 媒体轨道信息。
 /// </summary>
 /// <remarks>
-/// Codec 字段拆为 <see cref="VideoCodec"/> / <see cref="AudioCodec"/> / <see cref="SubtitleCodec"/>
-/// 三个独立可空属性，不用泛型。
+/// Codec 用 <see cref="VideoCodec"/> / <see cref="AudioCodec"/> / <see cref="SubtitleCodec"/>
+/// 三个独立可空属性表达，不用泛型。
 /// </remarks>
 public sealed class MediaTrack
 {

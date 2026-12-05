@@ -57,7 +57,7 @@ internal static class TrackWalker
         return track;
     }
 
-    /// <summary>edts 走读：首期仅接受单 elst（多 elst 拒绝）。</summary>
+    /// <summary>edts 走读：当前仅接受单 elst（多 elst 拒绝）。</summary>
     private static async ValueTask WalkEditsAsync(IMediaStream stream, BoxHeader edts, TrackModel track, CancellationToken ct)
     {
         long end = edts.PayloadOffset + edts.PayloadLength;

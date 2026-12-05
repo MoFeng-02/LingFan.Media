@@ -150,7 +150,7 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     internal Task? PipelineTask => _pipelineTask;
 
     /// <summary>
-    /// 重播（Ended->Playing）修复：与 <see cref="VideoPipeline.SetPacketQueue"/> 同构。
+    /// 重播（Ended->Playing）：与 <see cref="VideoPipeline.SetPacketQueue"/> 同构。
     /// <see cref="BufferManager.ResetQueues"/> 在流末 EOF 后重建包通道实例，
     /// 本管线需把内部持有的包队列引用重指向新通道，避免重播时解码循环从已 Complete 的旧通道读到 EOF。
     /// </summary>
@@ -245,7 +245,7 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
         _cts.Cancel();
     }
 
-    // 前瞻窗口（预解码帧数）：让提交阶段能成批提交，折叠逐帧 STA 跨线程往返的固定开销（修复听感卡顿/掉速）。
+    // 前瞻窗口（预解码帧数）：让提交阶段能成批提交，折叠逐帧 STA 跨线程往返的固定开销（消除逐帧提交的听感卡顿/掉速）。
     private const int PrerollFrames = 16;
 
     // 小量子连续提交：每次最多提交 ~MaxSubmitChunkMs 的音频，使渲染线程的 submittedSamples 连续推进

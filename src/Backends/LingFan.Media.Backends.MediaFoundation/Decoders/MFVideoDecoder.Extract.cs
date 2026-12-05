@@ -32,7 +32,7 @@ internal sealed partial class MFVideoDecoder
             else if (_lastFramePts != TimeSpan.Zero)
             {
                 // DRAIN/重排帧时间戳缺失：用上一成功帧 PTS + Duration 递增外推，禁用 0
-                // （否则末段帧 PTS=0 -> delta 巨负 -> 必 Drop，正是尾帧丢失诱因之一）。
+                // （否则末段帧 PTS=0，delta 巨负，必然被 Drop，造成尾帧丢失）。
                 ts = _lastFramePts + _lastFrameDur;
                 _lastFramePts = ts;
             }
@@ -45,7 +45,7 @@ internal sealed partial class MFVideoDecoder
             // DXVA 零拷贝路径：必须用 GetBufferByIndex 取 sample 原始 buffer，再 QI IMFDXGIBuffer。
             // 绝不能改用 ConvertToContiguousBuffer：其契约就是「把 sample 合并并读回到连续系统内存」，
             //    永远返回 CPU buffer、绝不可能承载 DXGI 纹理——用 ConvertToContiguousBuffer 做零拷贝在原理上注定失败。
-            // vtable 槽位（与运行时已验证的 ConvertToContiguousBuffer=38 / AddBuffer=39 一致，IMFSample 第 8 方法）：
+            // vtable 槽位（IMFSample 第 8 方法，与 ConvertToContiguousBuffer=38 / AddBuffer=39 的序号自洽）：
             //   GetBufferByIndex = 绝对 40 -> slotIndex 37
             IntPtr rawBuffer = IntPtr.Zero;
             if (_dxvaActive)
@@ -75,7 +75,7 @@ internal sealed partial class MFVideoDecoder
 
             // 软解拷贝路径：输出数据可能分散在多个 buffer，ConvertToContiguousBuffer 合并并读回系统内存。
             // IMFSample 槽位：ConvertToContiguousBuffer = 绝对 41 -> slotIndex 38
-            // （IMFAttributes 恰 30 方法，IMFSample 第 9 方法；运行时已验证 slot38 返回有效 buffer）
+            // （IMFAttributes 恰 30 方法，IMFSample 第 9 方法）
             var toContig = MfVTable.Get<IMFSample_ConvertToContiguousBuffer>(sample, 38);
             int hr = toContig(sample, out IntPtr outBuffer);
             if (hr < 0 || outBuffer == IntPtr.Zero)
@@ -139,7 +139,7 @@ internal sealed partial class MFVideoDecoder
                             cropPath ? "裁剪逐行" : "整块拷贝",
                             currentLength == codedLen ? "成立" : "破产");
 
-                        // 显示孔径偏移留证：不臆断偏移为 0，摊开实际值 + 原始 blob 供对证。
+                        // 显示孔径偏移诊断：不臆断偏移为 0，同时打印实际值与原始 blob。
                         int gapX = _codedWidth - _width;
                         int gapY = _codedHeight - _height;
                         string offVerdict = _apertureOffsetX == 0 && _apertureOffsetY == 0
@@ -152,8 +152,8 @@ internal sealed partial class MFVideoDecoder
                             _apertureOffsetX, _apertureOffsetY, gapX, gapY,
                             _apertureBlobHex ?? "(未取到)", offVerdict);
 
-                        // 自给自足的黄金参照：把【裁剪之前】的完整 coded 帧落盘，
-                        // 直接肉眼/数值确认真实画面从第几列开始，无需 ffmpeg 等外部解码器对照。
+                        // 把【裁剪之前】的完整 coded 帧落盘，即可直接肉眼/数值确认真实画面从第几列开始，
+                        // 无需 ffmpeg 等外部解码器对照。
                         MFCodedFrameDump.TryDump(src, _codedWidth, _codedHeight, _width, _height,
                             _apertureOffsetX, _apertureOffsetY, _logger);
                     }
@@ -168,9 +168,9 @@ internal sealed partial class MFVideoDecoder
                     {
                         // 显示孔径裁剪：NV12 编码布局 = Y[codedWxcodedH] + UV[codedWxcodedH/2]，
                         // 逐行拷贝到紧凑的 display 布局（stride 假定 = codedWidth，MFT 输出 NV12 无额外行距）。
-                        // 修正：起点必须用 MFVideoArea.OffsetX/OffsetY，不得臆断为 0。
-                        //    旧注释「H264 裁剪只发生在右/下边」是未经验证的假设——非对称裁剪（如 1920 到 1906
-                        //    左右各去 7）会让 (0,0) 起裁的画面整体平移，左边缘吃进编码填充（宏块边缘扩展）。
+                        // 起点必须用 MFVideoArea.OffsetX/OffsetY，不得臆断为 0：
+                        //    H.264 裁剪不只发生在右/下边，非对称裁剪（如 1920 宽裁到 1906，左右各去 7 列）
+                        //    下若从 (0,0) 起裁，画面会整体平移，左边缘吃进编码填充（宏块边缘扩展）。
                         // UV 列偏移须对齐到偶数：NV12 的 UV 是 U,V 交错对，一对覆盖 2 列 Y。
                         int offX = _apertureOffsetX;
                         int offY = _apertureOffsetY;

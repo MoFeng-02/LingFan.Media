@@ -10,17 +10,11 @@ namespace LingFan.Media.Backends.MediaFoundation.Decoders;
 /// 诊断工具：把 MFT 输出的<b>裁剪之前</b>的完整 coded NV12 帧落盘，并做「边缘列/行填充检测」。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么需要它</b>：显示孔径裁剪（coded 1920x1088 -> display 1906x1080）一旦起点猜错，
-/// 画面会整体平移、边缘吃进编码填充区，而这种错误对
-/// 「行间错位检测（SKEW）」和「方向性频域检测（FREQ）」<b>都是不可见的</b>——
-/// 前者只看相邻行相对位移（整体平移不改变），后者被 7/1906 = 0.37% 的占比平均抹平。
-/// 唯一的破法是看裁剪之前的原图，让真实内容边界自己显形。</para>
-///
-/// <para><b>边缘填充检测原理</b>（眼睛无关）：视频编码器把画面补齐到宏块整数倍时，
-/// 填充区一律由<b>最后一个有效像素沿边缘复制</b>而来，因此填充列之间的差异恒等于 0。
-/// 于是逐列计算「与右邻列的平均绝对差」，从边缘向内扫描，
-/// 差值持续为 0 的那一段就是填充区，第一个非 0 列即真实内容边界。
-/// 该边界与 <c>MFVideoArea.OffsetX</c> 必须一致，否则裁剪起点有误。</para>
+/// <para><b>边缘填充检测原理</b>：编码器把画面补齐到宏块整数倍时，
+/// 填充区由最后一个有效像素沿边缘复制而来，填充列之间的差异恒为 0。
+/// 逐列计算「与右邻列的平均绝对差」，从边缘向内扫描，
+/// 差值持续为 0 的段即填充区，第一个非 0 列即真实内容边界。
+/// 该边界须与 <c>MFVideoArea.OffsetX</c> 一致，否则裁剪起点有误。</para>
 ///
 /// <para>环境变量门控，默认全关、零开销：
 /// <list type="bullet">
@@ -234,7 +228,7 @@ internal static class MFCodedFrameDump
                 }
                 else
                 {
-                    // BT.601 limited range（与 b2 ImageUtil.Nv12ToRgba 同口径，便于交叉对比）
+                    // BT.601 limited range（与 MediaCorrectnessProbe.ImageUtil.Nv12ToRgba 同口径，便于交叉对比）
                     int uvIdx = uvRow + (x & ~1);
                     int u = nv12[uvIdx] - 128;
                     int v = nv12[uvIdx + 1] - 128;

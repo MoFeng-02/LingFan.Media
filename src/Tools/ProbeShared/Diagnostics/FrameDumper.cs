@@ -9,10 +9,10 @@ namespace ProbeShared;
 /// 帧落盘诊断：把渲染器/管线收到的真实帧（CPU 软解 / GPU 硬解回读）转 RGBA 后写极简 PNG。
 /// </summary>
 /// <remarks>
-/// 自包含零第三方依赖（PNG 编码走 BCL ZLibStream），不引用任何渲染器/后端模块，保持探针独立取证地位。
+/// 自包含零第三方依赖（PNG 编码走 BCL ZLibStream），不引用任何渲染器/后端模块，保持探针独立观测地位。
 /// 支持 CPU 格式：YUV420P / NV12 / NV21 / BGRA32 / RGBA32；GPU 纹理经 <see cref="IGpuTextureResource.ReadbackToCpu"/>。
 /// 注意：SemiPlanar/Planar 转换用 BT.601 limited-range 整数近似（298/409/516 系数），
-/// 这是探针取证的历史口径，与生产渲染路径（BT.601 full）不同——落盘图仅供「画面是否正常」判断，不作色彩基准。
+/// 与生产渲染路径（BT.601 full）不同——落盘图仅供「画面是否正常」判断，不作色彩基准。
 /// </remarks>
 public static class FrameDumper
 {

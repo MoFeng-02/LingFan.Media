@@ -7,7 +7,7 @@ namespace AppleHeadlessProbe.Verdict;
 /// 探针最终判定（verdict.json 的数据模型；CI 门禁读 pass 字段，人读 checks/reasons）。
 /// </summary>
 /// <remarks>
-/// 判据口径与探针家族一致：像素级验收不假绿——帧数达标之外，首帧必须含真实像素
+/// 判据口径与探针家族一致：像素级验收不虚报通过——帧数达标之外，首帧必须含真实像素
 /// （非零占比阈值 + 排除 YUV 全零映射出的纯色），且播放须自然 Ended、无致命错误。
 /// </remarks>
 internal sealed record ProbeVerdict

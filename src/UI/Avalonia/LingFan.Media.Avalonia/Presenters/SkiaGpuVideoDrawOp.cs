@@ -49,9 +49,9 @@ internal sealed class SkiaGpuVideoDrawOp : ICustomDrawOperation
     public void Render(ImmediateDrawingContext context)
     {
         // 绘制阶段心跳（Trace 级）：DrawOp.Render 才是真正往画布画东西的回调（渲染线程）。
-        // 冻结窗口内心跳持续 则 绘制在跑但未上屏（提交/交换链停摆）；
-        // 心跳停而管线侧心跳仍在 则 渲染线程被楔死（GPU 等待永不返回）；
-        // wrap=FAIL 则 SKImage.FromTexture 拒收（声明与创建 usage/layout 不一致的经典症状）。
+        // 冻结窗口内心跳持续，说明绘制在跑但未上屏（提交/交换链停摆）；
+        // 心跳停而管线侧心跳仍在，说明渲染线程被阻塞（GPU 等待不返回）；
+        // wrap=FAIL 说明 SKImage.FromTexture 拒收（声明与创建 usage/layout 不一致的典型症状）。
         // 实时拉取最新待呈现帧与适配器（合成器每帧重放本 op——绝不快照旧帧）。
         if (!_owner.TryGetLatestPresentation(out var descriptor, out var presenter, out var controlW, out var controlH, out var stretch))
             return;

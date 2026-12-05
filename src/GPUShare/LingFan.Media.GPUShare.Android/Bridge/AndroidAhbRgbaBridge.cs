@@ -18,21 +18,18 @@ namespace LingFan.Media.GPUShare.Android.Bridge;
 /// 以「普通 RGBA 纹理」经 RGBA->RGBA blit 采样上屏（Adreno 兼容、不崩）。
 /// </summary>
 /// <remarks>
-/// <para><b>为何绕开 YCbCr 采样</b>：Adreno（Android 12）对「MediaCodec 产出的 YUV AHB + Vulkan
-/// <c>VkSamplerYcbcrConversion</c> 采样」报缺
-/// <c>VK_FORMAT_FEATURE_SAMPLED_IMAGE_YCBCR_CONVERSION_BIT</c>，驱动走未定义行为 -> 进程级原生崩溃。
-/// 业界零拷贝范式（ExoPlayer / Chromium）从不让 Vulkan 直接 YCbCr 采样 AHB，而是让 GL 在 GPU 内做
-/// YUV->RGB 再产 RGBA AHB；本桥接即此范式：MediaCodec->SurfaceTexture(OES 外部纹理)->GL 渲染进 RGBA AHB->Vulkan。</para>
+/// <para><b>为何绕开 YCbCr 采样</b>：Adreno 对「MediaCodec 产出的 YUV AHB + Vulkan
+/// <c>VkSamplerYcbcrConversion</c> 采样」存在驱动缺陷（缺 YCBCR_CONVERSION feature bit，原生崩溃）。
+/// 本桥接采用 ExoPlayer/Chromium 同款范式：MediaCodec->SurfaceTexture(OES 外部纹理)->GL 渲染进 RGBA AHB->Vulkan 普通 RGBA 采样。</para>
 /// <para><b>零 CPU 像素拷贝</b>：从解码到上屏全程 GPU；AHB 为唯一跨 API 媒介（解码侧 GL 写、渲染侧 Vulkan 读）。</para>
 /// <para><b>EGL 上下文归属（本类最关键契约）</b>：EGL 规范要求一个上下文同一时刻只被一个线程持有。
-/// 本类改为 <b>专用常驻 GL 线程</b>独占该 EGL 上下文：<see cref="Initialize"/> 在 GL 线程上
-/// 建上下文并<b>永不释放</b>；<see cref="ConvertLatest"/> 仅把「闩帧+渲染进 AHB」工作经 GL 线程串行化执行、
-/// 调用方线程阻塞等结果。上下文永不离其 owner 线程 -> 彻底消除「调用线程随 .NET 续体迁移导致上下文跨线程
-/// make/break 竞态、Adreno 每线程 GL 状态未就绪即原生空指针」的非确定性崩溃。</para>
+/// 本类以<b>专用常驻 GL 线程</b>独占 EGL 上下文：<see cref="Initialize"/> 在 GL 线程建上下文并永不释放；
+/// <see cref="ConvertLatest"/> 仅入队请求并阻塞等结果，GL 工作全部在 GL 线程串行执行。
+/// 上下文永不离 owner 线程，避免 .NET 续体线程迁移引发的跨线程 make/break 竞态。</para>
 /// <para><b>绑定来源</b>：EGL/GLES 经 <c>[LibraryImport]</c> 直连 <c>libEGL.so</c> / <c>libGLESv2.so</c>（Android 裸库名，
 /// 与 Renderers.OpenGLES 的 <c>GlesNative</c> 同范式）；AHardwareBuffer 经 <c>libandroid.so</c>。属图形底层原语
 /// （非媒体 API），AOT 源生成、零反射（Android 后端媒体 API 走托管绑定，
-/// 仅图形原语例外，与解码器既有 <c>AHardwareBuffer_fromHardwareBuffer</c> carve-out 一致）。</para>
+/// 仅图形原语例外，与解码器对 <c>AHardwareBuffer_fromHardwareBuffer</c> 的同样例外一致）。</para>
 /// <para><b>归属</b>：GPUShare.Android（仅 net10.0-android 资产，依赖 Android 托管绑定）——解码侧 GLES/EGL->AHB 的
 /// GPU 胶水；仅依赖 Abstractions（<c>AndroidHardwareBufferFrameResource</c> 为同程序集中性帧 DTO），不引用任何 Renderer，依赖倒置合规。</para>
 /// </remarks>
@@ -56,7 +53,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
     private const int EglWidth = 0x3057;
     private const int EglHeight = 0x3056;
     private const int EglNativeBufferAndroid = 0x3140;       // EGL_NATIVE_BUFFER_ANDROID
-    // EglImagePreservedKhr 已收敛至 Egl/EglImageInterop.cs（同程序集 internal），本文件不再复刻定义。
+    // EglImagePreservedKhr 定义在 Egl/EglImageInterop.cs（同程序集 internal），此处不重复定义。
 
     // GLES 常量
     private const uint GlTextureExternalOes = 0x8D65;
@@ -111,9 +108,8 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
     private uint _scratchTex;      // 每帧重绑 EGLImage（AHB）的 GL 纹理
     private uint _fbo;            // FBO（附着 scratchTex）
 
-    // AHB 不做环形缓冲池：每帧 allocate + 一次性 EGLImage 是 Adreno 上唯一稳定形态——
-    // EGLImage 与 Vulkan import 并存、或同一 AHB 二次 CreateImage，均触发驱动故障。
-    // 直采架构下桥接层无 Vulkan 队列提交，池化收益不抵驱动兼容代价。
+    // AHB 不做环形缓冲池：每帧 allocate + 一次性 EGLImage。
+    // EGLImage 与 Vulkan import 并存、或同一 AHB 二次 CreateImage 在 Adreno 上不稳定。
 
     // 扩展函数（运行时经 eglGetProcAddress 解析，AOT 友好 delegate*）。
     private delegate* unmanaged[Cdecl]<nint, nint> _eglGetNativeClientBufferAndroid = null;
@@ -129,9 +125,8 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
     private Exception? _initError;
     private bool _disposed;
 
-    // ConvertLatest 等待上限：正常产帧往返（闩帧+AHB 分配+渲染+glFinish）远小于 1s；2s 与 MediaPlayer
-    // 的管线等待（PipelineTaskWait）对齐。超时仅发生在 GL 线程死亡/设备级停摆——返回 0 兜底而非
-    // 永久挂死解码线程（挂死会令 DisposeAsync 2s 放行后残留活跃任务拖累后续播放会话）。
+    // ConvertLatest 等待上限：正常产帧往返远小于 1s，2s 与管线等待对齐；
+    // 超时返回 0 兜底（GL 线程死亡/设备停摆），不永久挂死解码线程。
     private static readonly TimeSpan ConvertLatestTimeout = TimeSpan.FromSeconds(2);
 
     /// <summary>
@@ -210,9 +205,9 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
         {
             _initError = ex;
             // 线程即将死亡：复位 _initialized——否则后续 ConvertLatest 持续入队永不被消费的请求
-            //（有 ConvertLatestTimeout 兜底不再挂死，但每请求白等 2s 拖垮解码节奏）。
+            //（有 ConvertLatestTimeout 兜底不会挂死，但每请求白等 2s 拖垮解码节奏）。
             _initialized = false;
-            // 异常路径补做上下文清理：原实现直接退出会泄漏 EGL 上下文/表面（display 引用计数不归还，
+            // 异常路径补做上下文清理：不清理会泄漏 EGL 上下文/表面（display 引用计数不归还，
             // 反复异常逐次累积）。TeardownGlOnThisThread 幂等（字段守卫+逐项清零），二次进入安全。
             try
             {
@@ -242,9 +237,8 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
             _initialized = false; // 抢占：阻止任何新 ConvertLatest 入队（已在等待的请求由 GL 线程照常处理）
             _requestQueue.Enqueue(new FrameRequest { IsStop = true });
             _workSignal.Set();
-            // 有界 Join：GL 线程若卡死在 ProduceFrame（gralloc 分配 / glFinish 设备级停摆），无界 Join
-            // 会把 DisposeAsync 整体挂死（11 步无总超时）-> 重放永无响应。超时放行时跳过
-            // Surface/SurfaceTexture 释放（可能与卡死线程的 updateTexImage 竞态，交终结器兜底）并大声记录。
+            // 有界 Join：GL 线程卡死时无界 Join 会挂死 DisposeAsync。超时放行则跳过
+            // Surface/SurfaceTexture 释放（避免与卡死线程竞态，交终结器兜底）并记录警告。
             if (!_glThread.Join(TimeSpan.FromSeconds(5)))
             {
                 _logger?.LogWarning("[ANDROID-AHB] GL 线程退出超时（疑似设备级停摆），跳过 Surface/SurfaceTexture 释放以解锁重放。");

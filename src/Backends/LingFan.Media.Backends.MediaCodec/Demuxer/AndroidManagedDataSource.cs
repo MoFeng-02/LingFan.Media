@@ -29,6 +29,10 @@ internal sealed class AndroidManagedDataSource : MediaDataSource
 
     /// <summary>从绝对定位 <paramref name="position"/> 读最多 <paramref name="size"/> 字节到
     /// <paramref name="buffer"/> 的 <paramref name="offset"/> 起。</summary>
+    /// <param name="position">读取起点（相对流首的绝对字节偏移）。</param>
+    /// <param name="buffer">目标缓冲；为 null 时返回 0。</param>
+    /// <param name="offset">目标缓冲内的写入起始偏移。</param>
+    /// <param name="size">最多读取的字节数；为 0 时返回 0。</param>
     /// <returns>读入字节数（&gt;0）；越界/EOF 返回 -1；<paramref name="size"/> 为 0 返回 0。</returns>
     public override int ReadAt(long position, byte[]? buffer, int offset, int size)
     {

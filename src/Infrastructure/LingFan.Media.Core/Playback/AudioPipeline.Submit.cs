@@ -112,7 +112,7 @@ public sealed partial class AudioPipeline
                     if (f == null)
                     {
                         _logger.LogWarning("音频变换链丢弃帧（返回 null），跳过提交");
-                        goto nextFrame; // 变换已 Dispose 输入帧，不归还（与历史行为一致）
+                        goto nextFrame; // 变换已 Dispose 输入帧，不归还
                     }
                 }
             }

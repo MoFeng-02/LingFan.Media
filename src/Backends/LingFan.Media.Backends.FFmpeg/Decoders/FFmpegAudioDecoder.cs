@@ -49,8 +49,7 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
     public int OutputChannels { get; private set; }
     private bool _initialized;
 
-    /// <summary>FFmpeg EAGAIN 错误码（跨平台）。必须用 FF.AVERROR(FF.EAGAIN) 计算，
-    /// 禁止硬编码 -11（Windows 正确，但 macOS/iOS 的 EAGAIN=35，会误判"需要更多数据"为解码失败）。</summary>
+    /// <summary>FFmpeg EAGAIN 错误码。统一经 FF.AVERROR(FF.EAGAIN) 计算，不散落硬编码。</summary>
     private static readonly int EAGAIN = FF.AVERROR(FF.EAGAIN);
 
     /// <summary>

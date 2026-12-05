@@ -3,7 +3,7 @@ using System;
 namespace LingFan.Media.Backends.FFmpeg.Interop;
 
 /// <summary>
-/// FFmpeg 原生绑定门面（自绑定，替代 FFmpeg.AutoGen）。
+/// FFmpeg 原生绑定门面。
 /// 全部 P/Invoke 使用 <c>[LibraryImport]</c>（AOT 兼容、零反射、零 ComImport），
 /// 原生库由 <c>FFmpegLibraryLoader</c> 按平台与版本自适应加载。
 /// </summary>
@@ -23,8 +23,8 @@ internal static partial class FF
     /// <summary>libavutil/error.h AVERROR_EXTERNAL = FFERRTAG('E','X','T','2')——非分类的原生/IO 错误（与 EOF 严格区分）。</summary>
     public const int AVERROR_EXTERNAL = unchecked((int)0xCDABA7BB);
 
-    // 平台 errno EAGAIN = 11（对应 Windows MSVC 构建的 FFmpeg）。
-    // 固定此值保证 AVERROR(EAGAIN) 判别稳定，避免硬解/软解回退时误判"再试"。
+    // errno EAGAIN 固定取 11：FFmpeg 官方构建（Windows MSVC / BtbN 跨平台）均按 11 编译，
+    // AVERROR(EAGAIN) 判别以此为准，不随宿主平台 errno 变化。
     public const int EAGAIN = 11;
 
     /// <summary>FFmpeg 错误宏 AVERROR(x) = -x（等价于 ffmpeg.AVERROR）。</summary>

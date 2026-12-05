@@ -27,7 +27,7 @@ namespace LingFan.Media.Avalonia;
     /// 抛 <see cref="NotSupportedException"/>，由 <c>VideoView</c> 自动回退 Skia。</para>
     /// <para><b>有序回退 + 记忆</b>：候选工厂按注册序（Vulkan->D3D11->…）逐家 <c>Create</c> + 导入自检，
     /// 任一家失败即跳过试下一家，全失败才回退 Skia；成功者经 <see cref="SharedGpuSurfaceSourceSelector"/>
-    /// 进程级记忆，后续挂载优先命中、不再每次从头部逐个探测（对标后端 <c>Lazy&lt;*Backend&gt;</c> 模式）。
+    /// 进程级记忆，后续挂载优先命中、不必每次从头部逐个探测。
     /// OpenGL 等未实现后端自然不在候选内，不阻塞链。</para>
     /// <para><b>线程</b>：Attach/Detach 在 UI 线程（合成器/子视觉创建、事件订阅）；
     /// <see cref="Present"/> 在管线线程被调用，仅负责把帧渲染进独立共享纹理（GPU 拷贝，与解码帧解耦）；
@@ -123,7 +123,7 @@ internal sealed partial class CompositionVideoRenderer : IVideoRenderer, IRender
         // 起来之后、于 UI 线程异步完成——TryGetCompositionGpuInterop 内部走 Dispatcher.VerifyAccess +
         // PostServerJob：既要求 UI 线程、又不可在 UI 线程阻塞（否则 server job 永无机会执行 -> 死锁，
         // 表现为应用卡在启动 logo）。故同步 Attach 阶段只挂载空子视觉并返回成功；互操作就绪后由
-        // ResolveAsync 补齐，失败则经既有 IRendererHealth.Unhealthy 机制让 VideoView 回退 Skia，
+        // ResolveAsync 补齐，失败则经 IRendererHealth.Unhealthy 机制让 VideoView 回退 Skia，
         // 任意阶段失败均有兜底、绝不静默空白或挂起。
         _drawingSurface = compositor.CreateDrawingSurface();
         _surfaceVisual = compositor.CreateSurfaceVisual();

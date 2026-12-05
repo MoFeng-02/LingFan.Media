@@ -15,7 +15,7 @@ internal sealed record VideoTrack(
 /// 轨道构建器：moov 中间模型 -> 契约 <see cref="MediaTrack"/> 列表。
 /// </summary>
 /// <remarks>
-/// <b>首期只暴露视频轨</b>（H.264/H.265）：音频/字幕/hint 轨跳过不建索引消费。
+/// <b>当前只暴露视频轨</b>（H.264/H.265）：音频/字幕/hint 轨跳过不建索引消费。
 /// 含音频轨的文件仍可打开（只播视频）；无任何可支持视频轨时显式拒绝走回退。
 /// 时间换算：采样表时间戳单位为媒体 timescale，对外统一 TimeSpan；
 /// elst 单 entry 的 media_time 平移在此折算（复杂形态已在解析期拒绝）。

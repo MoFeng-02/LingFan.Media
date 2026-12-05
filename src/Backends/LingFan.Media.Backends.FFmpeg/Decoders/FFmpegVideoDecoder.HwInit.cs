@@ -51,12 +51,12 @@ internal sealed partial class FFmpegVideoDecoder
             //   "Deallocating the AVHWDeviceContext will always release this interface,
             //    and it does not matter whether it was user-allocated."
             //   即 av_buffer_unref 引用归零时 d3d11va_device_free() 会对 device 与 device_context
-            //   各调用一次 Release —— 无论指针是不是用户塞进来的。
+            //   各调用一次 Release，无论指针是不是用户塞进来的。
             //
-            //   渲染器共享设备场景：这里塞的是渲染器工厂（D3D11RendererFactory，Singleton）持有的共享设备，工厂自己
-            //   在 Dispose 时还要 Release 一次。ffmpeg 自有设备场景：这里塞的是本解码器 _vaOwnedDevice（ffmpeg 自有，
-            //   我方 Dispose 时 Release 一次）。两种情形若不补 AddRef，ffmpeg 那次 Release 会吃掉那份引用
-            //   则 设备/上下文提前销毁 则 确定性 AccessViolation。故写入 hwctx 前各 AddRef 一次。
+            //   渲染器共享设备场景塞的是渲染器工厂（Singleton）持有的共享设备，工厂自己在 Dispose 时
+            //   还要 Release 一次；ffmpeg 自有设备场景塞的是本解码器 _vaOwnedDevice。两种情形都必须在
+            //   写入 hwctx 前各 AddRef 一次，否则 ffmpeg 那次 Release 会吃掉工厂/本类的引用，
+            //   设备与上下文提前销毁，造成确定性 AccessViolation。
             //
             //   配对性：AddRef 紧贴写入（其间无抛出点）。此后任何失败路径都走 catch 内的
             //   av_buffer_unref(hwRef) -> free 回调 Release 两者，与本处 AddRef 精确配对，不泄漏、不多释放。

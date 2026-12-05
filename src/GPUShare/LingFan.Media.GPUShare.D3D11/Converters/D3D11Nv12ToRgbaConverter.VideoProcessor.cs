@@ -64,9 +64,8 @@ public sealed partial class D3D11Nv12ToRgbaConverter
         };
         _enumeratorPtr = D3D11Interop.CreateVideoProcessorEnumerator(_videoDevicePtr, contentDesc);
 
-        // 处理器按 RateConversionCaps 遍历创建（对齐社区成熟做法）：固定 index 0 在部分设备/驱动上
-        // 返回「创建成功但无 NV12->BGRA 转换能力」的处理器 -> VideoProcessorBlt 报 E_INVALIDARG。
-        // 遍历取第一个创建成功的 index；全失败则抛（回落 CPU 传输）。
+        // 处理器按 RateConversionCaps 遍历创建，取首个创建成功的 index
+        // （固定 index 0 在部分驱动上无 NV12->BGRA 能力）；全失败则抛，回落 CPU 传输。
         D3D11VideoProcessorCaps caps = D3D11Interop.GetVideoProcessorCaps(_enumeratorPtr);
         if (caps.RateConversionCapsCount == 0)
             throw new InvalidOperationException("视频处理器枚举器无任何 RateConversion 能力（GetVideoProcessorCaps.RateConversionCapsCount=0）");

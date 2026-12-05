@@ -183,9 +183,9 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             throw new InvalidOperationException($"vkCreateImage（共享表面离屏）失败: {result}");
 
         // 内存分配：ExportMemoryAllocateInfo(OpaqueWin32/OpaqueFd) 导出 + dedicated 分配。
-        // dedicated **必须挂**：不挂时普通 Vulkan 图像 + OPAQUE_FD 导出内存连 vkBindImageMemory 都过不去，
-        // 报 vkBindImageMemory 失败: ErrorInvalidExternalHandle（Attach 自检阶段即整链回退 Skia）。
-        // 宿主合成器（Avalonia ImportedImage.CreateMemory）也以 dedicated 语义导入，规范上两侧必须匹配。
+        // dedicated 必须挂：普通 Vulkan 图像 + OPAQUE_FD 导出内存不挂 dedicated 时 vkBindImageMemory
+        // 报 ErrorInvalidExternalHandle；宿主合成器（Avalonia ImportedImage.CreateMemory）也以
+        // dedicated 语义导入，规范上两侧必须匹配。
         // Android（VulkanNativeImage）：平面内存即可，无导出/dedicated 约束。
         MemoryRequirements memReq;
         VulkanNative.GetImageMemoryRequirements(_device, img, &memReq);
@@ -227,9 +227,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         // 导出内存句柄（交合成器）：
         //  - Windows：HANDLE（OpaqueWin32）。
         //  - Android/Linux：vkGetMemoryFdKHR 导出 opaque fd（dma_buf）——两条路径完全同代码。
-        //    （防回归：不要改回 AHB 承载（vkGetMemoryAndroidHardwareBufferANDROID 取回 AHardwareBuffer
-        //    再抽 dma_buf fd）——AHB 兼容约束的 requirements 与宿主按普通 OPAQUE_FD 建图算出的
-        //    不一致，严格相等校验必失败，导入全部被拒、不出画。）
+        //    （勿改用 AHB 承载再抽 dma_buf fd：AHB 兼容约束的 requirements 与宿主按普通 OPAQUE_FD
+        //    建图算出的不一致，严格相等校验会拒绝导入。）
         if (_isWindows)
         {
             MemoryGetWin32HandleInfoKHR getInfo = new()

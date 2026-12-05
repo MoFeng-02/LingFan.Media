@@ -121,8 +121,8 @@ internal static partial class FF
         if (ret < 0)
             throw new InvalidOperationException($"结构自测失败：av_opt_set_int(\"{fieldName}\") 返回 {ret}。");
 
-        // 按【自绑定镜像】的字段偏移读回 4 字节（int）。若镜像偏移与真实原生布局不符，
-        // 此处读到的将是相邻字段的字节 -> 与哨兵不符 -> 立即 fail-fast，而非解码期静默内存损坏。
+        // 按【结构镜像】的字段偏移读回 4 字节（int）。若镜像偏移与真实原生布局不符，
+        // 此处读到的将是相邻字段的字节，与哨兵不符，立即 fail-fast，而非解码期静默内存损坏。
         int offset = (int)Marshal.OffsetOf<AVCodecContext>(fieldName);
         int actual = Marshal.ReadInt32((IntPtr)ctx + offset);
         if (actual != sentinel)

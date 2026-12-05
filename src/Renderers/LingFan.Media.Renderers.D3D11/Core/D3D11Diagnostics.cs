@@ -9,11 +9,11 @@ namespace LingFan.Media.Renderers.D3D11;
 /// </summary>
 /// <remarks>
 /// <para><b>用途</b>：把「GPU 着色完成、但尚未 Present」的 backbuffer 回读落盘，
-/// 用于一刀切开问题空间——</para>
+/// 用于二分问题空间：</para>
 /// <list type="bullet">
-/// <item>backbuffer <b>干净</b> 则 上传 + Shader 路径无辜，责任在<b>呈现/合成侧</b>
+/// <item>backbuffer <b>干净</b> 说明上传 + Shader 路径无辜，责任在<b>呈现/合成侧</b>
 /// （SwapChain / DirectComposition / DWM / 帧节奏）。</item>
-/// <item>backbuffer <b>脏</b> 则 责任在<b>上传/Shader 路径</b>，与合成无关。</item>
+/// <item>backbuffer <b>脏</b> 说明责任在<b>上传/Shader 路径</b>，与合成无关。</item>
 /// </list>
 /// <para><b>开关</b>（均为环境变量，未设置即关闭）：</para>
 /// <list type="table">
@@ -42,9 +42,7 @@ internal static partial class D3D11Diagnostics
 
     /// <summary>
     /// 开始落盘前先跳过的 Present 次数，默认 0。
-    /// <para>用途：消除「只抓到开头几帧」的采样偏差。默认从第 1 帧起连抓 N 帧，
-    /// 全部落在视频头 1 秒内；若画质问题在中后段才显现（运动剧烈场景、码率切换、GOP 边界），
-    /// 前几帧一律拍不到，会得出「一切正常」的错误结论。</para>
+    /// <para>用途：让样本覆盖中后段（运动剧烈场景、码率切换、GOP 边界），避免全部挤在视频开头。</para>
     /// </summary>
     internal static readonly int DumpSkip = (int)ParseUInt("LINGFAN_D3D11_DUMP_SKIP", 0u);
 
@@ -79,6 +77,10 @@ internal static partial class D3D11Diagnostics
     /// <summary>
     /// 把 backbuffer 回读到 CPU 并落 32bpp BMP，同时算出<b>眼睛无关</b>的客观指标。
     /// </summary>
+    /// <param name="device">D3D11 设备。</param>
+    /// <param name="context">D3D11 设备上下文。</param>
+    /// <param name="backBuffer">交换链 backbuffer 纹理。</param>
+    /// <param name="index">落盘帧序号（用于文件名）。</param>
     /// <returns>一行可直接打日志的统计摘要。</returns>
     internal static unsafe string DumpBackBuffer(
         ID3D11Device device, ID3D11DeviceContext context, ID3D11Texture2D backBuffer, int index)
@@ -150,13 +152,12 @@ internal static partial class D3D11Diagnostics
     }
 
     /// <summary>
-    /// 方向性高频能量（与 b2 <c>ImageUtil.AnalyzePlane</c> <b>同判据同口径</b>，可两侧直接对比）：
+    /// 方向性高频能量（与解码侧探针 <c>ImageUtil.AnalyzePlane</c> <b>同判据</b>，可两侧直接对比）：
     /// 水平/垂直相邻像素平均绝对差 + 奇偶列/奇偶行均值差。
     /// </summary>
     /// <remarks>
-    /// H/V &gt; 1.6 则 竖条纹；&lt; 0.6 则 横条纹/隔行；奇偶列差 &gt; 2.0 则 1px 竖向交替。
-    /// 用途：b2（解码输出）与 b3（backbuffer）跑同一把尺子，
-    /// 数值接近 则 脏是从解码带进来的；b3 显著变差 则 脏是渲染引入的。
+    /// H/V &gt; 1.6 说明竖条纹；&lt; 0.6 说明横条纹/隔行；奇偶列差 &gt; 2.0 说明 1px 竖向交替。
+    /// 解码输出与 backbuffer 用同一判据：数值接近即脏来自解码，backbuffer 显著变差即渲染引入。
     /// </remarks>
     private static string DirectionalFreq(byte[] p, int w, int h)
     {
@@ -228,10 +229,10 @@ internal static partial class D3D11Diagnostics
     }
 
     /// <summary>
-    /// 行间水平错位检测（与 b2 <c>[SKEW-CHK]</c> 同算法，眼睛无关）。
+    /// 行间水平错位检测（与解码侧探针的 <c>[SKEW-CHK]</c> 同算法，眼睛无关）。
     /// </summary>
     /// <remarks>
-    /// 自然图像相邻两行高度相关 则 把下一行水平平移 d 去匹配上一行，最佳 d 必为 0。
+    /// 自然图像相邻两行高度相关，把下一行水平平移 d 去匹配上一行，最佳 d 必为 0。
     /// 若 stride / rowPitch 假定错误，每行会恒定平移 <c>d = 假定stride - 真实stride</c>。
     /// </remarks>
     private static (int Skew, int Agree, int Total, double Ratio) RowSkew(byte[] luma, int w, int h)

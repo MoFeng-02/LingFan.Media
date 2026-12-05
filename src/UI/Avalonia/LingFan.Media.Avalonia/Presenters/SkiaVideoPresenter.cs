@@ -25,7 +25,7 @@ namespace LingFan.Media.Avalonia;
 /// </list>
 /// <para><b>异步策略</b>：全部同步（Present/Clear/Resize/Render 纯内存 + 像素拷贝；帧所有权归管线，
 /// Present 完成后由管线 ReturnFrame，本类绝不 Dispose 帧）。无伪异步——void 方法体内无 await。</para>
-/// <para><b>容错</b>：单帧异常（如 GPU 纹理回读失败）在 Present 内吞掉，绝不向上抛到管线线程击杀播放；
+/// <para><b>容错</b>：单帧异常（如 GPU 纹理回读失败）在 Present 内吞掉，不向上抛到管线线程打断播放；
 /// 不支持的帧格式跳过该帧。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，无反射；YUV->BGRA 用预计算只读 LUT（short[]，类型初始化期构造）。</para>
 /// </remarks>
@@ -40,14 +40,14 @@ public sealed partial class SkiaVideoPresenter : IVideoPresenter
     /// 后<b>独占</b>它，直到像素拷贝完成才归还 <c>_free</c>。
     /// </summary>
     /// <remarks>
-    /// <b>为何不能沿用双缓冲 ping-pong</b>：位图 <c>Lock()</c> 与像素拷贝必须留在 <c>_gate</c> 之外
+    /// <b>为何是多缓冲而非两块</b>：位图 <c>Lock()</c> 与像素拷贝必须留在 <c>_gate</c> 之外
     /// （<c>Lock()</c> 在 Android 上会等 GPU/合成器完成上一帧，被 vsync 节流，耗时可达一个刷新周期量级以上；
     /// 留在锁内会让管线线程阻塞等 vsync，呈现耗时显著抬高、帧率明显下降）。
-    /// 但只有两块缓冲时，锁外的拷贝期间管线线程足足可以写满两帧 ——
-    /// <b>Present #(n+2) 写的正是 Render #n 还在读的那一块</b>，于是半帧被覆写，画面花屏。
+    /// 只有两块缓冲时，锁外的拷贝期间管线线程足以写满两帧，
+    /// <b>Present #(n+2) 会写到 Render #n 仍在读的那一块</b>，半帧被覆写即表现为画面花屏。
     /// <para>归还式所有权把缓冲的生命周期与「拷贝是否结束」绑定：渲染线程未归还前，
     /// Present 在结构上不可能拿到它。多缓冲（3+1）确保管线线程领先渲染线程时也只是丢帧，
-    /// 而绝不会写坏正在上屏的像素。</para>
+    /// 绝不会写坏正在上屏的像素。</para>
     /// </remarks>
     private readonly Queue<byte[]> _free = new();
     private byte[]? _pending;

@@ -91,9 +91,8 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
     // 恢复路径（RecoverSemaphore）亦复用，保证信号量恢复提交与正常帧同属一个围栏环。
     private CommandBuffer _commandBuffer;
     // 每个 SwapChain 图像独立持有一个 renderFinished 信号量，按 imageIndex 索引。
-    // 修复 VUID-vkQueueSubmit-pSignalSemaphores-00067：vkQueueSubmit 信号的信号量在提交时必须
-    // 处于 unsignaled；若全帧共用单一 renderFinished，上一帧 present 尚未完成（image 未 re-acquire）
-    // 时下一帧 submit 又去 signal 同一信号量，校验层即报 00067（硬解无 QueueWaitIdle 串行化时直接绿屏）。
+    // VUID-vkQueueSubmit-pSignalSemaphores-00067：被 signal 的信号量在提交时必须 unsignaled。
+    // 全帧共用单一信号量时，上一帧 present 未完成即再次 signal 会违规（无 QueueWaitIdle 串行化的路径尤甚）。
     private Semaphore[] _renderFinishedSemaphores = [];
 
     // 预分配 PresentInfo 数组，避免每帧 GC 分配

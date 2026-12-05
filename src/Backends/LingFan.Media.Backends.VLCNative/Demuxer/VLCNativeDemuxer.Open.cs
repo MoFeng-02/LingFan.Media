@@ -70,10 +70,8 @@ internal sealed partial class VLCNativeDemuxer
 
         _metadata = ParseMetadata(_media);
 
-        // 固定轨道索引标签：视频=0，音频=1。
-        // 不依赖「播放前 tracks_get」的枚举结果——VLC 在播放前解析常漏列视频轨（尤其硬解/--vout=dummy 路径），
-        // 导致 _videoTrackIndex 恒为 -1、视频回调不被注册、视频帧全丢。
-        // 内存回调直接交付解码帧，索引仅作包标签，与下方播放后重取的 Tracks 元数据保持一致即可。
+        // 固定轨道索引标签：视频=0，音频=1。播放前 tracks_get 常漏列视频轨，
+        // 存在性以格式回调为准（见 BuildTracksAfterPlayback）；索引仅作包标签。
         _videoTrackIndex = 0;
         _audioTrackIndex = 1;
 

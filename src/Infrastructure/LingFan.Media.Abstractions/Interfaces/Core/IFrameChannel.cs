@@ -2,7 +2,7 @@ namespace LingFan.Media.Abstractions;
 
 /// <summary>
 /// 视频帧消费者（Sink）。所有视频末端——无头计算、Skia 软渲染、D3D11 零拷贝 GPU 呈现——均实现本接口，
-/// 经统一 <see cref="IFrameChannel"/> 订阅消费。消除"有头 vs 无头"两条独立路径：它们同饮一条通道，
+/// 经统一 <see cref="IFrameChannel"/> 订阅消费。有头与无头走同一条通道，
 /// 差异仅在终端动作（上屏 / 喂算法）与能力（能否消费 GPU 纹理帧）。
 /// </summary>
 public interface IFrameSink

@@ -54,7 +54,7 @@ public sealed class MediaPlayerFactory : IMediaPlayerFactory
     /// <remarks>
     /// 解码/解封装工厂一律取集合首元素作为 <see cref="Create()"/> 的默认后端组；显式指定后端组走
     /// <see cref="Create(IMediaDemuxerFactory, IVideoDecoderFactory, IAudioDecoderFactory, ISubtitleDecoderFactory?)"/> 重载。
-    /// 不再依赖任何单数注册，避免与「多后端 TryAddEnumerable 集合注册」冲突。
+    /// 不依赖任何单数注册，避免与「多后端 TryAddEnumerable 集合注册」冲突。
     /// </remarks>
     public MediaPlayerFactory(
         IMediaStreamFactory streamFactory,

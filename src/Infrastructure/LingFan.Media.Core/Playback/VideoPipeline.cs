@@ -72,7 +72,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     private static readonly bool EosDiagEnabled =
         string.Equals(Environment.GetEnvironmentVariable("LINGFAN_EOS_DIAG"), "1", StringComparison.Ordinal);
     // A/V 同步诊断（LINGFAN_SYNC_DIAG=1）：呈现瞬间记录「视频帧 PTS - 音频主时钟」= 用户实际感知的音画偏差。
-    // delta>0 则 视频领先音频；delta<0 则 视频落后；全程单调增长 则 时钟速率漂移。纯诊断。
+    // delta>0 说明视频领先音频；delta<0 说明视频落后；全程单调增长说明时钟速率漂移。纯诊断。
     private static readonly bool SyncDiagEnabled =
         string.Equals(Environment.GetEnvironmentVariable("LINGFAN_SYNC_DIAG"), "1", StringComparison.Ordinal);
     private volatile bool _isRunning;
@@ -147,8 +147,8 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
         _synchronizer = synchronizer;
         _clock = clock;
         // 音画同步：呈现提前量 = 渲染后端真实「Present->上屏」端到端延迟
-        // （IVideoRenderer.PresentationLatency，D3D11约等于40ms@60Hz 含 vsync 相位+Present/消费者管线，无头=0），
-        // 不再用 SyncThreshold(50ms) 作呈现偏移。LINGFAN_SYNC_LEAD_MS 仅作为叠加微调（默认 0，
+        // （IVideoRenderer.PresentationLatency，D3D11 取固定 40ms，覆盖最坏 vsync 相位与 Present/消费者管线路径，无头=0），
+        // SyncThreshold(50ms) 是同步门限，不可作呈现偏移。LINGFAN_SYNC_LEAD_MS 仅作为叠加微调（默认 0，
         // 作用于正确的「呈现延迟」变量，而非音频时钟）。
         double manualLeadMs = 0.0;
         string? leadEnv = System.Environment.GetEnvironmentVariable("LINGFAN_SYNC_LEAD_MS");
@@ -200,7 +200,7 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     internal Task? PipelineTask => _pipelineTask;
 
     /// <summary>
-    /// 重播（Ended->Playing）修复：<see cref="BufferManager.ResetQueues"/> 在流末 EOF 后
+    /// 重播（Ended->Playing）：<see cref="BufferManager.ResetQueues"/> 在流末 EOF 后
     /// <c>StartAsync</c> 会<b>重建全新的包通道实例</b>以恢复可写状态，而本管线在 OpenAsync 构造时
     /// 按值捕获了旧通道引用。若不重指向新通道，重播时解码循环会从已 <c>Complete()</c> 的旧通道
     /// 一上来就读到 <see cref="ChannelClosedException"/> -> 排空 0 帧 -> 立即收尾 -> 二次播放呈现 0 帧。

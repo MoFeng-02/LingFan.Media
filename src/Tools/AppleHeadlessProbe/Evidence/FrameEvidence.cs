@@ -4,11 +4,11 @@ using LingFan.Media.Abstractions;
 namespace AppleHeadlessProbe.Evidence;
 
 /// <summary>
-/// 视频帧观测器：挂在 <see cref="IMediaPlayer.VideoFrameAvailable"/> 上，负责三件取证——
+/// 视频帧观测器：挂在 <see cref="IMediaPlayer.VideoFrameAvailable"/> 上，负责三类记录——
 /// 抽帧 PNG（含像素统计）、逐帧指标 CSV、可选的全片原始像素录制（CI 内 ffmpeg 合成完整播放录像）。
 /// </summary>
 /// <remarks>
-/// <para>观测点在管线出餐侧（渲染器 Present 之前），记录的是解码真实产物；
+/// <para>观测点在管线输出侧（渲染器 Present 之前），记录的是解码真实产物；
 /// 抽帧经 <see cref="ProbeShared.FrameDumper"/> 转 RGBA 落 PNG，原始录制统一转 RGBA32 裸流，
 /// 分辨率以首帧为准（中途变分辨率的素材会停止录制并在指标中注明，不静默错录）。</para>
 /// <para>线程模型：事件在管线线程同步触发，本类内部串行处理，无需额外锁；
@@ -33,7 +33,7 @@ internal sealed class FrameEvidence : IDisposable
     private bool _recResolutionChanged;
     private FileStream? _recStream;
 
-    // 首帧像素统计（判据用：非零占比 + RGB 均值，识别全零/纯色假绿）
+    // 首帧像素统计（判据用：非零占比 + RGB 均值，识别全零/纯色的虚假通过）
     private double _firstNonZeroPct = -1;
     private double _firstMeanR, _firstMeanG, _firstMeanB;
 
@@ -83,7 +83,7 @@ internal sealed class FrameEvidence : IDisposable
     }
 
     /// <summary>处理一帧：计数、写指标、按需抽帧与录制（帧只读借用，不 Dispose）。</summary>
-    /// <param name="frame">管线出餐的视频帧。</param>
+    /// <param name="frame">管线输出的视频帧。</param>
     public void OnFrame(VideoFrame frame)
     {
         long n = Interlocked.Increment(ref _observed);

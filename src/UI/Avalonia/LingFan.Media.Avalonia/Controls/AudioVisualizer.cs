@@ -122,7 +122,7 @@ public sealed partial class AudioVisualizer : Control
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        // UI-2：控件挂回视觉树时若已绑定播放器，重新订阅音频事件（Detach 时会退订）
+        // 控件挂回视觉树时若已绑定播放器，重新订阅音频事件（Detach 时会退订）
         if (Player is IMediaPlayer player)
             SubscribeAudio(player);
     }
@@ -131,7 +131,7 @@ public sealed partial class AudioVisualizer : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        // UI-2：控件脱离视觉树时退订音频事件，避免播放器通过事件处理器持有本控件导致强引用泄露
+        // 控件脱离视觉树时退订音频事件，避免播放器通过事件处理器持有本控件导致强引用泄露
         if (Player is IMediaPlayer player)
             UnsubscribeAudio(player);
     }
@@ -171,7 +171,7 @@ public sealed partial class AudioVisualizer : Control
         }
 
         // 本方法由音频管线线程（非 UI 线程）同步触发，InvalidateVisual 必须切回 UI 线程，
-        // 否则抛出 InvalidOperationException（与 VideoView.OnSubtitleReceived / PresentFrame 既有模式一致）。
+        // 否则抛出 InvalidOperationException（与 VideoView.OnSubtitleReceived / PresentFrame 的处理一致）。
         Dispatcher.UIThread.Post(() => InvalidateVisual());
     }
 

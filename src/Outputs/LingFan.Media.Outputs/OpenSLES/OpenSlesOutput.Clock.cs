@@ -11,8 +11,7 @@ internal sealed unsafe partial class OpenSlesOutput
     /// <inheritdoc/>
     /// <remarks>
     /// 主时钟 = 首帧媒体 PTS 锚点 + 已消费采样数/采样率（消费记账，等价 AudioTrack.playbackHeadPosition）。
-    /// 不读 SLPlayItf::GetPosition——该 API 在部分厂商设备上返回半冻结值，
-    /// 若读取它，主时钟推进会 远小于 墙钟 -> 视频帧永久 Wait、画面冻结而音频照常（详见字段区注释）。
+    /// 不读 SLPlayItf::GetPosition——该 API 在部分厂商设备上返回半冻结值（详见字段区注释）。
     /// 记账时钟的性质：消费严格 1x 实时（单调）、暂停自然冻结、欠载自然停摆——主时钟所需全部性质。
     /// 步进值经 1x 实时插值平滑（封顶一个缓冲时长，见字段区注释），消除呈现时刻的阶梯量化；
     /// 暂停/欠载时封顶使时钟自然冻结，单调性不受影响。
@@ -70,7 +69,6 @@ internal sealed unsafe partial class OpenSlesOutput
         {
             if (!_initialized || _sampleRate <= 0 || _lastBufferSamples <= 0) return TimeSpan.Zero;
             // 估算：在途缓冲深度 x 单缓冲时长（最近完成缓冲的采样数）。
-            // 旧实现 MaxInFlightBuffers/_sampleRate 单位错误（缓冲"个数"除以"采样/秒"，差缓冲时长倍数）。
             return TimeSpan.FromSeconds((double)(MaxInFlightBuffers * _lastBufferSamples) / _sampleRate);
         }
     }

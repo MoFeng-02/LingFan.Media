@@ -17,14 +17,12 @@ internal sealed partial class AndroidVideoDecoder
     // EOS 排空总超时（秒）兜底：正常 DRAIN 远快于此，仅用于解码器异常时防死锁，
     // 避免 FlushAsync 无限等待把呈现线程挂死。
     private const int DrainTimeoutSeconds = 5;
-    // 单次 DrainOutput 最多提取的帧数。开播期解码器积压时，无上限的排空会把全部就绪帧
+    // 单次 DrainOutput 最多提取的帧数：开播期解码器积压时，无上限的排空会把全部就绪帧
     // 一次性灌进 _pendingFrames，使 in-flight 帧数远超帧池每桶容量（16）；超额帧每帧都要
-    // 新分配大数组、归还即弃 则 开播期垃圾风暴 则 GC 停顿渲染线程，进而放大呈现侧抖动。
-    // 加上限把 in-flight 峰值压回池容量内（未取完的帧留待下一轮，不丢帧）。
-    /// <summary>单次排空最多提取的帧数上限（由 4 放宽到 12）。
-    /// 原值 4 是为压制开播期 LOH GC 风暴（无上限排空会让 in-flight 帧数远超帧池每桶容量）。
-    /// 但它同时把帧堵在解码器输出队列里、延缓缓冲归还，在 DPB 压力下会让解码器静默丢弃参考帧
-    /// 则 宏块 garbage。取 12：仍远低于帧池每桶 16 的上限（GC 风险可控），但排空吞吐翻三倍。</summary>
+    // 新分配大数组、归还即弃，导致开播期垃圾回收压力集中，进而造成渲染线程停顿。
+    /// <summary>单次排空最多提取的帧数上限。
+    /// 取 12：低于帧池每桶 16 的上限（GC 风险可控），同时保证排空吞吐。
+    /// 上限过小会把帧堵在解码器输出队列里、延缓缓冲归还，DPB 压力下解码器会静默丢弃参考帧。</summary>
     private const int MaxFramesPerDrain = 12;
 
     /// <summary>Surface 桥接（AHB/GL 路径）常规排空的 dequeue 阻塞超时（us）。
@@ -52,11 +50,9 @@ internal sealed partial class AndroidVideoDecoder
 
         // 阶段 1：EOS 入队（必须成功）
         // 输入槽满时（喂入被阻）须先排空输出腾出槽位再重试。
-        // 旧实现「固定 16 次重试后放弃」+「随后 !_eosQueued 即返回 null」，会让上层 DecodeLoop
-        // 立刻判定排空完成并 Complete 帧队列 —— 末段 GOP 全部滞留解码器。
-        // 现象：视频末段数秒永久丢失，表现为「画面卡在最后几秒、音频照常播完」。
-        // 修正：重试到成功为止（受总 deadline 约束）；**排空取到的帧立即交还上层、绝不丢弃**
-        // （旧代码 `_ = DrainOutput(5_000);` 直接丢弃返回值 = 每轮白丢一帧）。
+        // 必须重试到成功为止（受总 deadline 约束）：EOS 未入队就返回 null 会让上层 DecodeLoop
+        // 立刻判定排空完成并 Complete 帧队列，末段 GOP 全部滞留解码器。
+        // 排空取到的帧必须立即交还上层，绝不丢弃（丢弃返回值等于每轮白丢一帧）。
         while (!_eosQueued)
         {
             FeedInput();
@@ -107,7 +103,7 @@ internal sealed partial class AndroidVideoDecoder
         // 阶段 2：排空输出，直到解码器回报输出 EOS
         // 【关键】单次 DrainOutput 的 TRY_AGAIN **绝不代表排空完成**：EOS 入队后，解码器内部
         // 仍持有末段 GOP 的 B 帧重排缓冲，需多轮 dequeue 才逐步吐出，期间必然穿插 TRY_AGAIN。
-        // 修正：持续重试直到 `_eosOutputSeen`（DRAIN 真正的完成判据），总超时兜底防死锁。
+        // 持续重试直到 `_eosOutputSeen`（DRAIN 真正的完成判据），总超时兜底防死锁。
         while (true)
         {
             var frame = DrainOutput(_eosQueued && !_eosOutputSeen ? 40_000 : 10_000);

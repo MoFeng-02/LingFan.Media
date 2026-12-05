@@ -33,7 +33,7 @@ public sealed partial class MediaPlayer
                 //   1) SeekAsync(0) 回绕 demuxer 到起点、重填缓冲通道、重置解码器/时钟基准；
                 //   2) 时钟先归零并启动（用归零后的基准做同步判定，避免首帧被判「过去太久」被 Drop）；
                 //   3) _pipelineHost.StartAsync() 因 _isRunning==false 会重建 CTS 并重启双管线循环
-                //      （VideoPipeline/AudioPipeline 的 Start 已支持从排干态重启）。
+                //      （VideoPipeline/AudioPipeline 的 Start 可从排干态重启）。
                 await SeekAsync(TimeSpan.Zero);
                 // 重播（Ended->Playing）主时钟武装归零：自然 Ended 时 WASAPI 客户端仍 Running（尾音由设备自然放完），
                 // _startStopwatch 持续累计（数值不随重播归零）；而重播视频门控（MediaPipelineHost.StartAsync 内 SignalAudioReady 放行）
@@ -123,7 +123,7 @@ public sealed partial class MediaPlayer
                 catch (Exception ex) { _logger.LogWarning(ex, "定位前读取线程非取消退出，故障详情见 ReaderFaulted 链路"); }
             }
 
-            // 2. 清空缓冲队列（移到 Flush 之前，确保管线恢复后包队列已空，不会处理旧包）
+            // 2. 清空缓冲队列（须在 Flush 之前，确保管线恢复后包队列已空，不会处理旧包）
             _bufferManager?.Clear();
 
             // 3. Demuxer 定位（此时读取线程已退出，无竞争）
@@ -157,7 +157,7 @@ public sealed partial class MediaPlayer
                 _bufferManager.PrepareForSeek();
                 await _bufferManager.StartAsync(ct);
 
-                // 重播（Ended->Playing）修复：流末 EOF 后 BufferManager.StartAsync 会
+                // 重播（Ended->Playing）：流末 EOF 后 BufferManager.StartAsync 会
                 // 经 ResetQueues() 重建全新的包通道实例（旧通道已 Complete 不可重开）。两条管线在 OpenAsync
                 // 构造时按值捕获了旧通道引用，此处必须把其内部 _packetQueue 重新指向新通道——
                 // 否则重播的解码循环会从已 Complete 的旧通道瞬间 EOF，排空 0 帧，二次播放呈现 0 帧。

@@ -6,12 +6,9 @@ namespace LingFan.Media.Abstractions;
 /// 后端绝不可反向引用平台程序集。
 /// </summary>
 /// <remarks>
-/// <para>真实零拷贝链路（Linux）：FFmpeg 自建 VAAPI 硬解设备 -> 产出 <c>AV_PIX_FMT_VAAPI</c> 帧
-/// -> <see cref="TryExportSurfaceToDmaBuf"/> 经 libva <c>vaExportSurfaceHandle(DRM_PRIME_2)</c>
-/// 导出 dma_buf fd + 多平面布局 -> 渲染侧生产者（GL/Vulkan）零拷贝导入上屏。</para>
-/// <para><b>句柄所有权</b>：导出产生的 dma_buf fd 由本方法写入 <see cref="VaApiDmaBufDescriptor"/>，
-/// 所有权在导出后即转移给调用方（解码器 -> 生产者），由生产者经 EGL/Vulkan 导入消费后关闭，本抽象不负责关闭。</para>
-/// <para><b>异步策略</b>：全部同步——原生 VA-API 调用是同步边界，无 I/O await；实现保持同步。</para>
+/// <para>零拷贝链路（Linux）：FFmpeg 自建 VAAPI 硬解设备 -> 产出 <c>AV_PIX_FMT_VAAPI</c> 帧 -> <see cref="TryExportSurfaceToDmaBuf"/> 经 libva <c>vaExportSurfaceHandle(DRM_PRIME_2)</c> 导出 dma_buf fd + 多平面布局 -> 渲染侧生产者（GL/Vulkan）零拷贝导入上屏。</para>
+/// <para><b>句柄所有权</b>：导出产生的 dma_buf fd 由本方法写入 <see cref="VaApiDmaBufDescriptor"/>，所有权在导出后即转移给调用方（解码器 -> 生产者），由生产者经 EGL/Vulkan 导入消费后关闭，本抽象不负责关闭。</para>
+/// <para><b>异步策略</b>：全部同步——原生 VA-API 调用是同步边界，无 I/O await。</para>
 /// <para><b>失败出口 fd 责任</b>：导出成功后任何失败出口也须关闭已产生的 fd，不得泄漏。</para>
 /// <para>AOT 兼容：接口 + 托管描述符，无反射。</para>
 /// </remarks>
@@ -44,7 +41,7 @@ public sealed class VaApiDmaBufDescriptor
     /// <summary>表面像素高（像素）。</summary>
     public int Height { get; init; }
 
-    /// <summary>DRM fourcc（如 <c>0x3231564E</c> = 'NV12'）。</summary>
+    /// <summary>DRM fourcc（NV12 等）。</summary>
     public uint DrmFourcc { get; init; }
 
     /// <summary>每对象 DRM 格式修饰符（composed 时单对象，所有平面共享）。</summary>

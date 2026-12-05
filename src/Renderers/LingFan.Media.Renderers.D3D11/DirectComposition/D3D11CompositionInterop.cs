@@ -11,8 +11,7 @@ namespace LingFan.Media.Renderers.D3D11.DirectComposition;
 /// 通过 DComp Visual 合成到窗口——视频帧不作为独立原生窗口，而是作为 GPU 纹理合入 Avalonia 主渲染管线。</para>
 /// <para><b>异步策略</b>：全部同步（sync/native 分类）——COM 调用为快速同步操作，无 I/O。</para>
 /// <para><b>线程安全</b>：须在 UI 线程调用。</para>
-/// <para><b>AOT 兼容</b>：sealed 类，采用原始 vtable P/Invoke（ComVTable 委托封送），不使用 <c>[ComImport]</c>/RCW，
-/// <c>NativeAOT</c> 兼容。</para>
+/// <para><b>AOT 兼容</b>：sealed 类，采用原始 vtable P/Invoke（ComVTable 委托封送），不使用 <c>[ComImport]</c>/RCW。</para>
 /// <para><b>归属</b>：本类为 D3D11 渲染器内部专用的 DirectComposition 互操作，不跨模块引用。</para>
 /// </remarks>
 [SupportedOSPlatform("windows")]
@@ -67,8 +66,7 @@ internal sealed partial class D3D11CompositionInterop : IDisposable
 
             ComVTable.Get<IDCompositionDevice_CreateVisual>(_device, 4)(_device, out IntPtr visualPtr);
             _visual = visualPtr;
-            // DComp-1：SetContent 相对槽应为 12（绝对槽 15）。原 slotIndex 9 命中 SetBorderMode，
-            // 导致无空域合成静默失效。增加 HR 检查，失败则回退 HWND 模式（调用方 Dispose 本对象）。
+            // SetContent 相对槽 12（绝对槽 15）。检查 HR，失败回退 HWND 模式（调用方 Dispose 本对象）。
             int setContentHr = ComVTable.Get<IDCompositionVisual_SetContent>(_visual, 12)(_visual, swapChainPtr);
             if (setContentHr < 0)
                 return false;

@@ -66,8 +66,8 @@ public static class VulkanExtensions
             sp.GetRequiredService<VulkanSharedSurfaceSourceFactory>());
 
         // Android 追加 fd 形态工厂（VulkanOpaquePosixFileDescriptor）：交宿主合成器零拷贝导入。
-        // fd 由宿主注入的同一 VkDevice 导入，跨实例时代的 dedicated 导入死结已随同 device 化化解；
-        // 消费方导入自检失败时自动回退下一工厂（NativeImage 形态 / Skia），既有路径零回归。
+        // fd 由宿主注入的同一 VkDevice 导入（dedicated 导入须同 device）；
+        // 消费方导入自检失败时自动回退下一工厂（NativeImage 形态 / Skia）。
         // 与默认形态（VulkanNativeImage，Skia GPU 直采样回退）并存，消费方按契约自选。
         if (OperatingSystem.IsAndroid())
         {

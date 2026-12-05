@@ -97,8 +97,6 @@ public sealed partial class MediaPipelineHost
     /// <remarks>
     /// <para>先清完成门控再复位管线：否则上一次播放残留的完成态会在定位后立刻判定播放结束。</para>
     /// <para>各管线复位内部两阶段保证——暂停确认（快速路径，TaskCompletionSource）+ 解码锁（慢速路径，确保 Reset 不与 DecodeAsync 并发）。</para>
-    /// <para>最坏情况总耗时：50ms+50ms+150ms（暂停确认）+ 最多 2s+2s+2s（解码锁），
-    /// 正常情况约 50ms+50ms+150ms（管线空闲，锁立即获取）。</para>
     /// <para>复位后管线保持暂停，须在包缓冲重填完成后再调用 <see cref="ResumeAfterSeekAsync"/>。</para>
     /// </remarks>
     public async Task FlushAsync()

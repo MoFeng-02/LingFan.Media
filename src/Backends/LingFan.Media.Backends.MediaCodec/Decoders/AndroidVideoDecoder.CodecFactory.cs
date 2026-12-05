@@ -56,10 +56,8 @@ internal sealed unsafe partial class AndroidVideoDecoder
             }
         }
 
-        // 优先挑 Codec2 栈的厂商硬解（如 c2.qti.avc.decoder），而不是系统按类型默认给出的
-        // 旧 OMX 实现（OMX.qcom.video.decoder.avc）。后者在 ByteBuffer + 灵活 YUV 输出下存在开播期
-        // 输出坏帧现象（宏块 garbage、参考帧损坏），且不报任何错误。Codec2 实现是同一硬件的
-        // 另一套框架封装，可作为低风险对照。任何一步失败都回落到原来的 CreateDecoderByType。
+        // 优先 Codec2 栈的厂商硬解（如 c2.qti.avc.decoder）：部分旧 OMX 实现在
+        // ByteBuffer + 灵活 YUV 输出下有开播期坏帧且不报错。失败回落 CreateDecoderByType。
         var hw = TryCreatePreferredHardwareCodec(mime);
         if (hw is not null)
             return hw;

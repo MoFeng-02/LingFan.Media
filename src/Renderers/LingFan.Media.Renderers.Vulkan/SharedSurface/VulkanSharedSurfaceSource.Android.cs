@@ -72,6 +72,9 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
     /// 复用 <c>VulkanGpuFrameProducer.TryImportAndroidAHardwareBuffer</c> 已验证的导入范式
     /// （含 <c>Buffer=(nint*)ahb.AhbHandle</c> 传值，规避把栈地址当 AHB 解引用的原生崩溃）。
     /// </summary>
+    /// <param name="ahb">解码侧 AHB 帧资源（借用，不释放）。</param>
+    /// <param name="w">帧宽（像素）。</param>
+    /// <param name="h">帧高（像素）。</param>
     /// <returns>是否成功记录命令（true 时命令缓冲由本方法或调用方提交）。</returns>
     private bool TryRecordAhbConversion(AndroidHardwareBufferFrameResource ahb, int w, int h)
     {
@@ -112,12 +115,10 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
         }
         // 2) 分支：按 AHB 是否真·YUV 外部格式选择转换路径。
         //    判别权威信号 = SuggestedYcbcrModel（vkGetAndroidHardwareBufferPropertiesANDROID 返回）：
-        //    - RgbIdentity：concrete RGBA AHB。GLES 桥接以 R8G8B8A8 产出 RGBA AHB，已把 YUV->RGB 留在 GLES 阶段完成，
-        //      Vulkan 侧只需普通 RGBA 采样直渲（TryRecordAhbConversionRgba），绝不能再做 YCbCr 转换。
-        //      注意 RGBA AHB 的 ExternalFormat 也非零，故 ExternalFormat==0 不足以判别 RGBA。
-        //    - 其余 Ycbcr* 模型：真 YUV AHB，才走 YCbCr 转换路径。
-        //    旧逻辑以 ExternalFormat==0 判 RGBA 是错的：RGBA AHB 会被误送 YCbCr 路径，对其创建
-        //    VkSamplerYcbcrConversion 并采样会触发驱动空指针崩溃。
+        //    - RgbIdentity：concrete RGBA AHB（GLES 桥接以 R8G8B8A8 产出，YUV->RGB 已在 GLES 阶段完成），
+        //      普通 RGBA 采样直渲（TryRecordAhbConversionRgba），不可再做 YCbCr 转换（驱动空指针崩溃）。
+        //    - 其余 Ycbcr* 模型：真 YUV AHB，走 YCbCr 转换路径。
+        //    注意 RGBA AHB 的 ExternalFormat 也非零，不能用 ExternalFormat==0 判别 RGBA。
         if (formatProps.SuggestedYcbcrModel == SamplerYcbcrModelConversion.RgbIdentity)
             return TryRecordAhbConversionRgba(ahb, w, h);
 
@@ -162,7 +163,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
         try
         {
             // 3) dedicated 内存导入：Buffer 须存 AHardwareBuffer* 的【值】=(nint*)ahb.AhbHandle
-            //    （防回归：误传 &localVar 会致驱动解引用栈地址 -> 对齐错误的原生崩溃）。
+            //    （勿传局部变量地址，驱动会把栈地址当 AHB 解引用，原生崩溃）。
             var dedicated = new MemoryDedicatedAllocateInfo
             {
                 SType = StructureType.MemoryDedicatedAllocateInfo,

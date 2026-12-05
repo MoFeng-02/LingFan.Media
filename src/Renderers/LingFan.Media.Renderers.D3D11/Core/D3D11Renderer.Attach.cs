@@ -3,8 +3,8 @@ using LingFan.Media.Renderers.D3D11.Shaders;
 
 namespace LingFan.Media.Renderers.D3D11;
 
-// D3D11Renderer 的渲染目标挂接职责段（部分类，按职责拆分，编译期等价）。
-// 主文件持有字段/构造/属性与 Dispose 族；帧路径在 FramePaths 分部。
+// D3D11Renderer 的渲染目标挂接职责段。主文件持有字段/构造/属性与 Dispose 族；
+// 帧路径在 FramePaths 分部。
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed partial class D3D11Renderer
 {
@@ -66,10 +66,10 @@ internal sealed partial class D3D11Renderer
             // （_attached 尚未设为 true，Detach() 不会清理，需 try-catch 兜底）
             try
             {
-                // 优先使用 DirectComposition（无空域渲染）
-                // CreateSwapChainForComposition + DComp Visual 合成到窗口——视频帧不作为独立原生窗口
-                // 诊断门控 LINGFAN_D3D11_FORCE_HWND=1：跳过 DComp，直接走 HWND SwapChain
-                // （用于二分「合成层 vs 渲染层」责任，默认不生效）
+                // 优先使用 DirectComposition（无空域渲染）：CreateSwapChainForComposition + DComp Visual
+                // 合成到窗口，视频帧不作为独立原生窗口。
+                // 诊断门控 LINGFAN_D3D11_FORCE_HWND=1：跳过 DComp 直接走 HWND SwapChain，用于区分
+                // 合成层与渲染层的责任，默认不生效。
                 bool dcompSuccess = false;
                 if (!D3D11Diagnostics.ForceHwnd)
                 {
@@ -87,7 +87,7 @@ internal sealed partial class D3D11Renderer
 
                 if (!dcompSuccess)
                 {
-                    // DirectComposition 不可用（旧版 Windows / 无桌面合成）——回退到 HWND SwapChain
+                    // DirectComposition 不可用（系统版本不支持 / 无桌面合成）——回退到 HWND SwapChain
                     _dcomp?.Dispose();
                     _dcomp = null;
                     _swapChain?.Dispose();
@@ -114,13 +114,13 @@ internal sealed partial class D3D11Renderer
 
             _attached = true;
 
-            // 音画同步：呈现提前量在字段处按 60Hz 端到端延迟（40ms）标定，Attach 不重算；
+            // 音画同步：呈现提前量在字段处按端到端延迟 40ms 标定，Attach 不重算；
             // 非 60Hz 显示器用 LINGFAN_SYNC_LEAD_MS 在 VideoPipeline 侧叠加微调。
 
-            // 一次性附加诊断：摊开几何与线程归属。
-            // DirectComposition 要求视觉树（CreateTargetForHwnd / SetRoot / Commit）在【拥有该窗口
-            //    且有消息泵】的线程上操作。若 窗口线程 不等于 Attach 线程 且 合成=DComp，属已知误用形态
-            //    （表现为帧不更新 / 撕裂 / 延迟累积）。此行日志把该事实直接摆出来，无需推测。
+            // 一次性附加诊断：打印几何与线程归属。
+            // DirectComposition 要求视觉树（CreateTargetForHwnd / SetRoot / Commit）在拥有该窗口且有消息泵
+            // 的线程上操作。窗口线程不等于 Attach 线程且合成=DComp 属误用形态（表现为帧不更新 / 撕裂 /
+            // 延迟累积），此行日志把该事实直接摆出来。
             var bbDesc = _backBuffer!.Description;
             (uint winTid, uint curTid) = D3D11Diagnostics.InspectThreadAffinity(hwnd);
             _logger.LogInformation(

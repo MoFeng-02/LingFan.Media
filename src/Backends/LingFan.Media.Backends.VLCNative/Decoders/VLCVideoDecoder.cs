@@ -67,8 +67,8 @@ public sealed class VLCVideoDecoder : IVideoDecoder
         if (packet.Data.Length == 0)
             return new ValueTask<VideoFrame?>((VideoFrame?)null);
 
-        // 优先使用 demuxer 在 OnVideoUnlock 写入的真实帧尺寸，
-        // 不再按数据长度猜测且只支持 4 种固定分辨率（会导致任意分辨率错位/跳过）。
+        // 帧尺寸取自 demuxer 在 OnVideoUnlock 写入的真实值；按数据长度猜测只覆盖少数固定分辨率，
+        // 任意分辨率都会错位或被跳过，故仅作 packet 未携带尺寸时的兜底。
         int width = packet.Width;
         int height = packet.Height;
         int stride = packet.Stride;

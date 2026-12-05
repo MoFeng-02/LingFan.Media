@@ -15,7 +15,7 @@ namespace LingFan.Media.Backends.MediaFoundation.Decoders;
 // IMFTransform 同步 COM 调用，全部在所属线程执行（COM 线程亲和）。
 internal sealed partial class MFVideoDecoder
 {
-    /// <summary>临时诊断：枚举全部已注册视频解码器（不过滤 subtype），打印每个 CLSID，确认 HEVC Store 解码器是否可枚举。</summary>
+    /// <summary>诊断辅助：枚举全部已注册视频解码器（不过滤 subtype），打印每个 CLSID，确认 HEVC Store 解码器是否可枚举。</summary>
     private void DumpAllVideoDecoders()
     {
         Guid category = MFConstants.MFT_CATEGORY_VIDEO_DECODER;
@@ -48,7 +48,6 @@ internal sealed partial class MFVideoDecoder
     /// <remarks>
     /// HEVC 视频扩展（Store 安装）注册为<strong>异步 Store MFT</strong>，旧 <c>MFTEnum</c> 枚举不到，
     /// 必须用 <c>MFTEnumEx</c> 并包含 <c>ASYNCMFT | HARDWARE | UNTRUSTED_STOREMFT</c>。
-    /// 运行时验证：H264 -> CLSID_MSH264DecoderMFT (62ce7e72-4c71-4d20-b15d-452831a87d9d)。
     /// </remarks>
     /// <summary>实例化解码 MFT，返回已激活的 <c>IMFTransform*</c>（零表示未找到）。
     /// 策略：(1) 已知 stock CLSID + <c>CoCreateInstance</c>（H264 等同步 stock MFT）；
@@ -112,7 +111,7 @@ internal sealed partial class MFVideoDecoder
                 if (activate == IntPtr.Zero) continue;
                 try
                 {
-                    var activateObject = MfVTable.Get<IMFActivate_ActivateObject>(activate, 30); // 绝对槽 33（IUnknown3+IMFAttributes30+ActivateObject；2026-12-02 修正旧值 28）
+                    var activateObject = MfVTable.Get<IMFActivate_ActivateObject>(activate, 30); // 绝对槽 33（IUnknown3+IMFAttributes30+ActivateObject，mfobjects.h 声明顺序）
                     Guid iid = MFConstants.IID_IMFTransform;
                     int hr2 = activateObject(activate, ref iid, out IntPtr pTransform);
                     if (DiagEnabled)
@@ -171,7 +170,7 @@ internal sealed partial class MFVideoDecoder
         return subtype.ToString("B");
     }
 
-    /// <summary>临时诊断：打印 transform 关键属性（异步标志、MF_SA_D3D11_AWARE、CLSID），确认 HEVC 解码器能力。</summary>
+    /// <summary>诊断辅助：打印 transform 关键属性（异步标志、MF_SA_D3D11_AWARE、CLSID），确认 HEVC 解码器能力。</summary>
     private void LogTransformDiag(IntPtr transform, uint index)
     {
         var getAttrs = MfVTable.Get<IMFTransform_GetAttributes>(transform, 5);

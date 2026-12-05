@@ -40,8 +40,7 @@ internal sealed partial class VLCNativeDemuxer
             {
                 if (_audioJitter.TryDequeue(out var pkt))
                 {
-                    // 无条件写入独立音频通道：该通道仅承载音频，DropOldest 仅丢最旧音频（偶发微疵），
-                    // 视频突发绝不再能挤掉音频；抖动缓冲继续在生产者侧吸收后续音频。
+                    // 独立音频通道：DropOldest 仅丢最旧音频，不受视频突发影响。
                     await _audioChannel.Writer.WriteAsync(pkt, ct);
                 }
                 else

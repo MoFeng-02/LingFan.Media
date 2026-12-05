@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace MediaCorrectnessProbe;
 
 /// <summary>
-/// 最小可验证程序 <b>b2</b>：<b>无头解码正确性</b>（真实 MF 解码 -> NoOp 渲染 + 静音输出，<b>不碰音频设备</b>）。
+/// 最小可验证程序：<b>无头解码正确性</b>（真实 MF 解码 -> NoOp 渲染 + 静音输出，<b>不碰音频设备</b>）。
 /// </summary>
 /// <remarks>
 /// <para>对应单元测试 <c>MediaCorrectnessProbeTests.Probe_VideoM1_HeadlessDecode_VerifiesVideoAndAudioCorrectness</c>。</para>

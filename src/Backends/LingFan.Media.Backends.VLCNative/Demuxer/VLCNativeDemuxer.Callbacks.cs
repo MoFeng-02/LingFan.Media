@@ -57,12 +57,9 @@ internal sealed partial class VLCNativeDemuxer
         byte[] data = new byte[dataSize];
         Marshal.Copy(_videoBuffer, data, 0, dataSize);
 
-        // 视频帧 PTS：纯 CFR 计数（frame_counter x 单帧时长）不跟真实时钟对齐，
-        // VLC 软解经 libvlc 回调突发/抖动投递时，帧实际到达墙钟常落后合成 PTS 超过 DropThreshold
-        // -> 被 Synchronizer 判「严重落后」丢弃。
-        // 故以播放起始墙钟为锚、按真实投递时刻合成 PTS，并对齐帧最小间距：
-        //   突发（preroll 多帧同刻到达）-> 取「上一 PTS + 单帧时长」保持正确帧序与间距；
-        //   平稳/抖动迟到 -> 取「墙钟时刻」使 PTS 跟随主时钟、消除落后丢帧。
+        // 视频帧 PTS：以播放起始墙钟为锚、按真实投递时刻合成，并对齐帧最小间距：
+        //   突发（多帧同刻到达）-> 取「上一 PTS + 单帧时长」保持帧序与间距；
+        //   平稳/迟到 -> 取「墙钟时刻」使 PTS 跟随主时钟（纯 CFR 计数不跟真实时钟，会被判落后丢弃）。
         if (!_videoPtsAnchorStarted)
         {
             _videoPtsAnchorStarted = true;
@@ -111,16 +108,15 @@ internal sealed partial class VLCNativeDemuxer
 
     private void OnAudioFlush(IntPtr data, long pts)
     {
-        // 诊断（定位剩余音频间隙的原因）：正常播放中途若触发，说明 VLC 主动丢弃已解码音频，
-        // 会清空抖动缓冲与通道内音频、造成真实断音。若重跑仍见间隙且此日志在起播阶段出现，则原因是 VLC flush 而非节流。
+        // flush 即 VLC 丢弃已解码音频：清空抖动缓冲与通道内滞留音频（旧音频不可再释放，避免 seek 后串音）。
+        // 播放中途触发意味着真实断音，记 Warning；seek/启动阶段属常规路径。视频通道不干预。
         int cleared = 0;
         while (_audioJitter.TryDequeue(out var stale)) { stale.Dispose(); cleared++; }
         if (cleared > 0)
             _logger.LogWarning("[VLC-AUDIO] OnAudioFlush 触发：抖动缓冲清空 {Count} 包（中途断音诊断）", cleared);
         else
             _logger.LogDebug("[VLC-AUDIO] OnAudioFlush 触发：抖动缓冲已空（seek/启动常规路径）");
-        // 清空音频通道内滞留音频：flush 后旧音频不可再释放，避免 seek 后串音。
-        // 音频已独立通道，不会被视频 DropOldest 误删；视频通道不干预（保持原语义：仅清音频，视频帧后续自然接续）。
+        // 清空音频通道内滞留音频（仅音频，视频帧后续自然接续）。
         int audioCleared = 0;
         while (_audioChannel.Reader.TryRead(out var staleAudio)) { staleAudio.Dispose(); audioCleared++; }
         if (audioCleared > 0)

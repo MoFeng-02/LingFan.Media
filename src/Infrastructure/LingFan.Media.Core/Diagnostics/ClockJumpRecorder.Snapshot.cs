@@ -12,7 +12,7 @@ internal sealed partial class ClockJumpRecorder
         {
             if (_count == 0)
                 // 注意：_count==0 仅在"批内 SyncTo 未被调用"时出现。音频时钟接管时这是预期行为
-                // （OnAudioFrameSubmitted 直接返回），故此处如实区分，不再误报"音频未驱动时钟"。
+                // （OnAudioFrameSubmitted 直接返回），故此处如实区分，不误报"音频未驱动时钟"。
                 return _audioDriven
                     ? "SyncTo=0（音频时钟已驱动：批内SyncTo已旁路，无锯齿）"
                     : "SyncTo=0（时钟未活动：尚无音频提交）";

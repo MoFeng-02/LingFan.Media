@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace LingFan.Media.Playback;
 
 /// <summary>格式级记忆键：(容器格式, 主视频编码)。用于跨文件复用回退结果，避免每次同格式重走回退。</summary>
-/// <remarks>不含任何后端硬编码，全部由实测回退结果填充——对所有后端与 (容器,编解码) 组合一视同仁。</remarks>
+/// <remarks>不含任何后端硬编码，全部由运行时回退结果填充——对所有后端与 (容器,编解码) 组合一视同仁。</remarks>
 internal readonly record struct FormatKey(ContainerFormat Container, VideoCodec Video);
 
 /// <summary>
@@ -33,7 +33,7 @@ public sealed class BackendFallbackMediaPlayerFactory : IMediaPlayerFactory, IBa
     internal readonly ConcurrentDictionary<string, int> Cache = new();
 
     /// <summary>格式级记忆：(容器, 视频编码) -> 命中后端索引。跨所有播放共享，避免同格式重复回退开销。</summary>
-    /// <remarks>key 由实测回退结果填充，无硬编码规则；mp4/H264 与 mp4/H265 各自独立记忆，互不污染。</remarks>
+    /// <remarks>key 由运行时回退结果填充，无硬编码规则；mp4/H264 与 mp4/H265 各自独立记忆，互不污染。</remarks>
     internal readonly ConcurrentDictionary<FormatKey, int> FormatCache = new();
 
     /// <summary>
@@ -77,7 +77,7 @@ public sealed class BackendFallbackMediaPlayerFactory : IMediaPlayerFactory, IBa
     /// <inheritdoc />
     /// <remarks>懒构建：首次访问时按「后端名」聚合后端组（见 <see cref="BackendGrouping"/>）——
     /// demuxer 注册顺序即回退顺位；解封装器可独立注册（无同名解码器时与首个解码后端正交组合），
-    /// 独立解码后端（无同名解封装器）追加为候选组，各集合项数不同不再截断或错配。</remarks>
+    /// 独立解码后端（无同名解封装器）追加为候选组，各集合项数不同时也不会被截断或错配。</remarks>
     public IReadOnlyList<BackendDescriptor> Backends
     {
         get

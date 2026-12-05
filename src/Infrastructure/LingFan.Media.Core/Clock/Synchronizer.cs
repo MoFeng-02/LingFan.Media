@@ -16,13 +16,13 @@ public sealed class Synchronizer
     private bool _realTimeSync = true;
 
     // 音画同步：视频帧「提前多少调用 Present」= 渲染后端真实「Present->上屏」延迟，
-    // 由 VideoPipeline 按 IVideoRenderer.PresentationLatency 注入（D3D11=刷新周期，无头=0）。
-    // 不再用时钟的 SyncThreshold(50ms) 作呈现偏移——那只是同步门限，错当提前量会让视频系统性提前。
+    // 由 VideoPipeline 按 IVideoRenderer.PresentationLatency 注入（D3D11 取固定 40ms，无头=0）。
+    // 呈现偏移取渲染器的真实上屏延迟；SyncThreshold(50ms) 是同步门限，不可当提前量，否则视频系统性提前。
     private TimeSpan _presentationLatency = TimeSpan.FromMilliseconds(1000.0 / 60.0);
 
     /// <summary>
     /// 主时钟位置源（可选）。若设置，则 <see cref="CheckVideoFrame"/> 直接以该源返回的位置为准，
-    /// 不再读取 <see cref="_clock"/>，且 <see cref="OnAudioFrameSubmitted"/> 不再硬跳时钟
+    /// 不读 <see cref="_clock"/>，且 <see cref="OnAudioFrameSubmitted"/> 不硬跳时钟
     /// （避免批内逐帧 SyncTo 的突发锯齿 —— 见 <see cref="ClockTuning"/> 说明）。
     /// <para>典型用法：塞入 <c>() => audioOutput.GetPlaybackPositionDirect()</c>，
     /// 即设备真实播放游标，平滑且随缓冲耗尽自然停摆。</para>
@@ -70,7 +70,7 @@ public sealed class Synchronizer
     {
         _masterClockProvider = provider;
         // 诊断提示：音频真实播放游标接管主时钟后，OnAudioFrameSubmitted 会旁路批内 SyncTo，
-        // 故 ClockJumpRecorder 不再收到样本（_count==0）。标记此模式，使 [CLOCK] 快照如实打印
+        // 故 ClockJumpRecorder 收不到样本（_count==0）。标记此模式，使 [CLOCK] 快照如实打印
         // "音频时钟已驱动"，而非误导性的"音频未驱动时钟"。
         if (provider != null)
             PacingDiagnostics.Clock.MarkAudioDriven();
@@ -84,7 +84,7 @@ public sealed class Synchronizer
     /// 音频是主时钟来源。等价于以音频输出播放位置为基准：
     /// clock.Position = audioOutput.PlaybackPosition - audioOutput.Latency。
     /// <para>若已切到 <see cref="_masterClockProvider"/> 驱动（真实播放位置），本方法直接返回 ——
-    /// 不再由"已提交末端时间"在批内逐帧硬跳时钟，从根本上消除锯齿波。</para>
+    /// 不由"已提交末端时间"在批内逐帧硬跳时钟，故无锯齿波。</para>
     /// </remarks>
     public void OnAudioFrameSubmitted(AudioFrame frame)
     {

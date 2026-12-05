@@ -110,9 +110,8 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
         _uTex = GlGetUniformLocation(prog, "uTex");
 
         // 全屏 quad VBO（pos.xy + uv.xy 交错，TRIANGLE_STRIP 4 顶点）。
-        // pos.y 相对常规 GL 全屏 quad 翻转：GL 帧缓冲内存行序底左（y 向上），而 AHB 的后续
-        // 消费方（Vulkan 导入/Skia 采样）按顶左（y 向下）读内存行——不翻转则画面上下镜像
-        // （权威：GL 与 Vulkan 帧缓冲附件的 Y 轴约定相反，Veldrid "API-specific rendering differences"）。
+        // pos.y 相对常规 GL 全屏 quad 翻转：GL 帧缓冲行序 y 向上，AHB 消费方（Vulkan/Skia）按 y 向下读，
+        // 不翻转则画面上下镜像（GL 与 Vulkan 帧缓冲 Y 轴约定相反）。
         float[] quad =
         {
             -1f,  1f, 0f, 0f,

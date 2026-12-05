@@ -17,7 +17,7 @@ namespace LingFan.Media.Backends.MediaFoundation.Concurrency;
 /// 手动创建的线程 CLR 不会自动初始化 COM 单元。MTA 与 MF SourceReader 兼容。</para>
 /// <para><b>生命周期</b>：<see cref="Shutdown"/> / <see cref="ShutdownAsync"/>（<see cref="Dispose"/> 委托前者）
 /// 调用 <see cref="BlockingCollection{T}.CompleteAdding"/> 后等待线程排空队列退出（可配置超时）。
-/// 本类<b>不再依赖</b>调用方守约「Dispose 时无在途任务」——
+/// 释放安全不依赖调用方守约「Dispose 时无在途任务」——
 /// 真正的释放安全由 <c>NativeCallGate</c> 保证：即便本调度器线程仍卡在原生调用内，
 /// 调用方也应据 <c>NativeCallGate</c> 的排空结果（而非本类返回值单独）决定是否释放 COM 指针。</para>
 /// <para><b>同步/异步双支持</b>：等待线程退出是真实的等待，故 <see cref="Shutdown"/>（<see cref="Thread.Join(TimeSpan)"/>）与
@@ -77,7 +77,7 @@ internal sealed class SingleThreadTaskScheduler : TaskScheduler, IDisposable
         {
             // 仅当本线程成功初始化后才反初始化；若返回 RPC_E_CHANGED_MODE（已被他人初始化）则不配对 CoUninitialize。
             //
-            // 单元亲和原则（勿回退）：
+            // 单元亲和原则（必须遵守）：
             // CoUninitialize 会关闭本线程的 COM 库、对本线程加载过的 in-proc server 逐个 DllCanUnloadNow 卸载，
             // 并在本线程是最后一个 MTA 成员时拆除整个 MTA。因此**在本线程上创建的一切 COM 对象，
             // 其最终 Release 必须先于此处执行**——否则那次 Release 会跳进已卸载/已失效的 vtable，

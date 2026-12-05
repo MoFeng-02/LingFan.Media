@@ -4,8 +4,8 @@ namespace LingFan.Media.Extensions;
 /// 不支持后端的桩 DI 扩展方法（GStreamer / WebRTC）。
 /// </summary>
 /// <remarks>
-/// <para>VLC / MediaFoundation 后端已有真实实现，
-/// 分别迁移至各自的后端项目（LingFan.Media.Backends.VLCNative / .MediaFoundation），
+/// <para>VLC / MediaFoundation 后端由各自的后端项目提供
+/// （LingFan.Media.Backends.VLCNative / .MediaFoundation），
 /// 使用 <c>AddVLCNative()</c> / <c>AddMediaFoundation()</c> 扩展方法注册。</para>
 /// <para>GStreamer 与 WebRTC <b>不支持</b>：Linux 场景由 VLC/FFmpeg 覆盖，WebRTC 不在本库范围内。
 /// 两者统一为<b>注册期 fail-fast</b>：调用 <c>AddGStreamer()</c> / <c>AddWebRTC()</c>
@@ -47,7 +47,7 @@ public static class BackendStubs
 }
 
 /// <summary>
-/// GStreamer 后端配置选项（桩，保留供 API 兼容）。
+/// GStreamer 后端配置选项（桩；该后端不支持，类型仅用于保持 API 形状）。
 /// </summary>
 public sealed class GStreamerOptions
 {
@@ -59,7 +59,7 @@ public sealed class GStreamerOptions
 }
 
 /// <summary>
-/// WebRTC 后端配置选项（桩，保留供 API 兼容）。
+/// WebRTC 后端配置选项（桩；该后端不支持，类型仅用于保持 API 形状）。
 /// </summary>
 public sealed class WebRTCOptions
 {

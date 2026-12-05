@@ -8,7 +8,8 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// <remarks>
 /// <para>DI 生命周期：Singleton 工厂，无状态。每次 Create/CreateAsync 返回新实例。</para>
 /// <para>依赖倒置：仅依赖 <see cref="AndroidBackend"/> 与 <see cref="ILoggerFactory"/>（Abstractions 传递），
-/// 绝不引用 Renderers。视频解码器只产 CPU I420 帧（托管 Image.Plane 提取），不依赖 GPU 零拷贝。</para>
+/// 绝不引用 Renderers。默认产 CPU I420 帧（托管 Image.Plane 提取）；桥接零拷贝增强档由解码器内部
+/// 经 GPUShare.Android 桥接启用，工厂不感知。</para>
 /// <para><b>架构约束</b>：本后端仅用 net-android 托管绑定，禁止手写 P/Invoke。</para>
 /// </remarks>
 internal sealed class AndroidVideoDecoderFactory : IVideoDecoderFactory

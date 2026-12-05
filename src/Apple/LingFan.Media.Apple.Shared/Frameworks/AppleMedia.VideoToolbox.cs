@@ -18,9 +18,8 @@ public static unsafe partial class AppleRuntime
     }
 
     /// <summary>VTDecompressionSessionDecodeFrame 标志：允许异步解压（回调可在会话内部线程、DecodeFrame 返回后触发）。</summary>
-    /// <remarks>官方头文件值为 1&lt;&lt;0；此前误写 0x400（不匹配任何已定义位，等同 flags=0）。
-    /// 官方语义：该位清除时回调保证在 DecodeFrame 返回前触发；置位时回调可延后，排空须调
-    /// <see cref="VTDecompressionSessionWaitForAsynchronousFrames"/>。</remarks>
+    /// <remarks>官方头文件值为 1&lt;&lt;0；该位清除时回调保证在 DecodeFrame 返回前触发，置位时回调可延后，
+    /// 排空须调 <see cref="VTDecompressionSessionWaitForAsynchronousFrames"/>。</remarks>
     public const uint kVTDecodeFrame_EnableAsynchronousDecompression = 0x00000001u;
     /// <summary>VTDecompressionSessionDecodeFrame 标志：解码但不输出该帧（DPB/参考管理照常，回调收到空 imageBuffer）。</summary>
     /// <summary>VideoToolbox：<c>VTDecompressionSessionCreate</c>——创建硬解会话（+1；outputCallback 指向回调记录，生命周期须覆盖会话）。</summary>

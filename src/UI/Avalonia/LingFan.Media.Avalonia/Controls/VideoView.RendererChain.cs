@@ -24,8 +24,7 @@ public sealed partial class VideoView
     /// <see cref="IRenderTarget.HandleType"/> 为 <see cref="RenderHandleType.None"/>（无子 HWND 宿主）。
     /// GPU 原生 SwapChain 渲染器（D3D11/Vulkan/Metal/OpenGL）的 <c>Attach</c> 要求
     /// <see cref="RenderHandleType.Pointer"/>（HWND），在控件内必抛 <see cref="NotSupportedException"/>
-    /// -> 自动回退到 Skia 软渲染。解码仍走 GPU（FFmpeg D3D11VA / MF DXVA），仅最终 blit 到位图，
-    /// 与「GPU 友好且不固定 GPU」诉求一致。原生零拷贝上屏留作独立任务。</para>
+    /// -> 自动回退到 Skia 软渲染。解码仍走 GPU（FFmpeg D3D11VA / MF DXVA），仅最终 blit 到位图。</para>
     /// <para><b>无空域合成</b>：Skia 路径将帧写入 Avalonia 的 WriteableBitmap，由
     /// <see cref="Render(DrawingContext)"/> 经 <see cref="IAvaloniaRenderAware"/> 绘入合成树，
     /// 与 Avalonia 合成器共存，无黑屏/竞态。</para>
@@ -144,7 +143,7 @@ public sealed partial class VideoView
     /// <para><b>安全网</b>：Composition 等 GPU 合成渲染器可能在 <see cref="IVideoRenderer.Attach"/>
     /// 成功、但运行期持续无法导入/呈现（跨设备纹理不被合成器接收）。此时 <see cref="IRendererHealth.Unhealthy"/>
     /// 触发本方法，把该工厂加入 <see cref="_failedFactories"/> 后重建回退链——保证永不静默空白，
-    /// 任意渲染器失败都有 Skia 兜底，符合「后端/渲染器统一公平、不能让某个玩不了」原则。</para>
+    /// 任意渲染器失败都有 Skia 兜底。</para>
     /// </remarks>
     private void OnRendererUnhealthy(IVideoRenderer source)
     {

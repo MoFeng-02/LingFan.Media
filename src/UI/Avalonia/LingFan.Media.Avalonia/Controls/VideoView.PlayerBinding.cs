@@ -88,7 +88,7 @@ public sealed partial class VideoView : Control, IRenderTarget
 
     /// <summary>
     /// 视频帧 sink 订阅收敛：所有渲染器均经统一 <see cref="IMediaPlayer.VideoFrameAvailable"/>
-    /// 接收帧（有头与无头同饮一条 FrameChannel）。只要已绑定 Player 且渲染器就绪即订阅，
+    /// 接收帧（有头与无头共用同一条 FrameChannel）。只要已绑定 Player 且渲染器就绪即订阅，
     /// <see cref="PresentFrame"/> 内部调用 <c>_renderer.Present(frame)</c>。
     /// 幂等（由 <c>_videoSinkSubscribed</c> 标记防重复订阅）。
     /// </summary>

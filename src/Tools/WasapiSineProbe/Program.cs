@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 namespace WasapiSineProbe;
 
 /// <summary>
-/// 最小可验证程序 <b>b1</b>：<b>独立 WASAPI 出声</b>（本地生成 PCM，<b>完全不含解码</b>）。
+/// 最小可验证程序：<b>独立 WASAPI 出声</b>（本地生成 PCM，<b>完全不含解码</b>）。
 /// </summary>
 /// <remarks>
 /// <para>对应单元测试 <c>StandaloneWasapiPlaybackTests.PlayAsync_StandaloneWasapi_SineTone_Sustained</c>，

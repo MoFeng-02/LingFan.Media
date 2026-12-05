@@ -11,7 +11,7 @@ internal sealed record MoovModel(MovieHeader Header, IReadOnlyList<TrackModel> T
 /// 顶层结构走读（ISO/IEC 14496-12 第 4.3 节）：ftyp 校验 -> 顶层 box 扫描 -> moov 内 mvhd/trak。
 /// </summary>
 /// <remarks>
-/// <para><b>首期范围</b>：非分片 MP4/M4V/MOV（ftyp/moov/mdat 平铺）。检出 moof/sidx
+/// <para><b>支持范围</b>：非分片 MP4/M4V/MOV（ftyp/moov/mdat 平铺）。检出 moof/sidx
 /// 即显式拒绝（分片 MP4 由回退处理）；moov 缺失（仅 mdat 或损坏文件）同样拒绝。</para>
 /// <para>顶层未知 box（free/udta/meta 等）跳过；moov 在 mdat 之后（非 faststart）正常支持——
 /// 走读按 box 链推进，不假设 moov 前置。</para>

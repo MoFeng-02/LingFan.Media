@@ -9,8 +9,8 @@ namespace LingFan.Media.Abstractions;
 /// </summary>
 /// <remarks>
 /// <para><b>为什么需要</b>：源的选择发生在挂载期，而宿主渲染后端（Vulkan / OpenGL ES / 软件）
-/// 只有宿主自己知道；渲染期才发现不匹配会形成「不渲染 则 不失败 则 不回退」的死锁——
-/// 因此把选型决策前置到宿主，是对该死锁的结构性规避。</para>
+/// 只有宿主自己知道；渲染期才发现不匹配会形成死锁——源不可用却不报错，既不渲染也不失败，更不会回退。
+/// 因此把选型决策前置到宿主，从结构上避开该死锁。</para>
 /// <para><b>默认值</b>：<see langword="null"/> = 不干预（各工厂按平台默认自报）。</para>
 /// </remarks>
 public static class SharedGpuSourcePolicy

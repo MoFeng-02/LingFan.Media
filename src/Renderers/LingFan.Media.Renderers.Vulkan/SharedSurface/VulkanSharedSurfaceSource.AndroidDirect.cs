@@ -12,9 +12,9 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
     /// 不提交队列——Skia 在自身帧提交内直接采样该导入图像（AHB-DIRECT 路径）。
     /// </summary>
     /// <remarks>
-    /// <para><b>背景</b>：旧「转换+拷贝」双提交与 Skia 帧提交共用同一 VkQueue（device 仅单一队列族），
-    /// 在 Adreno 上以极低频率随机触发 vkQueueSubmit ErrorInitializationFailed（规范外错误码），
-    /// 并殃及同队列的 Skia 提交 -> Avalonia 渲染循环停摆 -> 画面永久定格（管线侧照常出帧而绘制侧心跳终止）。</para>
+    /// <para><b>约束</b>：本源提交与 Skia 帧提交共用同一 VkQueue（device 仅单一队列族），逐帧
+    /// 「转换+拷贝」双提交在 Adreno 上会偶发 vkQueueSubmit ErrorInitializationFailed 并殃及同队列的
+    /// Skia 提交；直采样路径 0 次队列提交，不产生该触发源。</para>
     /// <para><b>生命周期</b>：导入内存持有驱动侧 AHB 引用（钉住 gralloc 缓冲）——本源侧
     /// AHardwareBuffer_release（ReturnFrame/池回收）不会回收缓冲，ImageReader 无法复用，Skia 采样
     /// 窗口内内容稳定；导入由 <see cref="_ahbDirectRetire"/> 退役环在 <see cref="AhbDirectRetireDepth"/>
@@ -24,6 +24,11 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
     /// 不做布局屏障，声明值仅作 Skia 内部记账，唯一要求是<b>声明与实际一致</b>：若声明
     /// SHADER_READ_ONLY 而实际 GENERAL，包装可能通过但采样结果黑屏。</para>
     /// </remarks>
+    /// <param name="ahb">解码侧 RGBA AHB 帧资源（借用，不释放）。</param>
+    /// <param name="w">帧宽（像素）。</param>
+    /// <param name="h">帧高（像素）。</param>
+    /// <param name="rotationDegrees">显示旋转角度（0/90/180/270）。</param>
+    /// <param name="descriptor">成功时为直采样描述符。</param>
     /// <returns>是否成功建立直采样描述符（false 时调用方落回旧转换路径）。</returns>
     private bool TryBuildAhbDirectDescriptor(
         AndroidHardwareBufferFrameResource ahb, int w, int h, int rotationDegrees,
@@ -149,8 +154,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         // 布局声明=GENERAL 是【诚实的实际布局】（AHB 外部内存惯例：GL 写入后无任何 Vulkan 屏障，
         // 实际即 GENERAL），也是 Adreno 采样契约的正确声明——descriptor imageLayout 与实际一致时
         // 采样才可靠（声明 SHADER_READ_ONLY(5) 而实际 GENERAL 时，包装可能通过但采样黑屏）。
-        // 【防回归】NativeImageUsage 须如实引用 ci.Usage（创建=声明，逐位一致）：若声明值与创建值
-        // 不一致，Skia 侧包装校验会以声明 usage 判定而失败，创建侧的正确 usage 从未到达包装校验。
+        // NativeImageUsage 须如实引用 ci.Usage（创建=声明，逐位一致）：不一致时 Skia 侧包装校验
+        // 按声明 usage 判定而失败。
         descriptor = new SharedGpuSurfaceDescriptor(
             (nint)ahbImage.Handle,
             _handleKind,

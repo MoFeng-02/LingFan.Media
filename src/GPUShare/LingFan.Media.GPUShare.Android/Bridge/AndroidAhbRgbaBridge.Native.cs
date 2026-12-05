@@ -159,10 +159,9 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
     [LibraryImport("libandroid.so", EntryPoint = "AHardwareBuffer_release")]
     private static partial void AHardwareBufferRelease(nint buffer);
 
-    // GLSL 硬性要求：#version 必须是源码绝对第一行（列 0、无前导空白），否则驱动忽略->默认按 ES 1.00 编译，
-    // 导致 gl_VertexIndex undeclared、samplerExternalOES 扩展名错配。故用字符串拼接而非原始字面量（后者会残留缩进空格）。
-    // 采用 Android 最稳的 GLES 2.0 / ES 1.00 范式（ExoPlayer/Grafika 同款）：全屏 quad 走顶点属性，不依赖 gl_VertexIndex（GLES3-only）。
-    // 省略 #version 即默认 ES 1.00；samplerExternalOES 在 ES 1.00 下用 GL_OES_EGL_image_external 扩展（非 _essl3）。
+    // GLSL 硬性要求：#version 须为源码绝对第一行（列 0、无前导空白），故用字符串拼接而非原始字面量。
+    // 采用 GLES 2.0 / ES 1.00 范式（ExoPlayer/Grafika 同款）：全屏 quad 走顶点属性；
+    // 省略 #version 即默认 ES 1.00，samplerExternalOES 用 GL_OES_EGL_image_external 扩展。
     private const string VertexSource =
         "attribute vec2 aPos;\n"
       + "attribute vec2 aUV;\n"
@@ -170,8 +169,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
       + "varying vec2 vUV;\n"
       + "void main() {\n"
       + "    vUV = (uTexTransform * vec4(aUV, 0.0, 1.0)).xy;\n"
-      // aPos 已是 NDC [-1,1]（VBO 注释同款），直传 gl_Position。
-      // 误写 aPos*2.0-1.0 会把 quad 放大 3 倍 -> 可见区只剩中央 1/3 裁切放大。
+      // aPos 已是 NDC [-1,1]，直传 gl_Position（勿再做 *2-1 变换）。
       + "    gl_Position = vec4(aPos, 0.0, 1.0);\n"
       + "}\n";
 

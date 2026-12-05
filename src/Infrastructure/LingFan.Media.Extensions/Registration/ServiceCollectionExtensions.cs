@@ -22,7 +22,7 @@ namespace LingFan.Media.Extensions;
 /// <para><b>生命周期模型</b>：</para>
 /// <para>Infrastructure（Singleton）：无状态工厂 / 共享资源。</para>
 /// <para>- <see cref="IMediaStreamFactory"/> -> <see cref="MediaStreamFactory"/>（持有 <c>IHttpClientFactory</c>）</para>
-/// <para>- <see cref="IMediaDemuxerFactory"/> -> 由各后端 <c>AddXxx()</c> 经 TryAddEnumerable 集合注册（不再默认注册，支持多后端并存回退）</para>
+/// <para>- <see cref="IMediaDemuxerFactory"/> -> 由各后端 <c>AddXxx()</c> 经 TryAddEnumerable 集合注册（支持多后端并存回退）</para>
 /// <para>- <see cref="IMediaPlayerFactory"/> -> <see cref="BackendFallbackMediaPlayerFactory"/>（运行时回退调度；
 /// 同一实例同时以 <see cref="IBackendRegistry"/> 对外。核心组装工厂 <see cref="MediaPlayerFactory"/> 以 keyed <c>"composer"</c> 注册，供回退调度器选定后端组后建 Session）</para>
 /// <para>Session（Transient）：仅注册 <see cref="IMediaPlayer"/>，内部组件由 Factory 手动 new 不走 DI。</para>
@@ -116,7 +116,7 @@ public static class ServiceCollectionExtensions
         // 高层中间件（LingFan.Media.Playback）仅依赖 IFormatDetector 契约，不引用具体实现，严守依赖倒置。
         services.AddSingleton<IFormatDetector, FormatDetector>();
 
-        // 解封装工厂不再在此默认注册：由各后端 AddXxx() 经 TryAddEnumerable 集合注册，
+        // 解封装工厂由各后端 AddXxx() 经 TryAddEnumerable 集合注册，
         // 中间件按 DI 注册顺序做运行时回退。未注册任何后端时 Create 会在 Open 时抛 MediaBackendUnsupportedException。
 
         // 播放器工厂注册见下方（在构建器创建后，透传宿主配置的后处理链与重置钩子）。
@@ -147,8 +147,8 @@ public static class ServiceCollectionExtensions
 
         var builder = new MediaBuilder(services, options);
 
-        // 播放器工厂（Singleton）：延迟构造，透传宿主经 WithAudioPipeline/WithVideoPipeline 配置的后处理链与重置钩子
-        // 。未配置时 transforms/reset 为 null。
+        // 播放器工厂（Singleton）：延迟构造，透传宿主经 WithAudioPipeline/WithVideoPipeline 配置的后处理链与重置钩子；
+        // 未配置时 transforms/reset 为 null。
         // 工厂委托在首次解析 IMediaPlayerFactory 时执行，此时所有 AddXxx 链式调用（含 WithAudioPipeline/WithVideoPipeline）已完成，
         // 故可安全读取 builder 中的宿主配置。
         // 核心 composer（keyed "composer"）：供回退中间件在选定后端组后调用其 Create(...) 重载建 Session。
@@ -173,7 +173,7 @@ public static class ServiceCollectionExtensions
             var audioTransforms = builder.AudioTransforms;
             var videoTransformsReset = builder.VideoTransformsReset;
             var audioTransformsReset = builder.AudioTransformsReset;
-            // 音频时间拉伸引擎工厂（中立委托，由提供拉伸能力的后端注册，如 AddFFmpeg）；缺席则 null（能力回退）。
+            // 音频时间拉伸引擎工厂（中立委托，由提供拉伸能力的后端注册，如 AddFFmpeg）；缺席时为 null（能力回退）。
             var timeStretchFactory = sp.GetService<Func<IAudioTimeStretch?>>();
 
             return new MediaPlayerFactory(

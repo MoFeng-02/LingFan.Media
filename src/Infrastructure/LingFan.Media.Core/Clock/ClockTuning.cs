@@ -1,7 +1,7 @@
 namespace LingFan.Media.Core;
 
 /// <summary>
-/// 媒体时钟同步策略调优开关（环境变量门控，用于 A/B 对照验证）。
+/// 媒体时钟同步策略调优开关（环境变量门控，默认取生产配置；故障定位时可逐个覆盖）。
 /// </summary>
 /// <remarks>
 /// <para><b>背景</b>：<c>AudioPipeline.SubmitBatch</c> 在一个紧凑 foreach 内逐帧调用
@@ -11,12 +11,12 @@ namespace LingFan.Media.Core;
 /// <para>时钟回退会让 <c>Synchronizer.CheckVideoFrame</c> 的 delta 突然变大，
 /// 已到期的帧重新判为 Wait，肉眼即「画面停住/回退」；随后时钟猛跳前进又让多帧同时到期，
 /// 批量 Present，肉眼即「突然向前」。</para>
-/// <para><b>软同步</b>：把 <c>SyncTo</c> 从"硬赋值"改为一阶低通逼近 —— 每次只吸收一小部分偏差。
+/// <para><b>软同步</b>：<c>SyncTo</c> 为一阶低通逼近 —— 每次只吸收一小部分偏差。
 /// 突发被滤掉，时钟保持单调平滑；仅当偏差超过硬跳阈值（seek / 严重失步）才退回硬赋值。</para>
 /// </remarks>
 internal static class ClockTuning
 {
-    /// <summary>是否启用软同步（一阶低通逼近）。默认 false = 保持原硬跳变行为。</summary>
+    /// <summary>是否启用软同步（一阶低通逼近）。默认 false = 直接硬赋值。</summary>
     internal static readonly bool SmoothSync = ParseBool("LINGFAN_CLOCK_SMOOTH");
 
     /// <summary>
@@ -51,7 +51,7 @@ internal static class ClockTuning
     /// <para>低通系数只按比例缩小偏差，遇到大偏差突发时 8% 仍可能残留肉眼可见的偏差。
     /// 因此再叠一层绝对幅度钳位：无论偏差多大（只要没到硬跳阈值），每次最多挪 4ms，
     /// 小于半个帧间隔，视觉上完全不可察觉。</para>
-    /// <para>收敛能力 = 4ms x 每批 SyncTo 次数（PrerollFrames=16 则 64ms/批），
+    /// <para>收敛能力 = 4ms x 每批 SyncTo 次数（PrerollFrames=16 即 64ms/批），
     /// 足以在数批内吃掉常见的稳态偏差。</para>
     /// </remarks>
     internal static readonly double MaxStepMs = ParseDouble("LINGFAN_CLOCK_MAX_STEP_MS", 4.0, 0.1, 100.0);

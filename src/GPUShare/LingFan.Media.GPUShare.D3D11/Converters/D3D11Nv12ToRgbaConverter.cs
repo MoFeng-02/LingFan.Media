@@ -53,10 +53,9 @@ public sealed partial class D3D11Nv12ToRgbaConverter : IDisposable
         _videoDevicePtr = D3D11Interop.QueryInterface(deviceHandle, D3D11Interop.IID_ID3D11VideoDevice);
         _videoContextPtr = D3D11Interop.QueryInterface(contextHandle, D3D11Interop.IID_ID3D11VideoContext);
 
-        // vtable 运行时校准：槽位错 -> 立即可诊断失败，绝不带野指针继续调（调用方捕获后回落软解）。
-        // 调试层（D3D11_CREATE_DEVICE_DEBUG）启用时，vtable 被调试层包装——函数指针指向
-        // 调试层模块而非 d3d11.dll，CheckSlotModule 会判越界。槽位本身仍正确（调试层透明转发），
-        // 故此处 catch 跳过校验，继续初始化（Blt 失败后 DumpDebugMessages 会看到驱动精确拒绝原因）。
+        // vtable 运行时校准：槽位错即抛可诊断异常（调用方捕获后回落软解）。
+        // 调试层启用时 vtable 被包装（指针指向调试层模块），CheckSlotModule 判越界但槽位仍正确，
+        // catch 跳过校验继续初始化。
         try
         {
             D3D11Interop.VerifyVtableLayout(_devicePtr, _contextPtr);

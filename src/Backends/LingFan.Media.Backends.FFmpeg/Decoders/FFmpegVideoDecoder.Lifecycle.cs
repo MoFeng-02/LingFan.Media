@@ -20,18 +20,11 @@ internal sealed partial class FFmpegVideoDecoder
         // 先丢弃旧时间线的残留包/帧，避免混入新流造成参考帧错乱或 D3D11VA 硬件帧池枯竭。
         ClearPendingQueues();
 
-        // 重播/seek 全量重建：D3D11VA/VP9 硬件解码器在流末 EOF 排干后，
-        // 仅 avcodec_flush_buffers 无法让其重新对齐到新流首关键帧——它会把重播首帧当旧流续帧
-        // 一路丢帧直到下一个真关键帧 -> 视频冻结较长时间。
-        // 成因：硬件解码器内部参考帧/序列状态在 EOF 后未干净复位。
-        // 唯一稳妥修复=关闭旧 AVCodecContext 并完整重建（同 Initialize 路径，复用原 settings）。
-        // 引用计数配对（不泄漏共享 D3D11 设备）：与 Dispose 同序——avcodec_free_context 先行
-        //   （其内部完成 hwaccel uninit / hw_frames_ctx 释放 / extradata 释放，全程设备存活），
-        //   随后 Dispose 旧 _hwDeviceCtx 归还自身引用销毁设备，最后 Initialize 重新 AddRef + 重建。
-        //   旧解码器仍被在途帧(D3D11HardwareFrameResource 持有的 av_frame_clone 引用)保活的纹理，
-        //   待那些帧归还池后由 ffmpeg 引用计数自动释放，安全。
-        //   注意：avcodec_free_context 会 av_freep(&avctx->extradata)——其后必须清 _extradataBuffer，
-        //   否则 Initialize->SetExtradata 的"先释放旧缓冲"对已释放指针二次 av_free（重播原生死亡）。
+        // 重播/seek 全量重建：D3D11VA/VP9 硬件解码器 EOF 排干后 avcodec_flush_buffers
+        // 无法重新对齐新流首关键帧，须关闭旧 AVCodecContext 并复用原 settings 重建。
+        // 释放顺序与 Dispose 同序：avcodec_free_context 先行（全程设备存活），
+        // 再归还 _hwDeviceCtx 引用，最后 Initialize 重建；在途帧由克隆引用保活，归还后自动释放。
+        // avcodec_free_context 会释放 ctx->extradata，其后必须清 _extradataBuffer，防止二次释放。
         try
         {
             _codecContextHandle.Dispose();
@@ -66,9 +59,8 @@ internal sealed partial class FFmpegVideoDecoder
         if (_disposed) return;
         _disposed = true;
 
-        // 收尾帧路径统计（零拷贝验证计数）。
-        // 判据：硬解激活(IsHardwareAccelerated) 且 GPU 零拷贝帧 > 0 才算「硬件没白用」；
-        // 若硬解激活但 GPU=0，说明帧被下载回系统内存 —— 属于「半硬解」缺陷，必须暴露而非静默。
+        // 收尾帧路径统计：硬解激活且 GPU 零拷贝帧 > 0 才表示零拷贝生效；
+        // 硬解激活但 GPU=0 说明帧被下载回系统内存，须暴露而非静默。
         if (!_frameSummaryLogged)
         {
             _frameSummaryLogged = true;
@@ -79,8 +71,7 @@ internal sealed partial class FFmpegVideoDecoder
                     IsHardwareAccelerated && _gpuZeroCopyFrames > 0 ? "是" : "否(全程 CPU 帧)");
         }
 
-        // 原生死亡定位踪迹（stderr 直写不丢行，[demux-trace] 同款）：释放链任一原生调用
-        // 崩溃时，最后一条踪迹即崩溃子阶段（硬解路径涉及 hw_device_ctx/视频处理器/共享设备引用）。
+        // 释放链踪迹（stderr 直写）：原生调用崩溃时，最后一条踪迹即崩溃子阶段。
         Console.Error.WriteLine("[DECODER-DISPOSE] 开始");
         ClearPendingQueues();
         Console.Error.WriteLine("[DECODER-DISPOSE] 待决队列已清");
@@ -105,14 +96,11 @@ internal sealed partial class FFmpegVideoDecoder
             FF.av_bsf_free(&local);
             _bsfContext = null;
         }
-        // extradata 缓冲已改由 av_malloc 分配并挂入 ctx->extradata，avcodec_free_context 的
-        // av_freep(&avctx->extradata) 会释放——此处仅清引用，绝不可再释放（双重释放 -> 退出 AV）。
+        // extradata 由 avcodec_free_context 释放，此处仅清引用，不再释放。
         _extradataBuffer = IntPtr.Zero;
         Console.Error.WriteLine("[DECODER-DISPOSE] bsf/extradata 已释放");
-        // avcodec_free_context 先行：其内部完成 hwaccel uninit、hw_frames_ctx（纹理池）释放与
-        // ctx->hw_device_ctx 引用归还，全程要求设备仍存活。自身持有的 hw_device_ctx 引用必须
-        // 最后归还，设备在全部原生使用结束后才经本次 unref 销毁——先归还自身引用会让设备
-        // 销毁时机交叠进 avcodec_free_context 的内部释放链（D3D11VA 退出路径原生死亡定位点）。
+        // avcodec_free_context 先行（内部 hwaccel uninit / 纹理池释放全程要求设备存活），
+        // 自身持有的 hw_device_ctx 引用最后归还——先归还会让设备销毁交叠进内部释放链。
         _codecContextHandle?.Dispose();
         _codecContextHandle = null;
         _initialized = false;

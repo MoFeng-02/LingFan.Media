@@ -53,10 +53,9 @@ public sealed unsafe partial class VulkanRendererFactory
                     PpEnabledExtensionNames = (byte**)extPtr,
                 };
 
-                // 诊断：显式启用 Vulkan 验证层（仅当 LF_VULKAN_VALIDATION=1）
-                // 比依赖 loader 的 VK_INSTANCE_LAYERS 环境变量可靠（本机 loader 未注入该层，
-                // 导致此前"零 VUID"为假象）。显式加入启用层列表，loader 必加载，
-                // 验证层默认将 VUID 报告到 stderr，供绿屏等硬解 bug 收口。默认不启用、零影响。
+                // 诊断：显式启用 Vulkan 验证层（仅当 LF_VULKAN_VALIDATION=1）。
+                // 显式加入启用层列表保证 loader 加载（比 VK_INSTANCE_LAYERS 环境变量可靠），
+                // VUID 报告默认输出到 stderr。默认不启用、零影响。
                 nint layerPtr = IntPtr.Zero;
                 if (Environment.GetEnvironmentVariable("LF_VULKAN_VALIDATION") == "1")
                 {
@@ -123,7 +122,7 @@ public sealed unsafe partial class VulkanRendererFactory
 
                 // Android AHB 零拷贝：YCbCr 采样转换特性（samplerYcbcrConversion）须在设备创建期启用。
                 // 先经 vkGetPhysicalDeviceFeatures2 查询支持性——不支持时不链入（保持设备创建合法），
-                // AHB 导入路径由生产者 TryImport 失败回落软解（能力自报 + 行为副作用双判据，不假绿）。
+                // AHB 导入路径由生产者 TryImport 失败回落软解（能力自报 + 行为副作用双判据）。
                 PhysicalDeviceSamplerYcbcrConversionFeatures ycbcrFeatures = default;
                 bool enableYcbcrFeatures = false;
                 // samplerYcbcrConversion 需求方：Android AHB 外部格式直采。
@@ -160,7 +159,7 @@ public sealed unsafe partial class VulkanRendererFactory
                             SType = StructureType.PhysicalDeviceSamplerYcbcrConversionFeatures,
                             SamplerYcbcrConversion = true,
                         };
-                        // 诊断：探测原始结果 + apiVersion + 设备名（定位 Features2 假阴性之谜）
+                        // 诊断：探测原始结果 + apiVersion + 设备名（便于核对 Features2 探测值）
                         string ahbDevName = VulkanDeviceSelector.GetDeviceNameSafe(devProps.DeviceName);
                         _logger.LogInformation(
                             "Android AHB 零拷贝：samplerYcbcrConversion 已启用（探测={Probe}，probeResult={Result}，" +

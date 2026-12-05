@@ -114,7 +114,7 @@ public sealed class OpenGLGpuPresenter : IGpuPresenter
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_renderer is null || _target is null) return;
-        // 保留原句柄形态重建目标（Windows=IntPtr / Linux=X11 中性句柄）。
+        // 按原句柄形态重建目标（Windows=IntPtr / Linux=X11 中性句柄）。
         _target = new ResizedRenderTarget(_target, width, height, scale);
         // 锁内重建：与 Present 互斥（Detach 释放窗口 GL 上下文，Attach 用新尺寸重建）。
         lock (_rendererLock)

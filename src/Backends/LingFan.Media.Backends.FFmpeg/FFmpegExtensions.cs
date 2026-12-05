@@ -35,11 +35,8 @@ public static class FFmpegExtensions
         builder.Services.AddSingleton(options);
 
         // 注册 FFmpeg 后端入口（Singleton，持有全局初始化状态）。
-        // 此处【不】调用任何 ffmpeg.* 原生 API——原生初始化延迟到各工厂首次 Create 时
-        // 经 FFmpegBackend.EnsureNativeInitialized 执行（幂等），
-        // 以保持 AddFFmpeg() 注册期与工厂解析期是纯 DI、不要求 ffmpeg 原生库在注册期就位。
-        // 只有真正使用 FFmpeg 后端（工厂 Create）时才需要原生库在场，
-        // 符合“开箱即用 + 不侵入”：注册一个后端 不等于 马上要它的 native 库（MF 直接支持的源绝不触碰 ffmpeg）。
+        // 注册期不调用任何 ffmpeg 原生 API：原生初始化延迟到各工厂首次 Create 时
+        // 经 FFmpegBackend.EnsureNativeInitialized 执行（幂等），注册不要求原生库在场。
         builder.Services.AddSingleton<FFmpegBackend>();
 
         // 注册工厂（集合注册 TryAddEnumerable：支持多后端并存、按 DI 注册顺序参与运行时回退）

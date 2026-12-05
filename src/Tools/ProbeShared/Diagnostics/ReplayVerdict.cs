@@ -21,7 +21,7 @@ public static class ReplayVerdict
     /// <param name="visible">是否打印轮询明细。</param>
     /// <param name="verbose">是否打印轮询明细。</param>
     /// <param name="presentCount">重播前呈现计数。</param>
-    /// <param name="minPresentDelta">二次播放呈现增量下限（实时能力内素材 约等于900；超能力软解素材按收尾语义放宽）。</param>
+    /// <param name="minPresentDelta">二次播放呈现增量下限（默认按 30fps 实时能力取值；超能力软解素材按收尾语义放宽）。</param>
     /// <param name="allowOverCapabilityGrace">超软解实时能力素材（丢帧&gt;0）是否按收尾语义放宽：
     /// 二次自然 Ended + 有真实呈现增量即合格（丢帧属预期降级，全量呈现物理不可达）。</param>
     /// <returns>重播判据是否通过。</returns>

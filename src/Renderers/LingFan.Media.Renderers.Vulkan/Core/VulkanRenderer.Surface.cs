@@ -66,8 +66,7 @@ internal sealed unsafe partial class VulkanRenderer
                 Console.Error.WriteLine(
                     $"[VULKAN-ATTACH] CreateXlibSurfaceKHR：instance=0x{_instance.Handle:X} dpy=0x{dpy:X} window=0x{x11.Window:X}");
                 // 字段语义：规范 Display* dpy —— Silk.NET 以 IntPtr* 表示「指针值字段」，
-                // 必须把 Display 指针值直填进字段。此前 &dpy 填入栈地址，ICD 解引用栈地址当
-                // Display* -> XCB 层 NULL 解引用（segfault at 0 in libX11-xcb，三轮复现）。
+                // 必须直填 Display 指针值；传 &dpy 会让 ICD 把栈地址当 Display* 解引用（崩溃）。
                 var info = new XlibSurfaceCreateInfoKHR
                 {
                     SType = StructureType.XlibSurfaceCreateInfoKhr,
@@ -181,8 +180,7 @@ internal sealed unsafe partial class VulkanRenderer
             PreTransform = caps.CurrentTransform,
             // 按 Surface 支持的 CompositeAlpha 位选择——Opaque 首选，否则 Inherit/PreMultiplied/PostMultiplied
             // （Wayland/Android 常见仅支持后者，硬写 Opaque 会导致 vkCreateSwapchain 失败）。
-            // 补漏：末位不再硬选 PreMultiplied——仅 PostMultiplied 可用的驱动也能命中支持位
-            //（规范保证 SupportedCompositeAlpha 至少置位一个，四选一必中）。
+            //（规范保证 SupportedCompositeAlpha 至少置位一个，四种模式逐一匹配必中）。
             CompositeAlpha = SelectCompositeAlpha(caps.SupportedCompositeAlpha),
             PresentMode = SelectPresentMode(QueryPresentModes()),
             Clipped = true,

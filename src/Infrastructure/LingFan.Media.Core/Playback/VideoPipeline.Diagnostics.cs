@@ -55,7 +55,7 @@ public sealed partial class VideoPipeline
 
                     // [SYNC] 节拍快照：输出呈现线程发布的窗口统计。日志写入在本（看门狗）线程
                     // 执行，呈现线程零 I/O；写入耗时自测量随下一条快照输出——若单次写入达
-                    // 数十 ms，即坐实"诊断日志自身制造迟到帧"的通道成本。
+                    // 数十 ms，即证实"诊断日志自身制造迟到帧"的通道成本。
                     var stats = Volatile.Read(ref _publishedPacingStats);
                     if (stats is not null && stats.PublishedQpc != Volatile.Read(ref _lastEmittedStatsQpc))
                     {
@@ -159,7 +159,7 @@ public sealed partial class VideoPipeline
     // 置位后同步等待改用 50ms 宽限期，避免每帧空等 500ms 把画面压到 2fps；主时钟恢复推进即复位。
     private bool _masterClockStalled;
     // 起播瞬态保持：门控放行后、音频设备起跑前，主时钟（音频游标）设计内冻结——这不是停摆。
-    // 保持期内帧年线随当前 master 滑行重算，帧等到 master 追上 PTS 才呈现（首帧海报不前导、
+    // 保持期内帧截止时刻随当前 master 滑行重算，帧等到 master 追上 PTS 才呈现（首帧海报不前导、
     // 后续帧不提前）；观测到 master 首次真实推进即结束保持，回到 PTS 同步。消除「音频冷启动
     // 窗口被停摆看门狗降级提前出帧 -> 音频起跑后画面冻结追同步」的起播不同步。
     private bool _masterClockEverAdvanced;
@@ -181,8 +181,8 @@ public sealed partial class VideoPipeline
     private double _presentMsAccum;
     private int _presentedCount;
     // 快照窗口内的呈现帧数。**必须**独立于 _presentedCount（后者是播放以来累计值）：
-    // [SYNC] 快照 的「呈现均耗时」= 窗口内耗时总和 / **窗口内帧数**。此前误把累计帧数当分母，
-    // 平均值被系统性低估，直接导致瓶颈被误判到别处。
+    // [SYNC] 快照 的「呈现均耗时」= 窗口内耗时总和 / **窗口内帧数**。
+    // 用累计帧数当分母会系统性低估均值，把瓶颈误判到别处。
     private int _presentedInWindow;
     private long _droppedFrames;
     // 首段丢帧诊断：Start() 置 3，Drop 分支前 3 次打印帧 PTS 与 master 对照——
@@ -200,7 +200,7 @@ public sealed partial class VideoPipeline
     private const double LatePresentThresholdMs = 4.0;
     // 呈现段尖峰告警阈值：sink 链单帧超过即限频告警（正常 约等于2ms，告警即定位线索）。
     private const double SinkSpikeLogThresholdMs = 15.0;
-    // 等待过调告警阈值：醒点越过墙钟年线超过即限频告警（抢占/睡眠过冲的直接观测）。
+    // 等待过调告警阈值：醒点越过墙钟截止时刻超过即限频告警（抢占/睡眠过冲的直接观测）。
     private const double WaitOvershootLogThresholdMs = 15.0;
     private long _lastOvershootLogQpc; // 过调告警节流（呈现线程）
 

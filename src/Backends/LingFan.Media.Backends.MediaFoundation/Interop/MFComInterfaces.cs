@@ -10,18 +10,18 @@ namespace LingFan.Media.Backends.MediaFoundation.Interop;
 /// <para>仅声明实际被调用的 vtable 方法，槽位按 Windows SDK 真实顺序排列；未调用的方法（如 IMF2DBuffer、
 /// IMFTransform 全量）无需声明——原始 vtable 委托模式按需按槽取函数指针，不要求声明所有槽。</para>
 /// <para>仅 Windows 可用。</para>
-/// <para><b>调用约定（全文件已统一）</b>：COM vtable 方法一律用
+/// <para><b>调用约定</b>：COM vtable 方法一律用
 /// <c>[UnmanagedFunctionPointer(CallingConvention.Winapi)]</c>，<b>禁止</b> <c>ThisCall</c>。
 /// 依据：Windows SDK 头文件中 COM 方法声明为 <c>STDMETHODCALLTYPE</c>（即 <c>__stdcall</c>），
 /// vtable 项的 C 原型形如 <c>HRESULT (STDMETHODCALLTYPE *Foo)(IFoo *This, ...)</c>——
 /// <c>This</c> 是普通的<b>栈上首参</b>（这正是 C 语言宏 <c>(This)-&gt;lpVtbl-&gt;Foo(This, ...)</c> 能成立的原因）。
 /// 而 .NET 的 <c>CallingConvention.ThisCall</c> 语义是"首参放 ECX 寄存器"（MSVC <c>__thiscall</c>，
 /// 用于导出的 C++ 成员函数），与 COM ABI 不符：x86 上会导致 this 进 ECX、其余实参整体错位 + 栈失衡；
-/// x64/ARM64 因只有单一 ABI 而侥幸等价，掩盖了问题。<c>Winapi</c> 在 Windows x86 解析为 StdCall、
+/// x64/ARM64 只有单一 ABI 而恰好等价，故该错误只在 x86 上暴露。<c>Winapi</c> 在 Windows x86 解析为 StdCall、
 /// x64 为默认 ABI，两端都正确，且与 WASAPI 侧 <c>WasapiInterop.cs</c> 的既有写法一致。</para>
 /// </remarks>
 
-// IMFSourceReader（IUnknown 之后：GetStreamSelection=3, SetStreamSelection=4, GetNativeMediaType=5, … ReadSample=10）
+// IMFSourceReader（IUnknown 之后：GetStreamSelection=3, SetStreamSelection=4, GetNativeMediaType=5, … ReadSample=9, Flush=10）
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFSourceReader_SetStreamSelection(IntPtr self, uint dwStreamIndex, [MarshalAs(UnmanagedType.Bool)] bool fSelected);
 
@@ -29,8 +29,7 @@ internal delegate int IMFSourceReader_SetStreamSelection(IntPtr self, uint dwStr
 internal delegate int IMFSourceReader_GetNativeMediaType(IntPtr self, uint dwStreamIndex, int dwMediaTypeIndex, out IntPtr ppMediaType);
 
 /// <summary>IMFSourceReader::GetCurrentMediaType（绝对槽 6 -> slotIndex 3）。
-/// 此声明原本完全没有 [UnmanagedFunctionPointer] 特性（走默认约定，x64 侥幸可用）。
-/// 现已按本文件头的调用约定补为 Winapi。所有 COM vtable 委托必须显式标注，勿再遗漏。</summary>
+/// 必须显式标注 <c>[UnmanagedFunctionPointer(CallingConvention.Winapi)]</c>：漏标注时走默认约定，仅在 x64 上恰好可用。</summary>
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFSourceReader_GetCurrentMediaType(IntPtr self, uint dwStreamIndex, out IntPtr ppMediaType);
 
@@ -40,7 +39,7 @@ internal delegate int IMFSourceReader_GetCurrentMediaType(IntPtr self, uint dwSt
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFSourceReader_SetCurrentMediaType(IntPtr self, uint dwStreamIndex, IntPtr pdwReserved, IntPtr pMediaType);
 
-/// <summary>IMFSourceReader::SetCurrentPosition（绝对槽 8 -> slotIndex 5，槽位表已核验）。
+/// <summary>IMFSourceReader::SetCurrentPosition（绝对槽 8 -> slotIndex 5）。
 /// guidTimeFormat 传 GUID_NULL 表示 100ns 单位；varPosition 为 PROPVARIANT(VT_I8)。</summary>
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFSourceReader_SetCurrentPosition(IntPtr self, ref Guid guidTimeFormat, ref MfPropVariant varPosition);
@@ -57,9 +56,8 @@ internal struct MfPropVariant
     internal ushort wReserved2;
     internal ushort wReserved3;
     internal long hVal;        // VT_I8 值（100ns 单位时间戳）
-    // 联合体尾部填充：PROPVARIANT 的联合在 x64 上是 16 字节（最大成员 DECIMAL），
-    // 故整个结构为 8 字节头 + 16 字节联合 = 24 字节。漏掉此字段会少 8 字节，
-    // MF 写入时越界破坏栈且调用返回 MF_E_ATTRIBUTENOTFOUND，表现为「属性不存在」的假象。
+    // 联合体尾部填充：PROPVARIANT 的联合在 x64 上为 16 字节（最大成员 DECIMAL），
+    // 整个结构 = 8 字节头 + 16 字节联合 = 24 字节；缺此字段会少 8 字节，MF 写入越界破坏栈。
     internal long _unionTail;
 
     internal const ushort VT_I8 = 20;
@@ -108,7 +106,7 @@ internal delegate int IMFMediaType_GetUINT64(IntPtr self, ref Guid guidKey, out 
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFMediaType_GetGuid(IntPtr self, ref Guid guidKey, out Guid pguidValue);
 
-// IMFSample.ConvertToContiguousBuffer（slotIndex=38，运行时已验证；见下方 IMFSample 槽位说明）
+// IMFSample.ConvertToContiguousBuffer（slotIndex=38；见下方 IMFSample 槽位说明）
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFSample_ConvertToContiguousBuffer(IntPtr self, out IntPtr ppBuffer);
 
@@ -143,7 +141,7 @@ internal delegate int IMF2DBuffer2_Unlock2D(IntPtr self);
 //     GetBlobSize=11, GetBlob=12, GetAllocatedBlob=13, GetUnknown=14, SetItem=15, DeleteItem=16, DeleteAllItems=17,
 //     SetUINT32=18, SetUINT64=19, SetDouble=20, SetGUID=21, SetString=22, SetBlob=23, SetUnknown=24,
 //     LockStore=25, UnlockStore=26, GetCount=27, GetItemByIndex=28, CopyAllItems=29（共 30 方法）。
-//     锚点：GetUINT64=5、SetGUID=21 已运行时验证。早期注释误写 SetUINT64=13/SetGUID=14，勿回退。
+//     锚点：GetUINT64=5、SetGUID=21（mfobjects.idl 声明顺序，已运行时逐槽验证）。
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFAttributes_SetUINT32(IntPtr self, ref Guid guidKey, uint unValue);
 
@@ -179,7 +177,7 @@ internal delegate int IMFAttributes_GetGUID(IntPtr self, ref Guid guidKey, out G
 /// <summary>IMFActivate::ActivateObject（slotIndex 30，绝对槽 33；mfobjects.h IMFActivateVtbl：IUnknown(3)+IMFAttributes(30)+ActivateObject）。
 /// 经 <c>MFTEnumEx</c> 得到的 <c>IMFActivate</c> 必须调本方法获取 <c>IMFTransform</c>——Store/异步 MFT 的
 /// <c>IMFActivate</c> 不设 <c>MFT_TRANSFORM_CLSID_Attribute</c>、亦不可 <c>CoCreateInstance</c>，只能 ActivateObject。
-/// （IMFAttributes 共 30 方法，经微软官方接口页逐条计数 + IMFSample.GetSampleFlags@slotIndex30 运行时双重核实；ActivateObject 绝对槽 = 3+30 = 33 则 slotIndex 30。2026-12-02 修正旧值 28/31。）</summary>
+/// （IMFAttributes 共 30 方法，故 ActivateObject 绝对槽 = 3+30 = 33，即 slotIndex 30。）</summary>
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFActivate_ActivateObject(IntPtr self, ref Guid riid, out IntPtr ppv);
 
@@ -191,12 +189,12 @@ internal delegate int IMFAttributes_GetAllocatedBlob(IntPtr self, IntPtr guidKey
 
 /// <summary>IMFAttributes::GetAllocatedString（slotIndex 10）。AOT 安全版：原生 CoTaskMemAlloc 出 WCHAR* 并回传指针+字符数，
 /// 避免 GetString 由调用方递 buffer（与 GetBlob 同类的 AOT 静默 AV 风险）。调用方须 Marshal.FreeCoTaskMem 释放。
-/// 仅用于 MFT 身份取证（FRIENDLY_NAME / HARDWARE_URL），非热路径。</summary>
+/// 仅用于 MFT 身份诊断（FRIENDLY_NAME / HARDWARE_URL），非热路径。</summary>
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFAttributes_GetAllocatedString(IntPtr self, ref Guid guidKey, out IntPtr ppwszValue, out uint pcchLength);
 
 // IMFTransform（IUnknown 之后，vtable 顺序见 Windows SDK mftransform.h；下列数字为 MfVTable.Get 的 slotIndex）。
-//    注意含 GetStreamIDs(2) 与 AddInputStreams(9) 两个方法（早期头注漏数其中之一，致从 SetInputType 起全体 -1，已据 mftransform.h 校正）：
+//    注意含 GetStreamIDs(2) 与 AddInputStreams(9) 两个方法，漏数任一会使 SetInputType 起的槽位全体 -1：
 //    GetOutputStreamInfo=4, GetOutputAvailableType=11, SetInputType=12, SetOutputType=13, GetInputCurrentType=14,
 //    GetOutputCurrentType=15, GetInputStatus=16, GetOutputStatus=17, SetOutputBounds=18, ProcessEvent=19,
 //    ProcessMessage=20, ProcessInput=21, ProcessOutput=22（GetAttributes=5 不可漏数）
@@ -244,9 +242,8 @@ internal delegate int IMFTransform_GetOutputCurrentType(IntPtr self, uint dwOutp
 //     GetSampleFlags=30, SetSampleFlags=31, GetSampleTime=32, SetSampleTime=33, GetSampleDuration=34, SetSampleDuration=35,
 //     GetBufferCount=36, GetBufferByIndex=37, ConvertToContiguousBuffer=38, AddBuffer=39, RemoveBufferByIndex=40,
 //     RemoveAllBuffers=41, GetTotalLength=42, CopyToBuffer=43。
-//     锚点：ConvertToContiguousBuffer=38、AddBuffer=39、GetBufferCount=36、Get/SetSampleTime=32/33、Get/SetSampleDuration=34/35
-//     均已运行时验证。早期注释按"GetDuration/GetAttributes/GetStreamID"等错误顺序推出 AddBuffer=44/
-//     ConvertToContiguousBuffer=48，全错——IMFSample 没有那些方法，勿回退。
+//     锚点：ConvertToContiguousBuffer=38、AddBuffer=39、GetBufferCount=36、Get/SetSampleTime=32/33、Get/SetSampleDuration=34/35。
+//     IMFSample 没有 GetDuration/GetAttributes/GetStreamID 等方法，按它们推算槽位会整体偏移。
 [UnmanagedFunctionPointer(CallingConvention.Winapi)]
 internal delegate int IMFSample_GetSampleTime(IntPtr self, out long pllTimeStamp);
 
@@ -273,7 +270,7 @@ internal static class MfVTable
 {
     public static TDelegate Get<TDelegate>(IntPtr comPtr, int slotIndex) where TDelegate : Delegate
     {
-        // 错误链：记录每次 vtable 取入口；严格模式下若 comPtr 已释放则立刻指认 UAF。
+        // 错误链：记录每次 vtable 取用入口，供事后比对（不在此硬判 UAF，理由见 InteropTrace 类文档）。
         InteropTrace.OnVTableGet(comPtr, typeof(TDelegate).Name);
         return ComVTable.Get<TDelegate>(comPtr, slotIndex);
     }

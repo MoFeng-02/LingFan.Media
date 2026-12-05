@@ -138,8 +138,7 @@ public static unsafe partial class AppleRuntime
     public static partial int AudioConverterSetProperty(
         nint converter, uint propertyID, uint propertySize, nint propertyData);
 
-    /// <summary>转换器属性：kAudioConverterDecompressionMagicCookie = 'dmgc'（AAC/MP3 解码所需的 AudioSpecificConfig / 私有配置）。
-    /// 此前误写 'dmcc'（0x646D6363）致 SetProperty 返回 'prop'（属性不存在）——官方头文件值为 'dmgc'。</summary>
+    /// <summary>转换器属性：kAudioConverterDecompressionMagicCookie = 'dmgc'（AAC/MP3 解码所需的 AudioSpecificConfig / 私有配置；取值以官方头文件为准）。</summary>
     public const uint kAudioConverterDecompressionMagicCookie = 0x646D6763u; // 'dmgc'
 
     /// <summary>音频格式：MPEG Layer 3（FourCharCode '.mp3'）。</summary>

@@ -6,28 +6,22 @@ using System.Text;
 namespace LingFan.Media.Backends.MediaFoundation.Interop;
 
 /// <summary>
-/// 原生互操作操作追踪器 —— 即「错误链 / 完整错误调度链」。
+/// 原生互操作操作追踪器（错误链）。
 /// </summary>
 /// <remarks>
-/// <para>原生堆损坏（如 <c>COR_E_EXECUTIONENGINE</c> 所指示的故障类别）不在破坏点崩溃，
-/// 而在「下一次 CLR 内部堆操作」才以滞后症状暴露，崩溃栈往往指向
-/// <c>Marshal.GetDelegateForFunctionPointer</c> 这类无辜调用 —— 看不到真正的错配 pair。</para>
-/// <para>本类把每一条原生配对操作（Lock/Unlock、GetBuffer/ReleaseBuffer、Map/Unmap、Marshal.Release、MfVTable.Get）
-/// 记录进一个<b>无分配环形缓冲</b>（时间戳 + 线程 + 指针 + 调用点 + HRESULT），使 post-mortem 时
-/// 最后若干条记录能直接指认「哪个指针被错序释放 / 在哪个调用点被 use-after-free」。</para>
+/// <para>原生堆损坏不在破坏点崩溃，而在下一次 CLR 内部堆操作时以滞后症状暴露。
+/// 本类把每一条原生配对操作（Lock/Unlock、GetBuffer/ReleaseBuffer、Map/Unmap、Marshal.Release、MfVTable.Get）
+/// 记录进<b>无分配环形缓冲</b>（时间戳 + 线程 + 指针 + 调用点 + HRESULT），供事后比对定位错配。</para>
 /// <para><b>实时护栏</b>（仅 <c>LINGFAN_INTEROP_STRICT=1</c> 启用，避免热路径加锁/分配改变堆时序）：
-/// 检测三类确定性违规并抛出<b>可诊断</b>的 <see cref="InteropViolationException"/>（精确指名道姓），
-/// 把静默的堆损坏变成「当场在违规点崩溃」——这正是把滞后症状变成精确凶手的关键：</para>
+/// 检测确定性违规并抛出 <see cref="InteropViolationException"/>（指明违规指针与调用点）：</para>
 /// <list type="bullet">
-/// <item>(1) <b>重复 Release（double-free）</b>：对同一地址执行第二次 <c>Marshal.Release</c>。
-/// 由 <see cref="OnAlloc"/> 在重新分配时清除该地址的陈旧「已释放」标记，杜绝 LFH 地址复用导致的误报，故判定严谨。</item>
-/// <item>(2) <b>未 Lock 即 Unlock / 重复 Unlock</b>（COM 配对同构违规）：按每缓冲 Lock 深度校验，确定性可判。</item>
+/// <item>(1) <b>重复 Release</b>：同一地址第二次 <c>Marshal.Release</c>；
+/// <see cref="OnAlloc"/> 在重新分配时清除陈旧「已释放」标记，避免 LFH 地址复用误报。</item>
+/// <item>(2) <b>未 Lock 即 Unlock / 重复 Unlock</b>：按每缓冲 Lock 深度校验。</item>
 /// </list>
-/// <para><b>关于 use-after-free（UAF）</b>：朴素「已释放地址集合」判定会因 Windows LFH 堆地址复用
-/// 产生<b>误报</b>（新分配恰好复用已释放地址），且对「悬垂引用指向被复用地址」反而<b>漏报</b>，故 tracer 不在
-/// vtable 取用时硬抛 UAF。严谨的 UAF 定位交由 <b>Windows Application Verifier / PageHeap（GFlags）</b>在 OS 层完成——
-/// 它对原生堆设全页校验，任何 UAF/double-free 都在<b>违规那一条指令</b>当场崩，零误报且报出精确地址。
-/// tracer 此处仅把每条 vtable 取用记入环形缓冲供 post-mortem 比对。</para>
+/// <para><b>UAF 不在本层硬判</b>：LFH 地址复用会使「已释放地址集合」判定误报且漏报；
+/// UAF 定位交由 Windows Application Verifier / PageHeap（GFlags）在 OS 层完成，
+/// 本类仅记录 vtable 取用供事后比对。</para>
 /// <para>AOT 兼容：纯 BCL，无反射、无动态代码生成；环形缓冲预分配，热路径零分配。</para>
 /// </remarks>
 internal static class InteropTrace

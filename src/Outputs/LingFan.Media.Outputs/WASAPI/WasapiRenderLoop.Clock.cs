@@ -55,7 +55,7 @@ internal sealed partial class WasapiRenderLoop
             return TimeSpan.Zero;
 
         // 重播（Ended->Playing）主时钟武装：音频尚未为本遍播放 Start 时返回 0，使视频门控窗口内主时钟恒定=0，
-        // 重播 PTS=0 首帧得以立即呈现（否则沿用上一遍锚点 -> 返回陈旧的播放秒数 -> 首帧被错判落后 -> 整段 Drop 直到解码器推进、首帧追上主时钟才切入）。
+        // 重播 PTS=0 首帧得以立即呈现。
         if (!_clockArmed)
             return TimeSpan.Zero;
 
@@ -144,10 +144,9 @@ internal sealed partial class WasapiRenderLoop
     /// <summary>
     /// 重播（Ended->Playing）主时钟归零：解除武装并清校准，使 <see cref="GetPlaybackPositionDirect"/>
     /// 在音频重新 Start 之前恒定返回 0。
-    /// <para><b>为什么需要</b>：自然 Ended 时 WASAPI 客户端仍 Running（尾音由设备自然放完），<c>_startStopwatch</c>
-    /// 持续累计（未随 Ended 归零）；而重播时视频门控在 MediaPipelineHost.StartAsync 发出音频就绪信号（SignalAudioReady）后即开放，
-    /// 早于音频实际 Start，预滚动窗口内同步器据此读到的主时钟是陈旧值，把 PTS=0 重播首帧判为「落后过多 -> Drop」，
-    /// 直到解码器把流推进、首帧追上主时钟才切入。</para>
+    /// <para><b>时序约束</b>：自然 Ended 时 WASAPI 客户端仍 Running（尾音由设备自然放完），<c>_startStopwatch</c>
+    /// 持续累计；而重播时视频门控在 MediaPipelineHost.StartAsync 发出音频就绪信号（SignalAudioReady）后即开放，
+    /// 早于音频实际 Start，预滚动窗口内主时钟须为 0 而非陈旧值。</para>
     /// <para>本方法在 MediaPlayer 重播分支（SeekAsync 后、StartAsync 前）调用，使该窗口主时钟=0，首帧立即呈现，无缝重播。</para>
     /// </summary>
     internal void ResetPlaybackClock()
@@ -158,3 +157,4 @@ internal sealed partial class WasapiRenderLoop
         _startStopwatch?.Stop();
     }
 }
+

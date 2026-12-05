@@ -86,8 +86,8 @@ public sealed partial class VideoPipeline
         }
 
         // A/V 同步诊断（LINGFAN_SYNC_DIAG=1）：**独立于 PacingDiagnostics**，呈现瞬间记录
-        // 「视频帧 PTS - 音频主时钟」= 用户实际感知到的音画偏差。delta>0 则 视频领先音频（画面先到）；
-        // delta<0 则 视频落后音频（声音先到）。前 8 帧全采以暴露起始偏移；之后每 500ms 采样一次，
+        // 「视频帧 PTS - 音频主时钟」= 用户实际感知到的音画偏差。delta>0 说明视频领先音频（画面先到）；
+        // delta<0 说明视频落后音频（声音先到）。前 8 帧全采以暴露起始偏移；之后每 500ms 采样一次，
         // 观察是否单调增长（时钟速率漂移）或长期恒定约等于某值（固定偏移 = 视频/音频时间线起点不齐，
         // 典型为 MF/MP4 edit list 使视频流 PTS 起点与音频时钟原点错开）。
         // 纯观测：SyncDiagEnabled 恒 false 时整块跳过，且不依赖 PacingDiagnostics.Enabled。
@@ -111,7 +111,7 @@ public sealed partial class VideoPipeline
             // 唯一帧出口（帧契约）：所有帧经注入的 _videoFrameSink（生产路径中恒为非空 lambda，
             // MediaPlayer 注入为 frame => _frameChannel.Emit，内部再扇出到订阅的 Sink——
             // 无头计算 / Skia 软渲染 / D3D11 零拷贝 GPU 呈现三者互斥，由 Sink 内部路由）。
-            // 绝不在管线内直接 _renderer.Present(frame)（曾经的 else 兜底分支已删除：它构成第二条
+            // 绝不在管线内直接 _renderer.Present(frame)（那会构成第二条
             // 绕开 FrameChannel 扇出的呈现路径，违反「帧路由唯一、绝双路径」原则）。
             // 若 _videoFrameSink 为 null（仅测试/无 UI 且未接 Sink 的调用方），帧在此静默归池、不呈现。
             // 注意：路由决策在 Sink lambda 内完成，不可在此判 _videoFrameSink == null 来决定 D3D11——

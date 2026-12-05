@@ -71,9 +71,8 @@ namespace LingFan.Media.AvaloniaTools.Android
                         "[ANDROID-VULKAN] 自建 Vulkan device 失败，回落到 EGL/软件渲染：" + ex.Message);
                 }
 
-                // 选型策略：回 Vulkan 后端基线（EGL 后端的合成循环在此设备不驱动上屏，GL 路线挂起）——
-                // 声明优先 VulkanNativeImage 形态。GL 导入链路（AHB->EGLImage->GL 纹理，已全通验证）
-                // 作为可移植资产保留：PreferredKind 改 GlTexture 即可重新插拔启用。
+                // 选型策略：优先 VulkanNativeImage 形态（EGL 后端的合成循环在部分设备不驱动上屏）。
+                // GL 导入链路（AHB->EGLImage->GL 纹理）保留可插拔：PreferredKind 改 GlTexture 即启用。
                 //
                 // 引导失败时改选 GL 纹理形态：没有共享 VkDevice 就没有 dma_buf 导入通道，
                 // 继续声明 VulkanNativeImage 只会让共享表面源工厂找不到可用的句柄类型。

@@ -96,9 +96,8 @@ internal sealed partial class AndroidVideoDecoder
         Span<byte> dst = resource.Data.Span;
 
         // 平面统计采样
-        // 采样策略：开播前 8 帧全采（对齐「花屏窗口」），之后每 120 帧一采作稳态基线。
-        // 判读：若开播期 U/V 均值·范围与稳态显著不同 则 解码器早期输出本身异常（渲染侧无责）；
-        //       若两者一致 则 解码输出正常，问题在下游（时序/缓冲/上屏）。
+        // 采样策略：开播前 8 帧全采，之后每 120 帧一采作稳态基线。
+        // 对比两组 U/V 均值与范围：显著不同说明解码器早期输出本身异常，一致说明问题在下游（时序/缓冲/上屏）。
         bool diag = _framesProduced < 8 || (_framesProduced % 120) == 0;
         long extractStart = System.Diagnostics.Stopwatch.GetTimestamp();
 
@@ -125,9 +124,8 @@ internal sealed partial class AndroidVideoDecoder
         int chromaRow0 = ct / 2;
         int chromaCol0 = cl / 2;
 
-        // 缓冲上界诊断（仅首帧）：_extractRaw 被 Y/U/V 轮流复用，数组长度 = 三者最大容量。
-        // 若 uCap/vCap 远小于 _extractRaw.Length，说明 UV 行按数组长度取上界会读到残留 Y 数据
-        // ——这正是画面下半色度错乱（块状破碎/色块错位）的成因。打印三值以便在设备上确认。
+        // 缓冲上界诊断（仅首帧）：_extractRaw 被 Y/U/V 轮流复用，数组长度 = 三者最大容量；
+        // UV 行上界须用本平面容量（uCap/vCap），按数组长度会读到残留 Y 数据。
         if (diag)
         {
             int uCapDiag = uBuf.Capacity();
@@ -161,12 +159,12 @@ internal sealed partial class AndroidVideoDecoder
                 int srcOff = (chromaRow0 + cy) * uvRowStride + chromaCol0 * 2;
                 int dstOff = uvDst + cy * uvRowBytes;
                 // 上界必须是本平面实际装载长度 uCap：_extractRaw 为 Y 平面分配时远大于 UV 容量，
-                // 按数组长度计算会让 UV 行越过有效边界读到残留 Y 像素（画面破碎成因）。
+                // 按数组长度计算会让 UV 行越过有效边界读到残留 Y 像素。
                 int avail = uCap - srcOff;
                 int copy = avail >= uvRowBytes ? uvRowBytes : avail > 0 ? avail : 0;
-                // 越界检测：avail < 本行所需 则 该行尾部会读到残留数据（上一帧的 Y 像素），
-                // 画面表现为块状破碎/色块错位。首帧诊断（[ANDROID-VID] 缓冲上界诊断）只在
-                // _extractRaw 首次分配时打印、天然不越界，**覆盖不到稳态帧**，故在此逐帧检测。
+                // 越界检测：avail 小于本行所需时该行尾部会读到残留数据（上一帧的 Y 像素）。
+                // 首帧诊断（[ANDROID-VID] 缓冲上界诊断）只在 _extractRaw 首次分配时打印、
+                // 天然不越界，覆盖不到稳态帧，故在此逐帧检测。
                 if (avail < uvRowBytes && !_uvClampWarned)
                 {
                     _uvClampWarned = true;
@@ -295,8 +293,8 @@ internal sealed partial class AndroidVideoDecoder
         resource.ColorInfo = _colorInfo;
 
         // 全链路指纹（与 SkiaVideoPresenter 的 [FP-PRESENT] 同口径）：开播前 6 帧全采，之后每 60 帧一采。
-        // 同 PTS 下 [FP-DEC].fp 与 [FP-PRESENT].src 必须逐字节相同；不同 则 帧数据在管线途中被覆写
-        // （池化复用 / 缓冲提前归还），正是「开播激流期花屏、稳态正常」的典型特征。
+        // 同 PTS 下 [FP-DEC].fp 与 [FP-PRESENT].src 必须逐字节相同；不同说明帧数据在管线途中被覆写
+        // （池化复用 / 缓冲提前归还）。
         if (_framesProduced < 6 || (_framesProduced % 60) == 0)
         {
             var d2 = resource.Data.Span;

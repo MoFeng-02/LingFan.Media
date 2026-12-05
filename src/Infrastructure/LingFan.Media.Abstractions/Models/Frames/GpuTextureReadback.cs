@@ -4,15 +4,9 @@ namespace LingFan.Media.Abstractions;
 /// GPU 纹理 CPU 回读结果（中立、零外部引用）。
 /// </summary>
 /// <remarks>
-/// <para>由 <see cref="IGpuTextureResource.ReadbackToCpu"/> 返回，承载紧凑 BGRA32 像素数据
-/// （stride = 宽 x 4，无行内填充），供 SkiaVideoPresenter 直接写入 WriteableBitmap。</para>
-/// <para><b>生命周期</b>：回读数据为托管 <see cref="byte"/>[] 快照，与原生 GPU 纹理解耦；
-/// 调用方以 <c>using</c> 释放即可。设计上不持有原生句柄，避免与 GPU 帧资源双重释放——
-/// 帧所有权始终由 VideoPipeline 的 ReturnFrame 闭环。</para>
-/// <para><b>池化支持</b>：生产者可经池化构造传入 <see cref="System.Buffers.ArrayPool{T}"/> 租借数组，
-/// <see cref="Dispose"/> 时自动归还——消除每帧回读的大数组分配（1080p 约等于 8MB/帧 -> LOH 压力）。
-/// <see cref="System.Buffers.ArrayPool{T}"/> 为 BCL 中立类型，契约层零外部引用约束不受影响。
-/// 消费方必须在 <c>using</c> 作用域内完成对 <see cref="Data"/> 的读取（归还后数据失效）。</para>
+/// <para>由 <see cref="IGpuTextureResource.ReadbackToCpu"/> 返回，承载紧凑 BGRA32 像素数据（stride = 宽 x 4，无行内填充），供 SkiaVideoPresenter 直接写入 WriteableBitmap。</para>
+/// <para><b>生命周期</b>：回读数据为托管 <see cref="byte"/>[] 快照，与原生 GPU 纹理解耦，调用方以 <c>using</c> 释放即可。本类型不持有原生句柄，避免与 GPU 帧资源双重释放——帧所有权始终由 VideoPipeline 的 ReturnFrame 闭环。</para>
+/// <para><b>池化支持</b>：生产者可经池化构造传入 <see cref="System.Buffers.ArrayPool{T}"/> 租借数组，<see cref="Dispose"/> 时自动归还，消除每帧回读的大数组分配（1080p 每帧约 8MB，直接分配会落到 LOH）。<see cref="System.Buffers.ArrayPool{T}"/> 为 BCL 中立类型，契约层零外部引用约束不受影响。消费方必须在 <c>using</c> 作用域内完成对 <see cref="Data"/> 的读取（归还后数据失效）。</para>
 /// </remarks>
 public sealed class GpuTextureReadback : IDisposable
 {
@@ -48,9 +42,7 @@ public sealed class GpuTextureReadback : IDisposable
     }
 
     /// <summary>
-    /// 池化构造——包装 <see cref="System.Buffers.ArrayPool{T}"/> 租借数组
-    /// （租借数组通常比所需更长，经 <paramref name="dataLength"/> 截取有效区间），
-    /// <see cref="Dispose"/> 时自动归还池。
+    /// 池化构造——包装 <see cref="System.Buffers.ArrayPool{T}"/> 租借数组（租借数组通常长于所需，经 <paramref name="dataLength"/> 截取有效区间），<see cref="Dispose"/> 时自动归还池。
     /// </summary>
     /// <param name="width">宽度。</param>
     /// <param name="height">高度。</param>
@@ -74,7 +66,7 @@ public sealed class GpuTextureReadback : IDisposable
     /// <inheritdoc/>
     public void Dispose()
     {
-        // 非池化：数据为托管 byte[]，GC 自动回收；本类不持有原生句柄，无双重释放风险。
+        // 非池化：数据为托管 byte[]，GC 自动回收，本类不持有原生句柄。
         // 池化：归还 ArrayPool，幂等（二次 Dispose 为 no-op）。
         var arr = _pooledArray;
         if (arr is not null)

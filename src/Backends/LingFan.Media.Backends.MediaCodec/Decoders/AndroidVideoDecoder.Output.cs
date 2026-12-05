@@ -21,15 +21,15 @@ internal sealed partial class AndroidVideoDecoder
         // 队列非空时也要排空一次：解码器输出缓冲只有经 ReleaseOutputBuffer 归还后
         // 才会回到解码器的缓冲池；若消费侧持有积压就一直不 dequeue，解码器可用输出缓冲
         // 会持续减少（DPB 压力），最终静默丢弃参考帧 —— 后续帧以缺失/错误的参考做运动补偿，
-        // 画面即宏块 garbage，且不报任何错误。排空的帧并入队列后再取队首，顺序不变。
+        // 画面即宏块错乱，且不报任何错误。排空的帧并入队列后再取队首，顺序不变。
         if (_pendingFrames.Count > 0)
         {
             DrainOutput(0);
             return _pendingFrames.Count > 0 ? _pendingFrames.Dequeue() : null;
         }
         // Surface 桥接路径必须阻塞等待输出（SurfaceDrainWaitUs）；ByteBuffer/CPU 路径保持 0 非阻塞。
-        // 统一 10ms——参照 Grafika 官方范式（TIMEOUT_USEC=10000）：非阻塞轮询在「输入槽满+输出未就绪」
-        // 时从不给解码器墙钟时间完成手头工作 -> 喂入饥饿 -> 坏帧/时序空洞。
+        // 统一 10ms，与 Grafika 官方范式一致（TIMEOUT_USEC=10000）：非阻塞轮询在「输入槽满+输出未就绪」
+        // 时不给解码器墙钟时间完成手头工作，会造成喂入饥饿与坏帧/时序空洞。
         return DrainOutput(SurfaceDrainWaitUs);
     }
 
@@ -61,11 +61,8 @@ internal sealed partial class AndroidVideoDecoder
                 break;
 
             _reorder.RemoveAt(0);
-            // 【PTS 空洞探测器】在「重排后、交付前」的序列上检测 pts 跳变。
-            // 正常 30fps 帧距 约等于33ms；跳变 > 60ms（约等于2 帧距）即说明中间有帧没从解码器出来。
-            // 【为什么这是花屏的决定性判据】单 IDR 流中 H.264 P/B 帧错误会传播到下一个 IDR ——
-            // 解码器只要吞掉一帧，其后的整个 GOP 全是宏块马赛克（表现即「第一个 GOP 碎、中途自愈」）。
-            // 传输链路逐字节无损时，损坏只可能源自解码器吞帧。
+            // PTS 空洞探测：在「重排后、交付前」的序列上检测 pts 跳变。
+            // 跳变 > 60ms（约 2 个 30fps 帧距）说明中间有帧未从解码器输出（吞帧）。
             if (_lastReleasedPts != TimeSpan.MinValue)
             {
                 TimeSpan gap = head.Timestamp - _lastReleasedPts;
@@ -163,7 +160,7 @@ internal sealed partial class AndroidVideoDecoder
 
             // pts 单调性哨兵：MediaCodec 契约要求按呈现序输出，若解码器实际按解码序（B 帧重排）
             // 吐帧，队首会变成一个远未来的 pts，管线据此「等待」而把其后所有帧堵死（队头阻塞），
-            // 待主时钟追上后这些帧又集体超时被丢 —— 表现为开播期花屏/时序错乱。
+            // 待主时钟追上后这些帧又集体超时被丢，开播期时序错乱。
             long ptsUs = info.PresentationTimeUs;
             if (_lastOutputPtsUs >= 0 && ptsUs < _lastOutputPtsUs)
             {
@@ -186,8 +183,8 @@ internal sealed partial class AndroidVideoDecoder
 
             // 单轮预算：开播期解码器积压时，无上限的排空会把全部就绪帧一次性灌进 _pendingFrames，
             // 使 in-flight 帧数远超帧池每桶容量（maxArraysPerBucket=16）。超额帧每帧都要新分配
-            // 大数组、归还即弃 则 开播期垃圾风暴 则 GC 停顿渲染线程。加上限把峰值压回池容量内；
-            // 未取完的帧留待下一轮，不丢帧（DequeueOutputBuffer 会立即再次返回就绪缓冲）。
+            // 大数组、归还即弃，导致开播期垃圾回收压力集中，进而造成渲染线程停顿。
+            // 加上限把峰值压回池容量内；未取完的帧留待下一轮，不丢帧（DequeueOutputBuffer 会立即再次返回就绪缓冲）。
             if (++dequeuedThisCall >= MaxFramesPerDrain)
                 break;
         }

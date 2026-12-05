@@ -7,7 +7,7 @@ namespace LingFan.Media.Abstractions;
 /// <para>与 IVideoDecoderFactory / IAudioDecoderFactory 对称：</para>
 /// <para>工厂按流（MediaTrack）创建对应的 ISubtitleDecoder 实例。</para>
 /// <para>Singleton 工厂，每次 Create() 返回新实例。</para>
-/// <para>优先使用 <see cref="CreateAsync"/>（对称一致性，未来网络字幕加载 I/O，支持 CT）。</para>
+/// <para>优先使用 <see cref="CreateAsync"/>（对称一致性、支持 CT；为需要 I/O 的字幕源预留异步通道）。</para>
 /// </remarks>
 public interface ISubtitleDecoderFactory
 {

@@ -29,7 +29,7 @@ namespace VulkanHeadfulPlaybackProbe;
 // Program 的验收判定段（部分类，由 Program.cs 按职责拆分，编译期等价）。
 internal static partial class Program
 {
-    /// <summary>播放结束后的视频/音频验收判定（呈现计数、零拷贝出餐计数、分相计时、音频 backlog 间隙）。</summary>
+    /// <summary>播放结束后的视频/音频验收判定（呈现计数、零拷贝输出计数、分相计时、音频 backlog 间隙）。</summary>
     private static (bool VideoPass, bool AudioPass) EvaluateResults(
         IMediaPlayer player, CountingVideoRendererFactory? countingFactory,
         bool doVideo, bool doAudio, bool hwMode, string? backendArg,

@@ -52,10 +52,9 @@ public sealed partial class SkiaVideoPresenter
         if (snapshot is not null)
         {
             // FP-RENDER：渲染线程实际拷进位图的 snapshot 字节。与同帧 [FP-PRESENT] 的 stg 逐字节比对：
-            // 一致 则 渲染线程拿到的就是本帧刚写出的内容（缓冲所有权独占，未被任何人覆写）；
-            // 不一致 则 该缓冲在渲染线程取走前已被后续 Present 顶掉（渲染线程落后于管线，表现为跳帧）。
-            // 注意：在新模型下失配只可能是「跳帧」，绝不再是「拷贝到一半被覆写」——后者已由
-            // 归还式所有权从结构上消除。
+            // 一致说明渲染线程拿到的就是本帧刚写出的内容（缓冲所有权独占，未被任何人覆写）；
+            // 不一致说明该缓冲在渲染线程取走前已被后续 Present 顶掉（渲染线程落后于管线，表现为跳帧）。
+            // 注意：失配只可能是「跳帧」；「拷贝到一半被覆写」由归还式所有权从结构上排除。
             if (FpDue(_fpRenderSeq))
                 _logger?.LogInformation("[FP-RENDER] seq={Seq} {W}x{H} snap={Snap}",
                     _fpRenderSeq, sw, sh, FpBgra(snapshot, sw, sh));
@@ -201,7 +200,7 @@ public sealed partial class SkiaVideoPresenter
         }
 
         // 渲染线程整帧诊断：区分「渲染线程自己慢」与「合成器调用频率低」。
-        // 未渲染被顶掉的计数持续为正 则 上屏 fps 低于管线 fps，须结合本组计时定位瓶颈归属。
+        // 未渲染被顶掉的计数持续为正，说明上屏 fps 低于管线 fps，须结合本组计时定位瓶颈归属。
         _renderSamples++;
         _renderTicks += Stopwatch.GetElapsedTime(renderStart).Ticks;
         _renderGapTicks += gap;

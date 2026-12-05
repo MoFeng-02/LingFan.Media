@@ -11,10 +11,8 @@ namespace LingFan.Media.Backends.MediaFoundation.Demuxer;
 /// <para><b>异步策略</b>（与 FFmpegDemuxer 对称）：</para>
 /// <list type="bullet">
 /// <item><c>OpenAsync</c>：混合——<c>await stream.ConnectAsync</c>（真异步 I/O）+
-/// <c>await Task.Run(OpenCore)</c>（<b>伪异步</b>：MFCreateSourceReaderFromURL + 轨道解析为同步 COM 调用，Task.Run 仅卸载到线程池）。
-/// 未来改进：MF 可通过 IMFByteStream + 异步 BeginRead 实现真异步，但复杂度高暂不实施。</item>
-/// <item><c>ReadPacketAsync</c>：<b>伪异步</b>——<c>await Task.Run</c> 卸载 IMFSourceReader.ReadSample（同步 COM 调用）到线程池。
-/// 未来改进：MF 可通过 IMFSourceReaderCallback 异步回调实现真异步 ReadSample。</item>
+/// <c>await Task.Run(OpenCore)</c>（<b>伪异步</b>：MFCreateSourceReaderFromURL + 轨道解析为同步 COM 调用，Task.Run 仅卸载到线程池）。</item>
+/// <item><c>ReadPacketAsync</c>：<b>伪异步</b>——<c>await Task.Run</c> 卸载 IMFSourceReader.ReadSample（同步 COM 调用）到线程池。</item>
 /// <item><c>SeekAsync</c>：<b>伪异步</b>——<c>await Task.Run</c> 卸载 MF seek 到线程池。</item>
 /// <item><c>InitializeAsync</c>：接口契约，返回 <c>Task.CompletedTask</c>。</item>
 /// <item><c>Close</c> / <c>Dispose</c> / <c>DisposeAsync</c>：同步 COM 释放。</item>
@@ -50,14 +48,8 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
     private readonly NativeCallGate _readerGate = new();
     private bool _leakedOnClose;   // drain 失败标记：已有意泄漏，禁止任何后续释放尝试
 
-    // 本类必须**自己**持有一份 MF 平台引用，不能只靠构造注入的
-    // MFBackend「活着」。持有对象引用只防 GC，不防它被 Dispose——MFStartup/MFShutdown 是进程级的。
-    // 缺这份引用时，泄漏路径只护住了 COM 指针、没护住平台：drain 超时后读取线程仍卡在原生
-    // ReadSample 内，随后 MFBackend.Dispose() 把引用计数打到 0 则 真正的 MFShutdown 拆掉整个 MF 平台
-    // 则 在途调用的内部状态被抽走 则 访问违规 则 原生堆损坏。测试进程里尤其致命：每个用例都新建/释放
-    // 一个 MFBackend（计数在 0 与 1 之间摆动，反复真启停平台），上一用例泄漏的在途线程会被下一次 MFShutdown 踩死，
-    // 表现为"冷启动偶发崩溃"。持有自身引用后，泄漏路径永不递减 则 平台永不拆除 则 在途调用始终有效，
-    // 这正是「宁可泄漏也绝不释放」语义在平台层的自然延伸。
+    // 本类自持一份 MF 平台引用（MFStartup/MFShutdown 为进程级引用计数，对象引用不防对方 Dispose）。
+    // 泄漏路径不递减：平台须与在途原生调用同存续，否则 MFShutdown 会拆掉仍在执行的 ReadSample。
     private bool _mfStartupAcquired;
 
     // 防止 Close/Dispose/DisposeAsync 重入。0=未开始，1=已开始。
@@ -99,7 +91,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
     /// <param name="backend">MF 后端入口（Singleton）。</param>
     /// <param name="dxgiManagerProvider">
     /// DXGI 设备管理器提供者（Singleton）。用于在 SourceReader 上挂 <c>MF_SOURCE_READER_D3D_MANAGER</c>，
-    /// 令其内部解码 MFT 在共享 D3D11 设备上分配输出表面 则 ReadSample 直接吐 GPU 纹理。
+    /// 令其内部解码 MFT 在共享 D3D11 设备上分配输出表面，ReadSample 便直接吐 GPU 纹理。
     /// 传 <see langword="null"/> 或其返回 <see cref="IntPtr.Zero"/> 时静默回落「压缩裸流 + MFVideoDecoder 自解码」路径。
     /// </param>
     /// <param name="logger">日志器。</param>
@@ -135,7 +127,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
     public void Close() => CloseSync();
 
     /// <inheritdoc/>
-    /// <remarks>接口契约：升级为真异步 drain（关闭时存在真实的等待在途调用），不再同步转发。</remarks>
+    /// <remarks>接口契约：真异步 drain——关闭时存在真实的等待在途调用，而非同步转发。</remarks>
     public ValueTask DisposeAsync()
     {
         _disposed = true;
@@ -181,4 +173,3 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
     }
 
 }
-

@@ -11,11 +11,11 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// </summary>
 /// <remarks>
 /// <para><b>异步策略</b>：<see cref="DecodeAsync"/> / <see cref="FlushAsync"/> 为热路径，内部同步托管调用，
-/// 返回 <see cref="ValueTask.FromResult{TResult}"/>（与 FFmpegAudioDecoder 同构）。</para>
+/// 返回 <see cref="ValueTask.FromResult{TResult}"/>。</para>
 /// <para><b>解码循环</b>：<c>_pendingInput</c> + <c>_pendingFrames</c> FIFO；单包解出 0/1 帧。</para>
 /// <para><b>输出 PCM</b>：ByteBuffer 模式直接吐解码后 PCM；采样格式由输出格式 <c>pcm-encoding</c> 决定
-/// （16-bit / float / 32-bit -> S16/F32/S32）。8-bit 与 24-bit 打包（3 字节/样本）无对应枚举，按「绝不假绿」
-/// 原则拒绝（<see cref="NotSupportedException"/>）。</para>
+/// （16-bit / float / 32-bit -> S16/F32/S32）。8-bit 与 24-bit 打包（3 字节/样本）无对应枚举，
+/// 直接抛 <see cref="NotSupportedException"/>。</para>
 /// <para><b>仅 Android 可用</b>：非 Android 运行时 <see cref="Initialize"/> 抛 <see cref="PlatformNotSupportedException"/>。</para>
 /// </remarks>
 internal sealed partial class AndroidAudioDecoder : IAudioDecoder

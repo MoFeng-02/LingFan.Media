@@ -13,7 +13,7 @@ namespace LingFan.Media.Maui.Platforms.Windows.Presenters;
 /// 而且每帧新建 1080p 纹理在 60fps 下是明显的分配压力。本类因此：
 /// 缓存输出纹理、不建共享句柄、不加 KeyedMutex、直接产出可被 Direct2D 采样的纹理。</para>
 /// <para><b>与 Avalonia 层的对应关系</b>：Avalonia 的 <c>SkiaVideoPresenter.Yuv.cs</c> 也自己实现
-/// YUV 转换（那边是 CPU 逐像素，因为 Skia 走软渲染兜底）。渲染器侧自备转换是本仓既有分工，
+/// YUV 转换（那边是 CPU 逐像素，因为 Skia 走软渲染兜底）。渲染器侧自备转换是本仓的分工，
 /// 不属于「重复实现共享层能力」。</para>
 /// <para><b>纹理属性</b>：<c>BindRenderTarget</c>（VideoProcessor 输出视图硬性要求）+
 /// <c>BindShaderResource</c>（Direct2D <c>CreateBitmapFromDxgiSurface</c> 硬性要求）。

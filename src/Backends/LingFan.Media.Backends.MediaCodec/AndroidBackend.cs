@@ -4,11 +4,11 @@ namespace LingFan.Media.Backends.MediaCodec;
 /// Android 后端入口（Singleton）。持有全局配置与平台能力探测状态。
 /// </summary>
 /// <remarks>
-/// <para>与 MFBackend 对称：MFBackend 持有 MFStartup 全局状态，本类持有 Android 后端全局状态
-/// （当前主要是选项与平台能力标记）。</para>
+/// <para>持有 Android 后端全局状态（当前主要是选项与平台能力标记），
+/// 无 NDK 全局状态需要释放。</para>
 /// <para><b>开箱即用</b>：构造函数不触碰任何 NDK 原生 API（不调用 AMediaCodec/AMediaExtractor），
-/// 原生可用性探测延迟到 <see cref="IsSupportedAsync"/> 或实际 Open/Initialize 时执行——
-/// 注册一个后端 不等于 马上要它的 native 库（与 FFmpeg/VLC 后端同一延迟语义）。</para>
+/// 原生可用性探测延迟到 <see cref="IsSupportedAsync"/> 或实际 Open/Initialize 时执行：
+/// 注册一个后端不等于马上要它的 native 库。</para>
 /// <para><b>仅 Android 可用</b>：实际平台检查在 demuxer.OpenAsync / decoder.Initialize 内执行
 /// （<see cref="OperatingSystem.IsAndroid"/>），非 Android 直接抛 <see cref="PlatformNotSupportedException"/>。</para>
 /// </remarks>

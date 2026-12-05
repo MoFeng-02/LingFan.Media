@@ -52,6 +52,6 @@ internal static class TrackHeaderParser
         if (a == 0 && b == one && c == -one && d == 0) return 90;
         if (a == -one && b == 0 && c == 0 && d == -one) return 180;
         if (a == 0 && b == -one && c == one && d == 0) return 270;
-        return 0; // 非直角/缩放形态：首期不做一般矩阵分解，按无旋转处理
+        return 0; // 非直角/缩放形态：当前不做一般矩阵分解，按无旋转处理
     }
 }

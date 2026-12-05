@@ -15,6 +15,6 @@ public enum ScalingAlgorithm : int
     /// <summary>双线性插值：速度与画质平衡，默认算法。</summary>
     Bilinear,
 
-    /// <summary>双三次插值：画质较高。当前复用双线性以保证性能与稳定性，完整实现为后续增强。</summary>
+    /// <summary>双三次插值：画质较高。当前复用双线性以保证性能与稳定性。</summary>
     Bicubic,
 }

@@ -16,6 +16,10 @@ internal sealed partial class FFmpegVideoDecoder
     /// <summary>
     /// av_frame_clone 引用计数共享原生 buffer，避免整帧拷贝。
     /// </summary>
+    /// <param name="avFrame">已解码的源 AVFrame（仅读取，不释放）。</param>
+    /// <param name="width">帧宽度（像素）。</param>
+    /// <param name="height">帧高度（像素）。</param>
+    /// <param name="format">像素格式。</param>
     /// <returns>零拷贝资源；克隆失败（非引用计数帧/内存不足/异常布局）返回 null 由调用方回退拷贝。</returns>
     private static unsafe SoftwareFrameResource? TryCreateZeroCopyResource(
         AVFrame* avFrame, int width, int height, PixelFormat format)
@@ -53,7 +57,7 @@ internal sealed partial class FFmpegVideoDecoder
     /// <para>输出 PixelFormat.NV12（D3D11VA 标准输出格式）。</para>
     /// <para><b>切片保活</b>：必须 <c>av_frame_clone</c> 持有 <c>buf[0]</c> 引用，
     /// 否则调用方 <c>DecodeCore</c> 的 <c>finally { av_frame_free }</c> 会让切片立即回池，
-    /// 解码器随后把新图像写进同一切片 则 渲染时拷到错帧（画面抽帧后跳场景）。
+    /// 解码器随后把新图像写进同一切片，渲染时拷到的就是错帧（画面抽帧后跳场景）。
     /// 与软解 BGRA 零拷贝路径、MediaCodec 表面路径保持同一所有权模型。</para>
     /// <para>同步操作（hot 路径）：av_frame_clone（仅引用计数，不拷贝像素）+ COM AddRef + 对象构造，无 I/O。</para>
     /// </remarks>
@@ -189,7 +193,7 @@ internal sealed partial class FFmpegVideoDecoder
         if (sw == null)
             throw new InvalidOperationException("av_frame_alloc 失败（GPU 零拷贝回落 CPU）");
         // av_hwframe_transfer_data 的 D3D11VA 传输实现只拷像素、不透传元数据（dst 为裸分配帧）——
-        // 必须手动透传源帧 pts，否则回落帧 pts=0 -> 全部被判落后丢弃 -> 呈现冻结。
+        // 必须手动透传源帧 pts，否则回落帧 pts=0，全部被判落后丢弃，呈现冻结。
         // 帧属性是否被复制取决于 hwcontext 实现（VAAPI/DXVA2 等会调用 av_frame_copy_props；D3D11VA 不会）。
         sw->pts = avFrame->pts;
         try

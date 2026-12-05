@@ -43,7 +43,7 @@ internal sealed partial class MFVideoDecoder
             setLenDel(buffer, (uint)packet.Data.Length);
 
             // buffer 挂到 sample（AddBuffer 内部 AddRef；本地引用在 finally 释放）
-            // IMFSample 槽位（mfobjects.idl 顺序，ConvertToContiguousBuffer=38 已运行时锚定）：AddBuffer = slotIndex 39（运行时已验证）
+            // IMFSample 槽位（mfobjects.idl 顺序，ConvertToContiguousBuffer=38 为锚点）：AddBuffer = slotIndex 39
             var addBuf = MfVTable.Get<IMFSample_AddBuffer>(sample, 39);
             hr = addBuf(sample, buffer);
             Marshal.ThrowExceptionForHR(hr);
@@ -83,7 +83,7 @@ internal sealed partial class MFVideoDecoder
             Marshal.ThrowExceptionForHR(hr);
             InteropTrace.OnAlloc(buffer, "CreateOutputSample:buffer");
 
-            var addBuf = MfVTable.Get<IMFSample_AddBuffer>(sample, 39); // AddBuffer = slotIndex 39（运行时已验证）
+            var addBuf = MfVTable.Get<IMFSample_AddBuffer>(sample, 39); // AddBuffer = slotIndex 39
             hr = addBuf(sample, buffer);
             Marshal.ThrowExceptionForHR(hr);
             return sample;

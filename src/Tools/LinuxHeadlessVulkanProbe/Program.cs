@@ -57,7 +57,7 @@ internal static class Program
         // ffmpeg 原生库目录：优先 env LF_FFMPEG_LIB，否则应用目录（配合 LD_LIBRARY_PATH）。
         string ffmpegLib = Environment.GetEnvironmentVariable("LF_FFMPEG_LIB") ?? AppContext.BaseDirectory;
 
-        // 音频输出选择：--audio openal（默认，真实出声，经 libopenal -> Pulse/ALSA）/ silent（仅数据出餐）。
+        // 音频输出选择：--audio openal（默认，真实出声，经 libopenal -> Pulse/ALSA）/ silent（仅数据输出）。
         string audioMode = (ParseOption(args, "--audio") ?? "openal").ToLowerInvariant();
         bool openalAvailable = audioMode != "silent" &&
             (NativeLibrary.TryLoad("libopenal.so.1", out _) || NativeLibrary.TryLoad("libopenal.so", out _));
@@ -83,7 +83,7 @@ internal static class Program
             .AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "[HH:mm:ss.fff] "; })
             .SetMinimumLevel(verbose ? LogLevel.Debug : LogLevel.Information));
 
-        // 跨平台：ffmpeg 解码 + Vulkan 渲染器(X11 Surface) + 音频输出（openal 真实出声 / silent 数据出餐）。
+        // 跨平台：ffmpeg 解码 + Vulkan 渲染器(X11 Surface) + 音频输出（openal 真实出声 / silent 数据输出）。
         var mediaBuilder = services.AddLingFanMedia()
                 .AddFFmpeg(o =>
                 {

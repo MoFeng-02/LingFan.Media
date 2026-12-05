@@ -18,7 +18,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     /// 导入为 dedicated VkDeviceMemory 后资源引用已由 Vulkan 持有，方法返回前即完成转换与 GPU 等待，
     /// 故本生产者不 acquire、不 release、不关闭 AHB 句柄；解码器在调用返回后自行释放 AImage/AHB 引用。</para>
     /// <para><b>导入失败</b>（扩展缺失 / externalFormat 无效 / 内存导入被拒）返回 <see langword="false"/>，
-    /// 调用方回落软解，绝不报「已就绪」假绿。</para>
+    /// 调用方回落软解，不虚报「已就绪」。</para>
     /// </remarks>
     private unsafe bool TryImportAndroidAHardwareBuffer(GpuFrameImportSource source, out IGpuTextureResource? texture)
     {
@@ -115,9 +115,8 @@ public sealed unsafe partial class VulkanGpuFrameProducer
         {
             // 3) dedicated 内存导入：AHB 导入强制 dedicated（VkMemoryDedicatedAllocateInfo 挂 ImportAndroidHardwareBufferInfoANDROID
             //    的 pNext），allocationSize/memoryTypeBits 以属性查询为权威（规范 VUID，勿用 image memory requirements）。
-            // 【关键】Buffer 字段承载 AHardwareBuffer* 的【值】——必须赋源指针本身（对齐 Windows 路径
-            //   TryImportWin32 的 Handle = source.Handle）。若误写 &ahbHandle 传的是栈局部变量地址，驱动
-            //   vkAllocateMemory 导入时会把栈地址当 AHardwareBuffer 解引用其引用计数 -> 对齐错误的原生崩溃。
+            // 【关键】Buffer 字段承载 AHardwareBuffer* 的【值】——赋源指针本身（对齐 Windows 路径
+            //   Handle = source.Handle）；传 &ahbHandle 会把栈地址当 AHB 解引用（原生崩溃）。
             var dedicated = new MemoryDedicatedAllocateInfo
             {
                 SType = StructureType.MemoryDedicatedAllocateInfo,
@@ -126,10 +125,8 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             var imp = new ImportAndroidHardwareBufferInfoANDROID
             {
                 SType = StructureType.ImportAndroidHardwareBufferInfoAndroid,
-                // Buffer 字段类型 nint*（Silk.NET 把 struct AHardwareBuffer 的指针置为 nint*）。
-                // 【关键】应存 AHardwareBuffer* 的【值】= (nint*)source.Handle（bitcast AHB 指针本身）；
-                // 若误传 &ahbHandle（指向局部变量）-> 驱动把那栈地址当 AHardwareBuffer 解引用引用计数 ->
-                // 原生崩溃。对齐 Windows 路径 Handle=source.Handle 传值的语义。
+                // Buffer 字段类型 nint*（Silk.NET 把 struct AHardwareBuffer 的指针置为 nint*）；
+                // 存 AHB 指针【值】= (nint*)source.Handle，勿传局部变量地址（同上）。
                 Buffer = (nint*)source.Handle,
                 PNext = &dedicated,
             };

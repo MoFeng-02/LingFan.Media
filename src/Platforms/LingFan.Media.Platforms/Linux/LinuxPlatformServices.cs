@@ -11,7 +11,7 @@ namespace LingFan.Media.Platforms.Linux;
 /// VAAPI -> VkImage -> VulkanRenderer -> Swapchain -> Wayland subsurface -> Display
 /// VAAPI -> GLTexture -> OpenGLRenderer -> GLX/EGL -> Display</para>
 /// <para><b>异步策略</b>：全部同步——属性为纯读取，方法为桩抛异常，无 I/O。
-/// 若改为 <c>async</c> 方法体内无 <c>await</c> 则为伪异步。</para>
+/// 不声明 <c>async</c>：方法体无 <c>await</c>，加了也只是伪异步。</para>
 /// <para>AOT 兼容：sealed 类，无反射。</para>
 /// </remarks>
 public sealed class LinuxPlatformServices : IPlatformServices

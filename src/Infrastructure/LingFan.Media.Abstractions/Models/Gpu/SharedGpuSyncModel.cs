@@ -4,31 +4,23 @@ namespace LingFan.Media.Abstractions;
 /// 共享 GPU 表面的同步模型（中立枚举，跨 GPU API）。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么需要它</b>：不同 GPU API 的跨设备共享纹理有各自原生的同步原语——
-/// D3D11/DXGI 用 keyed mutex，Vulkan 用信号量（<c>VkSemaphore</c>，经外部句柄导出）。
-/// 若契约只表达其中一种，另一种后端就被迫跨 API 互操作或伪造句柄类型。
-/// 本枚举让<b>每个后端自报</b>它使用的同步模型，消费方（UI 合成器）据此选择对应的提交方式，
-/// 从而各后端只用自己 API 的原生机制，互不跨界。</para>
+/// <para><b>为什么需要它</b>：不同 GPU API 的跨设备共享纹理各有原生同步原语——D3D11/DXGI 用 keyed mutex，Vulkan 用信号量（<c>VkSemaphore</c>，经外部句柄导出）。契约只表达其中一种，另一种后端就被迫跨 API 互操作或伪造句柄类型。本枚举让<b>每个后端自报</b>它使用的同步模型，消费方（UI 合成器）据此选择对应的提交方式，各后端只用自己 API 的原生机制，互不跨界。</para>
 /// <para><b>扩展方式</b>：新增同步模型时在此追加成员，并在消费侧的一次 switch 中补齐分派分支。</para>
 /// </remarks>
 public enum SharedGpuSyncMode
 {
     /// <summary>
-    /// keyed mutex：以整数键轮流持有表面（DXGI 共享纹理原生机制）。
-    /// 键值由 <see cref="ISharedGpuSurfaceSource.ConsumerAcquireKey"/> /
-    /// <see cref="ISharedGpuSurfaceSource.ConsumerReleaseKey"/> 给出。
+    /// keyed mutex：以整数键轮流持有表面（DXGI 共享纹理原生机制）。键值由 <see cref="ISharedGpuSurfaceSource.ConsumerAcquireKey"/> / <see cref="ISharedGpuSurfaceSource.ConsumerReleaseKey"/> 给出。
     /// </summary>
     KeyedMutex = 0,
 
     /// <summary>
-    /// 信号量：生产者写完后 signal，消费者 wait 后采样、采样完 signal 交还（Vulkan 原生机制）。
-    /// 句柄由 <see cref="ISharedGpuSurfaceSource.Semaphores"/> 给出。
+    /// 信号量：生产者写完后 signal，消费者 wait 后采样、采样完 signal 交还（Vulkan 原生机制）。句柄由 <see cref="ISharedGpuSurfaceSource.Semaphores"/> 给出。
     /// </summary>
     Semaphores = 1,
 
     /// <summary>
-    /// 无显式同步：由底层驱动/合成器隐式保证顺序。
-    /// 仅在平台明确保证时使用（存在撕裂风险，非首选）。
+    /// 无显式同步：由底层驱动/合成器隐式保证顺序。仅在平台明确保证时使用（存在撕裂风险，非首选）。
     /// </summary>
     None = 2,
 }
@@ -60,8 +52,7 @@ public enum SharedGpuSemaphoreKind
 /// </param>
 /// <param name="Kind">句柄类型。</param>
 /// <remarks>
-/// <para><b>生命周期</b>：信号量是<b>长期对象</b>，跨帧复用，随
-/// <see cref="ISharedGpuSurfaceSource"/> 一同创建与释放；消费方只需导入一次。</para>
+/// <para><b>生命周期</b>：信号量是<b>长期对象</b>，跨帧复用，随 <see cref="ISharedGpuSurfaceSource"/> 一同创建与释放；消费方只需导入一次。</para>
 /// <para><b>纯数据</b>：不持有所有权，不可释放。</para>
 /// </remarks>
 public readonly record struct SharedGpuSemaphorePair(
@@ -77,14 +68,8 @@ public readonly record struct SharedGpuSemaphorePair(
 /// 目标 GPU 适配器身份（中立值对象）。由消费方（宿主合成器）提供，供生产者选择<b>同一物理设备</b>。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么需要它</b>：跨设备共享纹理的导入要求生产者与合成器位于同一物理 GPU
-/// （多 GPU 机器上尤为关键）。若生产者自行按偏好评分选设备，可能选中与合成器不同的适配器，
-/// 导致导入失败或静默黑屏。消费方把自身适配器身份透传给工厂，生产者据此优选匹配设备，
-/// 无法匹配时应抛 <see cref="NotSupportedException"/> 让调用方干净回退。</para>
-/// <para><b>字段来源</b>：<see cref="DeviceUuid"/> 对应 Vulkan
-/// <c>VkPhysicalDeviceIDProperties.deviceUUID</c>（16 字节）；
-/// <see cref="DeviceLuid"/> 对应 DXGI 适配器 LUID（8 字节）。
-/// 宿主可能只提供其中之一，甚至都不提供（此时生产者按自身偏好选择）。</para>
+/// <para><b>为什么需要它</b>：跨设备共享纹理的导入要求生产者与合成器位于同一物理 GPU（多 GPU 机器上尤为关键）。生产者若自行按偏好评分选设备，可能选中与合成器不同的适配器，导致导入失败或静默黑屏。消费方把自身适配器身份透传给工厂，生产者据此优选匹配设备，无法匹配时应抛 <see cref="NotSupportedException"/> 让调用方干净回退。</para>
+/// <para><b>字段来源</b>：<see cref="DeviceUuid"/> 对应 Vulkan <c>VkPhysicalDeviceIDProperties.deviceUUID</c>（16 字节）；<see cref="DeviceLuid"/> 对应 DXGI 适配器 LUID（8 字节）。宿主可能只提供其中之一，甚至都不提供（此时生产者按自身偏好选择）。</para>
 /// </remarks>
 public sealed class SharedGpuAdapterIdentity
 {

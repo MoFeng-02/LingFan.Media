@@ -6,7 +6,7 @@ using System.Text;
 namespace LingFan.Media.Apple.Shared;
 
 /// <summary>
-/// 零反射 Apple / Objective-C 运行时原生绑定层（替代 Metal.NET / SharpMetal 等第三方绑定库）。
+/// 零反射 Apple / Objective-C 运行时原生绑定层。
 /// </summary>
 /// <remarks>
 /// <para><b>设计目标</b>：彻底消除第三方绑定库的反射与运行期 marshaller——本层仅经
@@ -179,7 +179,7 @@ public static unsafe partial class AppleRuntime
     }
 
     /// <summary>由 C# 字符串创建 NSString（<c>[NSString stringWithUTF8String:]</c>，自动释放，须处于 autorelease 池内）。</summary>
-    /// <remarks>返回 autoreleased 对象（与历史语义一致，全部既有调用方均在 autorelease 池内使用）；
+    /// <remarks>返回 autoreleased 对象，调用方须处于 autorelease 池内；
     /// 内部经 <see cref="CFStringCreateWithCString"/>（C API）创建后 autorelease，
     /// 避开 objc_msgSend 带指针参数在 arm64 变参 ABI 下的调用风险。</remarks>
     /// <param name="s">托管字符串。</param>
@@ -193,7 +193,7 @@ public static unsafe partial class AppleRuntime
         fixed (byte* p = withNull)
             cf = CFStringCreateWithCString(nint.Zero, p, kCFStringEncodingUTF8);
         if (cf == nint.Zero) return nint.Zero;
-        // +1 -> autoreleased（保持既有调用方所有权语义不变）
+        // +1 -> autoreleased（调用方按 autoreleased 语义使用，不得自行 release）
         return objc_msgSend(cf, Sel("autorelease"));
     }
 

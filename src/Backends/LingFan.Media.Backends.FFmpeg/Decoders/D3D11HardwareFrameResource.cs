@@ -12,25 +12,18 @@ namespace LingFan.Media.Backends.FFmpeg.Decoders;
 /// <remarks>
 /// <para><b>职责</b>：包装 FFmpeg D3D11VA 硬解输出的 <c>ID3D11Texture2D*</c> COM 指针，
 /// 供 <c>D3D11Renderer</c> 直接 GPU 拷贝（零拷贝路径）。</para>
-/// <para><b>切片所有权（解决「画面抽帧 + 跳场景」）</b>：D3D11VA 的
-/// <c>AVHWFramesContext</c> 池语义是「少量 <c>ID3D11Texture2D</c> 纹理<b>数组</b>对象 + 每帧占用其中一个
-/// array slice」。<c>data[0]</c> 是数组对象、<c>data[1]</c> 是切片索引，而<b>切片的占用权归
-/// <c>AVFrame->buf[0]</c></b>（指向池内 buffer），<b>不</b>归纹理对象的 COM 引用计数。
-/// 因此仅 <c>Marshal.AddRef(texture)</c> 只能保证「数组对象不被销毁」，
-/// <b>完全阻止不了解码器把该切片分配给下一帧</b>。
-/// 旧实现在 <c>CreateHardwareFrameFromAVFrame</c> 返回后立即 <c>av_frame_free</c>，切片当场回池 则
-/// 渲染线程稍后 <c>CopySubresourceRegion(texture, slice)</c> 拷到的是<b>几帧之后</b>的图像或半写入状态 则
-/// 画面「卡住数秒（切片暂未复用）-> 突然跳到别的场景（切片被复用）」+ 撕裂 + 驱动状态错乱崩溃。
-/// 修法：持有 <c>av_frame_clone</c> 出的 AVFrame（对 <c>buf[0]</c> 引用计数 +1），
-/// <see cref="Dispose"/> 时才释放 则 切片在渲染完成前绝不回池。这与软解 BGRA 路径
-/// （<c>TryCreateZeroCopyResource</c>）和 MediaCodec 表面路径的既有做法一致。</para>
+/// <para><b>切片所有权</b>：D3D11VA 池为「少量纹理<b>数组</b>对象 + 每帧占一个 array slice」：
+/// <c>data[0]</c> 是数组对象、<c>data[1]</c> 是切片索引，切片占用权归 <c>AVFrame-&gt;buf[0]</c>，
+/// 不归纹理对象的 COM 引用计数——仅 AddRef 纹理保不住切片不被复用。
+/// 本类持有 <c>av_frame_clone</c> 出的 AVFrame（<c>buf[0]</c> 引用 +1），
+/// <see cref="Dispose"/> 时才释放，切片在渲染完成前不回池。</para>
 /// <para><b>引用计数</b>：构造时 <c>Marshal.AddRef</c> 纹理对象 + 持有克隆 AVFrame 引用；
 /// <see cref="Dispose"/> 时 <c>Marshal.Release</c> + <c>av_frame_free</c>（顺序：先放帧引用再放纹理引用，
 /// 保证纹理对象在切片回池期间仍然存活）。</para>
 /// <para><b>零拷贝链路</b>：FFmpeg D3D11VA 硬解 -> D3D11HardwareFrameResource（切片保活）
 /// -> D3D11Renderer CopySubresourceRegion -> BackBuffer -> SwapChain -> DirectComposition -> Display。</para>
-/// <para><b>ReadbackToCpu（已实现）</b>：D3D11VA 硬解纹理经 Vortice 回读为 BGRA32，供 Skia 软渲染兜底路径消费
-/// （打通「GPU 解码 + 控件内 WriteableBitmap 上屏」链路）。</para>
+/// <para><b>ReadbackToCpu</b>：D3D11VA 硬解纹理经 Vortice 回读为 BGRA32，供 Skia 软渲染兜底路径消费，
+/// 使 GPU 解码的帧也能在控件内以 WriteableBitmap 上屏。</para>
 /// <para><b>异步策略</b>：全部同步（sync/native 分类）——COM AddRef/Release 与 IntPtr 操作均为同步，无 I/O await。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，无反射，实现中立 <see cref="IGpuTextureResource"/> 契约。</para>
 /// </remarks>
@@ -109,8 +102,8 @@ internal sealed class D3D11HardwareFrameResource : IGpuTextureResource
 
     /// <inheritdoc/>
     /// <remarks>
-    /// <para>D3D11VA 硬解纹理 CPU 回读（NV12->BGRA），供 Skia 软渲染兜底路径消费——打通
-    /// 「GPU 解码 + 控件内 WriteableBitmap 上屏」链路，保持 GPU 解码不退回软件解码。</para>
+    /// <para>D3D11VA 硬解纹理 CPU 回读（NV12-&gt;BGRA），供 Skia 软渲染兜底路径消费，
+    /// 使 GPU 解码的帧不退回软件解码也能在控件内上屏。</para>
     /// <para>本类仅持有纹理 COM 指针（构造 AddRef、Dispose Release），
     /// 故 Vortice 包装 <c>srcTexture</c> 与本实例共享同一指针、无 finalizer，<b>绝不 Dispose</b> 以免重复 Release。</para>
     /// </remarks>

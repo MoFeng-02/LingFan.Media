@@ -21,16 +21,15 @@ internal sealed partial class FFmpegDemuxer
     {
         ct.ThrowIfCancellationRequested();
 
-        // 诊断：在每条原生调用前后打印到 stderr 并 flush，
-        // 若进程在原生调用内静默死亡（无托管异常），最后一条 [demux-trace] 即指出崩溃点。
+        // 打开段踪迹（stderr 直写并 flush）：原生调用内崩溃时，最后一条 [demux-trace] 即崩溃点。
         void Dbg(string s) { try { Console.Error.WriteLine($"  [demux-trace] {s}"); Console.Error.Flush(); } catch { } }
 
         try
         {
             // 本地真实文件 -> ffmpeg 原生 file 协议；否则自定义 AVIO（内存/网络流）。
-            // 规避：自定义 AVIO 需手动写 fmtCtx->pb/flags，当 AutoGen 8.1.0 的 AVFormatContext
-            // 布局与 BtbN master 的 avformat-62.dll 漂移时，该写会损坏原生结构体 -> avformat_open_input
-            // 内部原生访问违规。本地文件走 file 协议（传真实路径、让 ffmpeg 自分配上下文）彻底规避。
+            // 自定义 AVIO 需手动写 fmtCtx->pb/flags，本地镜像结构体与目标原生库主版本不一致时，
+            // 该写会损坏原生结构体，导致 avformat_open_input 内部原生访问违规。
+            // 本地文件走 file 协议（传真实路径、让 ffmpeg 自分配上下文）可彻底规避。
             bool useFileProtocol = stream.Location != null
                 && stream.Location.IndexOf("://", StringComparison.Ordinal) < 0
                 && File.Exists(stream.Location);

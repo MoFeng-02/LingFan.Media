@@ -62,7 +62,7 @@ public static class MauiAppBuilderExtensions
     /// <para><b>工厂是单例</b>：它不持有原生资源，但单例能让所有控件共享同一份
     /// <see cref="IGpuDeviceContext"/> 引用（Windows），避免每个控件重复解析。</para>
     /// <para><b>当前只实现 Windows 与 Android</b>：其余平台无对应实现，
-    /// 调用本方法会抛 <see cref="PlatformNotSupportedException"/>，不注册任何工厂、不静默假绿。</para>
+    /// 调用本方法会抛 <see cref="PlatformNotSupportedException"/>，不注册任何工厂、不虚报成功。</para>
     /// </remarks>
     public static MediaBuilder AddMauiVideoRenderer(this MediaBuilder builder)
     {

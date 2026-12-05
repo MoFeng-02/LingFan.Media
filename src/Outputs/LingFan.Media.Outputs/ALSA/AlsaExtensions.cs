@@ -5,9 +5,9 @@ namespace LingFan.Media.Outputs.Alsa;
 /// </summary>
 /// <remarks>
 /// <para>使用模式：<code>services.AddLingFanMedia().AddAlsaOutput()</code></para>
-/// <para>ALSA <b>不在本库范围内</b>（Linux 音频由 OpenAL 覆盖）。与 GStreamer/WebRTC 同口径，
-/// 统一为<b>注册期 fail-fast</b>：调用立即抛 <see cref="NotSupportedException"/>，
-/// 不做「注册成功、运行时才抛」的延迟失败——消费方在装配阶段即得知不支持，而非播放中途。</para>
+/// <para>ALSA <b>不在本库范围内</b>（Linux 音频由 OpenAL 覆盖）。统一为<b>注册期 fail-fast</b>：
+/// 调用立即抛 <see cref="NotSupportedException"/>，不做「注册成功、运行时才抛」的延迟失败——
+/// 消费方在装配阶段即得知不支持，而非播放中途。</para>
 /// <para>此方法为同步配置，无 I/O。</para>
 /// </remarks>
 public static class AlsaExtensions

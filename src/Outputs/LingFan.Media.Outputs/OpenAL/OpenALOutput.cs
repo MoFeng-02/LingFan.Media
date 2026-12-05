@@ -9,7 +9,7 @@ namespace LingFan.Media.Outputs.OpenAL;
 /// </summary>
 /// <remarks>
 /// <para>职责：通过 OpenAL（alc* 设备/上下文 + al* 源/缓冲）播放 PCM 数据，作为跨平台统一回退输出。</para>
-/// <para><b>异步策略</b>（与 WASAPI/AAudio 范本一致）：</para>
+/// <para><b>异步策略</b>：</para>
 /// <list type="bullet">
 /// <item><see cref="InitializeAsync"/>：接口契约，跨平台无限制，返回 <see cref="Task.CompletedTask"/>。无 I/O 可 await，非伪异步。</item>
 /// <item><see cref="Initialize"/>：同步，alcOpenDevice + alcCreateContext + alcMakeContextCurrent + alGenSources。</item>
@@ -22,7 +22,7 @@ namespace LingFan.Media.Outputs.OpenAL;
 /// </list>
 /// <para><b>格式</b>：OpenAL core 保证 8/16-bit 整数；为跨平台确定性，所有输入（S16/S32/F32）归一到
 /// <b>S16</b>（F32/S32 经定点缩放），避免依赖 AL_EXT_float32 扩展。音量经 alSourcef(AL_GAIN) 原生增益，无需软件改样。</para>
-/// <para><b>所有权</b>：Submit 不接管帧所有权、不 Dispose 帧（规则），调用方负责 Return 到 FramePool 或 Dispose。</para>
+/// <para><b>所有权</b>：Submit 不接管帧所有权、不 Dispose 帧，调用方负责 Return 到 FramePool 或 Dispose。</para>
 /// <para><b>AOT 兼容</b>：sealed 类；纯 C API <c>[LibraryImport]</c>，零 COM、零反射、零动态代码；原生库经 <see cref="OpenALInterop"/> 运行时解析。</para>
 /// <para><b>平台边界</b>：真正跨平台，无 <see cref="PlatformNotSupportedException"/>；宿主须提供 OpenAL 原生库（见 <see cref="OpenALInterop"/>）。</para>
 /// <para><b>分部划分</b>：Submit 分部管数据通路（归一入队/背压/缓冲回收）。本文件为设备生命周期、播放控制与时钟。</para>
@@ -49,8 +49,7 @@ internal sealed unsafe partial class OpenALOutput : IAudioOutput
     private long _submittedFrames;
     private long _consumedFrames;
 
-    // 主时钟 1x 实时插值（对齐 OpenSlesOutput 同款范式）：_consumedFrames 仅在 Submit 线程背压排空时
-    // 步进（一阶一个缓冲时长），直接读值即一个缓冲时长量级的台阶——视频呈现随主时钟台阶"一闪一闪"。
+    // 主时钟 1x 实时插值：_consumedFrames 仅在 Submit 线程背压排空时步进（一步一个缓冲时长）。
     // 步进锚点 + 单缓冲封顶插值消除阶梯量化；暂停/欠载时封顶使时钟自然冻结，单调性不受影响。
     private long _lastStepQpc;
     private int _lastStepBufferFrames;
@@ -172,8 +171,8 @@ internal sealed unsafe partial class OpenALOutput : IAudioOutput
     /// <inheritdoc/>
     /// <remarks>
     /// 主时钟 = 已消费帧数/采样率（消费记账，见 Submit 背压）。步进值经 1x 实时插值平滑
-    /// （封顶一个缓冲时长，欠载/暂停时自然冻结），消除一个缓冲时长量级的阶梯量化——视频呈现节拍的
-    /// "一闪一闪"直接来源于此阶梯。seqlock 式一致性读对齐 OpenSlesOutput 同款模式。
+    /// （封顶一个缓冲时长，欠载/暂停时自然冻结），消除阶梯量化。
+    /// 步进读数用 seqlock 式一致性读，避免读到半新半旧的组合。
     /// </remarks>
     public TimeSpan GetPlaybackPosition()
     {

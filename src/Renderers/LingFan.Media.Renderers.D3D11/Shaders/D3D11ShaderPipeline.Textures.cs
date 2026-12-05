@@ -1,8 +1,7 @@
 namespace LingFan.Media.Renderers.D3D11.Shaders;
 
-// D3D11ShaderPipeline 的帧纹理职责段（部分类，按职责拆分，编译期等价）。
-// 平面纹理/SRV 的创建、mip 链重建、软帧平面上传与释放；GPU staging 纹理在主文件。
-// 全部同步 GPU 调用（调用方持 D3D11Renderer._gate 锁）。
+// D3D11ShaderPipeline 的帧纹理职责段。平面纹理/SRV 的创建、mip 链重建、软帧平面上传与释放；
+// GPU staging 纹理在主文件。全部同步 GPU 调用（调用方持 D3D11Renderer._gate 锁）。
 internal sealed partial class D3D11ShaderPipeline
 {
     /// <summary>确保帧纹理与 SRV 匹配当前帧的尺寸/格式，不匹配则重建。</summary>
@@ -19,7 +18,7 @@ internal sealed partial class D3D11ShaderPipeline
                 break;
 
             case PixelFormat.RGBA32:
-                // GPU 直接采样 RGBA 纹理——消除 CPU R/B 交换
+                // GPU 直接采样 RGBA 纹理，CPU 侧无需交换 R/B 通道
                 CreatePlane(0, width, height, Format.R8G8B8A8_UNorm);
                 break;
 
@@ -64,8 +63,8 @@ internal sealed partial class D3D11ShaderPipeline
             Width = (uint)width,
             Height = (uint)height,
             // 全 mip 链：配合 _sampler 的 MinMagMipLinear + 着色器 Sample 自动 LOD，
-            // 硬件按屏幕空间导数选 LOD 做三线性过滤，消除 >2x 非整数缩小的摩尔纹
-            // （见 D3D11Renderer [D3D11-SCALE]：1906x1080 到 640x480 x=2.98 多倍缩小，mipmap 三线性 LOD 已激活抑制摩尔纹）。
+            // 硬件按屏幕空间导数选 LOD 做三线性过滤，抑制 >2x 非整数缩小的摩尔纹
+            // （缩小时的 [D3D11-SCALE] 日志会打印实际倍率）。
             MipLevels = 0u,
             ArraySize = 1u,
             Format = format,
@@ -76,7 +75,7 @@ internal sealed partial class D3D11ShaderPipeline
             MiscFlags = ResourceOptionFlags.GenerateMips,
         };
         _planeTextures[index] = _device.CreateTexture2D(desc);
-        // null desc 则 SRV 覆盖全部 mip 层级，供 GenerateMips + 自动 LOD 采样
+        // null desc 表示 SRV 覆盖全部 mip 层级，供 GenerateMips + 自动 LOD 采样
         _planeSrvs[index] = _device.CreateShaderResourceView(_planeTextures[index]!, null);
     }
 
@@ -96,8 +95,8 @@ internal sealed partial class D3D11ShaderPipeline
 
     /// <summary>
     /// 将软件帧各平面上传到 GPU 纹理。
-    /// 平面布局与 <c>av_image_copy_to_buffer align=1</c> 紧凑打包语义一致
-    /// （与 SkiaVideoPresenter CPU 路径的偏移推导同源）：Y 平面 wxh，色度平面按子采样推导，顺序 Y->U->V（或 Y->UV）。
+    /// 平面布局与 <c>av_image_copy_to_buffer align=1</c> 紧凑打包语义一致（与 SkiaVideoPresenter CPU
+    /// 路径的偏移推导同源）：Y 平面 wxh，色度平面按子采样推导，顺序 Y→U→V（或 Y→UV）。
     /// </summary>
     private void UploadPlanes(SoftwareFrameResource sw)
     {
@@ -109,7 +108,7 @@ internal sealed partial class D3D11ShaderPipeline
             case PixelFormat.BGRA32:
             case PixelFormat.RGBA32:
             {
-                // 零拷贝原生帧可能带对齐 stride（Stride > w*4）——UpdateSubresource 的 rowPitch 直接用实际 stride
+                // 零拷贝原生帧可能带对齐 stride（Stride > w*4），UpdateSubresource 的 rowPitch 直接用实际 stride
                 uint rowPitch = (uint)(sw.Stride > 0 ? sw.Stride : w * 4);
                 _context.UpdateSubresource(data, _planeTextures[0]!, 0u, rowPitch, 0u, null);
                 break;

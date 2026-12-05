@@ -37,8 +37,8 @@ internal sealed partial class CompositionVideoRenderer
         }
 
         // (2) 导入 + 上屏必须在 UI 线程（Compositor 拥有者）：Avalonia 的 ImportImage /
-        //    UpdateWithKeyedMutexAsync / Visual 属性全部要求 UI 线程，否则抛 VerifyAccess 异常
-        //    （之前在管线线程直接调用即暴露为「连续 30 帧无法呈现 -> 回退 Skia」）。
+        //    UpdateWithKeyedMutexAsync / Visual 属性全部要求 UI 线程，否则抛 VerifyAccess 异常，
+        //    连续呈现失败即触发回退 Skia。
         //    desc 为值类型，拷贝后跨线程安全传递到 UI 线程。
         var d = desc;
         Dispatcher.UIThread.Post(() => { _ = PresentUi(d); });
@@ -162,7 +162,7 @@ internal sealed partial class CompositionVideoRenderer
         }
         catch (Exception ex)
         {
-            // 单帧提交异常（如跨设备导入失败）吞掉，绝不击杀管线线程；下一帧重试。
+            // 单帧提交异常（如跨设备导入失败）吞掉，不打断管线线程；下一帧重试。
             // 用 Warning 而非 Trace：跨设备纹理导入失败是「无空域上屏空白」的首要嫌疑，必须可见以便诊断。
             _logger.LogWarning(ex, "CompositionVideoRenderer 提交帧失败（跳过本帧）。");
             PostNoteSkip();

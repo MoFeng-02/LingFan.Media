@@ -168,19 +168,17 @@ internal sealed unsafe partial class WglContext : IGlContext
     {
         if (_hglrc == nint.Zero)
             throw new InvalidOperationException("WGL：上下文已释放，无法绑定。");
-        // 返回值必须校验：绑定失败（上下文被其他线程占用/驱动瞬态拒绝）时若静默继续，
-        // 后续 GL 调用在无效 current 上下文上执行即原生访问违规（glGenTextures 崩溃根因）。
-        // 有限重试：共享组上下文在导入线程与呈现线程间交替绑定，驱动对「刚被另一线程解绑」
-        // 的上下文可能瞬态拒绝（err=0）；短暂睡眠等待让出方完成解绑，而非整段会话回落 CPU。
-        // 用 Sleep(0)/Sleep(1) 让出时间片（自旋不让出调度，对方线程可能恰好没机会跑完解绑）。
+        // 返回值必须校验：绑定失败时静默继续，后续 GL 调用在无效上下文上执行即原生访问违规。
+        // 有限重试：共享组上下文在导入线程与呈现线程间交替绑定，驱动对刚解绑的上下文可能
+        // 瞬态拒绝（err=0）；用 Sleep(0)/Sleep(1) 让出时间片等对方完成解绑。
         for (int attempt = 0; ; attempt++)
         {
             if (GLNative.wglMakeCurrent(_hdc, _hglrc) != 0)
                 return;
             if (attempt >= MakeCurrentRetryCount)
             {
-                // 诊断（LINGFAN_WGL_DIAG=1）：穷尽重试后取证 DC/像素格式/上下文归属并尝试重取 DC 自愈。
-                // 仅诊断路径执行，常态零开销；用于区分「DC 失效」vs「上下文被占用」vs「驱动拒绝」。
+                // 诊断（LINGFAN_WGL_DIAG=1）：穷尽重试后检查 DC/像素格式/上下文归属并尝试重取 DC。
+                // 仅诊断路径执行，常态零开销。
                 if (Environment.GetEnvironmentVariable("LINGFAN_WGL_DIAG") == "1")
                     DiagnoseAndTryRecover();
                 if (GLNative.wglMakeCurrent(_hdc, _hglrc) != 0)
@@ -194,7 +192,7 @@ internal sealed unsafe partial class WglContext : IGlContext
         }
     }
 
-    /// <summary>绑定失败取证：DC 有效性、像素格式、窗口归属，并尝试重取 DC 后再绑（诊断开关内调用）。</summary>
+    /// <summary>绑定失败诊断：DC 有效性、像素格式、窗口归属，并尝试重取 DC 后再绑（诊断开关内调用）。</summary>
     private void DiagnoseAndTryRecover()
     {
         int pf = GLNative.GetPixelFormat(_hdc);

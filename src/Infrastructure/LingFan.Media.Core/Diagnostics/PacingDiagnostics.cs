@@ -27,7 +27,7 @@ internal static class PacingDiagnostics
     /// </summary>
     /// <remarks>
     /// 仅按 Present 次数触发会有致命盲区：若视频帧被整批 <c>Drop</c>，
-    /// <c>OnPresent</c> 不被调用 则 永远不出报告 则 现场最严重的时刻反而无输出。
+    /// <c>OnPresent</c> 不被调用则永不出报告，导致现场最严重的时刻反而无输出。
     /// 故 Wait / Drop 分支也轮询本间隔强制出报告。
     /// </remarks>
     internal static readonly int ReportIntervalMs = ParseInt("LINGFAN_PACING_INTERVAL_MS", 2000);

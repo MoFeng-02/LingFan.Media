@@ -167,8 +167,7 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter
     {
         if (_descriptorSetLayout.Handle != 0) return;
         // 规范 VUID-02738/08114：视图带 YCbCr 转换时，描述符布局必须以 immutable sampler 固定
-        // 同一转换的采样器（可变写入非法）。AHB 路径此前用可变写入规避 Adreno 空指针风险，
-        // 但那是驱动缺陷 workaround；规范正解是 immutable。此处按规范用 immutable sampler。
+        // 同一转换的采样器，可变写入非法。驱动侧的空指针问题不能作为改用可变写入的理由。
         var sampler = _sampler;
         var bindings = stackalloc DescriptorSetLayoutBinding[1];
         bindings[0] = new DescriptorSetLayoutBinding

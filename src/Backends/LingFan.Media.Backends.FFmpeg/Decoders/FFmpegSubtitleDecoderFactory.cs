@@ -7,7 +7,7 @@ namespace LingFan.Media.Backends.FFmpeg.Decoders;
 /// <para>DI 生命周期：Singleton 工厂，无状态。每次 <see cref="Create"/> 返回新实例。</para>
 /// <para>工厂按 <see cref="MediaTrack.SubtitleCodec"/> 预置解码器，解码器无需参数化 Initialize。</para>
 /// <para>工厂构造期零原生触碰；<see cref="Create"/> 前调用 <see cref="FFmpegBackend.EnsureNativeInitialized"/>
-/// 确保自绑定加载器就绪——只有真正使用 FFmpeg 后端时才要求原生库在场。</para>
+/// 确保原生库加载器就绪——只有真正使用 FFmpeg 后端时才要求原生库在场。</para>
 /// <para><b>异步策略</b>（与 Video/Audio 工厂对称）：</para>
 /// <list type="bullet">
 /// <item><see cref="Create"/>：同步，手动 new + <see cref="FFmpegSubtitleDecoder.BindStream"/>（同步边界不初始化）。</item>

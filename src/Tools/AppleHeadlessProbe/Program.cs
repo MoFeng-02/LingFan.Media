@@ -21,7 +21,7 @@ namespace AppleHeadlessProbe;
 /// <remarks>
 /// <para>用法：<c>dotnet run --project src/Tools/AppleHeadlessProbe -- --file /abs/m1.mp4 --evidence-dir /abs/out [--record-raw] [--timeout 120] [--save-every 25] [-v]</c></para>
 /// <para>退出码：0=判定 PASS；1=判定 FAIL；2=素材缺失/参数缺失；3=平台不支持或打开失败。</para>
-/// <para>判据（像素级，不假绿）：视频帧出餐 + 首帧含真实像素 + 自然 Ended + 无致命错误 + 时钟推进；
+/// <para>判据（像素级，不虚报通过）：视频帧输出 + 首帧含真实像素 + 自然 Ended + 无致命错误 + 时钟推进；
 /// 音频回调仅记录不门禁（素材可能无音轨）。渲染上屏（CAMetalLayer）不在本探针范围——
 /// CI 无显示器，上屏验证由有头路径另行覆盖。</para>
 /// </remarks>
@@ -64,7 +64,7 @@ internal static class Program
             .SetMinimumLevel(options.Verbose ? LogLevel.Debug : LogLevel.Information));
 
         // 装配：Apple 后端（解封装+视频+音频解码工厂）+ Metal 渲染器（提供 IOSurface 零拷贝生产者/设备上下文）
-        // + 无头渲染覆盖（帧经事件出餐，最后注册者胜出）+ CoreAudio 真实输出。
+        // + 无头渲染覆盖（帧经事件输出，最后注册者胜出）+ CoreAudio 真实输出。
         // AddMetalRenderer 在 Apple 运行时注册 MetalGpuFrameProducer——解码器默认走零拷贝，
         // 生产者预检/导入失败自动回落 CPU 软拷贝（零拷贝是默认选择，CPU 是兜底）。
         services.AddLingFanMedia()

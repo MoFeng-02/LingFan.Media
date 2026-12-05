@@ -52,8 +52,8 @@ public sealed class WasapiOptions
     /// <remarks>
     /// <para>需在 IAudioClient.Initialize 之前通过 IAudioClient2 设置；不支持 IAudioClient2 的旧系统自动跳过。</para>
     /// <para>设置失败（负 HRESULT）时自动降级到同族候选（BackgroundCapableMedia -> Movie -> Media），全部失败则静默跳过。</para>
-    /// <para>防回归：若 vtable 槽位算错一格（误调 <c>IsOffloadCapable</c>，它比 SetClientProperties 多一个
-    /// <c>BOOL*</c> 出参），会向未初始化寄存器指向的野地址写入 -> <c>原生访问违规</c>。正确槽位为 slotIndex 13（绝对槽 16）。</para>
+    /// <para>槽位必须取 slotIndex 13（绝对槽 16）。少算一格会误调 <c>IsOffloadCapable</c>，它比 SetClientProperties
+    /// 多一个 <c>BOOL*</c> 出参，原生侧会向未初始化寄存器指向的野地址写入，导致原生访问违规。</para>
     /// </remarks>
     public AudioClientCategory SessionCategory { get; set; } = AudioClientCategory.Movie;
 
@@ -64,7 +64,7 @@ public sealed class WasapiOptions
     /// 不影响后续 <c>Initialize</c>。</para>
     /// <para>默认 <c>false</c>（opt-in）：启用可能出现<b>长时间静音后才出声</b>；
     /// 仅在确实会挂起后台会话的系统上显式启用。</para>
-    /// <para>修改默认值后务必先做 <c>dotnet clean</c> + 全量重建再跑测试。</para>
+    /// <para>改动默认值后须先 <c>dotnet clean</c> 再全量重建，否则旧编译产物会让改动看起来没生效。</para>
     /// </remarks>
     public bool EnableBackgroundCapableSession { get; set; } = false;
 

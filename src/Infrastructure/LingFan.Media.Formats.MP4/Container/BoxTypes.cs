@@ -7,7 +7,8 @@ namespace LingFan.Media.Formats.MP4.Container;
 /// <para>值为 4 字节 ASCII 按文件字节序打包的大端 uint（首字符在最高字节），
 /// 与 <see cref="BoxHeader.Type"/> 的读出口径一致；行尾注释给出对应 FourCC 文本。</para>
 /// <para>编译期常量（switch case 可用）；<see cref="FourCC"/> 供运行期把文本转同一编码，
-/// 两者一致性由探针用例断言。仅收录本实现消费的 box；未收录类型按未知 box 跳过。</para>
+/// 两者一致性由探针用例断言（src/Tools/Mp4DemuxProbe/Cases/OfflineCases.cs 的 FourCC常量一致 一例）。
+/// 仅收录本实现消费的 box；未收录类型按未知 box 跳过。</para>
 /// </remarks>
 internal static class BoxTypes
 {
@@ -53,9 +54,9 @@ internal static class BoxTypes
     public const uint Stss = 0x73747373; // stss
     /// <summary>媒体数据（mdat）。</summary>
     public const uint Mdat = 0x6D646174; // mdat
-    /// <summary>影片分片容器（moof）：分片 MP4 首期不支持，检出即显式拒绝。</summary>
+    /// <summary>影片分片容器（moof）：分片 MP4 当前不支持，检出即显式拒绝。</summary>
     public const uint Moof = 0x6D6F6F66; // moof
-    /// <summary>分片索引（sidx）：与 moof 同族，首期不支持。</summary>
+    /// <summary>分片索引（sidx）：与 moof 同族，当前不支持。</summary>
     public const uint Sidx = 0x73696478; // sidx
     /// <summary>H.264 采样条目（参数集在带外）。</summary>
     public const uint Avc1 = 0x61766331; // avc1

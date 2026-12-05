@@ -16,9 +16,11 @@ namespace LingFan.Media.Renderers.Metal;
 /// <para><b>无头域渲染</b>：macOS/iOS 无空域合成走 CAMetalLayer + CoreAnimation。</para>
 /// <para><b>职责边界</b>：本上下文只管 Attach 目标的 CAMetalLayer 上屏；零拷贝设备上下文由
 /// AddMetalRenderer 注册的 MetalGpuFrameProducer 独立承担（二者解耦，IOSurface 跨同机 Metal 设备可共享）。</para>
-    /// <para><b>所有权</b>：device 来源有二——复用宿主图层既有 device（本层另 <see cref="AppleRuntime.objc_retain"/> 取 +1）或回退 <c>MTLCreateSystemDefaultDevice</c>（本层所有 +1）；
-    /// queue(来自 newCommandQueue) 均按 Cocoa 规则返回 +1（本层所有）。二者均在 <see cref="Dispose"/> 中 <see cref="AppleRuntime.objc_release"/> 一次即平衡（无需额外 retain）；
-    /// layer 为宿主借入对象，经 <see cref="AppleRuntime.objc_retain"/> 取得本层 +1，<see cref="Dispose"/> 释放。CAMetalLayer 同时被宿主视图（NSView/UIView）强引用，释放仅解除本层引用。</para>
+/// <para><b>所有权</b>：device 来源有二——复用宿主图层既有 device（本层另 <see cref="AppleRuntime.objc_retain"/> 取 +1）或回退 <c>MTLCreateSystemDefaultDevice</c>（本层所有 +1）；
+/// queue（来自 newCommandQueue）按 Cocoa 规则返回 +1（本层所有）。二者均在 <see cref="Dispose"/> 中
+/// <see cref="AppleRuntime.objc_release"/> 一次即平衡。
+/// layer 为宿主借入对象，经 <see cref="AppleRuntime.objc_retain"/> 取得本层 +1，<see cref="Dispose"/> 释放；
+/// 宿主视图（NSView/UIView）仍强引用它，本层释放只解除自己的引用。</para>
 /// <para><b>跨平台</b>：仅在 <see cref="OperatingSystem.IsMacOS"/> / <see cref="OperatingSystem.IsIOS"/> 下被构造；
 /// 构造前由 <see cref="MetalRenderer.Attach"/> 守卫，非 Apple 平台永不被实例化。</para>
 /// </remarks>

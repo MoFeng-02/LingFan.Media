@@ -113,7 +113,7 @@ public static unsafe partial class D3D11Interop
     // 嵌套 vtable 读取器（绝对 0 基槽位）
 
     // COM vtable 槽位读取统一走 LingFan.Media.Interop.ComVTable（本工程约定：绝对 0 基槽位，0=QueryInterface）。
-    // 历史教训：本地 ComVTable.Get 为绝对槽位语义，收敛共享底座后改名 GetAbsolute 以区分 WASAPI/MF 的相对槽位 Get。
+    // 共享底座把绝对槽位读取命名为 GetAbsolute，以区别于 WASAPI/MF 使用的相对槽位 Get。
     // vtable 委托原型（CallingConvention.Winapi = StdCall，绝不用 ThisCall）
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
@@ -209,8 +209,8 @@ public static unsafe partial class D3D11Interop
 
     // 平面导出函数（非 vtable）
 
-    // 调用约定默认 Winapi（StdCall），与 COM ABI 一致；此处不显式写 CallingConvention 以
-    // 免引入 Vortice 移除后不再传递引用的 System.Runtime.InteropServices 外观程序集。
+    // 调用约定默认 Winapi（StdCall），与 COM ABI 一致；此处不显式写 CallingConvention，
+    // 以免引入 System.Runtime.InteropServices 外观程序集。
     [LibraryImport("d3d11.dll", EntryPoint = "D3D11CreateDevice", SetLastError = false)]
     [return: MarshalAs(UnmanagedType.Error)]
     private static partial int D3D11CreateDeviceNative(

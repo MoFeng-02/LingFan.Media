@@ -174,12 +174,9 @@ public struct D3D11VideoProcessorOutputViewDesc
 
 /// <summary>D3D11_VIDEO_PROCESSOR_STREAM（72 字节，x64：9 真实字段 + 2 保留字段防运行时读越界）。</summary>
 /// <remarks>
-/// Win8.1+ 运行时在此结构体末尾读取 <c>pInputSurfaceRight</c> 字段（立体声右眼输入）。
-/// 若结构体缺此字段（仅 48 字节），运行时读到栈垃圾当作 pInputSurfaceRight -> 非零 ->
-/// VideoProcessorBlt 返回 E_INVALIDARG（调试层报 <c>VIDEOPROCESSORBLT_RIGHTNOTEXPECTED</c>）。
-/// 修复：加 pInputSurfaceRight（真实字段）+ ppPastFramesRight/ppFutureFramesRight（保留字段）全部恒 Zero。
-/// Win8.1 头文件未公开扩展字段，但 DDI (D3D11_1DDI_VIDEO_PROCESSOR_STREAM) 含 pInputSurfaceRight，
-/// 运行时按 大于等于56 字节读取。结构体扩至 72 字节确保任意读法都是零（多传无害，少传读垃圾致命）。
+/// Win8.1+ 运行时在结构体末尾读取 <c>pInputSurfaceRight</c>（DDI 含该字段，头文件未公开）；
+/// 结构体不足会使运行时读到栈垃圾，Blt 报 E_INVALIDARG。
+/// 扩至 72 字节（pInputSurfaceRight + 两个保留字段恒 Zero）确保任意读法都是零。
 /// </remarks>
 [StructLayout(LayoutKind.Sequential, Pack = 8)]
 public struct D3D11VideoProcessorStream

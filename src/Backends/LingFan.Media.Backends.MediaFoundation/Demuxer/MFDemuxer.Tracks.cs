@@ -10,7 +10,7 @@ namespace LingFan.Media.Backends.MediaFoundation.Demuxer;
 internal sealed partial class MFDemuxer
 {
     /// <summary>
-    /// 从 IMFAttributes 读一个原生自分配的宽字符串（GetAllocatedString，slotIndex 10）。仅用于 MFT 身份取证，非热路径。
+    /// 从 IMFAttributes 读一个原生自分配的宽字符串（GetAllocatedString，slotIndex 10）。仅用于 MFT 身份诊断，非热路径。
     /// </summary>
     /// <remarks>
     /// 属性不存在时返回 <see langword="null"/>（MF_E_ATTRIBUTENOTFOUND）——对 MFT_ENUM_HARDWARE_URL_Attribute 而言，
@@ -99,12 +99,11 @@ internal sealed partial class MFDemuxer
 
                 // 把该视频流协商为 NV12【解码后】输出
                 // 仅在创建期成功挂上 D3D 管理器时才尝试；成功后 SourceReader 会自行加载硬件解码 MFT
-                // 并在共享 D3D11 设备上分配输出表面 则 ReadSample 直出可 QI 成 IMFDXGIBuffer 的样本。
+                // 并在共享 D3D11 设备上分配输出表面，ReadSample 便直出可 QI 成 IMFDXGIBuffer 的样本。
                 // 必须在构造 MediaTrack **之前**完成：VideoTrackInfo 为 init-only，尺寸须一次性写定
                 // （硬件 MFT 可能把显示尺寸对齐到编码尺寸，回读实测值比沿用原生类型更可靠）。
-                // 失败/未启用 则 _decodedVideoStreamIndex 保持 -1，该流继续输出压缩裸流，走原 MFVideoDecoder MFT 路径。
-                // EnableReaderDecodeFusion=false 是零拷贝定界开关：主动放弃一体化，把解码交回自管 MFT，
-                //    用两条路径的帧落点差异判定「读回」发生在 SourceReader 封装层还是 MFT/驱动层。
+                // 失败/未启用时 _decodedVideoStreamIndex 保持 -1，该流继续输出压缩裸流，走 MFVideoDecoder MFT 路径。
+                // EnableReaderDecodeFusion=false 为诊断开关：跳过一体化协商，解码交回自管 MFT。
                 bool readerDecodesThisStream = false;
                 if (!_options.EnableReaderDecodeFusion && _decodedVideoStreamIndex < 0)
                 {
@@ -122,7 +121,7 @@ internal sealed partial class MFDemuxer
                         _decodedVideoStride = decodedStride;
                         readerDecodesThisStream = true;
 
-                        // 拓扑既已成型，立刻取证 SourceReader 真实建了什么 MFT 链（零拷贝失效成因定位）。
+                        // 拓扑既已成型，立刻读取 SourceReader 实际建立的 MFT 链，判定零拷贝为何未生效。
                         DiagnoseStreamTransformChain(readerPtr, index);
                     }
                 }
@@ -150,8 +149,8 @@ internal sealed partial class MFDemuxer
                 // MP4(AVCC) 容器内 SPS/PPS 在 avcC 盒、不在每个 sample 内联；不透传给解码器则
                 // IMFTransform::ProcessOutput 永久返回 MF_E_TRANSFORM_NEED_MORE_INPUT。
                 // 优先直取 MF_MT_MPEG_SEQUENCE_HEADER；缺失则从 MF_MT_MPEG4_SAMPLE_DESCRIPTION（整个 stsd 盒）解析 avcC。
-                // 注：早期「MF 媒体源不会填 MF_MT_MPEG_SEQUENCE_HEADER」的结论建立在错误 GUID 上（恒 ATTRIBUTENOTFOUND），
-                //     GUID 已依 SDK 头文件修正，两条路径产出均为 Annex-B，可安全并存。
+                // 两条路径产出均为 Annex-B，可安全并存。GUID 取值必须照 SDK 头文件，
+                //     写错会恒返回 ATTRIBUTENOTFOUND，误判成「媒体源不填该属性」。
                 if (track.VideoCodec is VideoCodec.H264 or VideoCodec.H265)
                 {
                     var seqHeader = TryGetBlob(mediaTypePtr, MFConstants.MF_MT_MPEG_SEQUENCE_HEADER);
@@ -193,7 +192,7 @@ internal sealed partial class MFDemuxer
 
                 // 关键：SourceReader 默认输出**压缩原生格式**（AAC/MP3 裸流）。
                 // MFAudioDecoder 是直通实现（不自带 MFT），若不在此显式协商为 PCM，
-                // 下游会把 AAC 字节当成 S16 PCM 直喂 WASAPI -> 噪声/静音。
+                // 下游会把 AAC 字节当成 S16 PCM 直喂 WASAPI，输出噪声或静音。
                 var pcm = ConfigureAudioStreamToPcm(readerPtr, index, sampleRate, channels, bitsPerSample);
 
                 track = new MediaTrack

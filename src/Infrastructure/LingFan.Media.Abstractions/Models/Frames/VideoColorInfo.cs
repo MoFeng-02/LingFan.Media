@@ -7,7 +7,7 @@ namespace LingFan.Media.Abstractions;
 /// <see cref="Standard"/> 与 <see cref="Range"/> 决定
 /// YUV->RGB 的亮度/色差矩阵与分量偏移；<see cref="Transfer"/> 标识传输特性。
 /// 前两者均未指定（<see cref="IsSpecified"/> 为 <see langword="false"/>）时，
-/// 渲染端回退 BT.601-Full（保持既有默认行为）。
+/// 渲染端回退 BT.601-Full。
 /// </remarks>
 public readonly record struct VideoColorInfo(ColorStandard Standard, ColorRange Range, ColorTransfer Transfer)
 {

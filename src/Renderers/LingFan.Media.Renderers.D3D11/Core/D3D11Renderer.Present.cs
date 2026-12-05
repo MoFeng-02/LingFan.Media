@@ -3,8 +3,8 @@ using LingFan.Media.Renderers.D3D11.Shaders;
 
 namespace LingFan.Media.Renderers.D3D11;
 
-// D3D11Renderer 的呈现与设备丢失职责段（部分类，按职责拆分，编译期等价）。
-// 主文件持有字段/构造/属性与 Dispose 族；帧路径在 FramePaths 分部。
+// D3D11Renderer 的呈现与设备丢失职责段。主文件持有字段/构造/属性与 Dispose 族；
+// 帧路径在 FramePaths 分部。
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed partial class D3D11Renderer
 {
@@ -27,10 +27,10 @@ internal sealed partial class D3D11Renderer
             bool sizeMatches = (uint)frame.Width == backBufferDesc.Width &&
                                (uint)frame.Height == backBufferDesc.Height;
 
-            //  首帧一次性：把「源->目标」缩放比摊开。判定混叠的前置量——
-            //    平面纹理已开 MipLevels=0 + GenerateMips，Present 时 RegenerateMips() 重建 mip 链，
-            //    着色器用 Sample（自动 LOD）走硬件三线性缩小；非整数多倍缩小时三线性显著优于纯双线性，
-            //    但仍非完美（mip 预滤波会丢部分高频细节）。本日志仅供观察缩放比，摩尔纹已被 mipmap 大幅抑制。
+            //  首帧一次性：打印「源->目标」缩放比，供观察混叠风险。平面纹理已开
+            //  MipLevels=0 + GenerateMips，Present 时 RegenerateMips() 重建 mip 链，着色器用
+            //  Sample（自动 LOD）走硬件三线性缩小；非整数多倍缩小时三线性优于纯双线性，
+            //  但 mip 预滤波会丢部分高频细节。
             if (!_loggedScaleOnce)
             {
                 _loggedScaleOnce = true;
@@ -95,12 +95,8 @@ internal sealed partial class D3D11Renderer
             }
 
             //  诊断门控 LINGFAN_D3D11_DUMP=N：在 Present【之前】把已着色完成的 backbuffer 回读落盘。
-            //    这是切开问题空间的决定性判据——
-            //      backbuffer 干净 则 上传 + Shader 无辜，责任在呈现/合成侧（SwapChain/DComp/DWM/节奏）；
-            //      backbuffer 脏   则 责任在上传/Shader 路径，与合成无关。
-            //    默认 DumpCount=0，此分支完全不执行。
-            //    采样偏差防护：DUMP_SKIP 跳过开头 N 次 Present，DUMP_EVERY 拉开样本间隔，
-            //    避免全部样本挤在视频头 1 秒内而漏掉中后段才显现的问题。
+            //    backbuffer 干净 = 责任在呈现/合成侧；脏 = 责任在上传/Shader 路径。
+            //    默认 DumpCount=0 不执行；DUMP_SKIP/DUMP_EVERY 控制采样覆盖中后段。
             _presentSeq++;
             if (_dumpRemaining > 0 &&
                 _presentSeq > D3D11Diagnostics.DumpSkip &&
@@ -118,9 +114,9 @@ internal sealed partial class D3D11Renderer
                 }
             }
 
-            // 交换 SwapChain（SyncInterval 默认 1；LINGFAN_D3D11_SYNC=0 可二分「阻塞式 Present 造成的卡顿/延迟」）
-            // 检查 Present 返回值——DEVICE_REMOVED/RESET（TDR/驱动崩溃/GPU 拔出）
-            // 时设备及全部资源永久失效，抛中立 GpuDeviceLostException 供会话层重建。
+            // 交换 SwapChain（SyncInterval 默认 1；LINGFAN_D3D11_SYNC=0 可关闭阻塞式 Present）
+            // Present 返回 DEVICE_REMOVED/RESET（TDR/驱动崩溃/GPU 拔出）时设备及全部资源永久失效，
+            // 抛中立 GpuDeviceLostException 供会话层重建。
             var presentResult = _swapChain.Present(D3D11Diagnostics.SyncInterval, PresentFlags.None);
             ThrowIfDeviceLost(presentResult, "Present");
         }

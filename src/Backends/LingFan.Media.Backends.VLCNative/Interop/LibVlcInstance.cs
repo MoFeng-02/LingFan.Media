@@ -15,10 +15,9 @@ namespace LingFan.Media.Backends.VLCNative.Interop;
 /// （Windows <c>libvlc.dll</c> / macOS·iOS <c>libvlc.dylib</c> / Linux·Android <c>libvlc.so*</c>）
 /// 有界递归（深度 小于等于 6）搜索；命中后按「是否含 libvlccore + plugins 同级目录」与「是否与当前进程架构匹配」
 /// 综合评分，优先选用<b>架构匹配且完整</b>的运行时。Windows / macOS / Linux / Android / iOS 走同一套规则。</para>
-/// <para>关键：VideoLAN 包在 <c>libvlc/</c> 下平铺 <c>win-x64 / win-arm64 / win-x86</c> 三套镜像，
-/// 递归发现必须按<b>当前进程架构</b>过滤——否则 x64 进程会误加载 arm64/x86 镜像触发
-/// <see cref="BadImageFormatException"/>。评分对架构匹配项加权 +1000，且 <c>NativeLibrary.Load</c>
-/// 对所有候选做容错遍历：单个候选架构不符即跳过试下一个。</para>
+/// <para>VideoLAN 包在 <c>libvlc/</c> 下平铺多套 RID 镜像，发现必须按<b>当前进程架构</b>过滤
+/// （异架构加载抛 <see cref="BadImageFormatException"/>）：架构匹配加权 +1000，
+/// <c>NativeLibrary.Load</c> 容错遍历，单个候选失败即试下一个。</para>
 /// <para>加载后通过 <see cref="NativeLibrary.SetDllImportResolver"/> 把逻辑名 <c>"libvlc"</c> 钉死到已加载模块句柄，
 /// 不依赖各 OS loader 的「同基名复用」隐式行为，解析确定性强。</para>
 /// <para>plugins 目录不做特殊处理：libvlc 通过 libvlccore 自身模块路径推导同级 <c>plugins/</c>，

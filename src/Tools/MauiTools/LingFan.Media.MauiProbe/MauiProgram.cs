@@ -32,7 +32,7 @@ namespace LingFan.Media.MauiProbe;
 /// OES 纹理渲进 <c>AHardwareBuffer</c>（RGBA）；GLES 渲染器把该 AHB 经 EGLImage 导入为
 /// 普通 2D 纹理后直接采样绘制到 <c>TextureView</c> 的 <c>ANativeWindow</c>。
 /// 全程 GPU，不经 CPU。AHB 零拷贝需要 <c>EnableHardwareZeroCopy = true</c> 才会产出
-/// AHardwareBuffer 帧（默认 false 是保守策略：拿不到零拷贝时退软解，而不是假绿）。</para>
+/// AHardwareBuffer 帧（默认 false 是保守策略：拿不到零拷贝时退软解，不虚报成功）。</para>
 /// <para><b>探针只验视频上屏</b>：音频用静默输出，避免声音与音频设备依赖干扰结论。</para>
 /// </remarks>
 public static class MauiProgram
@@ -89,3 +89,4 @@ public static class MauiProgram
         return builder.Build();
     }
 }
+

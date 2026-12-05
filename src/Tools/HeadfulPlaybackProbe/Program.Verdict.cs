@@ -31,7 +31,7 @@ namespace HeadfulPlaybackProbe;
 // Program 的验收判定段（部分类，由 Program.cs 按职责拆分，编译期等价）。
 internal static partial class Program
 {
-    /// <summary>播放结束后的视频/音频验收判定（呈现计数、零拷贝出餐计数、音频 backlog 间隙）。</summary>
+    /// <summary>播放结束后的视频/音频验收判定（呈现计数、零拷贝输出计数、音频 backlog 间隙）。</summary>
     private static (bool VideoPass, bool AudioPass) EvaluateResults(
         IMediaPlayer player, CountingVideoRendererFactory? countingFactory,
         bool doVideo, bool doAudio, bool hwMode, string? backendArg, string rendererArg,
@@ -50,7 +50,7 @@ internal static partial class Program
                               $"{(videoPass ? "PASS" : "FAIL (present<5)")}");
             // 诊断：视频丢帧数。与 present 计数对照可判断尾帧是被 Synchronizer 判定丢弃还是已呈现。
             Console.WriteLine($"[HEADFUL-VIDEO-DROP] droppedFrames={player.VideoDroppedFrames} present={presentCount}");
-            // —— 全链路零拷贝判定（出餐端实测，仅 --hw 有意义）——
+            // —— 全链路零拷贝判定（消费端实测，仅 --hw 有意义）——
             if (hwMode)
             {
                 Console.WriteLine($"[HEADFUL-ZEROCOPY] GPU纹理帧={gpuServed} CPU内存帧={cpuServed}");

@@ -131,9 +131,9 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
     // 仅当 handleKindOverride 显式指定 VulkanOpaquePosixFileDescriptor 时，才走与 Linux 相同的 OPAQUE_FD 导出路径：
     // ExportMemoryAllocateInfo(OPAQUE_FD) + vkGetMemoryFdKHR 导出 dma_buf fd 交合成器导入上屏
     //（版本/厂商无关、AOT 安全、零 P/Invoke 到 libandroid.so）。
-    // 防回归：不要走「自分配 AHardwareBuffer + 反向解析 GraphicBuffer/native_handle_t 的 C++ 内存布局抠 fd」
-    // 的脆弱路线（android_native_base_t 版本/厂商布局不兼容、AHardwareBuffer 与 GraphicBuffer 无继承契约，
-    // 硬编码偏移会读到错误 magic -> 优雅回退 Skia、Android 不出画）。
+    // 勿用「自分配 AHardwareBuffer + 解析 GraphicBuffer/native_handle_t 内存布局抠 fd」路线：
+    // android_native_base_t 版本/厂商布局不兼容，AHardwareBuffer 与 GraphicBuffer 无继承契约，
+    // 硬编码偏移不可靠。
 
     /// <summary>
     /// 初始化 <see cref="VulkanSharedSurfaceSource"/> 的新实例。
@@ -184,10 +184,9 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
             if (_handleKindOverride == SharedGpuHandleKind.VulkanOpaquePosixFileDescriptor)
             {
                 // Android fd 形态（合成器零拷贝）：与 Linux 完全同路径——dedicated + OPAQUE_FD 导出
-                //（vkGetMemoryFdKHR）+ 外部信号量握手。跨实例时代的 dedicated 导入死结（Adreno
-                // 消费侧 INITIALIZATION_FAILED）源于跨设备/跨实例导入；宿主注入共享 device 后 fd 由
-                // 同一 VkDevice 导入，该前提已化解（见 VulkanDeviceFactory remarks）。导入自检失败时
-                // 消费方干净回退下一工厂，不影响既有 NativeImage 路径。
+                //（vkGetMemoryFdKHR）+ 外部信号量握手。fd 由宿主注入的同一 VkDevice 导入（dedicated
+                // 导入须同 device，跨实例导入 Adreno 会 INITIALIZATION_FAILED，见 VulkanDeviceFactory
+                // remarks）。导入自检失败时消费方干净回退下一工厂。
                 _handleKind = SharedGpuHandleKind.VulkanOpaquePosixFileDescriptor;
                 _semaphoreKind = SharedGpuSemaphoreKind.VulkanOpaquePosixFileDescriptor;
                 _memHandleType = ExternalMemoryHandleTypeFlags.OpaqueFDBit;
@@ -201,8 +200,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
                 // 同一图形队列</b>（device 仅启用单一队列族）。故共享表面改为交付原生 VkImage
                 // （VulkanNativeImage），消费方直接包装采样绘制——零外部内存导出/导入、零 fd、零 dedicated。
                 // 旧 OPAQUE_FD 路径（fd 导出交 Avalonia 合成器 ImportImage）在 Adreno 上存在 dedicated
-                // 导入死结（不挂 dedicated 则 生产侧 BindImageMemory ErrorInvalidExternalHandle；挂 则 消费侧
-                // vkAllocateMemory INITIALIZATION_FAILED），已弃用不再回头。
+                // 两难（不挂 dedicated 则生产侧 BindImageMemory ErrorInvalidExternalHandle；挂则消费侧
+                // vkAllocateMemory INITIALIZATION_FAILED），故默认用 NativeImage。
                 // 同步：无需 keyed mutex / 信号量——生产与消费共用同一 VkQueue，同队列提交天然按提交序串行；
                 // 交付前生产者以 fence 等待拷贝完成，且末屏障使写入对后续采样可见（详见 CopyToSharedImage）。
                 _handleKind = SharedGpuHandleKind.VulkanNativeImage;

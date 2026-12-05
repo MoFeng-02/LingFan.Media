@@ -53,8 +53,8 @@ internal sealed unsafe partial class OpenSlesOutput
             _inFlightBuffers.Enqueue(buffer);
             _inFlightSamples.Enqueue(frame.FrameCount);
             // 首帧锚点（一次性）：主时钟 = 锚点 PTS + 已消费采样数/采样率 = 当前「可闻」媒体时间。
-            // 用首帧 PTS 而非 0 作锚：音频管线不等 PTS 直接提交（如本样例音频首包 pts=1.13s 提交于
-            // 起播瞬间），可闻媒体时间从首帧 PTS 起算才能与实际听到的内容对齐。
+            // 用首帧 PTS 而非 0 作锚：音频管线不等 PTS 直接提交，可闻媒体时间从首帧 PTS 起算
+            // 才与实际听到的内容对齐。
             Interlocked.CompareExchange(ref _anchorMediaTicks, frame.Timestamp.Ticks, long.MinValue);
 
             var enqueue = GetVTable<SLResult_EnqueueDelegate>(_bqItf, SLOT_BQ_Enqueue);

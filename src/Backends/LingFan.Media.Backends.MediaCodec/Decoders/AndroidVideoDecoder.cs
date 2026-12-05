@@ -13,17 +13,18 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 
 /// <summary>
 /// 基于托管 <see cref="AndroidMediaCodec"/> 的视频解码器，双路径：
-/// <b>1) GLES 桥接零拷贝（默认优先）</b>：解码器输出到 <see cref="AndroidAhbRgbaBridge"/> 的 SurfaceTexture，
+/// <b>1) ByteBuffer + 灵活 YUV420（能播默认）</b>：经 <c>getOutputImage</c> 取标准化三平面走 CPU 提取；
+/// <b>2) GLES 桥接零拷贝（增强档，经 <see cref="AndroidVideoDecodePolicy.EnableHardwareZeroCopy"/> 启用）</b>：
+/// 解码器输出到 <see cref="AndroidAhbRgbaBridge"/> 的 SurfaceTexture，
 /// 驱动在 GPU 内把 YUV->RGB 渲进 RGBA AHardwareBuffer，Vulkan 渲染器以普通 RGBA 纹理采样上屏
 /// （规避 Adreno 对「YUV AHB + Vulkan YCbCr 采样」的兼容性缺陷）；
-/// <b>2) ByteBuffer + 灵活 YUV420 回退</b>：桥接不可用（API&lt;29 或 EGL/GLES 初始化失败）时，
-/// 经 <c>getOutputImage</c> 取标准化三平面 I420 走 CPU。两条路径均走 net-android 托管绑定，
+/// 桥接不可用（API&lt;29 或 EGL/GLES 初始化失败）时自动回落路径 1。两条路径均走 net-android 托管绑定，
 /// 仅桥接的 EGL/GLES/AHardwareBuffer 图形原语经 [LibraryImport]（Android 后端
 /// 媒体 API 走托管绑定，仅图形原语例外，与解码器既有 carve-out 一致）。
 /// </summary>
 /// <remarks>
 /// <para><b>异步策略</b>：<see cref="DecodeAsync"/> / <see cref="FlushAsync"/> 为热路径，内部同步托管调用，
-/// 返回 <see cref="ValueTask.FromResult{TResult}"/>（与 FFmpegVideoDecoder 同构）。<see cref="Initialize"/> 为同步初始化。</para>
+/// 返回 <see cref="ValueTask.FromResult{TResult}"/>。<see cref="Initialize"/> 为同步初始化。</para>
 /// <para><b>CPU 回退路径：ByteBuffer + 灵活 YUV420</b>：解码器以 <c>COLOR_FormatYUV420Flexible</c> 配置，输出经
 /// <see cref="AndroidMediaCodec.GetOutputImage"/> 取 <see cref="Image"/>（YUV_420_888），由托管
 /// <see cref="Image.Plane"/> 的 <see cref="Java.Nio.ByteBuffer"/> 经 CPU 提取标准紧凑 I420。平台契约（MediaCodec「原始视频缓冲区」节，
@@ -32,9 +33,9 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// （plane0=Y、plane1=U、plane2=V），无需按厂商私有 NV12/NV21 布局猜测。</para>
 /// <para><b>为何不走 ImageReader(Surface)+CPU 读</b>：Surface 原生输出是不透明 COLOR_FormatSurface，平台只承诺
 /// 可用于呈现/GL 采样，从不承诺能被 CPU 按 YUV_420_888 正确读出（色度是否落盘取决于 gralloc 用途位与厂商实现）。
-/// CPU 读 Surface 输出即命中该缺口：V 平面恒约等于0 -> 画面泛绿。GPU 零拷贝的正确形态是 SurfaceTexture->GL 在 GPU 内把
+/// CPU 读 Surface 输出即命中该缺口：V 平面恒约等于0，画面泛绿。GPU 零拷贝的正确形态是 SurfaceTexture->GL 在 GPU 内把
 /// YUV->RGB 渲进 RGBA AHardwareBuffer，再交 Vulkan 以普通 RGBA 采样（<see cref="AndroidAhbRgbaBridge"/> 路径），
-/// 已实现为本解码器默认优先的零拷贝路径，不可用时回退本 ByteBuffer CPU 路径。</para>
+/// 即本解码器默认优先的零拷贝路径，不可用时回退本 ByteBuffer CPU 路径。</para>
 /// <para><b>可见区</b>：帧由 <see cref="ExtractI420FromImage"/> 按 <see cref="Image.CropRect"/>（= 输出格式
 /// crop-* 矩形，.NET 侧已等价解析到 <c>_visibleWidth/_visibleHeight</c>）界定可见像素，跳过 16 对齐填充区；
 /// 按 plane 的 pixelStride/rowStride 提取，Y pixelStride 恒为 1，U/V 的 pixelStride 为 1(planar I420) 或
@@ -62,13 +63,13 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
     private int _cropLeft, _cropTop, _visibleWidth, _visibleHeight;
     private int _rotationDegrees; // 显示旋转（度，0/90/180/270），由输出格式 KEY_ROTATION 解析
 
-    // ByteBuffer + 灵活 YUV420 单一路径：经托管 Image.Plane CPU 提取产标准紧凑 I420；
+    // ByteBuffer + 灵活 YUV420 路径（能播默认）：经托管 Image.Plane CPU 提取产标准紧凑 I420；
     // 无 GPU 零拷贝依赖，无手写 P/Invoke。
 
     // GLES 桥接零拷贝路径（增强档，经 AndroidVideoDecodePolicy.EnableHardwareZeroCopy 启用）：解码器把帧
     // 渲进 AndroidAhbRgbaBridge 的 SurfaceTexture，桥接在 GPU 内把 YUV->RGB 渲进 RGBA AHardwareBuffer；
     // 本解码器仅持有 Surface 与桥接引用，不引入任何图形 API 绑定（EGL/GLES 封装在 AndroidAhbRgbaBridge 内）。
-    // 桥接不可用或开关未开时 _useAhbFrames=false，走 ByteBuffer CPU 路径（软解软帧，配合渲染端 GPU 上载），
+    // 桥接不可用或开关未开时 _useAhbFrames=false，走 ByteBuffer CPU 路径（硬解 CPU 帧，配合渲染端 GPU 上载），
     // 两条路径互不影响。
     private AndroidAhbRgbaBridge? _bridge;
     private Surface? _outputSurface;
@@ -101,11 +102,8 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
     private int _extractSamples;
     private long _extractTicks;
 
-    // 帧几何变化探测器
-    // 每帧的可见区（crop）与平面跨距（rowStride/pixelStride）都是从 Image 现读的，未做缓存。
-    // 若 OMX.qcom 在开播期回报的几何与稳态不同（已知部分高通组件早期帧 plane 元数据不稳定），
-    // 本实现会原样继承错误 —— 症状正是「开播十来秒花屏、之后完全正常」。
-    // 因此逐帧比对几何，任何一项变化都打日志（含帧序号与 PTS），用于一锤定音。
+    // 帧几何变化探测器：可见区（crop）与平面跨距（rowStride/pixelStride）逐帧从 Image 现读、不缓存
+    // （部分组件早期帧的 plane 元数据不稳定）；任一项变化即打日志（含帧序号与 PTS）。
     private int _geoVw, _geoVh, _geoCl, _geoCt, _geoYRow, _geoUvRow, _geoUvPix;
     private bool _geoInit;
     private int _geoChanges;
@@ -153,15 +151,14 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
         _codecType = codec;
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
 
-        // 编码尺寸：软解路径不向 configure 强塞 width/height——由解码器从 csd(SPS) 自行推导真实尺寸
-        // （解码器内置解析器才是真值来源；手写 SPS 解析曾有 bug 误报，已废弃）。
+        // 编码尺寸：软解路径不向 configure 强塞 width/height——由解码器从 csd(SPS) 自行推导真实尺寸。
         // 真值在其 OutputFormat：解码器回报的 width/height/crop 才是真实可见尺寸，帧经 ExtractI420FromImage
         // 按 plane 的 pixelStride/rowStride 与 CropRect 提取（详见该方法）。
         var csd = settings.CodecConfiguration;
         _logger.LogInformation("[ANDROID-VID] csd({Len}B) hex={Hex}",
             csd.Length, Convert.ToHexString(csd.Span));
         int frameW = settings.Width ?? 0, frameH = settings.Height ?? 0;
-        // 【仅诊断】手写 SPS 位流解析不可信（可能大幅误判尺寸）——真值以解码器 OutputFormat 为准。
+        // 手写 SPS 位流解析可能大幅误判尺寸，仅用于日志对照。
         // 绝不可参与 configure 决策（错误尺寸喂硬解会导致 0 帧产出）。
         if (csd.Length > 0 && AndroidCodecMaps.TryParseH264WidthHeight(csd.ToArray(), out int pw, out int ph))
             _logger.LogInformation("[ANDROID-VID] SPS 诊断解析 {W}x{H}（容器声明 {DW}x{DH}；仅供对照，不参与决策）",
@@ -184,8 +181,8 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
         // 解码分档（见 AndroidVideoDecodePolicy）：
         // 1) 硬解 + CPU 帧（能播档，默认）：OMX 硬件解码器 + ByteBuffer CPU 帧 + 渲染端 Skia 软渲。
         //    OMX 走旧 OMX 框架（非 Codec2），无 c2 的 numClientBuffers 僵死；此为默认稳定路径。
-        // 2) 桥接零拷贝（增强档，EnableHardwareZeroCopy）：软解（c2）+ GLES 桥接 -> RGBA AHB。
-        //    Vulkan AHB 采样在 Adreno 上存在驱动兼容性缺陷（GLES 桥接 RGBA 路线为替代）。
+        // 2) 桥接零拷贝（增强档，EnableHardwareZeroCopy）：硬解 + GLES 桥接 -> RGBA AHB。
+        //    Vulkan YUV AHB 采样在 Adreno 上存在驱动兼容性缺陷（GLES 桥接 RGBA 路线为替代）。
         // 桥接不可用时回落 1) 硬解 + ByteBuffer（绝不 c2 软解 + ByteBuffer——那是 numClientBuffers 僵死档）。
         bool zeroCopy = AndroidVideoDecodePolicy.EnableHardwareZeroCopy;
         _useAhbFrames = zeroCopy && TryCreateAhbOutputSurface(frameW, frameH);
@@ -279,14 +276,9 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
     }
 
     // 自适应重排缓冲
-    // MediaCodec 契约要求按**呈现序**输出，但部分 OMX 厂商实现按**解码序**（B 帧重排）吐帧：
-    // pts 回退集中出现在开播初期（I/P/B 交错输出）。
-    // 后果：管线只 Peek 队首，队首 pts 远在未来时整队被堵（队头阻塞），主时钟追上后
-    // 其后各帧又集体超时被丢 —— 开播期时序错乱/花屏。
-    //
-    // 关键约束：解码器领先量为负（从不跑在主时钟前面），
-    // 所以**不能**用「固定深度重排缓冲」——那会原样变成延迟，被丢帧阈值吃掉。
-    // 本实现只在检测到「超前跳变」时才暂存，稳态（pts 连续）逐帧直通，零额外延迟。
+    // MediaCodec 契约要求按呈现序输出，但部分厂商实现按解码序（B 帧重排）吐帧，
+    // 队首 pts 远在未来会造成队头阻塞。解码器从不领先主时钟，固定深度缓冲会原样变成延迟，
+    // 故只在检测到「超前跳变」时暂存，稳态（pts 连续）逐帧直通，零额外延迟。
     private readonly List<VideoFrame> _reorder = new();
     private TimeSpan _lastReleasedPts = TimeSpan.MinValue;
     /// <summary>超过已释放 pts 多少算「超前跳变」（判定为重排的 P 帧，需等中间 B 帧补齐）。

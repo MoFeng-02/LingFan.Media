@@ -106,7 +106,7 @@ internal sealed partial class D3D11Renderer : IVideoRenderer
     internal bool IsDisposed => _disposed;
 
     /// <inheritdoc />
-    /// <remarks>真实「Present->上屏」延迟 = 端到端呈现延迟（最坏 vsync 相位 + Present()/消费者管线路径），约 40ms@60Hz。</remarks>
+    /// <remarks>真实「Present->上屏」延迟 = 端到端呈现延迟（最坏 vsync 相位 + Present()/消费者管线路径），固定取 40ms。</remarks>
     public TimeSpan PresentationLatency => _presentationLatency;
 
     /// <summary>软帧/硬解帧宽高比缩放模式（契约层 <see cref="AspectRatioMode"/>）。默认 <see cref="AspectRatioMode.Uniform"/>（保持比例，留黑边）。</summary>

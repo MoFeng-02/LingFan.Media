@@ -9,7 +9,7 @@ namespace LingFan.Media.Abstractions;
 /// <para>纯内存静态表，全部同步：无 I/O、无 await，实现返回普通 <see langword="bool"/> /
 /// 可空枚举，绝不包装为 <see cref="Task"/>（否则即伪异步）。</para>
 /// <para>仅引用跨层枚举 <see cref="ContainerFormat"/> / <see cref="VideoCodec"/> / <see cref="AudioCodec"/>
-/// （均为 Abstractions 已有类型），零外部引用，依赖倒置严守。</para>
+/// （均为本契约层类型），零外部引用，依赖倒置严守。</para>
 /// </remarks>
 public interface ICodecRegistry
 {

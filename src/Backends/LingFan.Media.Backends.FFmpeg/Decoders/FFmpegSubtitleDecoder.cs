@@ -8,7 +8,7 @@ namespace LingFan.Media.Backends.FFmpeg.Decoders;
 /// 基于 FFmpeg libavcodec 的 <see cref="ISubtitleDecoder"/> 实现。
 /// </summary>
 /// <remarks>
-/// <para>支持文本字幕（SRT / ASS / WebVTT），位图字幕（PGS / VobSub）延后。</para>
+/// <para>支持文本字幕（SRT / ASS / WebVTT）；位图字幕（PGS / VobSub）不支持解码。</para>
 /// <para><b>异步策略</b>：</para>
 /// <list type="bullet">
 /// <item><see cref="InitializeAsync"/>：接口契约，返回 <c>Task.CompletedTask</c>（无 I/O）。</item>
@@ -28,8 +28,7 @@ internal sealed class FFmpegSubtitleDecoder : ISubtitleDecoder
     private bool _initialized;
     private AVCodecID _boundCodecId;
 
-    /// <summary>FFmpeg EAGAIN 错误码（跨平台）。必须用 FF.AVERROR(FF.EAGAIN) 计算，
-    /// 禁止硬编码 -11（Windows 正确，但 macOS/iOS 的 EAGAIN=35，会误判"需要更多数据"为解码失败）。</summary>
+    /// <summary>FFmpeg EAGAIN 错误码。统一经 FF.AVERROR(FF.EAGAIN) 计算，不散落硬编码。</summary>
     private static readonly int EAGAIN = FF.AVERROR(FF.EAGAIN);
 
     /// <summary>
@@ -219,7 +218,7 @@ internal sealed class FFmpegSubtitleDecoder : ISubtitleDecoder
             return null;
 
         // 时间信息：start/end_display_time 是相对包 PTS 的毫秒偏移（libavcodec 契约），
-        // 须加包时间戳换算为绝对时间轴；否则所有字幕 Start约等于0，播放位置越过窗口后永不匹配。
+        // 须加包时间戳换算为绝对时间轴；否则所有字幕 Start 约等于 0，播放位置越过窗口后永不匹配。
         // 文本字幕（SRT/ASS）解码器常把 end_display_time 置 0（时长由容器包 duration 承载），
         // 此时回落包时长；两者皆无则给默认显示时长，避免零宽窗口永不命中。
         TimeSpan start = packetTimestamp + TimeSpan.FromMilliseconds(avSub->start_display_time);

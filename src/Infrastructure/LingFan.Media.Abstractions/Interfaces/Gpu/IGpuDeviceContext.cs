@@ -9,7 +9,7 @@ namespace LingFan.Media.Abstractions;
 /// <para><b>异步策略</b>：<see cref="InitializeAsync"/> 为接口契约——当底层共享 GPU 设备已由
 /// 工厂（如 <c>D3D11RendererFactory</c>）创建、本方法仅做能力查询（同步 COM 调用）<b>无真实 I/O await</b> 时，
 /// 实现返回 <see cref="Task.CompletedTask"/>（非伪异步，因无隐藏阻塞）。若某后端实现中确需异步初始化，
-/// 则一路 <c>await</c> 实现真异步。判断口诀：方法体有无真实 await -> 有则 async，无则 Task.CompletedTask。</para>
+/// 则一路 <c>await</c> 实现真异步。判断口诀：方法体有无真实 await -> 有则走 async，无则返回 Task.CompletedTask。</para>
 /// </remarks>
 public interface IGpuDeviceContext
 {
@@ -68,7 +68,7 @@ public interface IGpuDeviceContext
     /// <c>videoMaintenance1</c> 特性）。启用后 DPB 图像可带
     /// <c>VK_IMAGE_CREATE_VIDEO_PROFILE_INDEPENDENT_BIT_KHR</c>，绕过「flags 属于驱动格式支持集的子集」
     /// 检查（VUID-06811），使 per-plane 视图所需的 MUTABLE_FORMAT 在支持集 flags=0 的驱动上仍合法。
-    /// 非 Vulkan 后端恒 <see langword="false"/>。默认 false（DIM 兼容既有实现）。
+    /// 非 Vulkan 后端恒 <see langword="false"/>。默认 false（未覆写该属性的实现按不支持处理）。
     /// </summary>
     bool SupportsVideoProfileIndependent => false;
 

@@ -65,8 +65,8 @@ internal sealed partial class VLCNativeDemuxer : IMediaDemuxer
     private int _videoPitch;
     private int _videoTrackIndex = -1;
     private long _videoFrameDurationTicks;
-    // 视频 PTS 合成（修复软解抖动丢帧）：以播放起始墙钟为锚、按真实投递时刻合成 PTS，
-    // 并对齐帧最小间距，使 PTS 在抖动/突发下跟随主时钟、消除「落后丢帧」，保留正确帧序与间距。
+    // 视频 PTS 合成：以播放起始墙钟为锚、按真实投递时刻合成 PTS，
+    // 并对齐帧最小间距，使 PTS 在抖动/突发下跟随主时钟、不因落后而丢帧，保留正确帧序与间距。
     private bool _videoPtsAnchorStarted;
     private long _videoPtsAnchorTimestamp;
     private long _lastVideoPtsTicks;
@@ -113,8 +113,7 @@ internal sealed partial class VLCNativeDemuxer : IMediaDemuxer
         _backend = backend ?? throw new ArgumentNullException(nameof(backend));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
-        // 视频(可丢)与音频(不可丢)分走独立有界通道：音频绝不被视频的 DropOldest 误删。
-        // 若共享单通道，视频突发会把队首音频挤掉 -> 音频间隙。
+        // 视频(可丢)与音频(不可丢)分走独立有界通道：共享通道时视频突发会经 DropOldest 挤掉音频。
         _videoChannel = Channel.CreateBounded<MediaPacket>(
             new BoundedChannelOptions(96)
             {

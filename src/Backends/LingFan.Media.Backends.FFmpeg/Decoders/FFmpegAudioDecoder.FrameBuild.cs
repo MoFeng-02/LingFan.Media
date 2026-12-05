@@ -15,7 +15,7 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
     /// <para>交错格式（S16/FLT 等）data[0] 即完整 PCM——
     /// av_frame_clone 引用计数共享原生 buffer，AudioFrame 直接映射 data[0]（长度语义与拷贝路径
     /// 一致：linesize[0]，消费方 WasapiOutput 已按 expectedDataSize 截取）。
-    /// 平面格式（FLTP 等）需拼接多平面为交错内存布局，保持既有拷贝路径。</para>
+    /// 平面格式（FLTP 等）需逐样本交错拼接各平面，走拷贝路径。</para>
     /// </remarks>
     private unsafe AudioFrame CreateAudioFrameFromAVFrame(AVFrame* avFrame, AVCodecContext* ctx)
     {
@@ -74,10 +74,8 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
         }
         else
         {
-            // 平面格式（如 FLTP）：必须**逐样本交错**写入，绝不能按平面块拼接。
-            // 下游（WASAPI/无头音频）一律按交错语义解释 SampleFormat；若此处留平面块布局
-            // [L0..Ln][R0..Rn]，会被当成 [L0 R0 L1 R1…] 解释 -> 每样本前半左声道、后半右声道，
-            // 周期性畸变 -> 典型「电音」。原始注释声称"拼接多平面为交错内存布局"但实现从未交错。
+            // 平面格式（如 FLTP）：逐样本交错写入，不按平面块拼接——
+            // 下游（WASAPI/无头音频）一律按交错语义解释 SampleFormat。
             int dataSize = planeSize * channels;
             if (dataSize < 0)
                 throw new InvalidOperationException($"无效的音频数据大小: {dataSize}（frameCount={frameCount}, channels={channels}）");

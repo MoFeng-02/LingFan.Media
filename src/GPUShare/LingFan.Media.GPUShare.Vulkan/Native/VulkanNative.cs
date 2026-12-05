@@ -5,7 +5,7 @@ using System.Text;
 namespace LingFan.Media.GPUShare.Vulkan;
 
 /// <summary>
-/// 零反射 Vulkan 原生绑定层（替代 Silk.NET 的 <c>Vk</c> / <c>Khr*</c> 包装与 <c>SilkMarshal</c> 调用）。
+/// 零反射 Vulkan 原生绑定层：不使用 Silk.NET 的 <c>Vk</c> / <c>Khr*</c> 方法与 <c>SilkMarshal</c> 调用。
 /// </summary>
 /// <remarks>
 /// <para><b>设计目标</b>：彻底消除 Silk.NET 绑定层的反射——不调用 <c>SilkMarshal.DelegateToPtr</c>（IL3050 的来源）、
@@ -26,8 +26,8 @@ namespace LingFan.Media.GPUShare.Vulkan;
 /// <para><b>为何不能一次全局派发解析全部</b>：Vulkan 规范要求 <c>vkGetInstanceProcAddr(NULL, …)</c> 只保证返回
 /// 引导子集；其余函数（含 <c>vkDestroyInstance</c> / <c>vkCreateDevice</c>）经 NULL 派发会静默返回 <c>NULL</c>。
 /// 这是跨 loader 兼容的强制要求，Silk.NET / volk 均按此分阶段解析。</para>
-/// <para>调用约定：Vulkan 函数指针统一 <c>unmanaged[Stdcall]</c>；调用方传参与 Silk.NET 的 <c>Vk</c>/<c>Khr*</c>
-/// 方法签名保持一致（ref/out/数组/指针），故现有调用点只需改名。</para>
+/// <para>调用约定：Vulkan 函数指针统一 <c>unmanaged[Stdcall]</c>；传参与返回类型与 Silk.NET 的 <c>Vk</c>/<c>Khr*</c>
+/// 方法签名保持一致（ref/out/数组/指针），调用点可在两者间直接替换。</para>
 /// </remarks>
 public static unsafe partial class VulkanNative
 {

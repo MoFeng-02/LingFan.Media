@@ -114,7 +114,7 @@ public sealed class MfDxgiDeviceManagerProvider : IDisposable
                     return IntPtr.Zero;
                 }
 
-                // (5) 决定性验证：S_OK 不等于 被接受。从管理器内部取回解码器实际会用的视频设备并复测能力，
+                // (5) 绑定复核：S_OK 不等于被接受。从管理器内部取回解码器实际会用的视频设备并复测能力，
                 //    区分「绑定真正生效」与「ResetDevice 静默失败（token 不匹配 / 设备缺 VIDEO_SUPPORT）」。
                 string? diag = MfDxvaInterop.ProbeManagerBoundDevice(manager, MFConstants.D3D11_DECODER_PROFILE_H264_VLD_NOFGT);
                 if (diag != null) _logger.LogInformation("{Diag}", diag);

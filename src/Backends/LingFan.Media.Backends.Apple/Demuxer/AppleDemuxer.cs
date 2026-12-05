@@ -21,7 +21,7 @@ namespace LingFan.Media.Backends.Apple.Demuxer;
 /// <see cref="Close"/> / <see cref="Dispose"/> 同步原生释放。</para>
 /// <para><b>仅 Apple 可用</b>：非 Apple 运行时 OpenAsync 抛 <see cref="PlatformNotSupportedException"/>。</para>
 /// <para><b>地址限制</b>：AVAssetReader 仅支持按地址（文件/URL）打开；内存/透传流（<see cref="IMediaStream.Location"/> 为 null）
-/// 抛 <see cref="PlatformNotSupportedException"/>（诚实失败，绝不假绿）。</para>
+/// 抛 <see cref="PlatformNotSupportedException"/>（失败即抛，不静默降级）。</para>
 /// <para><b>分部划分</b>：Open 分部管资产打开、轨道枚举与 Reader 绑定。本文件为契约入口、读包与生命周期。</para>
 /// </remarks>
 [UnconditionalSuppressMessage("Trimming", "IL2050",

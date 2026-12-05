@@ -146,7 +146,7 @@ public sealed partial class MediaPlayer
                     tasks.Add(_audioPipeline.PipelineTask);
                 if (_subtitleProcessor?.ProcessTask != null)
                     tasks.Add(_subtitleProcessor.ProcessTask);
-                // 补齐 BufferManager 读取线程——原先不等它直接释放 Demuxer（跨线程 UAF 隐患）。
+                // BufferManager 读取线程也须 join——不等它退出就释放 Demuxer 会跨线程 use-after-free。
                 if (_bufferManager?.ReaderTask != null)
                     tasks.Add(_bufferManager.ReaderTask);
                 if (tasks.Count > 0)

@@ -264,7 +264,7 @@ internal static partial class Program
                 // 不订阅则 PresentCount 恒为 0，验证失效。
                 player.VideoFrameAvailable += f => countingFactory.Last?.Present(f);
             }
-            // 零拷贝计数：出餐端按资源类型区分 GPU 纹理帧 / CPU 内存帧（全链路判定依据）。
+            // 零拷贝计数：消费端按资源类型区分 GPU 纹理帧 / CPU 内存帧（全链路判定依据）。
             player.VideoFrameAvailable += f =>
             {
                 if (f.Resource is IGpuTextureResource) Interlocked.Increment(ref gpuServed);

@@ -39,7 +39,7 @@ internal sealed partial class AndroidAudioDecoder
         FeedInput();
 
         // EOS 入队：输入槽满时先排空输出（释放输出->解码器消费输入->槽释放），带重试。
-        // 旧实现单次 1ms 尝试：槽满即放弃 EOS -> 尾段帧滞留（与视频解码器同 bug）。
+        // 单次尝试即放弃会让槽满时的 EOS 永远入不了队，尾段帧滞留在解码器。
         if (!_eosQueued)
         {
             for (int attempt = 0; attempt < 16 && !_eosQueued; attempt++)

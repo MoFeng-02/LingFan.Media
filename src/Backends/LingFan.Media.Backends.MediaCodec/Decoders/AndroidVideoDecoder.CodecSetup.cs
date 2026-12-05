@@ -18,11 +18,11 @@ internal sealed partial class AndroidVideoDecoder
     /// <summary>以「灵活 YUV420 + 显式尺寸」配置 ByteBuffer 输出；被拒时降级到软件解码器重试一次。</summary>
     /// <remarks>显式 width/height 用容器声明值：硬件解码器普遍拒绝 csd-only 配置，而真实可见尺寸
     /// 由输出格式的 crop 矩形给出（见 <see cref="ReadOutputFormat"/>），故此处无需也不应依赖
-    /// 手写 SPS 解析（该解析器已证伪，会把 1080x1920 解成 16x32）。</remarks>
+    /// 手写 SPS 解析。</remarks>
     private void ConfigureFlexibleYuv(ref AndroidMediaCodec codecObj, string mime, VideoCodec codec,
         ReadOnlyMemory<byte> csd, int frameW, int frameH, Surface? outputSurface, bool useAhbFrames)
     {
-        // csd 拆分诊断（在设备上核对 SPS/PPS 切分是否正确；拆不出 PPS 会回退单 csd-0 旧形态）。
+        // csd 拆分诊断（在设备上核对 SPS/PPS 切分是否正确；拆不出 PPS 时回退为单个 csd-0）。
         byte[] spsB = Array.Empty<byte>(), ppsB = Array.Empty<byte>();
         bool splitOk = mime == "video/avc" && TrySplitAvcCsd(csd, out spsB, out ppsB) && ppsB.Length > 0;
         _logger.LogInformation("[ANDROID-VID] csd 拆分: 成功={Ok} SPS={SpsLen}B PPS={PpsLen}B（总 {Total}B）",
@@ -78,7 +78,7 @@ internal sealed partial class AndroidVideoDecoder
                 fmt.SetByteBuffer("csd-0", ByteBuffer.Wrap(csd.ToArray()));
             }
         }
-        // 显式输入缓冲上限：解码器按 SPS 推出的 max-input-size 可能过小，大关键帧会被截断喂入 -> 码流损坏。
+        // 显式输入缓冲上限：解码器按 SPS 推出的 max-input-size 可能过小，大关键帧会被截断喂入，造成码流损坏。
         fmt.SetInteger(MediaFormat.KeyMaxInputSize, 2 << 20);
         return fmt;
     }

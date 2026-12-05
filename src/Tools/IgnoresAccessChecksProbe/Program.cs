@@ -36,7 +36,7 @@ public static class Program
         IVulkanDevice? dev = null;
         Console.WriteLine($"[OK3] IVulkanDevice 可见（当前为 null: {dev is null}）");
 
-        // (4) Avalonia.Skia internal 是否可穿透（上一轮 Android 工程 CS0122，此处用纯 dll 引用复核）
+        // (4) Avalonia.Skia internal 是否可穿透（纯 dll 引用下复核）
         var skiaFeatureType = typeof(global::Avalonia.Skia.ISkiaSharpApiLeaseFeature);
         Console.WriteLine($"[OK4] typeof(ISkiaSharpApiLeaseFeature) = {skiaFeatureType.FullName}");
 

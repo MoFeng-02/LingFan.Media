@@ -53,15 +53,15 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     private bool _initialized;
     private bool _disposed;
 
-    // 诊断档（环境变量门控，默认全关=现行为；崩溃排障期单变量对照用，收口后移除）：
+    // 诊断档（环境变量门控，默认全关即常规解码路径）：
     // LINGFAN_APPLE_VT_ASYNC=1     异步解码标志 + 逐帧 WaitForAsynchronousFrames 排空（走会话异步内部路径）
-    // LINGFAN_APPLE_VT_IDR_ONLY=1  仅喂关键帧（确认崩溃是否与参考帧相关；输出不连续属预期）
-    // LINGFAN_APPLE_VT_NO_COPY=1   回调只计数不拷贝（区分「拷贝段崩溃」与「VT 内部崩溃」；不出帧属预期）
+    // LINGFAN_APPLE_VT_IDR_ONLY=1  仅喂关键帧（输出不连续属预期）
+    // LINGFAN_APPLE_VT_NO_COPY=1   回调只计数不拷贝（不出帧属预期）
     // LINGFAN_APPLE_VT_READONLY=1  软拷贝锁定改只读锁（走不同 CV 内部路径）
-    // LINGFAN_APPLE_VT_DTS=1       decodeTimeStamp 填 PTS 同值（排除 Invalid DTS 校验）
+    // LINGFAN_APPLE_VT_DTS=1       decodeTimeStamp 填 PTS 同值（跳过 Invalid DTS 校验）
     // LINGFAN_APPLE_VT_POOL_SIZE=1 会话属性显式声明 Width/Height
     // LINGFAN_APPLE_VT_FORCE_SW=1  会话禁用硬件加速解码器（VM 无 GPU 时强制软解路径）
-    // LINGFAN_APPLE_VT_NO_CALLBACK=1 会话不注册输出回调（解码照常、无帧输出；验证「无托管回调帧时栈扫描是否安全」）
+    // LINGFAN_APPLE_VT_NO_CALLBACK=1 会话不注册输出回调（解码照常、无帧输出）
     private static readonly bool s_diagAsync = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_ASYNC") == "1";
     private static readonly bool s_diagIdrOnly = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_IDR_ONLY") == "1";
     private static readonly bool s_diagNoCopy = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_NO_COPY") == "1";
@@ -205,7 +205,6 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
                 }
                 var cp = &cb;
                 // 诊断档 NO_CALLBACK=1：不注册输出回调（outputCallback=NULL 合法；解码照常但无帧输出）。
-                // 用途：验证「VT 原生线程上无 UnmanagedCallersOnly 托管帧时，后台 GC 栈扫描是否安全」。
                 nint cbPtr = s_diagNoCallback ? nint.Zero : (nint)cp;
                 if (s_diagNoCallback) Console.WriteLine("[VT-DIAG] no-callback 档: 会话不注册输出回调");
                 vst = AppleRuntime.VTDecompressionSessionCreate(

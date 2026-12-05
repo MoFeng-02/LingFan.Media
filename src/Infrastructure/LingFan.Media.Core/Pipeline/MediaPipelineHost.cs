@@ -134,8 +134,8 @@ public sealed partial class MediaPipelineHost
         // 才跳到可闻位置）。若把 SignalAudioReady 放在 (4) 之后（preroll 跑完、校准已锁定），
         // 门控放行时主时钟已明显大于 0 -> 开头一小段 PTS 靠前的帧被 DropThreshold 全判掉，
         // 首帧落到较晚位置。
-        // 修正：把放行提前到 (3) —— 让首帧 PTS=0 在「主时钟约等于0 的瞬态期」就同刻呈现，完全复刻首播
-        // （首帧 delta约等于0）的无缝行为；重播衔接处从「跳到较晚位置」变为「从 0.0 续上」。
+        // 因此放行放在 (3)：让首帧 PTS=0 在「主时钟约等于0 的瞬态期」就同刻呈现，与首播
+        // （首帧 delta约等于0）的无缝行为一致；重播衔接处从 0.0 续上，不会跳到较晚位置。
         // GetPlaybackPositionDirect 在设备未开/瞬态期返回 0（不抛），故提前放行安全。
         _videoPipeline?.Start();
         if (_videoPipeline != null)

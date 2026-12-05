@@ -10,8 +10,7 @@ namespace LingFan.Media.Platforms.MacOS;
 /// VideoToolbox -> CVPixelBuffer -> IOSurface -> MTLTexture -> MetalRenderer -> CAMetalLayer -> Display</para>
 /// <para>桩——方法抛出 <see cref="NotSupportedException"/>。
 /// IOSurface 互操作尚未实现（macOS）。</para>
-/// <para><b>异步策略</b>：全部同步——IOSurface C API 调用是同步边界，无 I/O。
-/// 若改为 <c>async</c> 方法体内无 <c>await</c> 则为伪异步。</para>
+/// <para><b>异步策略</b>：全部同步——IOSurface C API 调用是同步边界，无 I/O 可 await，故不加 <c>async</c>。</para>
 /// <para>AOT 兼容：sealed 类，无反射。</para>
 /// </remarks>
 public sealed class IOSurfaceInterop

@@ -18,8 +18,8 @@ internal sealed partial class MFDemuxer
     /// <param name="stride">回读的行跨度（字节）；缺失时为 0，调用方按紧凑 <paramref name="width"/> 处理。</param>
     /// <returns>协商成功（该流自此输出已解码 NV12）返回 <see langword="true"/>；失败返回 <see langword="false"/> 且不改变原有行为。</returns>
     /// <remarks>
-    /// <para>与 <see cref="ConfigureAudioStreamToPcm"/> 完全同构（MF 音频早已是这套「demuxer 内解码 + decoder 直通」模式），
-    /// 差别只在目标子类型是 NV12 而非 PCM。走已验证的成熟路子，风险最低。</para>
+    /// <para>与 <see cref="ConfigureAudioStreamToPcm"/> 完全同构（「demuxer 内解码 + decoder 直通」模式），
+    /// 差别只在目标子类型是 NV12 而非 PCM。</para>
     /// <para>只设 MAJOR_TYPE + SUBTYPE 的<b>部分类型</b>，其余字段留空由 SourceReader 按源填充——
     /// 显式写死尺寸/帧率反而会让硬件 MFT 拒绝协商（MF_E_INVALIDMEDIATYPE）。</para>
     /// <para>协商失败绝不抛异常：返回 false 后该流继续输出压缩裸流，下游 <c>MFVideoDecoder</c> 自解码
@@ -157,7 +157,7 @@ internal sealed partial class MFDemuxer
 
         _logger.LogInformation("[MF-D3D] 视频流 {Index} 已配置为压缩裸流直通（当前类型=原生压缩类型，交 MFVideoDecoder 自管 MFT 解码）", streamIndex);
 
-        // 取证：回读 MF 实际采纳的当前子类型，确认直通类型确为压缩格式（而非被改写）。
+        // 回读 MF 实际采纳的当前子类型，确认直通类型确为压缩格式（而非被改写）。
         int hrCur = MfVTable.Get<IMFSourceReader_GetCurrentMediaType>(readerPtr, 3)(readerPtr, (uint)streamIndex, out IntPtr curType);
         if (hrCur >= 0 && curType != IntPtr.Zero)
         {

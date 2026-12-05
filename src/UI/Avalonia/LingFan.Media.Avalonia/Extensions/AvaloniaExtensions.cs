@@ -9,7 +9,7 @@ namespace LingFan.Media.Avalonia;
 /// <remarks>
 /// <para><b>异步策略</b>：同步配置——纯 DI 注册，无 I/O。</para>
 /// <para><b>使用模式</b>：<code>services.AddLingFanMedia().AddAvaloniaControls();</code></para>
-/// <para>可能为空注册或仅注册样式资源。未来可注册默认 Presenter 工厂等服务。</para>
+/// <para>本方法当前为空注册：控件本身无需 DI，样式资源由消费方自行引用。</para>
 /// <para><b>AOT 兼容</b>：static 类，无反射。</para>
 /// </remarks>
 public static class AvaloniaExtensions
@@ -39,9 +39,8 @@ public static class AvaloniaExtensions
     /// <para>默认 Presenter 工厂以 Singleton 注册，供宿主 DI 解析。
     /// 控件 <see cref="VideoView"/> 自身仍通过 <see cref="VideoView.RendererType"/> 静态创建 Presenter
     /// （Avalonia 控件不走 DI 解析，避免引入控件工厂注入耦合），本工厂供需要编程式创建/替换 Presenter
-    /// 的宿主或未来控件工厂注入使用。</para>
-    /// <para><b>D3D11 GPU Presenter 工厂</b>（<c>AddD3D11Presenter</c>）未注册——GPU Presenter 适配器
-    /// 及其注册决策尚未落地。</para>
+    /// 的宿主使用。</para>
+    /// <para><b>不注册 D3D11 GPU Presenter 工厂</b>：本层只有 Skia Presenter 工厂，不存在 <c>AddD3D11Presenter</c>。</para>
     /// <para><b>异步策略</b>：同步配置——纯 DI 注册，无 I/O。</para>
     /// <para><b>AOT 兼容</b>：static 方法，无反射。</para>
     /// </remarks>
@@ -67,7 +66,7 @@ public static class AvaloniaExtensions
     /// 故用行内代码而非 cref——android 变体下 cref 解析失败）：
     /// 解码侧 GPU 硬解纹理经 <see cref="ISharedGpuSurfaceSource"/>（D3D11 适配器等，由 <c>AddD3D11Renderer</c> 注册）
     /// 写入跨设备共享纹理，由宿主合成器直接导入并作为控件子视觉合成——无独占 HWND、无空域、Skia 兜底。</para>
-    /// <para><b>依赖</b>：须先调用 <c>AddD3D11Renderer</c>（或将来其他 GPU 后端）注册
+    /// <para><b>依赖</b>：须先调用 <c>AddD3D11Renderer</c>（或另一 GPU 后端）注册
     /// <see cref="ISharedGpuSurfaceSourceFactory"/>，否则本工厂在 <see cref="CompositionVideoRenderer.Attach"/> 时
     /// 因无可用共享表面源而抛 <see cref="NotSupportedException"/>，由 VideoView 自动回退 Skia。</para>
     /// <para><b>回退链位置</b>：VideoView 按 DI 顺序尝试——D3D11 SwapChain（控件内因需 Pointer/HWND 抛异常）
@@ -80,7 +79,7 @@ public static class AvaloniaExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
         // 共享表面源工厂选择记忆（进程级单例）：首次成功选定后缓存胜出厂，后续挂载优先命中，
-        // 不再每次从注册序头部逐个探测（Vulkan->D3D11->…->软渲）。对标后端 Lazy<*Backend> 记忆模式。
+        // 不必每次从注册序头部逐个探测（Vulkan->D3D11->…->软渲）。
         builder.Services.AddSingleton<SharedGpuSurfaceSourceSelector>();
         // 类名须含 CompositionVideoRenderer 以支持 RendererType 前置匹配。
         builder.Services.AddSingleton<IVideoRendererFactory, CompositionVideoRendererFactory>();
@@ -88,7 +87,7 @@ public static class AvaloniaExtensions
         // Android：Composition 因合成器不支持 VulkanNativeImage 句柄而让位，本渲染器接手
         // 「同 device 直接采样」直绘（零拷贝、无 ByteBuffer）；Windows/Linux/Apple：无
         // VulkanNativeImage 源，Attach 即抛 NotSupportedException，VideoView 自动跳过，
-        // 既有 Composition 路径不受影响。
+        // Composition 路径不受影响。
         builder.Services.AddSingleton<IVideoRendererFactory, SkiaGpuVideoRendererFactory>();
         // 宿主表面呈现适配器（渲染器骨架与包装方式之间的原子插拔单元）：渲染器骨架与「描述符 -> 可采样图像」
         // 的包装方式解耦；新增宿主/句柄组合 = 新增一个实现 + 此处一行注册，骨架零改动。

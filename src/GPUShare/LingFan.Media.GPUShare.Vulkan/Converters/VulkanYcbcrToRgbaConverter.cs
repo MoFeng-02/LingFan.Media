@@ -54,8 +54,7 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
     private SamplerYcbcrModelConversion _pipelineYcbcrModel;
     private SamplerYcbcrRange _pipelineYcbcrRange;
 
-    // 帧缓冲缓存：须<b>存活至引用它的命令缓冲执行完毕</b>。记录后立即销毁会让命令缓冲悬挂引用
-    // 已释放对象，Adreno 在 vkEndCommandBuffer 收拢时解引用它 -> 进程级原生崩溃（空指针解引用）。
+    // 帧缓冲缓存：须存活至引用它的命令缓冲执行完毕（提前销毁 = 悬挂引用，部分驱动原生崩溃）。
     // 按（目标视图, 尺寸）惰性复用；管线/RenderPass 重建或 Dispose 时释放。
     private Framebuffer _framebuffer;
     private ImageView _framebufferView;

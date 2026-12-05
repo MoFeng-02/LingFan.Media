@@ -47,13 +47,12 @@ internal sealed partial class AndroidVideoDecoder
                 break;
             }
 
-            // 先 Peek 不 Dequeue：只有确认能安全喂入才出队，避免任何分支静默丢包
-            // （旧实现 `if (buf is null) continue;` 会把已出队的包在 finally 里 Dispose 掉，
-            //  包就此消失且无任何日志 —— 末段丢帧的隐藏来源之一）。
+            // 先 Peek 不 Dequeue：只有确认能安全喂入才出队，任何分支都不得静默丢包
+            // （先 Dequeue 再校验会让异常分支里的包在 finally 中被 Dispose 掉且无日志）。
             var pkt = _pendingInput.Peek();
 
             // 装不下就必须整包跳过、绝不能截断喂入：截断的 H.264 NAL 会让解码器产出
-            // 半帧/错帧，正是「花屏」的直接来源。宁可丢这一帧，也不能污染后续帧的参考。
+            // 半帧/错帧。宁可丢这一帧，也不能污染后续帧的参考。
             if (buf.Remaining() < pkt.Data.Length)
             {
                 _inputTruncated++;
@@ -89,16 +88,12 @@ internal sealed partial class AndroidVideoDecoder
 
     /// <summary>排空输出后立即补喂输入。</summary>
     /// <remarks>
-    /// <b>为什么必须有这一步</b>：MediaCodec 的输入槽位只有在
-    /// 输出缓冲被 <c>ReleaseOutputBuffer</c> 归还后才会腾出来。而调用链原本是
-    /// 「收包 -> <see cref="FeedInput"/> -> <see cref="ReadOutput"/>」，即<b>先喂、后排空</b>：
-    /// 喂的时候槽位还是满的（必失败），等排空把槽位腾出来了，<b>却再没有人补喂</b>，
-    /// 只能干等下一个包到来（30 包/秒）才想起喂。
-    /// 更糟的是 <see cref="ReadOutput"/> 与 <see cref="DrainOutput"/> 在
-    /// <c>_pendingFrames.Count &gt; 0</c> 时直接返回队首、<b>根本不走 dequeue</b>，
-    /// 于是约 3/4 的调用既没排空也没补喂。
-    /// 后果：解码器长期半饥饿 —— 开播期帧率明显低于目标、帧队列一度归零。
-    /// 画面表现即「开播十几秒糊/拖影、之后完全正常」——<b>不是像素错，是喂不饱</b>。
+    /// MediaCodec 的输入槽位只有在输出缓冲被 <c>ReleaseOutputBuffer</c> 归还后才会腾出，
+    /// 而调用链是「收包 -> <see cref="FeedInput"/> -> <see cref="ReadOutput"/>」，即先喂、后排空：
+    /// 喂的时候槽位还是满的（必失败），等排空腾出槽位后若不再补喂，只能等下一个包到来才重新尝试。
+    /// 且 <see cref="ReadOutput"/> 与 <see cref="DrainOutput"/> 在
+    /// <c>_pendingFrames.Count &gt; 0</c> 时直接返回队首、不走 dequeue，于是大部分调用既没排空也没补喂。
+    /// 缺这一步会让解码器长期缺少输入，开播期帧率低于目标甚至帧队列耗尽。
     /// </remarks>
     private void FeedAfterDrain()
     {

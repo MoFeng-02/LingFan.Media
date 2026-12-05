@@ -7,16 +7,16 @@ namespace LingFan.Media.Renderers.D3D11.Shaders;
 /// D3D11 Shader 渲染管线：GPU 缩放 + YUV->RGB 转换。
 /// </summary>
 /// <remarks>
-/// <para><b>职责</b>：帧尺寸 不等于 BackBuffer 尺寸（GPU 双线性缩放）或 YUV 像素格式
+/// <para><b>职责</b>：帧尺寸不等于 BackBuffer 尺寸（GPU 双线性缩放）或 YUV 像素格式
 /// （YUV420P/YUV422P/YUV444P/NV12/NV21）时，走全屏三角形 + PixelShader 采样呈现；
-/// 替代 CopyResource 尺寸一致限制。</para>
-/// <para><b>设计（相对示例的简化，均有依据）</b>：</para>
+/// CopyResource 快路径只适用于尺寸一致的非 YUV 帧，这些情况由本类接管。</para>
+/// <para><b>设计要点</b>：</para>
 /// <list type="bullet">
-/// <item>VS 用 <c>SV_VertexID</c> 生成全屏三角形 -> 无需 InputLayout / VertexBuffer（少 2 个 COM 对象、零顶点上传）。</item>
-/// <item>RGBA32 直接建 <c>R8G8B8A8_UNorm</c> 纹理由 GPU 采样 -> 消除 CPU R/B 通道交换循环。</item>
+/// <item>VS 用 <c>SV_VertexID</c> 生成全屏三角形，无需 InputLayout / VertexBuffer（少 2 个 COM 对象、零顶点上传）。</item>
+/// <item>RGBA32 直接建 <c>R8G8B8A8_UNorm</c> 纹理由 GPU 采样，CPU 侧无需交换 R/B 通道。</item>
 /// <item>YUV 每平面一个 <c>R8_UNorm</c>/<c>R8G8_UNorm</c> 纹理 + SRV，PS 内 BT.601 全范围矩阵
-/// （系数 1.402 / -0.344136 / -0.714136 / 1.772，与 SkiaVideoPresenter CPU 转换路径完全一致，双路径色彩不漂移）。</item>
-/// <item>HLSL 运行时编译经 Vortice.D3DCompiler -> 系统 <c>d3dcompiler_47.dll</c> 原生 P/Invoke：
+/// （系数 1.402 / -0.344136 / -0.714136 / 1.772，与 SkiaVideoPresenter CPU 转换路径一致，双路径色彩不漂移）。</item>
+/// <item>HLSL 运行时编译经 Vortice.D3DCompiler 调用系统 <c>d3dcompiler_47.dll</c>：
 /// 无反射、无 .NET 动态代码生成，NativeAOT 兼容（动态部分发生在原生编译器内）。</item>
 /// </list>
 /// <para><b>异步策略</b>：全部同步（native 分类）——Shader 编译与 GPU 提交均为同步原生调用，无 I/O await；
@@ -27,8 +27,8 @@ namespace LingFan.Media.Renderers.D3D11.Shaders;
 /// </remarks>
 internal sealed partial class D3D11ShaderPipeline : IDisposable
 {
-    // HLSL 源（内嵌常量；VS 全屏三角形 + 4 个 PS 入口）
-    // BT.601 系数模板（可读真源落点 Targets/Colorimetry/Bt601FullRange.props，构建期注入生成 Bt601Shaders.HlslSource）
+    // HLSL 源（内嵌常量；VS 全屏三角形 + 4 个 PS 入口）。
+    // BT.601 系数模板的真源落点为 Targets/Colorimetry/Bt601FullRange.props，构建期注入生成 Bt601Shaders.HlslSource。
     private const string HlslSourceTemplate = """
         // Fullscreen triangle: SV_VertexID in {0,1,2} -> oversized triangle covering screen (no vertex buffer)
         struct VSOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
@@ -168,13 +168,14 @@ internal sealed partial class D3D11ShaderPipeline : IDisposable
         PixelFormat.NV12 or PixelFormat.NV21;
 
     /// <summary>
-    /// 按 <see cref="AspectRatioMode"/> 计算软帧/硬解帧->目标（top-left 原点）的目标视口矩形。
+    /// 按 <see cref="AspectRatioMode"/> 计算软帧/硬解帧到目标（top-left 原点）的视口矩形。
     /// <list type="bullet">
     /// <item><see cref="AspectRatioMode.Fill"/>：拉伸填满（整目标）。</item>
     /// <item><see cref="AspectRatioMode.Uniform"/>：保持比例、居中、留黑边（子矩形）。</item>
     /// <item><see cref="AspectRatioMode.UniformToFill"/>：保持比例、居中、溢出裁剪（大于目标的矩形，仅中心可见）。</item>
     /// </list>
-    /// 纯视口数学，无需改动 HLSL（Full->均匀覆盖、溢出->天然裁中心），与 Vulkan/Skia/OpenGL 语义一致。
+    /// 纯视口数学，无需改动 HLSL：视口大于目标时超出的部分不会显示。
+    /// 与 Vulkan/Skia/OpenGL 语义一致。
     /// </summary>
     private static void ComputeScaleRects(
         int srcW, int srcH, int dstW, int dstH, AspectRatioMode mode,

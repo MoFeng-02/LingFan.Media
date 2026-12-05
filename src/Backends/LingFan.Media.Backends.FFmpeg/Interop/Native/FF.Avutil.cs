@@ -46,7 +46,7 @@ internal static partial class FF
     [LibraryImport(LibAvutil)]
     internal static unsafe partial uint avutil_version();
 
-    // 结构镜像运行时自测用：在【原生真实偏移】写字段，供自绑定镜像读回比对（偏移一致性校验）。
+    // 结构镜像运行时自测用：在【原生真实偏移】写字段，供镜像结构体读回比对（偏移一致性校验）。
     [LibraryImport(LibAvutil, StringMarshalling = StringMarshalling.Utf8)]
     internal static unsafe partial int av_opt_set_int(void* obj, string name, long val, int search_flags);
 

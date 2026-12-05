@@ -140,9 +140,9 @@ internal sealed partial class WasapiRenderLoop
     ///                   Stop(11) Reset(12) SetEventHandle(13) GetService(14)   —— 共 12 个方法
     ///   IAudioClient2 : IsOffloadCapable(15) SetClientProperties(16) GetBufferSizeLimits(17)
     /// 故 SetClientProperties 绝对槽 = 16，ComVTable slotIndex = 16 - 3 = 13。
-    /// 若误写为 slotIndex=12（绝对槽 15），实际调到 IsOffloadCapable —— 它有 3 个参数
+    /// 若误用 slotIndex=12（绝对槽 15），实际调到 IsOffloadCapable —— 它有 3 个参数
     /// (self, Category, BOOL* pbOffloadCapable)，本处只传 2 个，x64 下 R8 是未初始化垃圾值，
-    /// 原生侧向该野地址写 BOOL 则 确定性原生访问违规。
+    /// 原生侧向该野地址写 BOOL，导致确定性原生访问违规。
     /// 释放时调用 IUnknown.Release（绝对槽 2）。
     /// </remarks>
     private void TrySetSessionCategory(IntPtr audioClientPtr)
@@ -166,7 +166,7 @@ internal sealed partial class WasapiRenderLoop
             {
                 // SetClientProperties 绝对槽 = 16（IUnknown 3 + IAudioClient 12 方法占 3..14
                 // + IAudioClient2 首方法 IsOffloadCapable 占 15），故 slotIndex = 16 - 3 = 13。
-                // 绝不能是 12（=IsOffloadCapable，参数个数不同，误调 则 野指针写 则 原生访问违规）。
+                // 不能取 12：那是 IsOffloadCapable，参数个数不同，误调会写野指针并触发原生访问违规。
                 // 取函数指针后判空：若槽位异常（理论上不会），跳过而非崩进程。
                 IntPtr setPropsPtr = ComVTable.GetMethodPointer(pClient2, 13);
                 if (setPropsPtr == IntPtr.Zero)
@@ -176,9 +176,7 @@ internal sealed partial class WasapiRenderLoop
                 }
                 var setProps = Marshal.GetDelegateForFunctionPointer<IAudioClient2_SetClientProperties>(setPropsPtr);
 
-                // 候选分类链：优先用户配置值，其次同族媒体类兜底（某些 driver 只认部分分类）。
-                // 注意：SetClientProperties 槽位若算错（误调 IsOffloadCapable），任意分类都会触发原生访问违规；
-                // 上文已固定为 slotIndex 13，可规避此问题。
+                // 候选分类链：优先用户配置值，其次同族媒体类兜底（某些驱动只认部分分类）。
                 var candidates = new System.Collections.Generic.List<AudioClientCategory>(4)
                 {
                     _options.SessionCategory

@@ -95,23 +95,17 @@ internal sealed partial class MFDemuxer
     }
 
     /// <summary>
-    /// 取证 SourceReader 为指定流实际建立的 <b>MFT 链</b>（零拷贝失效成因定位）。
+    /// 诊断 SourceReader 为指定流实际建立的 <b>MFT 链</b>，判定零拷贝为何未生效。
     /// </summary>
     /// <remarks>
-    /// <para><b>为什么必须做</b>：已把 <c>MF_SOURCE_READER_D3D_MANAGER</c> +
-    /// <c>ENABLE_HARDWARE_TRANSFORMS</c> 挂上且全部返回 <c>S_OK</c>，但 ReadSample 出来的样本
-    /// QI <c>IMFDXGIBuffer</c> 仍返 <c>E_NOINTERFACE</c>。设计原则「S_OK不等于被接受：能力自报+行为副作用双判据」
-    /// 要求此时<b>直接查证拓扑</b>而非继续猜。<c>IMFSourceReaderEx::GetTransformForStream</c>
-    /// 是唯一能看穿 SourceReader 黑盒的官方接口。</para>
-    /// <para><b>三种判决</b>：
-    /// (1) 链上出现 <c>MFT_CATEGORY_VIDEO_PROCESSOR</c> 则 SourceReader 偷插了 VP 做转换，
-    ///    它会把 DXGI 表面拉回系统内存 —— 零拷贝头号杀手，须调整输出类型协商避免触发；
-    /// (2) 解码 MFT 的 <c>MF_SA_D3D11_AWARE</c>=0 则 SourceReader 选中的是纯软件 MFT，D3D 管理器根本无处可用；
-    /// (3) 解码 MFT aware=1 但 <c>PROVIDES_SAMPLES</c>=0 则 MFT 没进 DXVA 分配模式
-    ///    （即收到了 SET_D3D_MANAGER 却拒绝/回落），问题在驱动或 profile 协商。</para>
-    /// <para>纯诊断、零副作用：只读属性、不发消息、不改类型。任何一步失败都只记 Debug 后静默返回，
-    /// 绝不影响播放（诊断代码永远不该成为故障源）。所有 COM 引用 COM 配对释放。</para>
-    /// <para>同步（native 分类）：全为 COM 调用，无 I/O。</para>
+    /// <para>属性设置返回 S_OK 不代表被采纳；输出是否 DXGI 以真实样本 QI 为准，
+    /// 未生效时经 <c>IMFSourceReaderEx::GetTransformForStream</c> 读取实际拓扑。</para>
+    /// <para><b>三种判定</b>：
+    /// (1) 链上出现 <c>MFT_CATEGORY_VIDEO_PROCESSOR</c>：VP 把 DXGI 表面拉回系统内存，须调整输出类型协商；
+    /// (2) 解码 MFT 的 <c>MF_SA_D3D11_AWARE</c>=0：选中了纯软件 MFT；
+    /// (3) aware=1 但 <c>PROVIDES_SAMPLES</c>=0：MFT 未进 DXVA 分配模式（驱动或 profile 协商问题）。</para>
+    /// <para>纯诊断、零副作用：只读属性，失败只记 Debug 后返回，不影响播放。COM 引用配对释放。
+    /// 同步（native 分类）：全为 COM 调用，无 I/O。</para>
     /// </remarks>
     private void DiagnoseStreamTransformChain(IntPtr readerPtr, int streamIndex)
     {

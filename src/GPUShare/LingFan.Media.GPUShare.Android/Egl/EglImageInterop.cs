@@ -22,10 +22,9 @@ namespace LingFan.Media.GPUShare.Android.Egl;
 public static unsafe partial class EglImageInterop
 {
     // EGL 常量（EGL_ANDROID_get_native_buffer / EGL_KHR_image）。
-    // EglImagePreservedKhr 须为 Khronos 官方值 0x30D2（eglext.h EGL_KHR_image_base）；早期误写
-    // 0x309B（实为 EGL 1.4 的 EGL_MULTISAMPLE_RESOLVE_BOX，不相干枚举）——驱动容忍未知属性未报
-    // EGL_BAD_ATTRIBUTE，但 EGL_IMAGE_PRESERVED（保留 buffer 内容）声明从未真正生效。
-    // 本常量为仓内 EglImagePreservedKhr 唯一定义：Bridge/AndroidAhbRgbaBridge.cs 直接引用此处，勿在本文件外复刻。
+    // EglImagePreservedKhr = Khronos 官方值 0x30D2（eglext.h EGL_KHR_image_base）；
+    // 写错时驱动容忍未知属性不报错，但 IMAGE_PRESERVED 声明静默失效。
+    // 本常量为仓内唯一定义，Bridge 直接引用此处，勿复刻。
     private const uint EglNativeBufferAndroid = 0x3140;
     internal const int EglImagePreservedKhr = 0x30D2;
     private const uint EglTrue = 1;

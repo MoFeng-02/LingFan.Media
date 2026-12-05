@@ -6,7 +6,7 @@ namespace LingFan.Media.GPUShare.EGL;
 /// <remarks>
 /// <para><b>归属</b>：GPU 胶水层（GPUShare.EGL）——dma_buf 导入常量与扩展符号唯一真源，
 /// 渲染器（Renderers.OpenGL 等）作为消费方引用；禁止在其他工程复刻本常量表
-/// （历史教训：同一套常量两处维护曾整块错位，是 dma_buf 导入恒 <c>EGL_BAD_PARAMETER</c> 的直接温床）。</para>
+/// （同一套常量两处维护会整块错位，使 dma_buf 导入恒 <c>EGL_BAD_PARAMETER</c>）。</para>
 /// <para><b>签名铁律</b>：<c>eglCreateImageKHR</c> 必须五参（dpy, ctx, target, clientBuffer, attrib_list）——
 /// 缺 clientBuffer 会使 x64 实参整体错位一格（attribs 指针落进 buffer 槽、attrib_list 读栈上垃圾），
 /// 实现层恒报 <c>EGL_BAD_PARAMETER</c>，与显示/参数无关。</para>
@@ -14,8 +14,9 @@ namespace LingFan.Media.GPUShare.EGL;
 /// </remarks>
 public static unsafe class EglDmaBufImport
 {
-    // EGL_EXT_image_dma_buf_import 常量（EGL/eglext.h 官方值。
-    // 历史教训：本表曾整块错位一格且混入不存在的"PLANE_COUNT"键，致 dma_buf 导入恒 EGL_BAD_PARAMETER。）
+    // EGL_EXT_image_dma_buf_import 常量（EGL/eglext.h 官方值）。
+    // 键值须逐个照头文件填写：整表错位一格、或混入不存在的 "PLANE_COUNT" 键，
+    // 都会使 dma_buf 导入恒报 EGL_BAD_PARAMETER。
     /// <summary>EGL_IMAGE_TARGET（OES 目标枚举）。</summary>
     public const int EglImageTarget = 0x30D1;          // EGL_IMAGE_TARGET (OES 目标枚举)
     /// <summary>EGL_LINUX_DMA_BUF_EXT：eglCreateImageKHR 的 dma_buf 导入 target。</summary>
@@ -41,9 +42,7 @@ public static unsafe class EglDmaBufImport
     // 注：EGL 无 "PLANE_COUNT" 键（0x3278/0x3279 实为 PLANE1_MODIFIER_LO/HI）——平面数由出现的
     // 最高平面号属性推断；多平面导入须用 PLANE1_* 属性对，不得使用虚构计数键。
 
-    // EGL dma_buf / OES 函数指针（Linux 调用，平台默认 ABI）
-    // 签名必须五参（dpy, ctx, target, clientBuffer, attrib_list）——缺 clientBuffer 会使调用方
-    // 实参整体错位一格，Mesa 恒报 EGL_BAD_PARAMETER，与显示/参数无关。
+    // EGL dma_buf / OES 函数指针（Linux 调用，平台默认 ABI）；五参签名铁律见类 remarks。
     private static delegate* unmanaged<nint, nint, uint, nint, int*, nint> _eglCreateImageKHR;
     private static delegate* unmanaged<nint, nint, int> _eglDestroyImageKHR;
     private static delegate* unmanaged<uint, nint, void> _glEGLImageTargetTexture2DOES;

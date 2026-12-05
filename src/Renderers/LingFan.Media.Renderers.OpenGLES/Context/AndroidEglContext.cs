@@ -147,7 +147,7 @@ internal sealed unsafe class AndroidEglContext : IGlContext
         if (GlesNative.eglMakeCurrent(_display, _surface, _surface, _context) == 0)
             throw new InvalidOperationException($"EGL：eglMakeCurrent 失败（0x{GlesNative.eglGetError():X8}）。");
 
-        // 窗口表面实际尺寸一次性取证：与控件尺寸不符即表面绑错窗口或几何未生效。
+        // 窗口表面实际尺寸校验：与控件尺寸不符即表面绑错窗口或几何未生效。
         int surfW = 0, surfH = 0;
         GlesNative.eglQuerySurface(_display, _surface, 0x3057, &surfW);
         GlesNative.eglQuerySurface(_display, _surface, 0x3056, &surfH);

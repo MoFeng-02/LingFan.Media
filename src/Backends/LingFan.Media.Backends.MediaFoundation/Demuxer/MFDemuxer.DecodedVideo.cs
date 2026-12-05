@@ -86,7 +86,7 @@ internal sealed partial class MFDemuxer
                 //   IMFDXGIBuffer 失败后样本落在系统内存，实际 pitch 常按 256 字节对齐（典型 1080 到 1280）。
                 //   ConvertToContiguousBuffer 把整段当 1D 摊平，
                 //   但 IMFMediaBuffer.GetCurrentLength 返回的是 MFT 内部 allocate 的整段长度（含尾部对齐 padding），
-                //   反推 stride/codedH 必错 -> 紧凑拷贝时 UV 平面偏移错位 -> 画面下半段色度错行/横纹。
+                //   反推 stride/codedH 必错，紧凑拷贝时 UV 平面偏移错位，画面下半段出现色度错行/横纹。
                 //   正确做法：QI IMF2DBuffer2，Lock2D 取真值 pitch + scanline0，逐行拷成紧凑布局。
                 //   若 Lock2D 失败（极少见：旧版 MFT 不实现 2D 路径），再走路径(2) ConvertToContiguousBuffer 兜底。
                 int hr2d = Marshal.QueryInterface(rawBuffer, in MFConstants.IID_IMF2DBuffer2, out IntPtr b2d);
@@ -105,7 +105,7 @@ internal sealed partial class MFDemuxer
                                 int pitch = rawPitch < 0 ? -rawPitch : rawPitch;   // NV12 顶到底，pitch 应正；防御性取绝对值
                                 if (pitch < width)
                                 {
-                                    // 异常：pitch < display width 则 越界读，必丢帧
+                                    // 异常：pitch < display width 会越界读，必丢帧
                                     if (!_loggedVideo2DPathOnce)
                                     {
                                         _loggedVideo2DPathOnce = true;
@@ -120,8 +120,8 @@ internal sealed partial class MFDemuxer
                                     byte[] data2d = new byte[dstLen];
 
                                     // Y 平面：height 行，每行 width 字节，按真值 pitch 步进取
-                                    //   用 IntPtr.Add 替代 IntPtr+long（.NET 10 IntPtr 无 operator+(IntPtr, long)）
-                                    //   所有偏移对 1080x1920 NV12（pitch小于等于1088）都在 int 范围内，绝不上溢。
+                                    //   用 IntPtr.Add 而非 IntPtr+long（.NET 10 IntPtr 无 operator+(IntPtr, long)）
+                                    //   所有偏移对 1080x1920 NV12（pitch ≤ 1088）都在 int 范围内，不会上溢。
                                     for (int y = 0; y < height; y++)
                                         Marshal.Copy(IntPtr.Add(scanline0, y * pitch), data2d, y * width, width);
 
@@ -135,9 +135,7 @@ internal sealed partial class MFDemuxer
                                     if (!_loggedVideo2DPathOnce)
                                     {
                                         _loggedVideo2DPathOnce = true;
-                                        // 对齐值须运行时推断，不可硬编「16 对齐」：GPU 行距对齐随驱动而异（可能 256B 对齐），
-                                        //    远大于软件 MFT 惯用的 16B 对齐（1080 到 1088）。pitch 带 GPU 行距对齐痕迹，
-                                        //    本身就是「硬解确已发生、只是最后一步被读回系统内存」的物证。
+                                        // 对齐值运行时推断，不硬编「16 对齐」：GPU 行距对齐随驱动而异（可能 256B）。
                                         int alignGuess =
                                             pitch % 256 == 0 ? 256 : pitch % 128 == 0 ? 128 :
                                             pitch % 64 == 0 ? 64 : pitch % 32 == 0 ? 32 :

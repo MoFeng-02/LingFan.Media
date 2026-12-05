@@ -89,7 +89,7 @@ try
 
     var services = new ServiceCollection();
     // 日志基础设施由宿主注册，库扩展（AddVLCNative）不自行 AddLogging()
-    //    （与 AddVLC / AddFFmpeg / AddMediaFoundation 同构，见 MediaOptions.cs:10）。
+    //    （与 AddVLC / AddFFmpeg / AddMediaFoundation 同构）。
     //    探针是诊断型 exe（宿主），此处挂 Console provider 把库内 ILogger 诊断（含 codec 原始值）打到控制台。
     services.AddLogging(builder => builder.AddConsole());
     services.AddVLCNative();

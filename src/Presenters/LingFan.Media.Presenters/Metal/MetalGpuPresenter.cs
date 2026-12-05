@@ -22,7 +22,7 @@ namespace LingFan.Media.Presenters.Metal;
 /// <para><b>生命周期（实例级）</b>：<c>MetalRendererFactory.Create</c> 每次返回新实例，归本 Presenter 所有，
 /// Dispose 时 Detach + Dispose。Attach 失败时 Dispose 半初始化实例后置空引用，由 UI 层捕获并降级。</para>
 /// <para><b>平台边界</b>：仅 Apple（macOS/iOS）；其余平台由 MetalRenderer.Attach 抛
-/// PlatformNotSupportedException 指明替代后端。<b>运行时验证待 Apple 真机</b>（缺设备，与渲染器同口径）。</para>
+/// PlatformNotSupportedException 指明替代后端。</para>
 /// <para><b>异步策略</b>：Initialize/Present/Clear/Resize 同步——GPU 操作无 I/O 可 await；
 /// Dispose 同步快速释放。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，无反射。</para>

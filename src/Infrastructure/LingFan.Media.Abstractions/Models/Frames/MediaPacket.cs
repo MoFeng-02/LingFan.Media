@@ -4,13 +4,9 @@ namespace LingFan.Media.Abstractions;
 /// 解封装后的压缩数据包。实现 <see cref="IDisposable"/>。
 /// </summary>
 /// <remarks>
-/// <para>内存安全：</para>
-/// <list type="bullet">
-/// <item>零拷贝路径：FFmpegDemuxer 通过 av_packet_clone 引用计数共享 FFmpeg 内部 buffer，
-/// <see cref="Data"/> 直接映射原生内存，所有者以中立 <see cref="IDisposable"/> 传入</item>
-/// <item>拷贝路径（无 dataOwner）：MediaPacket 独立拥有托管数据副本（兼容非引用计数来源）</item>
-/// <item><see cref="Dispose"/> 释放所有者（原生引用计数减一）；释放后不得再访问 <see cref="Data"/></item>
-/// </list>
+/// <para><b>零拷贝路径</b>：FFmpegDemuxer 通过 av_packet_clone 引用计数共享 FFmpeg 内部 buffer，<see cref="Data"/> 直接映射原生内存，所有者以中立 <see cref="IDisposable"/> 传入。</para>
+/// <para><b>拷贝路径</b>（无 dataOwner）：MediaPacket 独立拥有托管数据副本（兼容非引用计数来源）。</para>
+/// <para><see cref="Dispose"/> 释放所有者（原生引用计数减一）；释放后不得再访问 <see cref="Data"/>。</para>
 /// </remarks>
 public sealed class MediaPacket : IDisposable
 {
@@ -29,9 +25,8 @@ public sealed class MediaPacket : IDisposable
     /// <summary>是否关键帧。</summary>
     public bool KeyFrame { get; }
 
-    // 已解码（直通）packet 的真实帧参数
-    // 仅 VLC 等"解封装+解码一体"的直通后端会把已解码数据放入 MediaPacket，
-    // 此时这些字段携带真实帧格式/尺寸；压缩 packet（FFmpeg/MF）保持默认 0/default，不参与解包。
+    // 已解码（直通）packet 的真实帧参数：仅「解封装+解码一体」的直通后端（VLC 等）会把已解码数据放入 MediaPacket，
+    // 此时这些字段携带真实帧格式/尺寸；压缩 packet（FFmpeg/MF）保持默认值，不参与解包。
     /// <summary>解码帧宽度（仅直通 packet 有意义，压缩 packet 为 0）。</summary>
     public int Width { get; }
 

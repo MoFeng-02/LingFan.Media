@@ -6,23 +6,21 @@ namespace LingFan.Media.Renderers.D3D11;
 /// <c>ID3D11Multithread</c> 互操作：为<b>共享</b> D3D11 设备开启多线程保护。
 /// </summary>
 /// <remarks>
-/// <para><b>为什么必须开（解决「画面抽帧/跳场景 + 原生崩溃」）</b>：
+/// <para><b>为什么必须开</b>：
 /// <c>ID3D11DeviceContext</c>（immediate context）<b>不是线程安全的</b>。本项目的共享设备同时被两方使用：</para>
 /// <list type="number">
 /// <item>硬解线程：FFmpeg D3D11VA / MF DXVA 在解码线程上通过该 context 写解码输出纹理；</item>
 /// <item>呈现线程：<c>D3D11Renderer</c> 在视频呈现线程上用同一 context 做 <c>CopySubresourceRegion</c> + <c>Present</c>。</item>
 /// </list>
-/// <para>FFmpeg 的 <c>AVD3D11VADeviceContext</c> 在 <c>av_hwdevice_ctx_init</c> 时会创建一把<b>自己的</b>互斥量
-/// （<c>d3d11va_default_lock</c>）来保护它自己的 context 调用——但本渲染器完全不参与那把锁，
-/// 于是两条线程并发操作同一 immediate context 则 命令流交错错乱（呈现出错帧/半写入帧）、
-/// 长时间竞态后驱动状态破坏 则 原生 AccessViolation。</para>
+/// <para>FFmpeg 的 <c>d3d11va_default_lock</c> 只保护它自己的 context 调用，渲染器不参与那把锁；
+/// 两线程并发操作同一 immediate context 会使命令流交错（错帧/半写入帧）乃至驱动状态破坏。</para>
 /// <para><c>ID3D11Multithread::SetMultithreadProtected(TRUE)</c> 让 D3D11 运行时对该设备的所有
 /// context 调用加内部临界区，使跨线程共享变为安全——这是共享设备做 DXVA/D3D11VA 零拷贝的<b>硬性前提</b>
 /// （MSDN：<i>"If you use a single device for both video decoding and rendering from multiple threads,
 /// you must enable multithread protection"</i>）。</para>
 /// <para><b>IID 说明</b>：<c>ID3D11Multithread</c>（d3d11_4.h）与 <c>ID3D10Multithread</c>（d3d10.h）
 /// <b>共用同一个 IID</b> <c>{9B7E4E00-342C-4106-A19F-4F2704F689F0}</c>，vtable 布局亦相同
-/// （Enter / Leave / SetMultithreadProtected / GetMultithreadProtected）。此值已与两处 SDK 头文件逐字节核对。</para>
+/// （Enter / Leave / SetMultithreadProtected / GetMultithreadProtected）。</para>
 /// <para><b>AOT 兼容</b>：零反射、零 <c>[ComImport]</c>，纯原始 vtable + <c>CallingConvention.Winapi</c>
 /// （COM 方法为 <c>STDMETHODCALLTYPE</c>，<c>this</c> 是普通栈上首参，绝不可用 <c>ThisCall</c>）。</para>
 /// </remarks>
@@ -59,8 +57,7 @@ internal static class D3D11MultithreadInterop
 
         try
         {
-            // 缓存必须先于调用：先取 vtable 槽位委托，再执行，避免坏指针上二次操作。
-            // 槽位读取统一走 LingFan.Media.Interop.ComVTable（绝对槽语义）；空槽返回 false 与原实现一致。
+            // 槽位读取统一走 LingFan.Media.Interop.ComVTable（绝对槽语义）；空槽返回 IntPtr.Zero。
             IntPtr slot = ComVTable.ReadSlot(mt, VtblSlotSetMultithreadProtected);
             if (slot == IntPtr.Zero)
                 return false;
@@ -73,7 +70,7 @@ internal static class D3D11MultithreadInterop
         }
         finally
         {
-            // QueryInterface 成功获取一次 则 精确配对 Release 一次。
+            // QueryInterface 成功获取一次，精确配对 Release 一次。
             Marshal.Release(mt);
         }
     }

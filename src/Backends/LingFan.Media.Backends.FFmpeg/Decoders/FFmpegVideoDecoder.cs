@@ -75,24 +75,24 @@ internal sealed partial class FFmpegVideoDecoder : IVideoDecoder, IFramePoolAwar
 
     // 流时间基：解码帧 pts/dts 以「流 time_base」为单位。由 demuxer 透传，用于建立 ctx->pkt_timebase
     // 并做时间戳换算（入向 pkt->pts、出向 frame.Timestamp）。解码后 avFrame->time_base / ctx->time_base
-    // 常为 0，直接换算会使帧时间戳全 0（-> 视频不节流突发提交、主时钟 SyncTo(0) 钉死、pos 不前进）。
+    // 常为 0，直接换算会使帧时间戳全 0，导致视频不节流突发提交、主时钟 SyncTo(0) 钉死、pos 不前进。
     private Rational _timeBase;
     private double _tbSeconds;
     private bool _disposed;
     private bool _initialized;
 
-    // 完整重建所需参数：Reset() 在重播/seek 时关闭旧 AVCodecContext 并复用原 settings 重建，
-    // 解决 D3D11VA/VP9 硬件解码器 EOF 排干后 avcodec_flush_buffers 无法重新对齐新流首关键帧的问题。
+    // 完整重建所需参数：Reset() 在重播/seek 时关闭旧 AVCodecContext 并复用原 settings 重建。
+    // D3D11VA/VP9 硬件解码器 EOF 排干后 avcodec_flush_buffers 无法重新对齐新流首关键帧，只能重建。
     private VideoCodec _lastCodec;
     private VideoSettings? _lastSettings;
 
     // 复位后输出帧诊断计数：Reset() 置 4，DecodeCore 输出前 4 帧时打印 pts，
-    // 用于确证「重播首帧已回到 约等于0」（而非跳到末关键帧）。仅诊断。
+    // 用于确证「重播首帧已回到 0 附近」（而非跳到末关键帧）。仅诊断。
     private int _decodeDiagCount;
 
-    // 解码器内部缓冲：修复 avcodec_send_packet 返回 EAGAIN（解码器输入满）时「放包」导致关键参考帧
-    // 缺失、HEVC 重播整段 RPS 崩的问题。改为 FFmpeg 标准 send/receive 循环：待发送包入队、EAGAIN 时
-    // 持有并重试，绝不丢弃；HEVC B 帧重排可能一包多帧时，多产出的帧也入队待返回，绝不丢弃。
+    // 解码器内部缓冲：走 FFmpeg 标准 send/receive 循环——待发送包入队，avcodec_send_packet 返回 EAGAIN
+    // 时持有并重试而非丢包（丢包会造成关键参考帧缺失、HEVC 重播整段 RPS 崩）；HEVC B 帧重排
+    // 可能一包多帧，多产出的帧同样入队待返回，绝不丢弃。
     // 注：C# 泛型不接受指针类型参数（CS0306），故以 IntPtr 承载 AVPacket*。
     private readonly Queue<IntPtr> _pendingConv = new();
     private readonly Queue<VideoFrame> _pendingFrames = new();
@@ -104,8 +104,7 @@ internal sealed partial class FFmpegVideoDecoder : IVideoDecoder, IFramePoolAwar
     private long _cpuFallbackFrames;  // 软解 / CPU 内存帧
     private bool _frameSummaryLogged;
 
-    /// <summary>FFmpeg EAGAIN 错误码（跨平台）。必须用 FF.AVERROR(FF.EAGAIN) 计算，
-    /// 禁止硬编码 -11（Windows 正确，但 macOS/iOS 的 EAGAIN=35，会误判"需要更多数据"为解码失败）。</summary>
+    /// <summary>FFmpeg EAGAIN 错误码。统一经 FF.AVERROR(FF.EAGAIN) 计算，不散落硬编码。</summary>
     private static readonly int EAGAIN = FF.AVERROR(FF.EAGAIN);
 
     /// <summary>

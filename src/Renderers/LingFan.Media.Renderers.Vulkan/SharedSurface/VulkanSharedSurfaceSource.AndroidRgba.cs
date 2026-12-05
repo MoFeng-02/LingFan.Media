@@ -14,6 +14,9 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
     /// 再经 <see cref="VulkanRgbaToRgbaConverter"/> 用普通（可变）采样器采样，把 RGBA 直渲进共享离屏表面
     /// （<c>_sharedImage</c>），全程零 CPU 像素拷贝、零跨队列竞态。
     /// </summary>
+    /// <param name="ahb">解码侧 RGBA AHB 帧资源（借用，不释放）。</param>
+    /// <param name="w">帧宽（像素）。</param>
+    /// <param name="h">帧高（像素）。</param>
     /// <returns>是否成功记录命令（true 时命令缓冲由本方法自提交，TryWriteFrame 跳过公共提交段）。</returns>
     private bool TryRecordAhbConversionRgba(AndroidHardwareBufferFrameResource ahb, int w, int h)
     {

@@ -5,8 +5,7 @@ namespace LingFan.Media.Outputs.Wasapi;
 /// </summary>
 /// <remarks>
 /// <para><b>AOT 兼容</b>：使用原始 vtable P/Invoke（纯 Marshal 封送，无 [ComImport]/RCW），
-/// 在 NativeAOT 下完全兼容。（注：本环境 .NET 10 运行时未提供 GeneratedComInterfaceAttribute，
-/// 故采用 vtable 委托方式，而非源生成式 COM。）</para>
+/// 在 NativeAOT 下完全兼容。</para>
 /// <para><b>不使用 NAudio</b>：NAudio 内部使用反射，不满足 AOT 友好要求。</para>
 /// </remarks>
 /// <summary>音频会话分类（IAudioClient2.SetClientProperties 使用，audioclient.h AudioClientCategory）。
@@ -153,15 +152,14 @@ internal static partial class WasapiInterop
     // vtable 绝对槽（逐方法照抄头文件，勿凭记忆推算）：
     //   IUnknown(0..2) + IAudioClient 12 方法(3..14)
     //   + IAudioClient2: IsOffloadCapable(15) / SetClientProperties(16) / GetBufferSizeLimits(17)
-    // 即 SetClientProperties 是绝对槽 16（ComVTable slotIndex 13），不是 15。
-    // 写成 15 会实际调到 IsOffloadCapable（多一个 BOOL* 出参）则 野指针写 则 原生访问违规。
+    // 即 SetClientProperties 是绝对槽 16（ComVTable slotIndex 13）。若误按 15 调用，实际会调到
+    // IsOffloadCapable（多一个 BOOL* 出参），导致野指针写与原生访问违规。
     // 用于把音频会话分类为媒体类，避免 Windows 对后台/非前台会话施加节流或挂起策略。
     public static readonly Guid IID_IAudioClient2 =
         new("726778CD-F60A-4eda-82DE-E47610CD78AA");
 
     // Audioclient.h: MIDL_INTERFACE("F294ACFC-3146-4483-A7BF-ADDCA7C260E2") IAudioRenderClient
-    // 此 GUID 若误写为 ...-ADD077DB4D09，GetService 会恒返回 E_NOINTERFACE，
-    // 被上层误判为「设备不支持格式」。改动前务必比对 Windows SDK 头文件原文。
+    // GUID 必须与 Windows SDK 头文件原文逐字一致；写错时 GetService 恒返回 E_NOINTERFACE。
     public static readonly Guid IID_IAudioRenderClient =
         new("F294ACFC-3146-4483-A7BF-ADDCA7C260E2");
 

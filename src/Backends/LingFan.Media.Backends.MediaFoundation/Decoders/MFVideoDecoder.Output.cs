@@ -148,7 +148,7 @@ internal sealed partial class MFVideoDecoder
         if (_outputTypePtr == IntPtr.Zero)
             return;
         Guid frameSizeKey = MFConstants.MF_MT_FRAME_SIZE;
-        // IMFAttributes::GetUINT64 = slotIndex 5（运行时已验证）；mfplat 无 MFGetAttributeUINT64 导出（inline helper）
+        // IMFAttributes::GetUINT64 = slotIndex 5（mfobjects.idl 声明顺序，已运行时验证）；mfplat 无 MFGetAttributeUINT64 导出（inline helper）
         int hr = MfVTable.Get<IMFMediaType_GetUINT64>(_outputTypePtr, 5)(_outputTypePtr, ref frameSizeKey, out ulong fs);
         if (hr >= 0 && fs != 0)
         {
@@ -169,7 +169,7 @@ internal sealed partial class MFVideoDecoder
             var getAllocatedBlob = MfVTable.Get<IMFAttributes_GetAllocatedBlob>(_outputTypePtr, 13);
             if (getAllocatedBlob(_outputTypePtr, aperturePtr, out blobPtr, out uint blobSize) >= 0 && blobSize >= 16 && blobPtr != IntPtr.Zero)
             {
-                // 原始字节留证：结构布局若理解有误，只有 hex 能对证（vtable/结构必须照抄头文件，不凭空猜测）
+                // 原始字节一并保留：结构布局若理解有误，只有 hex 能对证（vtable/结构必须照抄头文件，不凭空猜测）
                 var raw = new byte[16];
                 Marshal.Copy(blobPtr, raw, 0, 16);
                 _apertureBlobHex = Convert.ToHexString(raw);
@@ -186,7 +186,7 @@ internal sealed partial class MFVideoDecoder
                 {
                     _width = cx;
                     _height = cy;
-                    // 偏移必须落在编码帧内，否则视为异常并归零（宁可退回旧行为，也不越界读源 buffer）
+                    // 偏移必须落在编码帧内，否则视为异常并归零（宁可不偏移，也不越界读源 buffer）
                     _apertureOffsetX = offXValue >= 0 && offXValue + cx <= _codedWidth ? offXValue : 0;
                     _apertureOffsetY = offYValue >= 0 && offYValue + cy <= _codedHeight ? offYValue : 0;
                     if (offXFract != 0 || offYFract != 0)

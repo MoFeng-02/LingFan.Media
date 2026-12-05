@@ -43,8 +43,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
                 if (req.IsStop)
                 {
                     TeardownGlOnThisThread();
-                    // stop 后排空残留请求：Dispose 竞态窗口内迟到入队者此后永不被消费——
-                    // fail-fast 返回 0，防止其等待方永久阻塞（解码线程挂死 -> 会话残留拖累后续播放）。
+                    // stop 后排空残留请求：迟到入队者 fail-fast 返回 0，防止其等待方永久阻塞。
                     while (_requestQueue.TryDequeue(out var orphan))
                         orphan.Tcs.TrySetResult(nint.Zero);
                     return;

@@ -64,7 +64,7 @@ public sealed partial class VideoView
     /// 视频帧 sink 订阅收敛：只要有播放器且渲染器已就绪就订阅，否则退订。幂等。
     /// </summary>
     /// <remarks>
-    /// <para><b>所有渲染器共用同一条通道</b>：有头与无头同饮 <see cref="IMediaPlayer.VideoFrameAvailable"/>，
+    /// <para><b>所有渲染器共用同一条通道</b>：有头与无头统一经 <see cref="IMediaPlayer.VideoFrameAvailable"/> 收帧，
     /// 渲染器只负责「把帧画到宿主表面」，帧从哪来不由它决定。这样新增平台实现无需改动管线。</para>
     /// <para><b>为什么必须有渲染器才订阅</b>：没有渲染器时收到帧只能丢弃，
     /// 白白占用管线线程的同步回调预算，且会掩盖「渲染器没起来」这个真实故障。</para>

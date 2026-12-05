@@ -101,6 +101,7 @@ internal sealed partial class CompositionVideoRenderer
     /// 跨程序集无法直接读取 Avalonia 内部 <c>CompositionImportedGpuImage.IsUsable</c>，故由 <see cref="_interopStale"/>
     /// 标记驱动重拉（上屏续体在捕获 context-lost 异常时置位）。
     /// </summary>
+    /// <param name="desc">共享表面描述符（句柄/尺寸/格式/版本）。</param>
     /// <returns>导入图像就绪可用返回 <see langword="true"/>；不可用（应跳过本帧或回退）返回 <see langword="false"/>。</returns>
     private async Task<bool> EnsureInteropAndImportAsync(SharedGpuSurfaceDescriptor desc)
     {

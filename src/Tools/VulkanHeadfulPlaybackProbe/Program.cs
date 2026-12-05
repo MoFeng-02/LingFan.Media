@@ -56,7 +56,7 @@ internal static partial class Program
         try
         {
             // 必须在创建任何窗口之前调用：非 DPI-aware 进程下 DWM 会把后备位图按缩放比
-            // （125%/150%）非整数倍拉伸到物理像素，这层拉伸发生在 D3D11 之外，
+            // （125%/150%）非整数倍拉伸到物理像素，这层拉伸发生在 Vulkan 之外，
             // 会造出随画面运动游走的竖条纹摩尔，且 backbuffer 回读看不见它。
             // --no-dpi-aware 保留反向对照能力。
             if (!HasFlag(args, "--no-dpi-aware"))

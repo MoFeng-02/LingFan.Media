@@ -13,7 +13,7 @@ internal unsafe struct AVFilterGraph { }
 internal unsafe struct AVFilterContext { }
 
 /// <summary>
-/// FFmpeg avfilter 自绑定（音频保音调时间拉伸 atempo 用）。
+/// FFmpeg avfilter 原生绑定（音频保音调时间拉伸 atempo 用）。
 /// avfilter 由 FFmpeg 加载层 best-effort 预载；未载时 <see cref="HasAvfilter"/> 为 false，
 /// 调用方据此能力自报回退，不假绿。全部为不透明指针 API，无新增结构体镜像布局风险。
 /// </summary>

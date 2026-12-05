@@ -44,8 +44,8 @@ public sealed partial class SkiaVideoPresenter
 
                     // 池空在途跳帧：渲染线程慢（如模拟器宿主合成）时长时间独占缓冲不归还，
                     // _free 恒空；此刻再租缓冲只能每帧新分配大数组（LOH），gen2 GC 停顿
-                    // 落在呈现线程上，与丢帧互为因果形成自激螺旋。这些帧渲染线程本来也
-                    // 取不走，跳过视觉等价，且把分配上限钉死在池容量。
+                    // 落在呈现线程上，加剧丢帧。这些帧渲染线程本来也取不走，
+                    // 跳过视觉等价，且把分配上限钉死在池容量。
                     if (_free.Count == 0 && _inFlight > 0)
                     {
                         _framesPoolSkipped++;
@@ -100,7 +100,7 @@ public sealed partial class SkiaVideoPresenter
 
                     // 转换完成后才把缓冲交给渲染线程；渲染线程拷贝完毕后才会归还 _free。
                     // 若上一帧还没被取走（渲染线程落后），直接回收复用 —— 等价于丢帧（跳一帧），
-                    // 但绝不会覆写渲染线程正在读取的缓冲，而这正是旧双缓冲半帧撕裂的成因。
+                    // 但绝不会覆写渲染线程正在读取的缓冲，因此不会出现半帧撕裂。
                     if (_pending is not null)
                     {
                         _framesOverwritten++;
@@ -146,8 +146,7 @@ public sealed partial class SkiaVideoPresenter
                     {
                         fixed (byte* p = buf)
                         {
-                            // rb.Data 为 BGRA（最简播放 FrameDumper 的 ReorderBgraToRgba 是 PNG(RGBA) 专用）；
-                            // 此处直接整块拷进 staging（BGRA），匹配 Bgra8888 位图，无需重排。
+                            // rb.Data 为 BGRA，直接整块拷进 staging（BGRA），匹配 Bgra8888 位图，无需重排。
                             rb.Data.Span.CopyTo(new Span<byte>(p, w * h * 4));
                         }
                     }
@@ -163,7 +162,7 @@ public sealed partial class SkiaVideoPresenter
                     _pendingH = h;
                 }
             }
-            // 其它资源类型：跳过该帧（不抛，避免击杀管线），但必须记录——静默跳过会让「不出画」无从定位。
+            // 其它资源类型：跳过该帧（不抛，避免打断管线），但必须记录——静默跳过会让「不出画」无从定位。
             else
             {
                 _logger?.LogWarning(
@@ -174,7 +173,7 @@ public sealed partial class SkiaVideoPresenter
         }
         catch (Exception ex)
         {
-            // 单帧异常（如 GPU 回读失败）记录但不向上抛到管线线程击杀播放；不记录则回读不支持等失败会静默白屏。
+            // 单帧异常（如 GPU 回读失败）记录但不向上抛到管线线程打断播放；不记录则回读不支持等失败会静默白屏。
             _logger?.LogWarning(ex, "SkiaVideoPresenter 帧转位图失败（跳过本帧）。");
         }
     }

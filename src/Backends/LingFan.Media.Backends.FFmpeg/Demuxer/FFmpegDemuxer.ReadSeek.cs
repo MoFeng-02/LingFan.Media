@@ -74,9 +74,7 @@ internal sealed partial class FFmpegDemuxer
                 : TimeSpan.Zero;
             bool keyFrame = (pkt->flags & FF.AV_PKT_FLAG_KEY) != 0;
 
-            // 重播归零诊断：SeekAsync 设 _logFirstPacketAfterSeek=true 后，
-            // 这里打印 seek 后首包的时间戳，确证「回到起点」落点已回到 约等于0（而非回绕到末关键帧）。
-            // 一次性消费：打印后即刻复位，不影响后续读取性能。
+            // 定位诊断：打印 seek 后首包时间戳（一次性消费，打印后复位）。
             if (_logFirstPacketAfterSeek)
             {
                 _logFirstPacketAfterSeek = false;
@@ -135,11 +133,9 @@ internal sealed partial class FFmpegDemuxer
         int ret;
         if (targetTs <= 0)
         {
-            // 重播归零修正：matroska/webm 在流末 EOF 后对「ts=0 + AVSEEK_FLAG_BACKWARD」
-            // 会回绕到**末关键帧**（而非起点 0）-> 重播时解码器从靠后的位置产出首帧，
-            // 视频比音频(主时钟=0)超前较多，同步器令呈现线程 WaitUntilDue 休眠等主时钟追上 -> 画面冻结。
-            // 改用 nearest（flags=0）：落点=最接近 0 的关键帧 = 文件首关键帧@0，杜绝回绕到末关键帧。
-            // 兜底：nearest 仍失败则回退 BACKWARD（至少保证能 seek，由诊断日志暴露落点异常）。
+            // 回到起点用 nearest（flags=0）：matroska/webm 在 EOF 后对「ts=0 + BACKWARD」
+            // 会回绕到末关键帧，nearest 落点为文件首关键帧。
+            // 兜底：nearest 失败则回退 BACKWARD（保证能 seek，落点由诊断日志暴露）。
             ret = FF.av_seek_frame(fmtCtx, -1, 0, 0);
             if (ret < 0)
                 ret = FF.av_seek_frame(fmtCtx, -1, 0, FF.AVSEEK_FLAG_BACKWARD);

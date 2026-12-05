@@ -36,10 +36,9 @@ public sealed class VLCAudioDecoder : IAudioDecoder
     /// <inheritdoc/>
     /// <remarks>
     /// 默认 0：VLC 真实采样率需等 Play 后 <c>OnAudioSetup</c> 回调才协商，Open 阶段尚不可知。
-    /// 故初始置 0，使 MediaPlayer 跳过 WASAPI 预初始化，改由 WasapiRenderLoop 首帧惰性初始化
-    /// 按 VLC 实际交付帧采样率打开设备（复用 FFmpeg+AAC 同路径），避免写死 44100 与 VLC 实际
-    /// 48000 错配导致音高偏低（「加厚」）。实际值由 <see cref="DecodeAsync"/> 每帧按
-    /// <c>packet.SampleRate</c> 回填。
+    /// 置 0 使 MediaPlayer 跳过 WASAPI 预初始化，改由 WasapiRenderLoop 首帧惰性初始化、
+    /// 按实际交付帧的采样率打开设备；写死采样率会与实际帧错配，导致音高偏移。
+    /// 实际值由 <see cref="DecodeAsync"/> 每帧按 <c>packet.SampleRate</c> 回填。
     /// </remarks>
     public int OutputSampleRate { get; private set; }
 
@@ -72,8 +71,8 @@ public sealed class VLCAudioDecoder : IAudioDecoder
         if (packet.Data.Length == 0)
             return new ValueTask<AudioFrame?>((AudioFrame?)null);
 
-        // 使用 demuxer 在 OnAudioPlay 写入的真实采样率/声道数/采样格式，
-        // 不再硬编码 44100/2/S16（会导致非标准格式帧计数错误或格式标注错误）。
+        // 使用 demuxer 在 OnAudioPlay 写入的真实采样率/声道数/采样格式；
+        // 硬编码格式会让非标准格式的帧计数与格式标注出错。
         if (packet.Channels <= 0)
             return new ValueTask<AudioFrame?>((AudioFrame?)null);
 

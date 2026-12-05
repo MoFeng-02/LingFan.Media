@@ -219,7 +219,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _ycbcrConverter ??= new VulkanYcbcrToRgbaConverter(_device, _physicalDevice, _logger);
-        // BT.601 全范围（与 yuv.frag NV12 数学同口径；色彩元数据驱动的模型选择为后续增强）。
+        // BT.601 全范围（与 yuv.frag NV12 数学同口径；色彩元数据驱动的模型选择当前不支持）。
         _ycbcrConverter.EnsurePipelineForFormat(targetFormat, Format.G8B8R82Plane420Unorm,
             SamplerYcbcrModelConversion.Ycbcr601, SamplerYcbcrRange.Full);
         if (ringIndex < 0) throw new ArgumentOutOfRangeException(nameof(ringIndex));

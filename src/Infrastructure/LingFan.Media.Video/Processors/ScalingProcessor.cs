@@ -60,7 +60,7 @@ public sealed class ScalingProcessor : IVideoProcessor
         if (Algorithm == ScalingAlgorithm.Nearest)
             NearestScale(srcSpan, srcStride, sw, sh, bpp, dstSpan, dstStride, dw, dh);
         else
-            // Bilinear 为默认；Bicubic 当前复用双线性（后续增强）
+            // Bilinear 为默认；Bicubic 当前复用双线性
             BilinearScale(srcSpan, srcStride, sw, sh, bpp, dstSpan, dstStride, dw, dh);
 
         var result = new VideoFrame(dw, dh, src.Format, dstRes, frame.Timestamp, frame.Duration, frame.KeyFrame);

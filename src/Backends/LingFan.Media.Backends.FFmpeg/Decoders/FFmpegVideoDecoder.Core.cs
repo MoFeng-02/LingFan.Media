@@ -97,10 +97,8 @@ internal sealed partial class FFmpegVideoDecoder
     /// <summary>DecodeAsync 的核心逻辑。</summary>
     /// <remarks>
     /// FFmpeg 标准 send/receive 循环：新包先经 BSF 转 Annex-B 入队 <c>_pendingConv</c>；
-    /// 随后尽可能把队首包喂给解码器（<c>avcodec_send_packet</c> 返回 EAGAIN 表示输入缓冲满，
-    /// 此时停发并留在队中，下次调用再重试——绝不放包）；最后排空解码器已产出的所有帧
-    /// （HEVC B 帧重排可能一包多帧，多出的帧入 <c>_pendingFrames</c> 留待下次返回，绝不丢弃）。
-    /// 这样无论首播还是重播，都不会因 EAGAIN 丢弃关键参考帧，解决 HEVC 重播 RPS 崩。
+    /// 随后尽力喂包（<c>avcodec_send_packet</c> 返回 EAGAIN 即停发留队重试，不丢包）；
+    /// 最后排空所有已产出帧（一包多帧时多余帧入 <c>_pendingFrames</c> 留待下次返回，不丢弃）。
     /// </remarks>
     private unsafe VideoFrame? DecodeCore(MediaPacket packet)
     {

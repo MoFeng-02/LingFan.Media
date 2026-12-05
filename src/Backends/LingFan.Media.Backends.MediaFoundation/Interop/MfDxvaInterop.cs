@@ -42,17 +42,11 @@ internal static partial class MfDxvaInterop
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     internal delegate int IMFDXGIDeviceManager_ResetDevice(IntPtr self, IntPtr pUnkDevice, uint resetToken);
 
-    // 决定性验证：解码器实际经本管理器取设备，故须验证管理器内部真的绑定上了设备。
-    //    ResetDevice 的 P/Invoke 若有偏差，HRESULT 仍可能成功，但管理器内部设备为空/错 则 解码器
-    //    GetVideoService 取回空设备 则 静默读回系统内存（PROVIDES_SAMPLES 仍可为 True）。本探针直接
-    //    从管理器取回 ID3D11Device 并复测 DXVA 能力，是「绑定是否真正生效」的唯一权威判据。
-    //    SDK 实物 mfobjects.h:6631-6639：GetVideoService 真实签名为
+    // ResetDevice 返回 S_OK 不代表绑定生效，用本探针经 GetVideoService 取回设备复测（见 ProbeManagerBoundDevice）。
+    //    GetVideoService 签名（mfobjects.h:6631）：
     //        HRESULT GetVideoService(THIS, _In_ HANDLE hDevice, _In_ REFIID riid, _Outptr_ void** ppService)
-    //      即紧接 This 之后的【第一个参数是 OpenDeviceHandle 取得的 HANDLE】；漏掉该参数
-    //      会调用栈错位（riid 落到了 hDevice 位、ppService 落到 riid 位、少压一个参数），
-    //      返回假失败（假阴性），被误判 ResetDevice 未绑定。必须从 OpenDeviceHandle 取 HANDLE 再调用。
-    //    OpenDeviceHandle：HRESULT OpenDeviceHandle(THIS, HANDLE* phDevice)；绝对槽 6 -> slot 3。
-    //    CloseDeviceHandle：HRESULT CloseDeviceHandle(THIS, HANDLE hDevice)；绝对槽 3 -> slot 0。
+    //    首参为 OpenDeviceHandle 取得的 HANDLE，漏传会栈错位。
+    //    OpenDeviceHandle：绝对槽 6 -> slot 3；CloseDeviceHandle：绝对槽 3 -> slot 0。
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     internal delegate int IMFDXGIDeviceManager_OpenDeviceHandle(IntPtr self, out IntPtr phDevice);
 
@@ -80,6 +74,7 @@ internal static partial class MfDxvaInterop
     /// <summary>
     /// 对 D3D11 设备开启多线程保护（DXVA 硬解硬性前置：解码 MFT 与渲染分处不同线程共享同一设备）。
     /// </summary>
+    /// <param name="d3d11Device">共享 ID3D11Device 句柄；零句柄直接返回 false。</param>
     /// <returns>成功开启返回 true；设备不支持 <c>ID3D10Multithread</c> 时返回 false（调用方决定是否继续）。</returns>
     internal static bool TryEnableMultithreadProtection(IntPtr d3d11Device)
     {
@@ -163,17 +158,13 @@ internal static partial class MfDxvaInterop
     };
 
     /// <summary>
-    /// H264 专用便捷封装（保留旧调用语义）。
+    /// H264 专用便捷封装。
     /// </summary>
     internal static bool TryProbeH264DxvaSupport(IntPtr d3d11Device, out bool supported)
         => TryProbeDxvaSupport(d3d11Device, MFConstants.D3D11_DECODER_PROFILE_H264_VLD_NOFGT, out supported);
 
-    // ID3D11VideoDevice 解码 profile 枚举（诊断「profile 不匹配致 CreateVideoDecoder 失败」）
-    //    GetVideoDecoderProfileCount=11(->8), GetVideoDecoderProfile=12(->9)。
-    // SDK 实物 d3d11.h:13965-13967：GetVideoDecoderProfileCount 真实签名为
-    //     UINT GetVideoDecoderProfileCount(THIS);  —— 直接以【返回值】返回 profile 数量（UINT），【无 out 参数】。
-    //   委托签名必须是「返回值承载数量」，若误用 out 参数，真实数量会留在返回值、out 永远为 0
-    //   则 误判「设备无视频解码 profile」。
+    // ID3D11VideoDevice 解码 profile 枚举：GetVideoDecoderProfileCount=11(->8), GetVideoDecoderProfile=12(->9)。
+    // GetVideoDecoderProfileCount 以返回值（UINT）承载数量，无 out 参数（d3d11.h:13965）。
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     internal delegate uint ID3D11VideoDevice_GetVideoDecoderProfileCount(IntPtr self);
 
@@ -181,12 +172,10 @@ internal static partial class MfDxvaInterop
     internal delegate int ID3D11VideoDevice_GetVideoDecoderProfile(IntPtr self, uint index, out Guid profile);
 
     /// <summary>
-    /// 决定性验证 DXGI 管理器是否真正绑定上了【带视频能力的】设备：从管理器内部
-    /// <c>GetVideoService(IID_ID3D11VideoDevice)</c> 取回解码器实际会用的视频设备，并复测指定 profile->NV12
-    /// DXVA 能力。这是区分「绑定真正生效」与「ResetDevice 静默失败（P/Invoke 偏差 / token 不匹配 /
-    /// 设备缺 VIDEO_SUPPORT）」的唯一权威判据。
-    /// SDK 实物 mfobjects.h:6631：<c>GetVideoService</c> 仅支持 <c>IID_ID3D11VideoDevice</c>（DXVA 服务接口），
-    ///   查 <c>IID_ID3D11Device</c> 必返 E_NOINTERFACE —— 旧探针正是因此造出「绑定异常」假阴性。
+    /// 验证 DXGI 管理器已绑定带视频能力的设备：经 <c>GetVideoService(IID_ID3D11VideoDevice)</c>
+    /// 取回解码器实际使用的视频设备，复测指定 profile->NV12 DXVA 能力。
+    /// <c>GetVideoService</c> 仅支持 <c>IID_ID3D11VideoDevice</c>（mfobjects.h:6631），
+    /// 查 <c>IID_ID3D11Device</c> 返回 E_NOINTERFACE。
     /// </summary>
     internal static string? ProbeManagerBoundDevice(IntPtr manager, Guid decoderProfile)
     {
@@ -275,13 +264,12 @@ internal static partial class MfDxvaInterop
     internal delegate int IDXGIAdapter_GetDesc(IntPtr self, IntPtr pDesc);
 
     /// <summary>
-    /// 决定性诊断：把共享 D3D11 设备的适配器身份摊开（是否 WARP 软件渲染 / VendorId / DeviceId）。
-    /// 这是判断「设备侧是否真能硬解」的<b>第二道成因探针</b>：
-    /// 若设备落在 WARP（Microsoft Basic Render Driver，VendorId=0x1414 DeviceId=0x008C），则
-    /// CheckVideoDecoderFormat 可能仍返回格式支持，但硬件视频解码引擎不存在 则 解码器静默回落系统内存
-    /// （「DXVA 激活=True 却 GPU零拷贝=0」的典型成因）。此时成因是渲染器工厂用 DriverType.Hardware
-    /// 选中了错误适配器，修复点=枚举 DXGI 适配器、在支持 H264 DXVA 的真实 GPU 上创建共享设备。
+    /// 诊断共享 D3D11 设备的适配器身份（是否 WARP 软件渲染 / VendorId / DeviceId）。
+    /// WARP（Microsoft Basic Render Driver，VendorId=0x1414 DeviceId=0x008C）无硬件视频解码引擎，
+    /// CheckVideoDecoderFormat 仍可能报格式支持，但解码会静默回落系统内存；
+    /// 共享设备须在支持 DXVA 的真实 GPU 上创建。
     /// </summary>
+    /// <param name="d3d11Device">共享 ID3D11Device 句柄；零句柄返回 null。</param>
     /// <returns>诊断字符串（含 WARP 判定）；设备不支持 IDXGIDevice 时返回 null。</returns>
     internal static string? ProbeDeviceAdapter(IntPtr d3d11Device)
     {

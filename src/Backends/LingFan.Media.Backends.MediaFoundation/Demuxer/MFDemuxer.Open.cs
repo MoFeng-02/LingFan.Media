@@ -135,8 +135,6 @@ internal sealed partial class MFDemuxer
             // 热路径缓存 ReadSample vtable 委托（绝对槽 9 -> index 6；mfreadwrite.idl 顺序：
             // GetStreamSelection=3, SetStreamSelection=4, GetNativeMediaType=5, GetCurrentMediaType=6,
             // SetCurrentMediaType=7, SetCurrentPosition=8, ReadSample=9, Flush=10, GetServiceForStream=11, GetPresentationAttribute=12）
-            // 核验：原 index 5 命中 SetCurrentPosition、误改 index 7 命中 Flush（签名不符->栈破坏崩溃），
-            // 正确值恒为 index 6（绝对槽 9）。以 Wine/ReactOS 镜像的 Windows SDK idl 为权威。
             _readSample = MfVTable.Get<IMFSourceReader_ReadSample>(_sourceReader, 6);
             _logger.LogInformation("[OPEN-DIAG] 创建 SourceReader+缓存vtable 耗时 {Ms}ms", sw.ElapsedMilliseconds);
             sw.Restart();

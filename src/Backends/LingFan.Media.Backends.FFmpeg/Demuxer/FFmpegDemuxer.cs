@@ -46,10 +46,7 @@ internal sealed partial class FFmpegDemuxer : IMediaDemuxer
     private IReadOnlyList<MediaTrack> _tracks = Array.Empty<MediaTrack>();
     private MediaMetadata _metadata = new();
 
-    // 重播归零诊断：SeekAsync 设 _logFirstPacketAfterSeek=true，
-    // ReadPacketCore 在 seek 后首包打印其时间戳，用于确证「回到起点」seek 落点是否已回到 约等于0
-    // （matroska/webm 在 EOF 后 AVSEEK_FLAG_BACKWARD 到 ts=0 可能回绕到末关键帧
-    // -> 重播视频冻结较长时间）。一次性诊断，不影响控制流。
+    // 定位诊断：SeekAsync 置位后，ReadPacketCore 在 seek 后首包打印时间戳（一次性，不影响控制流）。
     private bool _logFirstPacketAfterSeek;
     private long _lastSeekTargetTs;
 

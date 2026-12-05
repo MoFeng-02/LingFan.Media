@@ -8,7 +8,7 @@ namespace LingFan.Media.Interop;
 /// <remarks>
 /// <para><b>归属</b>：基础设施层——GPUShare.D3D11、Backends.MediaFoundation（MfVTable）、
 /// Outputs（WASAPI/OpenSLES）、Renderers.D3D11（DComp）等所有手写 COM 互操作共用本实现，
-/// 禁止在任何工程复刻"读 vtable 槽位"逻辑（历史教训：同名辅助类多处复制且槽位约定不同，易错）。</para>
+/// 禁止在任何工程复刻"读 vtable 槽位"逻辑（多处副本的槽位约定容易分歧，导致调用错位）。</para>
 /// <para><b>两种槽位约定（调用方必须明确选择）</b>：</para>
 /// <para>- <b>相对槽位</b>（<see cref="Get{T}"/> / <see cref="GetMethodPointer"/>）：
 /// <c>slotIndex</c> 0 = IUnknown 三槽之后第一个接口方法，绝对槽位 = 3 + slotIndex。

@@ -204,7 +204,7 @@ public sealed partial class MediaPlayer
             tasks.Add(_audioPipeline.PipelineTask);
         if (_subtitleProcessor?.ProcessTask != null)
             tasks.Add(_subtitleProcessor.ProcessTask);
-        // 补齐 BufferManager 读取线程（与上处对称）。
+        // BufferManager 读取线程也须 join（与上处对称）。
         if (_bufferManager?.ReaderTask != null)
             tasks.Add(_bufferManager.ReaderTask);
         if (tasks.Count > 0)

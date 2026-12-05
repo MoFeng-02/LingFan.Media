@@ -27,9 +27,7 @@ internal sealed partial class FFmpegVideoDecoder
 
         // 硬解开关是「两级与」：会话级 VideoSettings.EnableHardwareAcceleration
         // 与后端级 FFmpegOptions.HardwareAcceleration 任一为 false 即禁用。
-        // 防回归：FFmpegOptions.HardwareAcceleration 必须在此被读取，否则宿主写
-        // AddFFmpeg(o => o.HardwareAcceleration = false) 会静默失效。
-        // options 为 null（直接 new 解码器、未走 DI）时按 true 处理，保持既有行为。
+        // options 为 null（直接 new 解码器、未走 DI）时按 true 处理。
         bool hwEnabled = settings.EnableHardwareAcceleration && (_options?.HardwareAcceleration ?? true);
 
         // Android MediaCodec 硬解必须使用专用解码器（h264_mediacodec 等）——
@@ -115,11 +113,8 @@ internal sealed partial class FFmpegVideoDecoder
                     // 渲染器共享设备场景用渲染器共享 D3D11 设备（InitializeD3D11VA 统一读 _vaDeviceHandle/_vaContextHandle）。
                     _vaDeviceHandle = _gpuContext.DeviceHandle;
                     _vaContextHandle = _gpuContext.ContextHandle;
-                // 配套：硬解帧现在由 D3D11HardwareFrameResource 持引用保活切片（详见该类注释），
-                //    管线在途帧数 = VideoPipeline 有界队列(5) + 渲染中(1) + 呈现完成待回收(1) 约等于 7。
-                //    若不给 hw frames pool 留余量，解码器会因取不到空闲切片而 av_hwframe_get_buffer 失败
-                //    -> 解码停摆（表现为 present 计数卡死、画面冻结而音频照常前进）。
-                //    extra_hw_frames 语义即「在解码器自身 DPB 需求之外，额外分配供调用方长期持有的帧数」。
+                // hw frames pool 须留余量供管线长期持有切片（在途约 7 帧），
+                // 否则解码器取不到空闲切片即停摆。extra_hw_frames = DPB 需求之外的额外帧数。
                 ctx->extra_hw_frames = D3D11VAExtraHwFrames;
 
                 InitializeD3D11VA(ctx);
@@ -266,11 +261,8 @@ internal sealed partial class FFmpegVideoDecoder
         }
         else if (hwEnabled)
         {
-            // 硬解已请求但拿不到可用 GPU 设备上下文 -> 只能软解。
-            // 此处**必须出声**：静默回落会让宿主以为「硬解优先」已生效，实则全程 CPU 解码 + CPU 拷贝，
-            // 硬件彻底成摆设，且日志上毫无痕迹（与「带默认实现的接口成员漏转发=静默失效」同类反模式）。
-            // 典型成因：只注册了 AddFFmpeg() + AddHeadlessRenderer()，而 IGpuDeviceContext 由
-            // AddD3D11Renderer() 或 AddMediaFoundation()（自备窗口无关设备）注册——两者都没注册即为 null。
+            // 硬解已请求但无可用 GPU 设备上下文 -> 软解，显式告警（不静默回落）。
+            // IGpuDeviceContext 由 AddD3D11Renderer() 或 AddMediaFoundation() 注册，均未注册时为 null。
             IsHardwareAccelerated = false;
             if (_gpuContext is null)
                 _logger.LogWarning(
@@ -307,9 +299,8 @@ internal sealed partial class FFmpegVideoDecoder
         }
         if (ret < 0 && IsHardwareAccelerated)
         {
-            // D3D11VA 解码器打开失败（如驱动不支持该 profile 的硬件解码会话、
-            // 共享设备在该分辨率下无法建立 DXVA 会话）——但软件解码器仍可用，干净回退，
-            // 绝不抛异常阻断播放（与上方 MediaCodec 分支对称，落实「软解正确的逻辑」）。
+            // D3D11VA 解码器打开失败（驱动/profile/分辨率不支持硬件解码会话）-> 干净回退软件解码，
+            // 不抛异常阻断播放（与 MediaCodec 分支对称）。
             _logger.LogWarning("D3D11VA 解码器打开失败 ({Error})，回退到软件解码。", GetErrorString(ret));
             _hwDeviceCtx?.Dispose();
             _hwDeviceCtx = null;

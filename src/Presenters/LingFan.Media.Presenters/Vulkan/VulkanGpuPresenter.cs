@@ -118,7 +118,7 @@ public sealed class VulkanGpuPresenter : IGpuPresenter
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_renderer is null || _target is null) return;
-        // 保留原句柄形态重建目标：Windows/Android 为 IntPtr，Linux 为 X11/Wayland 中性句柄类型，
+        // 按原句柄形态重建目标：Windows/Android 为 IntPtr，Linux 为 X11/Wayland 中性句柄类型，
         // 不能统一包成 GpuRenderTarget（其 ctor 仅接受 IntPtr）。
         _target = new ResizedRenderTarget(_target, width, height, scale);
         // 锁内重建 SwapChain：与 Present 互斥，防止 Detach 释放 SwapChain 与 Present 使用 SwapChain 原生竞态。

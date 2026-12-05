@@ -20,7 +20,7 @@ namespace PlaybackProbe;
 /// <para><b>设计哲学（与用户对齐）</b>：库只负责调度已注册的后端接口，自身不知道任何后端 / GPU。
 /// 注册几个后端就按注册顺序逐个试，运行时单次判断失败即回退下一顺位（不预探测、不硬编码能力表）。
 /// 命中即缓存，后续同样源直接命中；都不行抛 <see cref="MediaBackendUnsupportedException"/>。</para>
-/// <para><b>无头 / 有头同一接口</b>：无头 = 订阅 <see cref="IMediaPlayer.VideoFrameAvailable"/> 做数据出餐；
+/// <para><b>无头 / 有头同一接口</b>：无头 = 订阅 <see cref="IMediaPlayer.VideoFrameAvailable"/> 做数据消费；
 /// 有头 = 在 UI 框架里把同一事件接到控件级 Present Sink。两者都走同一条无头管线，只是渲染/输出注册不同。</para>
 /// <para><b>帧计算零假设</b>：逐帧转发真实 <see cref="VideoFrame.Timestamp"/> / <see cref="VideoFrame.Duration"/>，
 /// 30/60/120fps 自适应完全由 Core 管线基于时间戳完成，本示例与中间层绝不引入「帧计数x固定间隔」。</para>
@@ -34,7 +34,7 @@ namespace PlaybackProbe;
 /// dotnet run --project src\Tools\PlaybackProbe -- --gpu                             // 用 D3D11 渲染器（默认无头 NoOp）
 /// dotnet run --project src\Tools\PlaybackProbe -- --repeat                          // 同一源开两次，演示缓存命中
 /// dotnet run --project src\Tools\PlaybackProbe -- --no-fusion                       // MF 零拷贝定界：关解码一体，走自管 MFT
-/// dotnet run --project src\Tools\PlaybackProbe -- --fastest                         // 无头批量处理：关同步与实时节流，尽快出餐
+/// dotnet run --project src\Tools\PlaybackProbe -- --fastest                         // 无头批量处理：关同步与实时节流，尽快输出
 /// dotnet run --project src\\Tools\\PlaybackProbe -- --analyze                         // 无头帧消费：对每帧算平均亮度（数据分析示例）
 /// </code>
 /// </remarks>
@@ -512,3 +512,4 @@ internal static class Program
         return double.TryParse(s, out var v) ? v : null;
     }
 }
+

@@ -104,7 +104,7 @@ internal static partial class Program
             return 3;
         }
 
-        // ---- 自绑定原生库核验（决定性诊断）----
+        // ---- 自绑定原生库核验 ----
         // 自写原生绑定按带版本号名（如 avutil-60.dll / libavutil.so.60）加载，并通过
         // NativeLibrary.SetDllImportResolver 把 [LibraryImport("avutil")] 等解析到已加载句柄，无需文件系统别名。
         // 上一步 NativeLibrary.TryLoad 成功已证明文件可加载且依赖可解析；真正的绑定与版本门禁在 FFmpeg 后端

@@ -5,9 +5,9 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// <list type="number">
 /// <item><b>硬解 + CPU 帧</b>（能播档，默认）：OMX 硬件解码器 + ByteBuffer CPU 帧 + Skia 软渲染。
 /// OMX 走旧 OMX 框架（非 Codec2），无 c2 的 numClientBuffers 僵死。</item>
-/// <item><b>软解 + 桥接零拷贝</b>（增强档，<see cref="EnableHardwareZeroCopy"/>）：解码器渲入
+/// <item><b>硬解 + 桥接零拷贝</b>（增强档，<see cref="EnableHardwareZeroCopy"/>）：硬件解码器渲入
 /// GLES 桥接 SurfaceTexture -> GPU 内 YUV->RGBA 落 AHardwareBuffer，渲染侧零拷贝。产帧稳定，
-/// 显示侧经 Vulkan AHB 导入 / Skia 直绘承接。</item>
+/// 显示侧经 Vulkan AHB 导入 / Skia 直绘承接（勿改用软解 + 桥接：c2 软解 + Surface 桥会产帧停滞）。</item>
 /// </list>
 /// 桥接不可用时回落第 1 档（绝不 c2 软解 + ByteBuffer——那是 numClientBuffers 僵死档）。
 /// </summary>
@@ -17,7 +17,7 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// </remarks>
 public static class AndroidVideoDecodePolicy
 {
-    /// <summary>启用「软解 + 桥接零拷贝」路径（默认关闭，硬解 + CPU 帧为能播默认档）。</summary>
+    /// <summary>启用「硬解 + 桥接零拷贝」路径（默认关闭，硬解 + CPU 帧为能播默认档）。</summary>
     public static volatile bool EnableHardwareZeroCopy = ReadEnvironmentSwitch();
 
     /// <summary>
@@ -41,10 +41,8 @@ public static class AndroidVideoDecodePolicy
     /// 强制使用 AOSP 软件解码器（+ ByteBuffer CPU 帧 + Skia 软渲染），其余链路完全不变。
     /// </summary>
     /// <remarks>
-    /// <b>用途：单变量对照实验。</b>当怀疑硬件解码器输出坏帧时，只把解码器换成软解，
-    /// 帧提取、重排、同步、上屏全部保持原样 —— 若软解下画面干净，即可定位坏帧来自硬解侧；
-    /// 若软解同样坏，则问题在 ByteBuffer->YUV 提取->上屏这一段。
-    /// 软解高分辨率帧率很低，仅用于定案，不用于性能评估。
+    /// 诊断开关：只替换解码器为 AOSP 软解，帧提取、重排、同步、上屏保持不变，
+    /// 用于对照定位坏帧来源（硬解侧 vs 提取/上屏侧）。软解高分辨率帧率低，不作性能评估。
     /// 经环境变量 <c>LFM_ANDROID_SW_DECODER=1</c> 启用：
     /// <c>adb shell setprop debug.mono.env "LFM_ANDROID_SW_DECODER=1"</c>。
     /// </remarks>

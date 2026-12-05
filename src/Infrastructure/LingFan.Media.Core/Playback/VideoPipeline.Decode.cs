@@ -66,8 +66,8 @@ public sealed partial class VideoPipeline
                         _eosReached = true;
                         // 包源结束：必须先 DRAIN 解码器把末尾 B 帧重排缓冲（末段 GOP）全部取出入队，
                     // 再 Complete 帧队列 —— 顺序颠倒会让呈现侧提前收尾，末段 GOP 整批丢失。
-                    // 修复：原实现只 Complete 不 DRAIN，导致 H.264/H.265 尾部
-                    // 重排帧滞留 MFT 内部缓冲永不吐出 -> 最后呈现帧冻结（画面尾帧不动）。
+                    // 只 Complete 不 DRAIN 时，H.264/H.265 尾部
+                    // 重排帧会滞留 MFT 内部缓冲永不吐出，最后呈现帧因而冻结。
                     // 音频无 B 帧（无 ctts）不受影响，故仅视频侧需此 EOS 排空。
                     try
                     {

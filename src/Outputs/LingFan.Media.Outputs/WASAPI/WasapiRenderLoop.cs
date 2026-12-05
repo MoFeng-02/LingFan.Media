@@ -96,9 +96,8 @@ internal sealed partial class WasapiRenderLoop
     private double _calibratedBias;
     private bool _biasLatched;
     // 重播（Ended->Playing）主时钟武装标志：音频尚未为本遍播放 Start 前，GetPlaybackPositionDirect 须返回 0
-    // （设备尚未起跑，此时读出的游标是上一遍播放残留的陈旧值）。Resume/BeginStreaming 自动 Start 时经
-    // CaptureStartAnchor 置 true；重播起点经 ResetPlaybackClock 置 false。缺此标志时，重播预滚动/门控窗口
-    // 会沿用第一遍播放的 Start 锚点返回陈旧值，导致重播 PTS=0 首帧被错判落后、遭 Drop，画面冻结较长时间才切入。
+    // （设备尚未起跑，游标是上一遍播放残留值）。Resume/BeginStreaming 自动 Start 时经
+    // CaptureStartAnchor 置 true；重播起点经 ResetPlaybackClock 置 false。
     private volatile bool _clockArmed;
     // 音频时钟只暴露纯可闻位置，不做任何前移补偿；
     // LINGFAN_SYNC_LEAD_MS 的提前量补偿由 VideoPipeline 作用在「呈现延迟」变量上。
@@ -237,3 +236,4 @@ internal sealed partial class WasapiRenderLoop
     /// <inheritdoc cref="WasapiOutput.DeviceSampleFormat"/>
     public SampleFormat DeviceSampleFormat => _deviceSampleFormat;
 }
+

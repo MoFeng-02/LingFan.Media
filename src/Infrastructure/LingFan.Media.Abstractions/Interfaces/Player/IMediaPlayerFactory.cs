@@ -5,7 +5,7 @@ namespace LingFan.Media.Abstractions;
 /// </summary>
 /// <remarks>
 /// 工厂自身为 Singleton（无状态）。每次 Create() 返回新实例（Session 级，Transient）。
-/// <para>新增 <see cref="Create(IMediaDemuxerFactory, IVideoDecoderFactory, IAudioDecoderFactory, ISubtitleDecoderFactory?)"/> 重载以显式指定后端组，
+/// <para><see cref="Create(IMediaDemuxerFactory, IVideoDecoderFactory, IAudioDecoderFactory, ISubtitleDecoderFactory?)"/> 重载显式指定后端组，
 /// 供中间件 / 高级消费方手动组合或运行时回退使用——该重载只依赖契约接口，不引用任何具体后端，严守依赖倒置。</para>
 /// </remarks>
 public interface IMediaPlayerFactory

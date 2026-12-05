@@ -11,7 +11,7 @@ namespace LingFan.Media.GPUShare.D3D11;
 /// <para>出口=导入对称：描述符 Kind=<see cref="SharedGpuHandleKind.D3D11TextureNtHandle"/>，下游一次映射为
 /// <see cref="GpuFrameImportKind.D3D11SharedHandle"/> 导入源（Handle/Width/Height/Format 对应）喂给自有管线。</para>
 /// <para>寿命钉扎：AccessMode=SharedReference，LifetimeOwner 持有导出纹理 COM 引用（共享句柄有效期随纹理存活），
-/// 下游用完 Dispose 它即释放纹理。失败路径不产生句柄（导出器内部已释放），不假绿。</para>
+/// 下游用完 Dispose 它即释放纹理。失败路径不产生句柄（导出器内部已释放），不虚报成功。</para>
 /// <para>同步：KeyedMutex 模型，取锁/交还键 0（与导出器 AcquireSync(0)/ReleaseSync(0) 一致）。</para>
 /// <para>异步策略：同步（sync/native 分类）。</para>
 /// </remarks>

@@ -126,10 +126,9 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
         int st = AppleRuntime.AudioConverterNew(in inAsbd, in outAsbd, out nint conv);
         if (st != AppleRuntime.noErr || conv == nint.Zero)
         {
-            // 'fmt?'（FormatNotSupported）诊断：VM 内 AudioToolbox 编解码器组件可能缺 AAC 解码器。
-            // 枚举系统编解码器清单取证（AudioCodecComponent 查询），如实区分「参数错」与「组件缺」。
+            // 失败时附带 ASBD 原始字节（40 字节 hex，小端内存序）与系统音频编解码器清单，
+            // 用于区分「参数错误」（'fmt?'）与「组件缺失」（VM 内 AudioToolbox 无 AAC 解码器）。
             string codecs = AppleAvFoundation.ListAudioCodecs();
-            // ASBD 原始字节取证（40 字节 hex，小端内存序）：核对结构布局与字段值是否与原生约定一致
             string inHex = AsbdHex(inAsbd);
             string outHex = AsbdHex(outAsbd);
             throw new NotSupportedException(

@@ -32,17 +32,14 @@ internal sealed partial class FFmpegVideoDecoder
         SoftwareFrameResource? resource = null;
         if (format == PixelFormat.P010)
         {
-            // 10-bit 单一收敛点：解码侧把 P010(NV12 布局、16-bit 样本)
-            // CPU 解包为 BGRA32，渲染器只消费 BGRA32——与 NV12 软件帧/D3D11 不可绑 SRV
-            // 的处理完全一致。无黑屏、无静默降 8-bit；真·GPU 10-bit 零拷贝着色器留作未来增强。
+            // 10-bit 收敛点：P010（NV12 布局、16-bit 样本）在解码侧 CPU 解包为 BGRA32，
+            // 渲染器只消费 BGRA32（GPU 10-bit 零拷贝着色器为未来增强）。
             resource = CreateP010ToBgraResource(avFrame, width, height);
         }
         else if (format == PixelFormat.YUV420P10)
         {
-            // 10-bit 平面收敛点：ffmpeg 软解 10-bit HEVC 主流出帧为 yuv420p10le(三平面、
-            // 10bit 右对齐存于 16-bit 字低 10 位，见 Read10Bit)。与 P010 完全相同的 BT.601 全范围解包到 BGRA32，
-            // 仅平面布局不同。若不处理此分支，默认会误当 8-bit YUV420P 解包 => 画面发绿/错色，
-            // 且 present 计数仍 PASS（假阳性）。
+            // 10-bit 平面收敛点：yuv420p10le（三平面、10bit 右对齐存于 16-bit 字低 10 位，见 Read10Bit），
+            // 与 P010 同一套 BT.601 全范围解包到 BGRA32，仅平面布局不同；不可按 8-bit YUV420P 处理。
             resource = CreateYuv420P10ToBgraResource(avFrame, width, height);
         }
         else if (pixFmt is AVPixelFormat.AV_PIX_FMT_BGRA or AVPixelFormat.AV_PIX_FMT_RGBA)

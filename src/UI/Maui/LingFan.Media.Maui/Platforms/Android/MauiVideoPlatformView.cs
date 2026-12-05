@@ -23,8 +23,8 @@ namespace LingFan.Media.Maui.Platforms.Android;
 /// <para><b>必须重写 <see cref="OnMeasure"/></b>：MAUI 的 <c>ViewHandler</c> 用
 /// <b>平台视图自己的 Measure 结果</b>当作期望尺寸，而裸 <see cref="FrameLayout"/> 的子控件
 /// （MatchParent 的 TextureView）没有内在尺寸，测出来就是 <c>0x0</c>——于是控件永远拿不到尺寸、
-/// 渲染器 <c>Attach</c> 必抛「渲染目标尺寸无效：0x0」并被回退链永久拉黑，画面永远黑。
-/// 这与 Windows 侧重写 <c>MeasureOverride</c> 是同一个坑的两面。</para>
+/// 渲染器 <c>Attach</c> 必抛「渲染目标尺寸无效：0x0」并被回退链拉黑。
+/// 与 Windows 侧重写 <c>MeasureOverride</c> 同理。</para>
 /// <para><b>就绪判定为什么不能只看 SurfaceTexture 回调</b>：系统的
 /// <c>OnSurfaceTextureAvailable</c> 首次回调常带 <c>0x0</c>（此时布局尚未完成），
 /// 而后续的 <c>OnSurfaceTextureSizeChanged</c> 在 MAUI 的布局流程下不一定再触发。
@@ -118,7 +118,7 @@ public sealed partial class MauiVideoPlatformView : FrameLayout, IMauiRenderSurf
         if (_released)
             return;
 
-        // 诊断取证：前 3 次重绘请求记录线程与投递方式，用于区分「请求没到」与「到了没上屏」。
+        // 诊断：前 3 次重绘请求记录线程与投递方式，用于区分「请求没到」与「到了没上屏」。
         _redrawRequestCount++;
         if (_redrawRequestCount <= 3)
         {

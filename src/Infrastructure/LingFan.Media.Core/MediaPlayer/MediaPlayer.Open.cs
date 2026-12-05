@@ -131,7 +131,7 @@ public sealed partial class MediaPlayer
                 // 直通型解码器（MediaFoundation：真正的解码由 SourceReader 内部完成，解码器只包装 PCM 字节）
                 // 无从自知输出格式，须由此注入解封装层实测的 PCM 参数。
                 // 关键性：下方 _audioOutput.Initialize 以 OutputSampleRate/OutputChannels 打开 WASAPI 设备，
-                // 参数错误 -> 音高/节奏错乱（早期 MF 解码器硬编码 44100/2，遇 48kHz 媒体即失真）。
+                // 参数错误 -> 音高/节奏错乱（把采样率写死为 44100/2 会让 48kHz 媒体失真）。
                 // FFmpeg 解码器不实现此接口（自带 codec context，参数自知），pattern matching 自动跳过。
                 if (_audioDecoder is IAudioSourceFormatAware audioFormatAware
                     && audioTrack.AudioInfo is { SampleRate: > 0, Channels: > 0 } audioInfo)
@@ -168,7 +168,7 @@ public sealed partial class MediaPlayer
             _videoRenderer = _videoRendererFactory?.Create();
             _audioOutput = _audioOutputFactory?.Create();
 
-            // 修复：音频输出设备必须显式初始化。WASAPI 以固定采样率打开设备，
+            // 音频输出设备必须显式初始化。WASAPI 以固定采样率打开设备，
             // Submit 不校验采样率——设备率必须与解码器实际输出率一致，否则节奏/音高错乱。
             // Initialize 为同步 COM 原生边界，保持 sync void（非伪异步），不引入 await。
             if (_audioDecoder != null && _audioOutput != null)

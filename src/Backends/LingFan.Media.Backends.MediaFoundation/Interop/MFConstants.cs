@@ -27,34 +27,28 @@ internal static class MFConstants
     // MF_SOURCE_READER_CONTROL_FLAG
     internal const int MF_SOURCE_READER_CONTROLF_DRAIN = 0x00000001;
 
-    // MF_SOURCE_READER_CONSTANTS（mfreadwrite.h 权威值）——
-    // 误写 0 / 1 / 0xFFFFFFFF（把「首个视频/音频流」当成了字面流索引），与 SDK 语义完全不同。
-    // 本 Demuxer 走逐流枚举 + 真实索引，不依赖这些伪流标识；此处仅保留 SDK 正确值以防后续误用。
+    // MF_SOURCE_READER_CONSTANTS（mfreadwrite.h）：伪流标识，非字面流索引。
+    // 本 Demuxer 走逐流枚举 + 真实索引，不使用这些标识。
     internal const uint MF_SOURCE_READER_FIRST_VIDEO_STREAM = 0xFFFFFFFC;
     internal const uint MF_SOURCE_READER_FIRST_AUDIO_STREAM = 0xFFFFFFFD;
     internal const uint MF_SOURCE_READER_ALL_STREAMS = 0xFFFFFFFE;
     internal const uint MF_SOURCE_READER_MEDIASOURCE = 0xFFFFFFFF;
 
-    // MF_PD_DURATION {6C990D33-BB8E-477A-8598-0D5D96FCD88A}（mfidl.h:6206 权威值）：
-    // presentation descriptor 时长属性（UINT64，100ns 单位）。MF 不会自动填充时长，
-    // 须由 IMFSourceReader.GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE, MF_PD_DURATION) 取得。
-    // 早期 MFDemuxer 未查此属性、把 Duration 硬编码 TimeSpan.Zero，导致 player.Duration 恒为 0，
-    //    播放会立即满足「pos >= duration-1」假完成。勿回退为 0。
+    // MF_PD_DURATION {6C990D33-BB8E-477A-8598-0D5D96FCD88A}（mfidl.h:6206）：
+    // presentation descriptor 时长属性（UINT64，100ns 单位）。MF 不自动填充时长，
+    // 须经 GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE, MF_PD_DURATION) 查询。
     internal static readonly Guid MF_PD_DURATION = new(0x6c990d33, 0xbb8e, 0x477a, 0x85, 0x98, 0x0d, 0x5d, 0x96, 0xfc, 0xd8, 0x8a);
 
     // MF_MT_* attribute IDs (subset)
     internal static readonly Guid MF_MT_MAJOR_TYPE = new(0x48eba18e, 0xf8c9, 0x4687, 0xbf, 0x11, 0x0a, 0x74, 0xc9, 0xf9, 0x6a, 0x8f); // {48EBA18E-F8C9-4687-BF11-0A74C9F96A8F} 已运行时验证 SetInputType
     internal static readonly Guid MF_MT_SUBTYPE = new(0xf7e34c9a, 0x42e8, 0x4714, 0xb7, 0x4b, 0xcb, 0x29, 0xd7, 0x2c, 0x35, 0xe5);
     // H264/H265 解码必需：out-of-band SPS+PPS（Annex-B 序列头），设到输入媒体类型。
-    // mfapi.h 权威值 {3C036DE7-3AD0-4C9E-9216-EE6D6AC21CB3}（对照 Windows SDK 头文件原文）。
-    // 防回归：GUID 写错时 SetBlob 写到 MFT 完全不认识的键 -> 序列头形同虚设，
-    //    且 TryGetBlob 恒 MF_E_ATTRIBUTENOTFOUND（勿据此误判「MF 媒体源不填此属性」）。
+    // mfapi.h：{3C036DE7-3AD0-4C9E-9216-EE6D6AC21CB3}。
     internal static readonly Guid MF_MT_MPEG_SEQUENCE_HEADER = new(0x3c036de7, 0x3ad0, 0x4c9e, 0x92, 0x16, 0xee, 0x6d, 0x6a, 0xc2, 0x1c, 0xb3);
 
     /// <summary>MF_MT_MINIMUM_DISPLAY_APERTURE {D7388766-18FE-48C6-A177-EE894867C8C4}（mfapi.h）：
     /// Blob = MFVideoArea（16 字节：MFOffset OffsetX(4) + MFOffset OffsetY(4) + SIZE Area(8)）。
-    /// H264 解码输出为宏块对齐编码尺寸（如 1920x1088），显示尺寸（1920x1080）从该属性取。
-    /// 已运行时验证：解出 Area=1920x1080。</summary>
+    /// 解码输出为宏块对齐编码尺寸（如 1920x1088），显示尺寸（1920x1080）从该属性取。</summary>
     internal static readonly Guid MF_MT_MINIMUM_DISPLAY_APERTURE = new(0xd7388766, 0x18fe, 0x48c6, 0xa1, 0x77, 0xee, 0x89, 0x48, 0x67, 0xc8, 0xc4);
 
     /// <summary>MFSampleExtension_CleanPoint {9CDF01D8-A0F0-43BA-B077-EAA06CBD728A}（mfapi.h）：
@@ -62,12 +56,11 @@ internal static class MFConstants
     internal static readonly Guid MFSampleExtension_CleanPoint = new(0x9cdf01d8, 0xa0f0, 0x43ba, 0xb0, 0x77, 0xea, 0xa0, 0x6c, 0xbd, 0x72, 0x8a);
 
     /// <summary>MF_MT_MPEG4_SAMPLE_DESCRIPTION {261E9D83-9529-4B8F-A111-8B9C950A81A9}（mfapi.h）。
-    /// MF MPEG-4 媒体源把 MP4 stsd 盒整体透传到该 Blob 属性；avcC（SPS/PPS）需从中手工解析——
-    /// 运行时验证 MF 不会在媒体类型上填 MF_MT_MPEG_SEQUENCE_HEADER（native/current/prime 后均 MF_E_ATTRIBUTENOTFOUND）。</summary>
+    /// MF MPEG-4 媒体源把 MP4 stsd 盒整体透传到该 Blob 属性；avcC（SPS/PPS）从中解析
+    /// （媒体类型上通常无 MF_MT_MPEG_SEQUENCE_HEADER）。</summary>
     internal static readonly Guid MF_MT_MPEG4_SAMPLE_DESCRIPTION = new(0x261e9d83, 0x9529, 0x4b8f, 0xa1, 0x11, 0x8b, 0x9c, 0x95, 0x0a, 0x81, 0xa9);
     internal static readonly Guid MF_MT_FRAME_SIZE = new(0x1652c33d, 0xd6b2, 0x4012, 0xb8, 0x34, 0x72, 0x03, 0x08, 0x49, 0xa3, 0x7d);
-    // 以下四个键对照 Windows SDK mfapi.h 原文修正——旧的错误值全部错误，
-    //    导致 GetUINT32 恒返回 MF_E_ATTRIBUTENOTFOUND、音频轨采样率/声道/位深恒为 0（WASAPI 被以 0Hz/0ch 初始化）。
+    // 以下四个音频属性键取自 mfapi.h；GUID 写错时 GetUINT32 恒返回 MF_E_ATTRIBUTENOTFOUND。
     internal static readonly Guid MF_MT_FRAME_RATE = new(0xc459a2e8, 0x3d2c, 0x4e44, 0xb1, 0x32, 0xfe, 0xe5, 0x15, 0x6c, 0x7b, 0xb0);
     internal static readonly Guid MF_MT_AUDIO_SAMPLES_PER_SECOND = new(0x5faeeae7, 0x0290, 0x4c31, 0x9e, 0x8a, 0xc5, 0x34, 0xf6, 0x8d, 0x9d, 0xba);
     internal static readonly Guid MF_MT_AUDIO_NUM_CHANNELS = new(0x37e48bf5, 0x645e, 0x4c5b, 0x89, 0xde, 0xad, 0xa9, 0xe2, 0x9b, 0x69, 0x6a);
@@ -93,14 +86,13 @@ internal static class MFConstants
     // HRESULT
     internal const int S_OK = 0;
     internal const int E_NOTIMPL = unchecked((int)0x80004001);
-    internal const int MF_E_NO_MORE_TYPES = unchecked((int)0xC00D36B9); // SDK mferror.h 真值；使用点均有 hr<0 兜底，无行为变化
+    internal const int MF_E_NO_MORE_TYPES = unchecked((int)0xC00D36B9); // mferror.h
     internal const int MF_E_TRANSFORM_NEED_MORE_INPUT = unchecked((int)0xC00D6D72);
-    internal const int MF_E_TRANSFORM_STREAM_CHANGE = unchecked((int)0xC00D6D61); // 运行时 H264 MFT 实抛此值（mferror.h 真值）；此前常见写法有误，以 SDK 真值为准
+    internal const int MF_E_TRANSFORM_STREAM_CHANGE = unchecked((int)0xC00D6D61); // mferror.h
     internal const int MF_E_NOTACCEPTING = unchecked((int)0xC00D36B5); // ProcessInput：MFT 当前不接受更多输入（须先取输出）
 
-    // MFT 枚举分类 GUID（MFTEnum 动态发现注册的解码 MFT，避免硬编码 CLSID 在未注册 / HEVC 可选的系统上失败）
-    // mfapi.h 权威值 {d6c02d4b-6833-45b4-971a-05a4b04bab91}；运行时验证：此 GUID 枚举 H264 -> count=1（CLSID_MSH264DecoderMFT）。
-    // 早期误写过错误 GUID（枚举恒 count=0 -> "无注册 MFT"假象），勿回退。
+    // MFT 枚举分类 GUID（MFTEnum 动态发现注册的解码 MFT，不硬编码 CLSID）。
+    // mfapi.h：{d6c02d4b-6833-45b4-971a-05a4b04bab91}。
     internal static readonly Guid MFT_CATEGORY_VIDEO_DECODER = new(0xd6c02d4b, 0x6833, 0x45b4, 0x97, 0x1a, 0x05, 0xa4, 0xb0, 0x4b, 0xab, 0x91);
 
     // MFTEnumEx 枚举标志（mfapi.h:2018-2029 权威值；旧 MFTEnum 的 Flags 仍保留 0）。
@@ -119,7 +111,7 @@ internal static class MFConstants
     // MFTEnumEx 返回的 IMFActivate 上取 CLSID 的属性键（mftransform.h:1644 权威值）
     internal static readonly Guid MFT_TRANSFORM_CLSID_Attribute = new(0x6821c42b, 0x65a4, 0x4e82, 0x99, 0xbc, 0x9a, 0x88, 0x20, 0x5e, 0xcd, 0xc);
 
-    // MFT 身份取证（用于判定 SourceReader 内部到底选了「厂商硬件 MFT」还是「微软软件 MFT」）：
+    // MFT 身份诊断（用于判定 SourceReader 内部到底选了「厂商硬件 MFT」还是「微软软件 MFT」）：
     // MFT_FRIENDLY_NAME_Attribute（mftransform.h 权威值 {314FFBAE-5B41-4C95-9C19-4E7D586FACE3}）—— 人类可读名，WCHAR*
     internal static readonly Guid MFT_FRIENDLY_NAME_Attribute = new(0x314ffbae, 0x5b41, 0x4c95, 0x9c, 0x19, 0x4e, 0x7d, 0x58, 0x6f, 0xac, 0xe3);
     // MFT_ENUM_HARDWARE_URL_Attribute（mftransform.h 权威值 {2FB866AC-B078-4942-AB6C-003D05CDA674}）
@@ -127,8 +119,7 @@ internal static class MFConstants
     //    这是区分「AMD/NV 厂商硬件 MFT」与「微软内置软件 MFT（虽 D3D11_AWARE=1 但走 DXVA 后读回）」的唯一可靠依据。
     internal static readonly Guid MFT_ENUM_HARDWARE_URL_Attribute = new(0x2fb866ac, 0xb078, 0x4942, 0xab, 0x6c, 0x00, 0x3d, 0x05, 0xcd, 0xa6, 0x74);
 
-    // IMFTransform IID（mftransform.h 权威值 {bf94c121-5b05-4e6f-8000-ba598961414d}；
-    // 运行时验证：CoCreateInstance + 全 vtable 槽位 S_OK。早期误写过错误 GUID，勿回退。
+    // IMFTransform IID（mftransform.h：{bf94c121-5b05-4e6f-8000-ba598961414d}）。
     internal static readonly Guid IID_IMFTransform = new(0xbf94c121, 0x5b05, 0x4e6f, 0x80, 0x00, 0xba, 0x59, 0x89, 0x61, 0x41, 0x4d);
 
     // DXVA 零拷贝所需 IID 与消息常量
@@ -153,15 +144,14 @@ internal static class MFConstants
     // 末段是 ...9FBB 而非 ...9F56，两者差一位即 QI 必失败。
     internal static readonly Guid IID_IMF2DBuffer = new(0x7dc9d5f9, 0x9ed9, 0x44ec, 0x9b, 0xbf, 0x06, 0x00, 0xbb, 0x58, 0x9f, 0xbb);
 
-    // SourceReader 内部 MFT 链取证（零拷贝失效成因定位）
-    // IMFSourceReaderEx（mfreadwrite.h:644 MIDL_INTERFACE 权威值 {7B981CF0-560E-4116-9875-B099895F23D7}）
-    // 唯一能看穿 SourceReader「黑盒」的接口：GetTransformForStream 可枚举它为某条流实际插入的 MFT 链。
-    //    S_OK不等于被接受：设了 D3D_MANAGER 且全部返回 S_OK，
-    //    但样本仍非 DXGI，必须直接查证 SourceReader 到底建了什么拓扑（是否偷插 Video Processor 把帧拉回内存）。
+    // SourceReader 内部 MFT 链诊断
+    // IMFSourceReaderEx（mfreadwrite.h:644：{7B981CF0-560E-4116-9875-B099895F23D7}）：
+    // GetTransformForStream 枚举 SourceReader 为某条流实际插入的 MFT 链；
+    // 属性设置返回 S_OK 不代表被采纳，输出是否 DXGI 以真实样本 QI 为准。
     internal static readonly Guid IID_IMFSourceReaderEx = new(0x7b981cf0, 0x560e, 0x4116, 0x98, 0x75, 0xb0, 0x99, 0x89, 0x5f, 0x23, 0xd7);
-    // MFT_CATEGORY_VIDEO_DECODER 已在上方（第 104 行附近，MFTEnum 用）定义，此处直接复用，勿重复声明。
+    // MFT_CATEGORY_VIDEO_DECODER 已在上方（MFTEnum 用）定义，此处直接复用，勿重复声明。
     // MFT_CATEGORY_VIDEO_PROCESSOR（mfapi.h:1907 权威值 {302EA3FC-AA5F-47F9-9F7A-C2188BB16302}）
-    // 出现在链上即为零拷贝头号杀手：VP 会把 DXGI 表面拉回系统内存做格式/尺寸转换。
+    // 出现在链上即零拷贝失效：VP 会把 DXGI 表面拉回系统内存做格式/尺寸转换。
     internal static readonly Guid MFT_CATEGORY_VIDEO_PROCESSOR = new(0x302ea3fc, 0xaa5f, 0x47f9, 0x9f, 0x7a, 0xc2, 0x18, 0x8b, 0xb1, 0x63, 0x02);
     // MFT_CATEGORY_VIDEO_EFFECT（mfapi.h:1882 权威值 {12E17C21-532C-4A6E-8A1C-40825A736397}）
     internal static readonly Guid MFT_CATEGORY_VIDEO_EFFECT = new(0x12e17c21, 0x532c, 0x4a6e, 0x8a, 0x1c, 0x40, 0x82, 0x5a, 0x73, 0x63, 0x97);
@@ -173,20 +163,16 @@ internal static class MFConstants
     internal static readonly Guid IID_IMF2DBuffer2 = new(0x33ae5ea6, 0x4316, 0x436f, 0x8d, 0xdd, 0xd7, 0x3d, 0x22, 0xf8, 0x29, 0xec);
     // MF_MT_VIDEO_NOMINAL_RANGE（mfapi.h:3225 权威值 {C21B8EE5-B956-4071-8DAF-325EDF5CAB11}）
     internal static readonly Guid MF_MT_VIDEO_NOMINAL_RANGE = new(0xc21b8ee5, 0xb956, 0x4071, 0x8d, 0xaf, 0x32, 0x5e, 0xdf, 0x5c, 0xab, 0x11);
-    // MF_MT_DEFAULT_STRIDE {644B4E48-1E02-4516-B0EB-C01CA9D49AC6}（UINT32 存 INT32，可为负=bottom-up；单位字节）
-    // 权威出处：mfapi.h:3276 DEFINE_GUID(MF_MT_DEFAULT_STRIDE,
-    //    0x644b4e48, 0x1e02, 0x4516, 0xb0, 0xeb, 0xc0, 0x1c, 0xa9, 0xd4, 0x9a, 0xc6)。
-    // 防回归：NV12 CPU 回落靠它算行跨度，值写错会直接花屏。
+    // MF_MT_DEFAULT_STRIDE {644B4E48-1E02-4516-B0EB-C01CA9D49AC6}（mfapi.h:3276；UINT32 存 INT32，可为负=bottom-up；单位字节）。
+    // NV12 CPU 回落路径的行跨度来源。
     internal static readonly Guid MF_MT_DEFAULT_STRIDE = new(0x644b4e48, 0x1e02, 0x4516, 0xb0, 0xeb, 0xc0, 0x1c, 0xa9, 0xd4, 0x9a, 0xc6);
 
-    // H264 DXVA 设备能力真值探测（设备侧是否具备 DXGI 解码能力的判据；输出是否真成 DXGI 纹理仍须对样本 QI 验证）
-    // ID3D11VideoDevice（d3d11.h:13727 MIDL_INTERFACE 权威值 {10EC4D5B-975A-4689-B9E4-D0AAC30FE333}）
-    // 注意：1F010207-... 是 ID3D11VideoContext 的 IID，不是 VideoDevice——务必以 SDK 实物为准。
+    // DXVA 设备能力探测（输出是否 DXGI 纹理仍以真实样本 QI 为准）
+    // ID3D11VideoDevice（d3d11.h:13727：{10EC4D5B-975A-4689-B9E4-D0AAC30FE333}；勿与 VideoContext 混淆）
     internal static readonly Guid IID_ID3D11VideoDevice = new(0x10ec4d5b, 0x975a, 0x4689, 0xb9, 0xe4, 0xd0, 0xaa, 0xc3, 0x0f, 0xe3, 0x33);
-    // D3D11_DECODER_PROFILE_H264_VLD_NOFGT（d3d11.h:10039 DEFINE_GUID 权威值 {1B81BE68-A0C7-11D3-B984-00C04F2E73C5}）
-    // 标准 H264 主/高规 VLD 解码 profile（无 film grain）。勿用错误的 42EE2D3C-...（那是 DXVA2 其它 profile）。
+    // D3D11_DECODER_PROFILE_H264_VLD_NOFGT（d3d11.h:10039）：H264 VLD 解码 profile（无 film grain）。
     internal static readonly Guid D3D11_DECODER_PROFILE_H264_VLD_NOFGT = new(0x1b81be68, 0xa0c7, 0x11d3, 0xb9, 0x84, 0x00, 0xc0, 0x4f, 0x2e, 0x73, 0xc5);
-    // DXGI_FORMAT_NV12（dxgiformat.h:116 权威值 = 103；非 167，手敲易错）
+    // DXGI_FORMAT_NV12（dxgiformat.h:116）= 103。
     internal const int DXGI_FORMAT_NV12 = 103;
     // ID3D11Device（d3d11.h:15211 DEFINE_GUID 权威值 {DB6F6DDB-AC77-4E88-8253-819DF9BBF140}）
     // 勿与 ID3D11DeviceChild（1841E5C8-16B0-489B-BCC8-44CFB0D5DEAE）混淆：后者是前者的基接口，IID 不同。
@@ -199,14 +185,10 @@ internal static class MFConstants
     internal static readonly Guid D3D11_DECODER_PROFILE_HEVC_VLD_MAIN10 = new(0x107af0e0, 0xef1a, 0x4d19, 0xab, 0xa8, 0x67, 0xa1, 0x63, 0x07, 0x3d, 0x13);
 
 
-    // MFT_MESSAGE_SET_D3D_MANAGER = 0x2（mftransform.h:174 SDK 实物）。
-    //    **不存在** MFT_MESSAGE_SET_D3D11_MANAGER 这个枚举项 —— MFT_MESSAGE_TYPE 全集只有
-    //    FLUSH=0 / DRAIN=1 / SET_D3D_MANAGER=2 / DROP_SAMPLES=3 / COMMAND_TICK=4 /
-    //    NOTIFY_*=0x10000000..0x10000008 / COMMAND_MARKER=0x20000000。
-    //    D3D9(DXVA2) 与 D3D11(DXGI) **共用本消息**，区别仅在 ulParam 传 IDirect3DDeviceManager9*
-    //    还是 IMFDXGIDeviceManager*（MSDN "Supporting Direct3D 11 Video Decoding in Media Foundation"）。
-    //    若消息号写错：MFT 对未知消息按约定返回 S_OK 静默忽略 则 表面「硬解已激活」
-    //    却全程软解（无 DXGI 零拷贝、每帧 QI(IMFDXGIBuffer) 得 E_NOINTERFACE）。
+    // MFT_MESSAGE_SET_D3D_MANAGER = 0x2（mftransform.h:174）。
+    //    D3D9(DXVA2) 与 D3D11(DXGI) 共用本消息，区别仅在 ulParam 传 IDirect3DDeviceManager9*
+    //    还是 IMFDXGIDeviceManager*；不存在 SET_D3D11_MANAGER 枚举项。
+    //    MFT 对未知消息返回 S_OK 静默忽略，消息号写错即全程软解。
     internal const int MFT_MESSAGE_SET_D3D_MANAGER = 0x00000002;
 
     // MFT_TRANSFORM_FLAGS_Attribute（mfapi.h:1640 权威值 {9359BB7E-6275-46C4-A025-1C01E45F1A86}）：UINT32 属性，
@@ -216,17 +198,10 @@ internal static class MFConstants
     // MFT 设置类型标志
     internal const int MFT_SET_TYPE_TEST_ONLY = 0x00000001;
 
-    // SourceReader 自带硬解 + DXGI 出样（官方验证的 MF 零拷贝正路）所需属性键
-    //
-    // 背景：直连 MFT（MFTEnumEx -> ActivateObject -> SET_D3D_MANAGER -> ProcessInput/Output）要求调用方
-    // 自行完成全部 DXGI 表面编排，任一步不到位（消息时序、IID 取值、PROPVARIANT 布局）都会静默回落系统内存 ——
-    // MFT 仍报 PROVIDES_SAMPLES=True，但每帧 buffer QI(IMFDXGIBuffer) 得 E_NOINTERFACE。
-    // 官方推荐路径是让 IMFSourceReader 自己承载解码 MFT：在 MFCreateSourceReaderFromURL 的 attributes 上
-    // 挂 MF_SOURCE_READER_D3D_MANAGER + MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS，SourceReader 会
-    // 完成「选 MFT -> 发 SET_D3D_MANAGER -> 分配 DXGI 表面池」的全套编排，ReadSample 直接吐 DXGI 纹理样本。
-    //
-    // 全部 GUID 已逐字节比对 SDK 头文件实物：
-    //    （行号见各条注释）。手写 GUID 一律以 SDK 头文件为准，勿凭记忆猜测。
+    // SourceReader 自带硬解 + DXGI 出样所需属性键。
+    // 在 MFCreateSourceReaderFromURL 的 attributes 上挂 D3D_MANAGER + ENABLE_HARDWARE_TRANSFORMS，
+    // SourceReader 自行完成「选 MFT -> 发 SET_D3D_MANAGER -> 分配 DXGI 表面池」编排，
+    // ReadSample 直接输出 DXGI 纹理样本。GUID 一律以 SDK 头文件为准。
 
     /// <summary>MF_SOURCE_READER_D3D_MANAGER {EC822DA2-E1E9-4B29-A0D8-563C719F5269}（mfreadwrite.h:290）。
     /// IUnknown 属性：把 <c>IMFDXGIDeviceManager*</c> 交给 SourceReader，令其内部解码 MFT 在该 D3D11 设备上

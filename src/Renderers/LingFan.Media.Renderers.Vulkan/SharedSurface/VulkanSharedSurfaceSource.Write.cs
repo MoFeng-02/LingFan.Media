@@ -70,11 +70,10 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             w = ahb.Width;
             h = ahb.Height;
 
-            // Android RGBA 直采样捷径（0 队列提交）：导入图像直接交 Skia 采样，不再由本源做转换+拷贝
-            // 双提交。防回归：本源提交与 Skia 帧提交共用同一 VkQueue 时，逐帧 AHB 导入+双提交在 Adreno 上
-            // 会以极低频率随机触发 vkQueueSubmit ErrorInitializationFailed（规范外错误码），并殃及同队列的
-            // Skia 提交 -> Avalonia 渲染循环停摆 -> 画面永久定格。
-            // 导入是纯 CPU 调用（无队列命令），不产生该错误触发源。失败或 YCbCr 外部格式 -> 落回旧转换路径。
+            // Android RGBA 直采样捷径（0 队列提交）：导入图像直接交 Skia 采样。
+            // 本源与 Skia 共用同一 VkQueue，逐帧双提交在 Adreno 上会偶发 ErrorInitializationFailed
+            // 并殃及同队列 Skia 提交；直采样导入是纯 CPU 调用，无此触发源。
+            // 失败或 YCbCr 外部格式 -> 落回转换路径。
             if (_isAndroid && TryBuildAhbDirectDescriptor(ahb, w, h, frame.RotationDegrees, out descriptor))
                 return true;
 

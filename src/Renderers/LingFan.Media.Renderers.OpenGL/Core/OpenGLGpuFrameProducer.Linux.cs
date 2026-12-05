@@ -170,7 +170,7 @@ public sealed partial class OpenGLGpuFrameProducer
         var attribs = BuildDmaBufPlaneAttribs(fd, width, height, offset, pitch, drmFourcc, withModifier, modifier);
         fixed (int* p = attribs)
         {
-            // dma_buf 导入：ctx 与 clientBuffer 均须 EGL_NO_*（零）——五参签名缺一即实参错位（历史全败根因）。
+            // dma_buf 导入：ctx 与 clientBuffer 均须 EGL_NO_*（零）——五参签名缺一即实参错位（见 EglDmaBufImport）。
             return EglDmaBufImport.EglCreateImageKHR(display, nint.Zero, (uint)EglDmaBufImport.EglLinuxDmaBufExt, nint.Zero, p);
         }
     }

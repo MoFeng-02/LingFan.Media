@@ -31,7 +31,7 @@ internal static class Program
         int rejIdx = Array.IndexOf(args, "--expect-reject");
         if (rejIdx >= 0 && rejIdx + 1 < args.Length)
         {
-            // 坏箱判据：自研解析必须显式拒绝（NotSupportedException），不得假绿打开。
+            // 坏箱判据：自研解析必须显式拒绝（NotSupportedException），不得虚假通过。
             bool rejected = false;
             string detail = "";
             try

@@ -11,7 +11,7 @@ namespace LingFan.Media.Outputs.OpenSLES;
 /// <remarks>
 /// <para>职责：通过 Android NDK OpenSL ES API 直接播放 PCM 数据（libOpenSLES.so）。
 /// 作为 AAudio 的低版本回退（API &lt; 27 无 AAudio）。</para>
-/// <para><b>异步策略</b>（与 WASAPI 范本一致）：</para>
+/// <para><b>异步策略</b>：</para>
 /// <list type="bullet">
 /// <item><see cref="InitializeAsync"/>：接口契约，同步执行引擎/混音/播放器创建后返回 <see cref="Task.CompletedTask"/>。
 /// 全部为 NDK 同步原生调用，无 I/O 可 await，<b>非伪异步</b>（不加 <c>async</c> 关键字、方法体无 <c>await</c>）。</item>
@@ -26,7 +26,7 @@ namespace LingFan.Media.Outputs.OpenSLES;
 /// </list>
 /// <para><b>线程安全</b>：Submit 在音频管线线程调用；Pause/Resume/Flush 在控制线程调用，不可并发。
 /// 缓冲队列回调在 OpenSL ES 内部线程触发，通过 <see cref="SemaphoreSlim"/> 与缓冲池与 Submit 同步。</para>
-/// <para><b>所有权</b>：Submit 不接管帧所有权、不 Dispose 帧（规则），调用方负责 Return 到 FramePool 或 Dispose。</para>
+/// <para><b>所有权</b>：Submit 不接管帧所有权、不 Dispose 帧，调用方负责 Return 到 FramePool 或 Dispose。</para>
 /// <para><b>AOT 兼容</b>：sealed 类；NDK 互操作走 <c>LibraryImport</c> + 方法表 vtable 委托封送（<c>GetDelegateForFunctionPointer</c>），
 /// 零反射；IID 经 <c>NativeLibrary.TryGetExport</c> + <c>Marshal.ReadIntPtr</c> 取得，无动态代码。</para>
 /// <para><b>平台边界</b>：仅 Android 有效；非 Android 调用抛 <see cref="PlatformNotSupportedException"/>。编译期跨平台可编译。</para>
@@ -45,7 +45,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     private const int SL_RESULT_SUCCESS = 0;
     private const uint SL_BOOLEAN_FALSE = 0; // SLboolean = SLuint32（32 位，OpenSLES.h:73）
     private const uint SL_BOOLEAN_TRUE = 1;
-    private const uint SL_DATAFORMAT_PCM = 0x00000002; // NDK OpenSLES.h:308（Android 头 PCM=2、MIME=1，与 Khronos 规范相反；误写 1 会被当 MIME 解析）
+    private const uint SL_DATAFORMAT_PCM = 0x00000002; // NDK OpenSLES.h:308（Android 头 PCM=2、MIME=1，与 Khronos 规范相反；取 1 会被当 MIME 解析）
     private const uint SL_DATALOCATOR_ANDROIDSIMPLEBUFFERQUEUE = 0x800007BD;
     private const uint SL_DATALOCATOR_OUTPUTMIX = 0x00000004;
     private const uint SL_SAMPLINGRATE_44_1 = 44100000; // milliHz
@@ -55,12 +55,12 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     private const uint SL_PCMSAMPLEFORMAT_FIXED_32 = 32;
     private const uint SL_SPEAKER_FRONT_LEFT = 0x00000001;
     private const uint SL_SPEAKER_FRONT_RIGHT = 0x00000002;
-    private const uint SL_BYTEORDER_LITTLEENDIAN = 0x00000002; // NDK OpenSLES.h:321（BIGENDIAN=1、LITTLEENDIAN=2；误写 1 报 "unsupported byte order 1"）
+    private const uint SL_BYTEORDER_LITTLEENDIAN = 0x00000002; // NDK OpenSLES.h:321（BIGENDIAN=1、LITTLEENDIAN=2；取 1 会报 "unsupported byte order 1"）
     private const uint SL_PLAYSTATE_STOPPED = 0x00000001; // NDK OpenSLES.h（STOPPED=1、PAUSED=2、PLAYING=3）
     private const uint SL_PLAYSTATE_PAUSED = 0x00000002;
     private const uint SL_PLAYSTATE_PLAYING = 0x00000003;
 
-    // vtable 槽位（对照本机 NDK OpenSLES.h 权威布局，勿凭记忆）
+    // vtable 槽位（对照 NDK OpenSLES.h 布局）
     // SLObjectItf_: Realize(0) Resume(1) GetState(2) GetInterface(3) RegisterCallback(4)
     //               AbortAsyncOperation(5) Destroy(6) SetPriority(7) ...
     // SLEngineItf_: CreateLEDDevice(0) CreateVibraDevice(1) CreateAudioPlayer(2)
@@ -77,10 +77,9 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     private const int SLOT_BQ_RegisterCallback = 3;
     private const int SLOT_Volume_SetVolumeLevel = 0;
 
-    // 在途缓冲深度：设备 BufferQueue 水库 = MaxInFlightBuffers x 单缓冲时长。
-    // 水库须覆盖音频解码阶段的零提交窗口（解码输出轮询等待 + JNI 开销）与 CPU 调度抖动，
-    // 消除周期性欠载（音频咔哒 + 主时钟停走 = 帧卡顿成因）。加深水库仅增加等量
-    // 常驻内存与呈现延迟，对 A/V 同步无影响（视频按 master 呈现）。
+    // 在途缓冲深度：设备 BufferQueue 缓冲深度 = MaxInFlightBuffers x 单缓冲时长。
+    // 深度须覆盖音频解码阶段的零提交窗口（解码输出轮询等待 + JNI 开销）与 CPU 调度抖动，
+    // 避免周期性欠载。加深仅增加等量常驻内存与呈现延迟，对 A/V 同步无影响（视频按 master 呈现）。
     private const int MaxInFlightBuffers = 8;
 
     // NDK 对象（SLObjectItf = void**，以 IntPtr 持有方法表指针）
@@ -106,12 +105,10 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     private GCHandle _thisHandle;
     private BufferQueueCallback? _bqCallback; // 保持存活，防止 GC
 
-    // 主时钟记账（ExoPlayer AudioSink 范式：消费帧数 + 首帧媒体 PTS 锚点）
-    // SLPlayItf::GetPosition 在部分厂商设备上返回半冻结值：间歇小幅推进后
-    // 长时间停滞 -> 主时钟推进速率 远小于 墙钟 -> 视频帧永远差"临门一脚"无法呈现；且停摆看门狗
-    // （推进过小判停摆）被间歇推进欺骗 -> 全链路冻结（画面停首帧、音频照常播完）。
-    // 改为自身记账（等价 AudioTrack.playbackHeadPosition + 锚点）：设备无关、确定单调 1x 实时，
-    // 暂停自然冻结、欠载自然停摆——这正是主时钟需要的全部性质。
+    // 主时钟记账（ExoPlayer AudioSink 范式：消费帧数 + 首帧媒体 PTS 锚点）。
+    // 不读 SLPlayItf::GetPosition：部分厂商设备返回半冻结值（间歇小幅推进后长时间停滞），不可作主时钟。
+    // 自身记账（等价 AudioTrack.playbackHeadPosition + 锚点）设备无关、单调 1x 实时，
+    // 暂停自然冻结、欠载自然停摆——主时钟所需全部性质。
     private long _framesConsumed;                    // 已播完的采样数（Interlocked）
     private long _anchorMediaTicks = long.MinValue;  // 首个提交帧的媒体 PTS（哨兵=尚未提交）
     private readonly ConcurrentQueue<int> _inFlightSamples = new(); // 与 _inFlightBuffers 严格同序的每缓冲采样数

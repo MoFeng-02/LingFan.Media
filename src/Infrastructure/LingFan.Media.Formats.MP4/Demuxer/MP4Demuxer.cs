@@ -4,14 +4,14 @@ using LingFan.Media.Formats.MP4.Tracks;
 namespace LingFan.Media.Formats.MP4.Demuxer;
 
 /// <summary>
-/// 自研 MP4（ISO BMFF）解封装器：非分片 MP4/M4V/MOV 的视频轨解封装。
+/// MP4（ISO BMFF）解封装器：非分片 MP4/M4V/MOV 的视频轨解封装。
 /// </summary>
 /// <remarks>
 /// <para><b>职责边界</b>：只做容器->压缩 packet 的拆解，不触碰任何解码器/原生库。
 /// 实现依据 ISO/IEC 14496-12 公开标准；采样字节原样交付（avcC 长度前缀不转 Annex-B，
 /// 解码器按 CodecConfiguration 自判形态）。</para>
 /// <para><b>fail-closed</b>：不支持/损坏的容器形态在 OpenAsync 显式抛
-/// <see cref="NotSupportedException"/>，由回退中间件交其他解封装后端，不静默假绿。</para>
+/// <see cref="NotSupportedException"/>，由回退中间件交其他解封装后端，不静默放过。</para>
 /// <para><b>线程语义</b>：OpenAsync 后 Tracks/Metadata 只读可跨线程；
 /// ReadPacketAsync/SeekAsync 不可并发（契约口径）。读取为真 I/O 异步。</para>
 /// <para>分部划分：本文件为生命周期与打开；Read 分部管顺序读取；Seek 分部管定位。</para>
@@ -27,7 +27,7 @@ internal sealed partial class MP4Demuxer : IMediaDemuxer
     private bool _disposed;
 
     // 多轨归并游标：每轨下一待交付采样的解码序下标；全局按 DTS 最早者交付（跨轨时间可比：
-    // 各轨时间戳已折算到统一 ticks 域）。首期通常单视频轨，归并逻辑保持通用。
+    // 各轨时间戳已折算到统一 ticks 域）。当前通常单视频轨，归并逻辑保持通用。
     private int[] _cursors = Array.Empty<int>();
 
     /// <summary>以日志器构造（工厂每次播放新建）。</summary>

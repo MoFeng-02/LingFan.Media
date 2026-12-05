@@ -6,7 +6,7 @@ namespace LingFan.Media.Backends.FFmpeg.Interop;
 /// FFmpeg 不透明/指针类型。本后端仅持有指针并传递给原生 API；
 /// 除 <see cref="AVInputFormat"/>（读 name）、<see cref="AVIOContext"/>（写 buffer/buffer_size）、
 /// <see cref="AVHWDeviceContext"/>（读 hwctx）外，均从不读取字段。
-/// 强类型指针替代 AutoGen 的 IntPtr 混用，提升调用点可读性与类型安全。
+/// 强类型指针，避免 IntPtr 混用，提升调用点可读性与类型安全。
 /// </summary>
 internal unsafe struct AVDictionary { }
 

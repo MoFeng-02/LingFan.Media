@@ -12,11 +12,11 @@ namespace LingFan.Media.Outputs.AppleAudioUnit;
 /// （走 RemoteIO 共用 AudioUnit 路径，不走 Obj-C AVAudioEngine 封装）。</para>
 /// <para><b>数据模型</b>：AudioUnit 为拉模式——注册 <c>AURenderCallback</c>，CoreAudio 实时线程回调拉取 PCM；
 /// <see cref="Submit"/> 推入托管环形缓冲（500ms 容量），缓冲满时阻塞等待（带 2 秒超时）自带背压；
-/// 回调侧数据不足补零（静音，underrun 不抛错）。</para>
-/// <para><b>异步策略</b>（与 WASAPI/AAudio/OpenSL ES 范本一致）：
+/// 回调侧数据不足补零（静音，欠载不抛错）。</para>
+/// <para><b>异步策略</b>：
 /// 全部成员为同步——AudioUnit C API 均为同步原生调用，无真实 I/O 可 await。
 /// InitializeAsync/DisposeAsync 契约语义由外层包装类承担。</para>
-/// <para><b>音量</b>：软件增益（S16 样本缩放，写入环形缓冲前应用），与 AAudio 一致，避免依赖平台差异化音量 API。</para>
+/// <para><b>音量</b>：软件增益（S16 样本缩放，写入环形缓冲前应用），避免依赖平台差异化音量 API。</para>
 /// <para><b>播放位置</b>：渲染回调累计已消费数据帧数（<see cref="Interlocked"/>），换算时间。</para>
 /// <para><b>AOT 兼容</b>：sealed 类；纯 C API 直接 <c>LibraryImport</c> AudioToolbox.framework；
 /// 渲染回调用 <c>[UnmanagedCallersOnly]</c> 静态方法 + <c>GCHandle</c> refCon，零反射、零动态代码、零 Obj-C 运行时依赖。</para>
@@ -45,7 +45,7 @@ internal sealed unsafe partial class AudioUnitEngine : IDisposable
 
     /// <summary>环形缓冲容量（毫秒）。</summary>
     private const int RingBufferMs = 500;
-    /// <summary>Submit 背压等待超时（毫秒）：2 秒，与 AAudio WriteTimeoutNanos 对齐。</summary>
+    /// <summary>Submit 背压等待超时（毫秒）：2 秒，与 AAudio 的 WriteTimeoutNanos 取同一量级。</summary>
     private const int SubmitTimeoutMs = 2000;
 
     private readonly uint _componentSubType;

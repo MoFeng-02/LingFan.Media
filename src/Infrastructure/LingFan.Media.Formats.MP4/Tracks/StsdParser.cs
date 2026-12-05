@@ -7,7 +7,7 @@ namespace LingFan.Media.Formats.MP4.Tracks;
 /// 视频编码尺寸与解码器私有配置（avcC/hvcC 原始载荷，原样透传解码器）。
 /// </summary>
 /// <remarks>
-/// <b>首期范围</b>：仅消费首条目（sample_description_index 恒 1 口径，与 stsc 解析一致）；
+/// <b>支持范围</b>：仅消费首条目（sample_description_index 恒 1 口径，与 stsc 解析一致）；
 /// 多条目切换形态由回退处理。视频条目按 VisualSampleEntry 布局读宽高，
 /// 其余条目类型（音频等）只记 FourCC 不解析内部布局。
 /// </remarks>
@@ -35,7 +35,7 @@ internal static class StsdParser
         var body = r.ReadSpan((int)entrySize - 8);
         if (format is BoxTypes.Avc1 or BoxTypes.Avc3 or BoxTypes.Hev1 or BoxTypes.Hvc1)
             ParseVisualSampleEntry(body, track);
-        // 非视频条目：首期不解析内部布局（音频轨解封装不在范围内，构建期会显式拒绝）
+        // 非视频条目：当前不解析内部布局（音频轨解封装不在范围内，构建期会显式拒绝）
     }
 
     /// <summary>VisualSampleEntry 布局（第 12.1.3 节）：78 字节固定头后跟子 box（avcC/hvcC 等）。</summary>

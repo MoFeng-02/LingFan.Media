@@ -64,8 +64,8 @@ public partial class App : Application
         // 无空域 GPU 合成上屏（CompositionVideoRenderer）：跨平台零拷贝首选路径，Skia 末级兜底。
         // 须先存在 ISharedGpuSurfaceSourceFactory——Windows=AddD3D11Renderer 注册 D3D11 源；
         // Android/iOS=AddVulkanRenderer 已注册 VulkanSharedSurfaceSourceFactory（承载 AHB->GPU 导入）。
-        // 此前此注册被误锁在 IsWindows() 内，导致 Android 的零拷贝渲染器工厂根本未进入 DI 集合，
-        // EnsurePresenter 仅尝试 Vulkan 直连（控件内无 Pointer 句柄必抛）-> 直接落到 Skia。
+        // 该注册不能锁在 IsWindows() 内：那样 Android 的零拷贝渲染器工厂进不了 DI 集合，
+        // EnsurePresenter 只会尝试 Vulkan 直连（控件内无 Pointer 句柄必抛）-> 直接落到 Skia。
         // 合成器不支持或导入自检失败时，VideoView 经异常驱动回退链干净落到 Skia——本注册不依赖任何平台专属 API。
         //if (OperatingSystem.IsWindows() || OperatingSystem.IsAndroid())
         //{
@@ -100,7 +100,7 @@ public partial class App : Application
             builder.AddCompositionRenderer();
 
         // Android：注册原生 OpenSL ES 音频输出。非 Android 调用会抛 PlatformNotSupportedException，
-        // 故用 OperatingSystem.IsAndroid 守卫（与上方 Windows 守卫同构）。不注册则回落 NoOp 静音。
+        // 故用 OperatingSystem.IsAndroid 守卫（与上方 Windows 守卫同样写法）。不注册则回落 NoOp 静音。
         if (OperatingSystem.IsAndroid())
             builder.AddOpenSlesOutput();
         services.AddLogging(options =>

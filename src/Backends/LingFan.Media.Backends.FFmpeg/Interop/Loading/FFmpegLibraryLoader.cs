@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 namespace LingFan.Media.Backends.FFmpeg.Interop;
 
 /// <summary>
-/// FFmpeg 原生库加载器（自绑定，替代 FFmpeg.AutoGen 的 RootPath + EnsureUnversionedAliases）。
+/// FFmpeg 原生库加载器。
 /// <list type="bullet">
 ///   <item>按平台（Windows/Linux/macOS/iOS/Android）构造带版本号的文件名（如 avutil-61.dll / libavutil.61.dylib / libavutil.so.61）。</item>
 ///   <item>按已知发布版本（9.0 到 4.x）成组探测，保证同一发布内各组件主版本一致（avutil 61 与 avcodec 63 配对 …），杜绝混装错配。</item>
@@ -58,7 +58,7 @@ internal static partial class FF
         }
     }
 
-    /// <summary>失败粘滞态重试：重抛首次失败原因（内层异常），不再静默放行把错误转嫁到首个 P/Invoke 调用点。</summary>
+    /// <summary>失败粘滞态：重抛首次失败原因（内层异常），避免把错误转嫁到首个 P/Invoke 调用点。</summary>
     private static InvalidOperationException RethrowInitFailure() => new(
         "FFmpeg 原生库初始化此前已失败，重试不再静默放行（首次失败原因见内层异常）。", _initFailure);
 
@@ -138,10 +138,10 @@ internal static partial class FF
     }
 
     /// <summary>
-    /// Linux libva（VAAPI）解析：1)系统库若已提供 vaMapBuffer2（libva 大于等于2.21）直接复用（不遮蔽发行版）；
-    /// 2)应用目录树解析 bin 内副本：平级优先，其次递归扫描任意子目录（同组件取版本最高者）。
-    /// 绝对路径预载后，同 soname 的后续 dlopen 复用本副本（不依赖 DT_RUNPATH——glibc 的 dlopen
-    /// 不消费 ffmpeg 库的 RUNPATH，BtbN 构建的 VAAPI 蹦床会因此命中系统旧版并 assert 崩溃）。
+    /// Linux libva（VAAPI）解析：1)系统库已提供 vaMapBuffer2（libva 大于等于2.21）则直接复用；
+    /// 2)否则解析应用目录内副本（bin 平级优先，其次递归扫描，同组件取版本最高者）。
+    /// 绝对路径预载后同 soname 的 dlopen 复用本副本（glibc dlopen 不消费 ffmpeg 库的 DT_RUNPATH，
+    /// 须预载避免命中系统旧版）。
     /// </summary>
     private static void PreloadLinuxVaLibraries(string? baseDir)
     {

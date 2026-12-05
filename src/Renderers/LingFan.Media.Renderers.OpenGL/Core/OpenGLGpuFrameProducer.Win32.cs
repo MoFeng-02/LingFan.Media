@@ -124,10 +124,9 @@ public sealed partial class OpenGLGpuFrameProducer
 
             EnsureBridgeDevice();
 
-            // GPU 一致性守卫：WGL_NV_DX_interop2 强关联「打开它的 GL 上下文」所在 GPU。
-            // 桥接 D3D11 设备（独显优先，与解码器同 GPU）若与 on-screen GL 上下文（窗口所在显示器 GPU）不同卡，
-            // wglDXOpenDeviceNV 返回伪句柄 -> wglDXRegisterObjectNV 直接访问违例崩溃。
-            // 必须在导入阶段拦截：厂商不匹配 -> 回落 CPU（优雅降级，绝不让 on-screen 绘制崩溃）。
+            // GPU 一致性守卫：WGL_NV_DX_interop2 强关联打开它的 GL 上下文所在 GPU；
+            // 桥接 D3D11 设备与 GL 上下文不同卡时 wglDXRegisterObjectNV 会访问违例。
+            // 厂商不匹配即回落 CPU，不让 on-screen 绘制崩溃。
             if (!IsBridgeDeviceGpuCompatibleWithGlContext())
             {
                 CloseHandle(source.Handle);

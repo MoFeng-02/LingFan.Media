@@ -54,8 +54,8 @@ internal sealed unsafe partial class WglContext
 
     private const string OffscreenClassName = "LingFanGLDeviceCtx";
 
-    // HWND_MESSAGE(-3)：纯消息窗口——不参与广播消息/DWM/系统窗口管理，杜绝隐藏顶层窗口
-    // 被系统机制（挂起检测/幽灵化/会话广播）意外销毁导致 DC 失效（wglMakeCurrent err=0 根因）。
+    // HWND_MESSAGE(-3)：纯消息窗口，不参与广播消息/DWM/系统窗口管理，
+    // 避免隐藏顶层窗口被系统机制意外销毁导致 DC 失效。
     private static readonly nint HwndMessage = new(-3);
 
     /// <summary>
@@ -92,8 +92,7 @@ internal sealed unsafe partial class WglContext
         try
         {
             namePtr = Marshal.StringToHGlobalUni(OffscreenClassName);
-            // CS_OWNDC(0x0020)：WGL 上下文要求绑定窗口私有 DC——默认类样式的共享 DC 会被系统
-            // 按 LRU 回收复用，导致 wglMakeCurrent 对自己刚用过的 DC 间歇性失败(err=0)。
+            // CS_OWNDC(0x0020)：WGL 上下文要求窗口私有 DC——默认类样式的共享 DC 会被系统按 LRU 回收复用。
             const uint CsOwndc = 0x0020;
             // 诊断（LINGFAN_WGL_DIAG=1）：记录窗口创建/销毁现场（线程+托管栈），定位「谁销毁了离屏窗口」。
             bool diag = Environment.GetEnvironmentVariable("LINGFAN_WGL_DIAG") == "1";

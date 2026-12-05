@@ -4,16 +4,13 @@ namespace LingFan.Media.Abstractions;
 /// 音频帧。实现 <see cref="IDisposableFrame"/>。
 /// </summary>
 /// <remarks>
-/// <para>Span 访问模式（文档注释）：</para>
+/// <para>Span 访问模式：</para>
 /// <code>
 /// ReadOnlySpan&lt;float&gt; samples = MemoryMarshal.Cast&lt;byte, float&gt;(frame.Data.Span);
 /// ReadOnlySpan&lt;short&gt; samples = MemoryMarshal.Cast&lt;byte, short&gt;(frame.Data.Span);
 /// </code>
 /// <para>属性使用 internal set，<see cref="Reset"/> 方法供解码器复用帧实例（帧池化）。</para>
-/// <para><b>零拷贝支持</b>：<see cref="Data"/> 可直接映射原生引用计数 buffer，
-/// 所有者以中立 <see cref="IDisposable"/> 经 <see cref="Reset"/> 传入；
-/// <see cref="Dispose"/> 与下一次 <see cref="Reset"/> 均会释放所有者（原生引用计数减一）。
-/// 所有者释放后不得再访问 <see cref="Data"/>。</para>
+/// <para><b>零拷贝支持</b>：<see cref="Data"/> 可直接映射原生引用计数 buffer，所有者以中立 <see cref="IDisposable"/> 经 <see cref="Reset"/> 传入；<see cref="Dispose"/> 与下一次 <see cref="Reset"/> 均会释放所有者（原生引用计数减一）。所有者释放后不得再访问 <see cref="Data"/>。</para>
 /// </remarks>
 public sealed class AudioFrame : IDisposableFrame
 {
@@ -98,7 +95,7 @@ public sealed class AudioFrame : IDisposableFrame
         SampleFormat sampleFormat, TimeSpan timestamp, TimeSpan duration, int frameCount,
         IDisposable? dataOwner = null)
     {
-        // 释放旧的零拷贝所有者（防泄漏：池复用路径旧帧可能仍持有原生引用）
+        // 先释放旧的零拷贝所有者：池复用路径下旧帧可能仍持有原生引用。
         _dataOwner?.Dispose();
         _dataOwner = dataOwner;
 

@@ -9,10 +9,10 @@ namespace LingFan.Media.Backends.MediaCodec.Demuxer;
 /// 基于托管 <see cref="MediaExtractor"/> 的 <see cref="IMediaDemuxer"/> 实现（net-android 内置，非手写 P/Invoke）。
 /// </summary>
 /// <remarks>
-/// <para><b>异步策略</b>（与 MFBackend 对称）：</para>
+/// <para><b>异步策略</b>：</para>
 /// <list type="bullet">
 /// <item><see cref="OpenAsync"/>：混合——条件式 <c>await stream.ConnectAsync</c>（仅无地址流需预建连；文件/URL 由系统读取器按地址打开，流不被读取）+
-/// <c>await Task.Run(OpenCore)</c>（伪异步：托管同步调用卸载线程池，与 MF 后端同构）。</item>
+/// <c>await Task.Run(OpenCore)</c>（伪异步：托管同步调用卸载线程池）。</item>
 /// <item><see cref="ReadPacketAsync"/> / <see cref="SeekAsync"/>：伪异步——<c>await Task.Run</c> 卸载同步调用。</item>
 /// <item><see cref="InitializeAsync"/>：接口契约，返回 <c>Task.CompletedTask</c>。</item>
 /// <item><see cref="Close"/> / <see cref="Dispose"/> / <see cref="DisposeAsync"/>：同步释放。</item>
@@ -85,7 +85,7 @@ internal sealed partial class AndroidDemuxer : IMediaDemuxer
         if (string.IsNullOrEmpty(stream.Location))
             await stream.ConnectAsync(ct).ConfigureAwait(false);
 
-        // 伪异步：托管同步调用卸载线程池（与 MFBackend 同构）
+        // 伪异步：托管同步调用卸载线程池
         try
         {
             await Task.Run(() => OpenCore(ct), ct).ConfigureAwait(false);

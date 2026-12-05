@@ -176,7 +176,7 @@ public sealed partial class VideoPipeline
 
                 // 拷贝 PTS 到局部变量：Wait 期间若发生 定位复位，队头帧可能经 FrameQueue.Clear 归还池
                 // 后被复用并改写 Timestamp；使用进入本循环时拷贝的值，避免读到回收后的垃圾时间戳
-                // （同时消除旧 Wait 分支在帧所有权已转移后越界读 frame.Timestamp 的隐患）。
+                // （帧所有权已转移后不得再读 frame.Timestamp，故一律用本地拷贝）。
                 var headTimestamp = head.Timestamp;
                 var action = _synchronizer.CheckVideoFrame(head);
 

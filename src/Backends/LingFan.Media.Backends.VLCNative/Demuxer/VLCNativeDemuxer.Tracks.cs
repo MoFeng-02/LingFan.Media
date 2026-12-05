@@ -13,11 +13,8 @@ internal sealed partial class VLCNativeDemuxer
     /// 播放后重取轨道元数据。
     /// </summary>
     /// <remarks>
-    /// 关键修正：VLC 在「播放前」经 <c>libvlc_media_parse_with_options</c> 枚举的轨道常漏列视频轨
-    /// （尤其启用硬解 <c>--avcodec-hw=any</c> 与无头 <c>--vout=dummy</c> 时），导致 <c>_videoTrackIndex</c> 恒为 -1、
-    /// 视频内存回调不被注册、视频帧全丢。
-    /// 真实可靠的视频存在性信号是<b>播放后</b> <c>OnVideoFormat</c> 回调是否触发；此处以
-    /// 「tracks_get 含视频轨 OR 格式回调已触发」为存在性判据，补全 <see cref="_tracks"/>。
+    /// 播放前 tracks_get 常漏列视频轨（硬解 / <c>--vout=dummy</c> 时），
+    /// 存在性判据 = 「tracks_get 含该轨 OR 对应格式回调已触发」，据此补全 <see cref="_tracks"/>。
     /// </remarks>
     private IReadOnlyList<MediaTrack> BuildTracksAfterPlayback(nint media)
     {

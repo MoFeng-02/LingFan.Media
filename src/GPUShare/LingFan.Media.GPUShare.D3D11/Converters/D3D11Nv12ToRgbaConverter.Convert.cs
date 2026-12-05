@@ -75,7 +75,7 @@ public sealed partial class D3D11Nv12ToRgbaConverter
             bool acquired = false;
             try
             {
-                // VP 输入改为普通 NV12 纹理（绕过 DECODER 绑定 + 数组纹理的驱动限制）：
+                // VP 输入使用普通 NV12 纹理（绕过 DECODER 绑定 + 数组纹理的驱动限制）：
                 // 1) 确保普通 NV12 中转纹理（ArraySize=1, BindFlags=0, MiscFlags=0）存在。
                 EnsureSingleNv12((int)inputTexDesc.Width, (int)inputTexDesc.Height);
 
@@ -116,9 +116,8 @@ public sealed partial class D3D11Nv12ToRgbaConverter
                 }
 
                 // 3. VideoProcessorBlt：NV12 -> BGRA。先试直写共享输出纹理；
-                //    部分驱动上 VP 拒绝直写 SharedKeyedMutex|SharedNTHandle 纹理（E_INVALIDARG），
-                //    失败则自动切换 staging 中转：Blt->非共享纹理->CopySubresourceRegion->共享纹理
-                //    （全程 GPU 内，零 CPU 回读，仅多一次 GPU 内 BGRA 拷贝）。
+                //    部分驱动拒绝直写 SharedKeyedMutex|SharedNTHandle 纹理（E_INVALIDARG），
+                //    失败则切换 staging 中转（Blt->非共享纹理->CopySubresourceRegion->共享纹理，全程 GPU 内）。
                 var stream = new D3D11VideoProcessorStream
                 {
                     Enable = 1,

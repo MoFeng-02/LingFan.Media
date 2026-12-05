@@ -127,10 +127,10 @@ internal static class AndroidCodecMaps
 
     /// <summary>将 AOSP pcm-encoding 值映射到 LingFan <see cref="SampleFormat"/>；不支持返回 null。</summary>
     /// <remarks>
-    /// 值取自 net-android 非废弃的 <c>Android.Media.Encoding</c> 枚举（对应 AOSP <c>ENCODING_PCM_*</c>；
-    /// 旧常量字段在 .NET 绑定已标 <c>[Obsolete(..., true)]</c>，不可引用）。
+    /// 值取自 net-android 的 <c>Android.Media.Encoding</c> 枚举（对应 AOSP <c>ENCODING_PCM_*</c>；
+    /// 同名的常量字段在 .NET 绑定已标 <c>[Obsolete(..., true)]</c>，不可引用）。
     /// <c>Pcm8bit</c> 与 <c>Pcm24bitPacked</c> 无对应 LingFan 枚举
-    /// （8-bit 无 S8、24-bit 打包为 3 字节/样本），按「绝不假绿」原则返回 null 供调用方诚实失败。
+    /// （8-bit 无 S8、24-bit 打包为 3 字节/样本），返回 null 由调用方明确失败。
     /// </remarks>
     public static SampleFormat? PcmEncodingToSampleFormat(int encoding)
     {

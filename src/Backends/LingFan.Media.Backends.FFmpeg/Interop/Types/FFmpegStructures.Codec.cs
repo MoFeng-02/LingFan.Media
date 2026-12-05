@@ -177,7 +177,7 @@ internal unsafe struct AVCodecContext
     public int sample_rate;
     public AVSampleFormat sample_fmt;
     public AVChannelLayout ch_layout;  // 音频布局（5.0+ 取代 channel_layout，offset 352）
-    // 以下字段严格对齐 AutoGen 8.1.0 权威偏移（avcodec.h），顺序补全至 extra_hw_frames@572：
+    // 以下字段严格对齐 avcodec.h 的权威偏移，顺序补全至 extra_hw_frames@572：
     public int frame_size;             // @376
     public int block_align;            // @380
     public int cutoff;                 // @384

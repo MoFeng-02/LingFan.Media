@@ -122,16 +122,12 @@ internal sealed partial class WasapiRenderLoop
                 $"音频帧数据不足：期望 {expectedDataSize} 字节，实际 {frame.Data.Length} 字节。", nameof(frame));
         }
 
-        // 分段写入 + 缓冲事件续写，既不丢样本也不死锁。要点：
-        //  (1)若要求「整帧连续空间」并硬阻塞，配合 BeginStreamingAsync 在 !_initialized 时 early-return
-        //    （preroll 从未 arm）-> 设备永不 Start -> 引擎不消费 -> 缓冲恒满 -> 每帧超时 -> 音频饥饿死锁；
-        //    且启动锚点永不捕获 -> 主时钟恒 0 -> 视频管线永久 Wait（现象：present=1、dropped=0，画面全程冻结）。
-        //  (2)若改为「只写 available、写不下的直接丢弃」：解了死锁，却把背压变成了采样丢弃 ->
-        //    持续跳样 -> 电音 / 音频加速（submitted 远小于 played 即此症状）。
-        //  (3)本实现：循环分段写入直至整帧写完；空间不足时在渲染线程内等一次引擎缓冲事件后续写。
-        //    Submit 本就阻塞等待渲染线程完成，故此举等价于「把音频管线节流到设备实时速率」——正确的背压形态，
-        //    一个采样都不丢。等待有 BufferWaitTimeoutMs 上限 + _shutdownEvent 立即放弃，绝不退化为无界阻塞。
-        //    帧大小可超过设备缓冲区（分段天然支持），故不再限制 frame.FrameCount <= _bufferSize。
+        // 分段写入 + 缓冲事件续写：循环分段写入直至整帧写完；空间不足时在渲染线程内等一次引擎缓冲事件后续写。
+        // Submit 本就阻塞等待渲染线程完成，等价于把音频管线节流到设备实时速率（背压，不丢采样）。
+        // 不可要求整帧连续空间硬阻塞（preroll 未 arm 时设备永不 Start，会饥饿死锁），
+        // 也不可只写 available 丢弃余量（背压变丢样，产生跳样杂音）。
+        // 等待有 BufferWaitTimeoutMs 上限 + _shutdownEvent 立即放弃，不无界阻塞。
+        // 帧大小可超过设备缓冲区（分段天然支持）。
         int totalFrames = frame.FrameCount;
         int writtenFrames = 0;
 
@@ -292,3 +288,4 @@ internal sealed partial class WasapiRenderLoop
         return hr < 0 ? 0 : padding;
     }
 }
+

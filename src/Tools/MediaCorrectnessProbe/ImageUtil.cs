@@ -219,7 +219,7 @@ internal static partial class ImageUtil
     /// 按 1:1 原始分辨率落盘若干帧（<b>不做任何缩放</b>），每帧输出彩色 + 纯 Y 灰度两张。
     /// </summary>
     /// <remarks>
-    /// 存在意义：contact_sheet 每格仅 320 宽（1906 到 320 = 5.96x 缩小），
+    /// 存在意义：contact_sheet 每格仅 320 宽（对高分辨率源是数倍缩小），
     /// 在其上判断"有无污染物"等于在重采样产物上找证据。定位画质问题必须看原始像素。
     /// </remarks>
     internal static List<string> DumpFullFrames(

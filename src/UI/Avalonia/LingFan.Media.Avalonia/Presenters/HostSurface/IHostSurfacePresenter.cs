@@ -21,7 +21,7 @@ namespace LingFan.Media.Avalonia;
 /// 底层共享表面（VkImage/VkDeviceMemory 等）归表面源所有，实现只借用、绝不释放。</para>
 /// <para><b>范围说明</b>：本契约覆盖「Skia 通道家族」（Vulkan 纹理 / GL 纹理 / CPU 图像等
 /// Skia 可采样形态）；Composition 导入通道生命周期不同（SurfaceVisual + UpdateAsync），
-/// 由独立渲染器经既有 <c>IVideoRenderer</c> 级插拔覆盖。</para>
+/// 由独立渲染器经 <c>IVideoRenderer</c> 级插拔覆盖。</para>
 /// <para><b>AOT 兼容</b>：接口 + sealed 无状态实现，零反射。</para>
 /// </remarks>
 public interface IHostSurfacePresenter

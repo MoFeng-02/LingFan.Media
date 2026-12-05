@@ -7,8 +7,8 @@ namespace LingFan.Media.Core;
 /// </summary>
 /// <remarks>
 /// <para>理想节奏：墙钟间隔 约等于 PTS 间隔，jitter 约等于 0。</para>
-/// <para><b>突发</b>（间隔 &lt; 5ms）= 多帧被攒住后批量放行 则 肉眼「突然向前」。</para>
-/// <para><b>停滞</b>（间隔 &gt; 2 倍标称帧距）= 帧没赶上呈现时刻 则 肉眼「卡住」。</para>
+/// <para><b>突发</b>（间隔 &lt; 5ms）= 多帧被攒住后批量放行，导致肉眼「突然向前」。</para>
+/// <para><b>停滞</b>（间隔 &gt; 2 倍标称帧距）= 帧没赶上呈现时刻，导致肉眼「卡住」。</para>
 /// <para><b>PTS 倒退</b> = 真实乱序（队列/线程竞态），与时钟无关，性质更严重。</para>
 /// </remarks>
 internal sealed class PresentPacingRecorder

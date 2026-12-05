@@ -184,9 +184,7 @@ internal sealed unsafe partial class VulkanRenderer
         else
         {
             // 尺寸不同（缩放）或格式不同（R/B 顺序 / UNORM 与 sRGB 之间 转换）-> Blit（Linear 过滤）
-            // 修正：此前直接 SrcOffsets=整源 -> DstOffsets=整目标（拉伸填满），
-            // 未应用 ScaleMode（默认 Uniform 保比例）-> 竖屏视频在横屏窗口被拉变形。
-            // 与软帧路径（UploadSoftwareFrame 的 ComputeBlitRects）对齐：按 ScaleMode 计算源/目标矩形，
+            // 与软帧路径（UploadSoftwareFrame）对齐：按 ScaleMode 计算源/目标矩形，
             // Uniform 时先清黑底留信箱边（Fill=拉伸满、Uniform=居中保比例黑边、UniformToFill=cover 裁剪）。
             ComputeBlitRects(srcW, srcH, (int)dstW, (int)dstH, ScaleMode,
                 out int sX, out int sY, out int sW, out int sH,

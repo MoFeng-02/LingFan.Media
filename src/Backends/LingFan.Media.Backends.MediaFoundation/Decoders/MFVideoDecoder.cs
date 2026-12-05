@@ -65,9 +65,8 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
 
     private readonly ILogger<MFVideoDecoder> _logger;
     private bool _initialized;
-    // MFStartup/MFShutdown 配对标志：Initialize 成功调用 MFStartup 后置 true，
-    // ReleaseComObjects 中配对 MFShutdown 并复位。防回归：只 Startup 不 Shutdown 会使进程级平台
-    // 引用计数只增不减，MF 平台常驻进程永不释放（内存/句柄泄漏）。
+    // MFStartup/MFShutdown 配对标志：Initialize 成功后置 true，ReleaseComObjects 中配对递减并复位。
+    // 只 Startup 不 Shutdown 会使进程级平台引用计数失衡。
     private bool _mfStartupAcquired;
 
     // 两阶段关闭协议构件：关闸 -> 排空在途原生调用 -> 独占释放或有意泄漏。
@@ -123,7 +122,7 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
 
     // SourceReader 自带硬解「直通包」路径
     // MFDemuxer 建 SourceReader 时挂 MF_SOURCE_READER_D3D_MANAGER + ENABLE_HARDWARE_TRANSFORMS，
-    // 并把视频流输出协商为 NV12 则 ReadSample 直接吐【已解码】样本。此时 packet 携带：
+    // 并把视频流输出协商为 NV12，ReadSample 就直接吐【已解码】样本。此时 packet 携带：
     //   (1) DecodedFrameResource（DXGI 纹理）  -> 真·零拷贝，本类只做所有权移交，绝不再过 MFT；
     //   (2) Width/Height/Stride + NV12 字节    -> CPU 回落，本类只做去 stride 紧凑化，仍省掉二次解码。
     // 未命中直通（属性挂载失败/流未协商成功）时 packet 仍是压缩裸流，走原 MFT 路径 —— 行为完全不变。
@@ -179,10 +178,10 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
             return new ValueTask<VideoFrame?>((VideoFrame?)null);
         try
         {
-            // 0. 【直通分支】SourceReader 已在 demuxer 内完成硬解 则 本类不得再过一遍 MFT。
+            // 0. 【直通分支】SourceReader 已在 demuxer 内完成硬解，本类不得再过一遍 MFT。
             //    必须置于下方 `packet.Data.Length == 0` 守卫【之前】：GPU 纹理直通包的 Data 恰是
             //       ReadOnlyMemory<byte>.Empty（帧全程在显存，没有系统内存副本），落到那条守卫上会被
-            //       整帧静默丢弃 则 画面全黑而日志无任何异常（正是设计原则明令禁止的静默失效）。
+            //       整帧静默丢弃，导致画面全黑而日志无任何异常（设计原则明令禁止的静默失效）。
             //    未命中直通的压缩包（Width<=0 且无 DecodedFrameResource）原样落到下方 MFT 路径。
             var passthrough = TryBuildPassthroughFrame(packet);
             if (passthrough is not null)
@@ -202,8 +201,8 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
                 // 2. ProcessInput。
                 // MFT 契约：MF_E_NOTACCEPTING 意为「**本包未被接收**」——MFT 内部尚有
                 //    未取走的输出占着位置，必须先 ProcessOutput 排空、再**重投同一 sample**。
-                //    它绝不是「非致命可忽略」：旧实现吞掉该码后 finally 直接 Release(sample)，
-                //    压缩包就此蒸发 则 参考帧缺失（花屏）+ PTS 缺口（卡顿/回弹）。
+                //    它绝不是「非致命可忽略」：吞掉该码并在 finally 直接 Release(sample)，
+                //    压缩包就此蒸发，造成参考帧缺失（花屏）+ PTS 缺口（卡顿/回弹）。
                 //    MFT 未接收时不会 AddRef，我方引用仍然有效，故可安全重投。
                 int hr = _processInput!(_transform, 0, sample, 0);
                 for (int attempt = 0;

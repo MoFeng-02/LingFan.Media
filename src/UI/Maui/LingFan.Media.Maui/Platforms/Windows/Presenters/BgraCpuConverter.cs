@@ -11,9 +11,9 @@ namespace LingFan.Media.Maui.Platforms.Windows.Presenters;
 /// 「打包格式互换」（如 RGBA 到 BGRA），对平面 YUV 一律透传（见其注释「平面/YUV 等复杂转换
 /// 留给 FFmpeg/GPU」）。而 Win2D 的 <c>CanvasBitmap</c> 不接受 YUV 像素格式，
 /// 必须在交给 D2D 之前变成 BGRA。Avalonia 层的 <c>SkiaVideoPresenter.Yuv.cs</c> 出于同样原因
-/// 自带了一份 CPU 转换——渲染器自备格式转换是本仓既有分工，不属重复实现。</para>
-/// <para><b>性能定位</b>：这是兜底路径。1080p 逐像素转换在 Release 下约数毫秒，
-/// 能维持播放但会占用管线线程；硬解 + GPU 采样路径（<see cref="BgraGpuConverter"/>）才是正路。</para>
+/// 自带了一份 CPU 转换——渲染器自备格式转换是本仓的分工，不属重复实现。</para>
+/// <para><b>性能定位</b>：这是兜底路径，逐像素转换占用管线线程；
+/// 硬解 + GPU 采样路径（<see cref="BgraGpuConverter"/>）优先。</para>
 /// <para><b>色度上采样</b>：采用最近邻（不插值）。4:2:0 的色度块在放大时会有可见的方块感，
 /// 但这是兜底路径，且插值会成倍增加 CPU 开销；硬解路径由 VideoProcessor 做高质量上采样。</para>
 /// <para>AOT 兼容：sealed、无反射、热循环用裸指针。</para>

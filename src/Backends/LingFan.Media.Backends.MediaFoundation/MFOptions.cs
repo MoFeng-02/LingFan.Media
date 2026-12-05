@@ -4,7 +4,6 @@ namespace LingFan.Media.Backends.MediaFoundation;
 /// MediaFoundation 后端配置选项。
 /// </summary>
 /// <remarks>
-/// 从 BackendStubs.cs 迁移至 MediaFoundation 后端项目。
 /// MediaFoundation 后端仅 Windows 可用，其他平台运行时检测后抛 PlatformNotSupportedException。
 /// </remarks>
 public sealed class MediaFoundationOptions
@@ -20,18 +19,14 @@ public sealed class MediaFoundationOptions
     /// </summary>
     /// <remarks>
     /// <para>
-    /// 为 <see langword="true"/> 时，MFDemuxer 会把视频流输出类型协商为 NV12，令 SourceReader 内部自行完成解码，
+    /// 为 <see langword="true"/> 时，MFDemuxer 把视频流输出类型协商为 NV12，SourceReader 内部完成解码，
     /// <c>MFVideoDecoder</c> 退化为直通——少一次 MFT 往返，是默认的高效路径。
     /// </para>
     /// <para>
-    /// <b>置为 <see langword="false"/> 的唯一用途是零拷贝定界</b>：跳过上述协商，让视频流继续输出压缩裸流，
-    /// 强制走「<c>MFVideoDecoder</c> 自管 MFT + 自行 SET_D3D_MANAGER」回落路径。两条路径的帧落点对照即可定性：
+    /// 为 <see langword="false"/> 时跳过协商，视频流输出压缩裸流，
+    /// 走「<c>MFVideoDecoder</c> 自管 MFT + 自行 SET_D3D_MANAGER」路径。
+    /// 诊断开关，非性能开关；日常播放保持默认 <see langword="true"/>。
     /// </para>
-    /// <list type="bullet">
-    /// <item>自管 MFT 能出 <c>IMFDXGIBuffer</c> 则 读回发生在 <b>SourceReader 封装层</b>，MF 后端应改走自管 MFT。</item>
-    /// <item>自管 MFT 同样出系统内存 则 读回发生在 <b>MFT/驱动层</b>（须先排除 D3D 管理器绑定时机错误，再判定该 codec 无零拷贝解）。</item>
-    /// </list>
-    /// <para>诊断开关，非性能开关；日常播放请保持默认 <see langword="true"/>。</para>
     /// </remarks>
     public bool EnableReaderDecodeFusion { get; set; } = true;
 }
