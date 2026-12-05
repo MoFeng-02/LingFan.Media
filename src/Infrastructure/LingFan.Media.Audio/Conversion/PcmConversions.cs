@@ -21,28 +21,44 @@ internal static class PcmConversions
     /// <summary>将 PCM 字节解码为 float 采样（范围约 [-1, 1]）。</summary>
     /// <param name="pcm">对齐的 PCM 字节（长度 = sampleCount * BytesPerSample）。</param>
     /// <param name="fmt">采样格式。</param>
-    /// <param name="dest">输出 float 缓冲（长度 = sampleCount）。</param>
+    /// <param name="dest">输出 float 缓冲（长度不小于 sampleCount）。</param>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="pcm"/> 长度不是格式宽度的整数倍，或 <paramref name="dest"/> 短于采样数。
+    /// </exception>
+    /// <remarks>
+    /// 长度不符在入口显式拒绝：热路径里靠 <see cref="MemoryMarshal.Cast{TFrom, TTo}(ReadOnlySpan{TFrom})"/>
+    /// 与逐个索引写出触发的越界异常，抛出的类型随分支而变（索引越界与参数越界混杂），
+    /// 现场只能看到一个与调用点无关的堆栈。统一在这里报出「哪一侧有多长」更容易定位。
+    /// </remarks>
     public static void DecodeToFloat(ReadOnlySpan<byte> pcm, SampleFormat fmt, Span<float> dest)
     {
+        int bps = BytesPerSample(fmt);
+        if (pcm.Length % bps != 0)
+            throw new ArgumentException($"PCM 字节长度 {pcm.Length} 不是采样宽度 {bps} 的整数倍。", nameof(pcm));
+
+        int count = pcm.Length / bps;
+        if (dest.Length < count)
+            throw new ArgumentException($"目的缓冲长度 {dest.Length} 短于采样数 {count}（{fmt}）。", nameof(dest));
+
         switch (fmt)
         {
             case SampleFormat.S16:
             {
                 var s = MemoryMarshal.Cast<byte, short>(pcm);
-                for (int i = 0; i < s.Length; i++) dest[i] = s[i] / 32768f;
+                for (int i = 0; i < count; i++) dest[i] = s[i] / 32768f;
                 break;
             }
             case SampleFormat.S32:
             {
                 var s = MemoryMarshal.Cast<byte, int>(pcm);
-                for (int i = 0; i < s.Length; i++) dest[i] = s[i] / 2147483648f;
+                for (int i = 0; i < count; i++) dest[i] = s[i] / 2147483648f;
                 break;
             }
             case SampleFormat.F32:
-                MemoryMarshal.Cast<byte, float>(pcm).CopyTo(dest);
+                MemoryMarshal.Cast<byte, float>(pcm)[..count].CopyTo(dest);
                 break;
             default:
-                MemoryMarshal.Cast<byte, float>(pcm).CopyTo(dest);
+                MemoryMarshal.Cast<byte, float>(pcm)[..count].CopyTo(dest);
                 break;
         }
     }
@@ -50,9 +66,16 @@ internal static class PcmConversions
     /// <summary>将 float 采样编码为 PCM 字节（clamp 到格式范围）。</summary>
     /// <param name="samples">float 采样（范围约 [-1, 1]）。</param>
     /// <param name="fmt">目标采样格式。</param>
-    /// <param name="dest">输出 PCM 字节（长度 = samples.Length * BytesPerSample）。</param>
+    /// <param name="dest">输出 PCM 字节（长度不小于 samples.Length * BytesPerSample）。</param>
+    /// <exception cref="ArgumentException">输出缓冲短于所需字节数。</exception>
+    /// <remarks>长度校验与 <see cref="DecodeToFloat"/> 对称，理由见该方法的 remarks。</remarks>
     public static void EncodeFromFloat(ReadOnlySpan<float> samples, SampleFormat fmt, Span<byte> dest)
     {
+        int bps = BytesPerSample(fmt);
+        int needed = samples.Length * bps;
+        if (dest.Length < needed)
+            throw new ArgumentException($"目的缓冲长度 {dest.Length} 短于所需 {needed} 字节（{fmt}）。", nameof(dest));
+
         switch (fmt)
         {
             case SampleFormat.S16:

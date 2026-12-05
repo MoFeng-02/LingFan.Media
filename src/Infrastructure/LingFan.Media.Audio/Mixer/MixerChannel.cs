@@ -25,6 +25,7 @@ public sealed class MixerChannel : IDisposable
     private int _count;
     private readonly object _lock = new();
     private int _inputChannels;
+    private bool _disposed;
 
     /// <summary>通道最近一次提交输入的声道数（供 AudioMixer 自动声道转换）。</summary>
     public int InputChannels => _inputChannels;
@@ -65,9 +66,15 @@ public sealed class MixerChannel : IDisposable
     /// 提交音频数据到通道。
     /// </summary>
     /// <param name="frame">音频帧（数据被解码并拷贝到内部环形缓冲，frame 本身不被 Dispose）。</param>
+    /// <exception cref="ObjectDisposedException">通道已释放。</exception>
+    /// <remarks>
+    /// 释放后再写入会重新从池里租一块缓冲，表面上「还能用」，实际通道已从混音器摘除，
+    /// 写进去的数据再也不会被读出——这类误用必须当场暴露，而不是变成安静的丢音。
+    /// </remarks>
     public void Submit(AudioFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
         var fmt = frame.SampleFormat;
         int bps = PcmConversions.BytesPerSample(fmt);
@@ -181,6 +188,7 @@ public sealed class MixerChannel : IDisposable
             _count = 0;
             _readPos = 0;
             _writePos = 0;
+            _disposed = true;
         }
     }
 }

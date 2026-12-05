@@ -141,11 +141,14 @@ public sealed class ReverbEffect : IAudioEffect
                     _preDelayPos[ch] = (_preDelayPos[ch] + 1) % _preDelayLen;
                 }
 
-                // 并联 comb
+                // 并联 comb：四路输出求平均而不是直接求和。
+                // 直接相加时，四路在冲激后的响应叠加可达输入的 4 倍以上，满量程输入
+                // 在 ReverbTime=10、Wet=1 时必然削波——把湿度拧大变成了拧大音量。
                 float y = 0f;
                 int baseC = ch * combCount;
                 for (int c = 0; c < combCount; c++)
                     y += _combs[baseC + c].Process(delayed);
+                y /= combCount;
 
                 // 串联 allpass
                 int baseA = ch * allCount;
