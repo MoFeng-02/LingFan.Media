@@ -559,20 +559,38 @@
       "collapsed": false,
       "items": [
         {
-          "text": "BackendStubs",
-          "link": "/api/extensions/backendstubs"
+          "text": "Discovery",
+          "collapsed": true,
+          "items": [
+            {
+              "text": "ModuleExtensions",
+              "link": "/api/extensions/discovery-moduleextensions"
+            }
+          ]
         },
         {
-          "text": "MediaBuilderPipelineExtensions",
-          "link": "/api/extensions/mediabuilderpipelineextensions"
+          "text": "Registration",
+          "collapsed": true,
+          "items": [
+            {
+              "text": "MediaBuilderPipelineExtensions",
+              "link": "/api/extensions/registration-mediabuilderpipelineextensions"
+            },
+            {
+              "text": "ServiceCollectionExtensions",
+              "link": "/api/extensions/registration-servicecollectionextensions"
+            }
+          ]
         },
         {
-          "text": "ModuleExtensions",
-          "link": "/api/extensions/moduleextensions"
-        },
-        {
-          "text": "ServiceCollectionExtensions",
-          "link": "/api/extensions/servicecollectionextensions"
+          "text": "Stubs",
+          "collapsed": true,
+          "items": [
+            {
+              "text": "BackendStubs",
+              "link": "/api/extensions/stubs-backendstubs"
+            }
+          ]
         }
       ]
     }
@@ -1137,20 +1155,38 @@
       "collapsed": false,
       "items": [
         {
-          "text": "BackendStubs",
-          "link": "/zh/api/extensions/backendstubs"
+          "text": "Discovery",
+          "collapsed": true,
+          "items": [
+            {
+              "text": "ModuleExtensions",
+              "link": "/zh/api/extensions/discovery-moduleextensions"
+            }
+          ]
         },
         {
-          "text": "MediaBuilderPipelineExtensions",
-          "link": "/zh/api/extensions/mediabuilderpipelineextensions"
+          "text": "Registration",
+          "collapsed": true,
+          "items": [
+            {
+              "text": "MediaBuilderPipelineExtensions",
+              "link": "/zh/api/extensions/registration-mediabuilderpipelineextensions"
+            },
+            {
+              "text": "ServiceCollectionExtensions",
+              "link": "/zh/api/extensions/registration-servicecollectionextensions"
+            }
+          ]
         },
         {
-          "text": "ModuleExtensions",
-          "link": "/zh/api/extensions/moduleextensions"
-        },
-        {
-          "text": "ServiceCollectionExtensions",
-          "link": "/zh/api/extensions/servicecollectionextensions"
+          "text": "Stubs",
+          "collapsed": true,
+          "items": [
+            {
+              "text": "BackendStubs",
+              "link": "/zh/api/extensions/stubs-backendstubs"
+            }
+          ]
         }
       ]
     }

@@ -24,8 +24,8 @@ public sealed class MediaTrack
 
 ## 备注
 
-Codec 字段拆为 `VideoCodec` / `AudioCodec` / `SubtitleCodec`
-三个独立可空属性，不用泛型。
+Codec 用 `VideoCodec` / `AudioCodec` / `SubtitleCodec`
+三个独立可空属性表达，不用泛型。
 
 ## 成员
 

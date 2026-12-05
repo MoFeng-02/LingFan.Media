@@ -24,17 +24,11 @@ public static class Bt601FullRange
 
 ## Remarks
 
-Formula (Y/U/V is 0..255 integer field, chroma center 128):
-R = Y + `Rv`· (V-128)；
-G = Y - `Gu`· (U-128) - `Gv`· (V-128)；
-B = Y + `Bu`· (U-128)； The result was clamped down to 0..255.
+公式（Y/U/V 为 0..255 整数域，色度中心 128）：R = Y + `Rv`·(V-128)；G = Y - `Gu`·(U-128) - `Gv`·(V-128)；B = Y + `Bu`·(U-128)；结果钳制到 0..255。
 
-Normalized domain (0.. 1. Chromaticity center 0.5) Use the same set of coefficients. GPU shader path
-(D3D11 HLSL / GLSL / MSL / SPIR-V) embeds the same set of values. When modifying this class, you must simultaneously verify all shader sources,
-Otherwise, the CPU backing and GPU main path color drift.
+归一化域（0..1，色度中心 0.5）使用同一组系数。GPU 着色器路径（D3D11 HLSL / GLSL / MSL / SPIR-V）内嵌同一组数值，修改本类时须同步核对各着色器源，否则 CPU 兜底与 GPU 主路径色彩漂移。
 
-This class only covers the BT.601-Full default matrix; BT.709/BT.2020 with limited-range compensation factors
-Selected separately by the consumer according to `VideoColorInfo`, not covered by this category.
+本类只覆盖 BT.601-Full 默认矩阵；BT.709/BT.2020 与 limited-range 补偿系数由消费方按 `VideoColorInfo` 另行选择，不在本类范围。
 
 ## Members
 

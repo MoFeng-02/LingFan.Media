@@ -41,8 +41,7 @@ public readonly record struct SharedGpuSurfaceDescriptor(
 
 ## 备注
 
-**纯数据**：不持有所有权，不可释放——底层纹理/内存生命周期归产出它的
-`ISharedGpuSurfaceSource` 管理。
+**纯数据**：不持有所有权，不可释放——底层纹理/内存生命周期归产出它的 `ISharedGpuSurfaceSource` 管理。
 
 **字段语义表（按 `Kind` 分派，唯一约定）**：
 
@@ -58,15 +57,9 @@ VulkanNativeImage                 VkImage（同 NativeImage）    VkImage       
 GlTexture                         源 AHB 句柄（溯源/诊断）     EGLImageKHR        0                   0                     0
 ```
 
-**填表规则**：表中未列出的原生字段必须保持 0——它们对该 Kind 无意义，
-非 0 会让消费方（或 `HasNativeImage` 这类守卫）误判路径可用。
-同一字段在不同 Kind 下含义不同，消费方必须先看 `Kind` 再解引用句柄。
+**填表规则**：表中未列出的原生字段必须保持 0——它们对该 Kind 无意义，非 0 会让消费方（或 `HasNativeImage` 这类守卫）误判路径可用。同一字段在不同 Kind 下含义不同，消费方必须先看 `Kind` 再解引用句柄。
 
-**句柄存活期**：句柄只在「生产者持有」的这段时间内有效——表内的原生句柄
-（尤其是 `VulkanOpaquePosixFileDescriptor` 的 fd 与
-`IOSurfaceRef` 的引用）由生产者持有至下一次
-`TryWriteFrame` 或该源 `Dispose` 为止。
-消费方若需跨调用持有，必须自行 dup / CFRetain 并承担对应释放责任；只在本帧内使用则无需复制。
+**句柄存活期**：句柄只在「生产者持有」的这段时间内有效——表内的原生句柄（尤其是 `VulkanOpaquePosixFileDescriptor` 的 fd 与 `IOSurfaceRef` 的引用）由生产者持有至下一次 `TryWriteFrame` 或该源 `Dispose` 为止。消费方若需跨调用持有，必须自行 dup / CFRetain 并承担对应释放责任；只在本帧内使用则无需复制。
 
 **AOT 兼容**：readonly record struct，无反射、无装箱路径。
 
@@ -80,14 +73,9 @@ public bool IsValid => Handle != IntPtr.Zero && Width > 0 && Height > 0;
 
 句柄是否有效（非空且尺寸为正）。
 
-**校验范围**：只校验 `Handle` 非空与宽高为正，**不**按 `Kind`
-校验该类型必填的原生字段是否齐备。
+**校验范围**：只校验 `Handle` 非空与宽高为正，**不**按 `Kind` 校验该类型必填的原生字段是否齐备。
 
-**按 Kind 的完整判据**见 `SharedGpuSurfaceDescriptor` 的字段语义表：
-消费方在真正导入前必须自行对照该表检查本 Kind 的必填字段（如
-`VulkanNativeImage` 须同时具备 NativeImage / NativeDeviceMemory /
-NativeVkFormat / NativeImageLayout / 队列族与 MemorySize；`GlTexture`
-须具备 NativeImage 与 NativeVkFormat）。只凭本属性判定会放过「句柄非空但原生参数不全」的描述符。
+**按 Kind 的完整判据**见 `SharedGpuSurfaceDescriptor` 的字段语义表：消费方在真正导入前必须自行对照该表检查本 Kind 的必填字段（如 `VulkanNativeImage` 须同时具备 NativeImage / NativeDeviceMemory / NativeVkFormat / NativeImageLayout / 队列族与 MemorySize；`GlTexture` 须具备 NativeImage 与 NativeVkFormat）。只凭本属性判定会放过「句柄非空但原生参数不全」的描述符。
 
 ### 0
 
@@ -101,9 +89,6 @@ public bool HasNativeImage =>
 
 是否携带同 device 直采样所需的全套原生参数（VkImage + VkDeviceMemory + 格式 + 布局）。
 
-**用途**：供消费方在导入前做守卫——为 `false` 表示描述符不足以走
-`VulkanNativeImage` 直采样路径，应回退到导出/导入路径。
+**用途**：供消费方在导入前做守卫——为 `false` 表示描述符不足以走 `VulkanNativeImage` 直采样路径，应回退到导出/导入路径。
 
-**判据只看上述四个字段、不看 `Kind`**：按字段语义表，非
-`VulkanNativeImage` 的 Kind 不应填这些字段，故结果自然为
-`false`。
+**判据只看上述四个字段、不看 `Kind`**：按字段语义表，非 `VulkanNativeImage` 的 Kind 不应填这些字段，故结果自然为 `false`。

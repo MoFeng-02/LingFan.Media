@@ -25,17 +25,13 @@ public sealed class GpuDeviceLostException : Exception
 
 ## Remarks
 
-**Causes**: Device loss caused by driver crash/reset (TDR), GPU removal (external graphics card removed),
-Driver upgrades and similar issues cause permanent failure of the device and all its resources (textures/buffers/swap chains), causing any subsequent calls to fail.
+**成因**：驱动崩溃/重置（TDR）、GPU 移除（外接显卡拔出）、驱动升级——设备及其全部资源（纹理/缓冲/交换链）永久失效，任何后续调用都会失败。
 
-**Semantics**: The renderer throws this exception when it detects a device loss (replacing the generalized `InvalidOperationException`),
-This allows the upper layer to distinguish by type between "failures recoverable by device rebuild" and "logical errors."
+**语义**：渲染器检测到设备丢失时抛出本异常，使上层能以类型区分「重建设备即可恢复的故障」与「逻辑错误」。
 
-**Recovery Path**: Exceptions are thrown along the Present/Clear call chain to the session layer; The caller releases the current
-Play the session and rebuild (reopenAsync -&gt; Attach) — the renderer factory will recreate the device.
+**恢复路径**：异常沿 Present/Clear 调用链上抛至会话层，调用方释放当前播放会话并重建（重新 OpenAsync -&gt; Attach），渲染器工厂会重新创建设备。
 
-**Neutrality**: BCL dependency only, without carrying any graphical API specific types; Diagnostic details (DeviceRemovedReason, etc.)
-Carried by message text. AOT compatibility: non-serialized constructs (binary serialization under Native AOT is not supported).
+**中立性**：仅 BCL 依赖，不携带任何图形 API 具体类型，诊断细节（DeviceRemovedReason 等）以消息文本承载。AOT 兼容：无序列化构造。
 
 ## Members
 

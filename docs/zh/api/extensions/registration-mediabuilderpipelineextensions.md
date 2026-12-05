@@ -2,7 +2,7 @@
 title: "MediaBuilderPipelineExtensions"
 type: "class"
 namespace: "LingFan.Media.Extensions"
-source: "src/Infrastructure/LingFan.Media.Extensions/MediaBuilderPipelineExtensions.cs"
+source: "src/Infrastructure/LingFan.Media.Extensions/Registration/MediaBuilderPipelineExtensions.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
 symbols: ["MediaBuilderPipelineExtensions", "WithAudioPipeline", "WithAudioTransforms", "WithVideoPipeline", "WithVideoTransforms"]
@@ -10,7 +10,7 @@ lang: "zh-CN"
 ---
 # MediaBuilderPipelineExtensions
 
-源码: [`MediaBuilderPipelineExtensions.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/MediaBuilderPipelineExtensions.cs)
+源码: [`MediaBuilderPipelineExtensions.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/Registration/MediaBuilderPipelineExtensions.cs)
 
 `MediaBuilder` 的管线后处理配置扩展（组合根侧）。
 

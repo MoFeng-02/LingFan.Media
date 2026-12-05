@@ -26,11 +26,10 @@ public interface IAudioSourceFormatAware
 ## 备注
 
 **动机**：`OutputSampleRate` / `OutputChannels`
-是 MediaPlayer 初始化音频输出设备（如 WASAPI 以固定采样率开设备）的唯一依据。
-自带解码器上下文的后端（FFmpeg）能从 codec context 直接得知源参数；
-而**直通型**后端（MediaFoundation：SourceReader 内部完成解码，解码器仅包装 PCM 字节）
-无从得知参数，若硬编码默认值（44100/2）会与真实媒体不符 -&gt; 音高/节奏错乱。
-本接口让调用方把解封装层解析出的真实格式注入进来。
+是 MediaPlayer 初始化音频输出设备（WASAPI 以固定采样率开设备）的唯一依据。自带解码器上下文的后端（FFmpeg）
+能从 codec context 直接得知源参数；**直通型**后端（MediaFoundation：SourceReader 内部完成解码，
+解码器仅包装 PCM 字节）无从得知，必须由调用方注入解封装层解析出的真实格式，否则输出参数与媒体不符，
+播放音高与节奏随之失真。
 
 **不修改既有接口**（IAudioDecoder 等），由调用方 pattern matching（`is`）检测，
 与 `IFramePoolAware{T}` 同一范式；AOT 安全（编译期确定类型，无反射）。

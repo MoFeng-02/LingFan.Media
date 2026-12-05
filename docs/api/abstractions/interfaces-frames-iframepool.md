@@ -24,15 +24,11 @@ public interface IFramePool<T> where T : class
 
 ## Remarks
 
-**Threads**: `Rent` and `Return` must be callable from any thread—lease and return possible
-This occurs in the decoding thread, pipeline thread, and UI thread, and must include thread safety (such as the concurrency stack) without requiring the caller to lock it.
+**线程**：`Rent` 与 `Return` 必须可从任意线程调用——租借与归还可能分别发生在解码线程、管线线程与 UI 线程，实现须自带线程安全（如并发栈），不得要求调用方加锁。
 
-**Ownership**: After `Rent`, frames belong to the caller; after `Return`, frames belong to the pool.
-The caller must not continue to access the frame after returning it (the pool resets its contents, and frames holding GPU/buffer resources are released).
+**所有权**：`Rent` 之后帧归调用方，`Return` 之后归池。调用方不得在归还后继续访问该帧（池会重置其内容，持有 GPU/缓冲资源的帧会被释放）。
 
-**Lifecycle**: This interface does not handle pool release—whether the pool is implemented `IDisposable`,
-How the two methods behave after release is declared by implementation. Agreed Lower Limit: After release `Return` must be **released directly**
-Incoming frames rather than inbound frames; `Rent` Allow the return of new instances (no exception throwing), causing delayed returns to degenerate into releases rather than leaks.
+**生命周期**：本接口自身不承担池的释放——池是否实现 `IDisposable`、释放后两个方法如何表现，由实现声明。约定下限：释放后 `Return` 必须**直接释放**传入的帧而非入池；`Rent` 允许返回新实例（不要求抛异常），使迟到的归还退化为释放而不是泄漏。
 
 ## Members
 
@@ -54,10 +50,8 @@ void Return(T frame);
 
 Return the frame instance to the pool.
 
-While frame resources are pinned to shared references (with unreleased Retain or Clone references), Return cannot reset or release the resources of that frame;
-Frame shells and resources are suspended as a whole, and only after the last reference is released do they perform the actual return (pooling in, not pooling release).
-During the suspension period, the pool can rent a new shell without affecting pipeline operation. Those who hold the last reference and return the count status are guaranteed by the atomic reconciliation.
+帧资源被共享引用钉扎期间（存在未释放的 Retain 或 Clone 引用），Return 不得重置或释放该帧的资源；帧壳与资源整体挂起，待最后一份引用释放后再执行真正的归还（有池入池，无池释放）。挂起期间池可租借新壳，不影响管线运行。谁持有最后一份引用与归还时计数状态由实现保证原子对账。
 
 **Parameters**
 
-- `frame`: Previously obtained from this pool &lt;see cref="Rent"/&gt; frame; After returning, no further visits are permitted.
+- `frame`: 从本池 &lt;see cref="Rent"/&gt; 取得的帧；归还后不得再访问。

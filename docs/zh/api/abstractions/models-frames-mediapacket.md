@@ -24,12 +24,11 @@ public sealed class MediaPacket : IDisposable
 
 ## 备注
 
-内存安全：
+**零拷贝路径**：FFmpegDemuxer 通过 av_packet_clone 引用计数共享 FFmpeg 内部 buffer，`Data` 直接映射原生内存，所有者以中立 `IDisposable` 传入。
 
-- 零拷贝路径：FFmpegDemuxer 通过 av_packet_clone 引用计数共享 FFmpeg 内部 buffer，
-`Data` 直接映射原生内存，所有者以中立 `IDisposable` 传入
-- 拷贝路径（无 dataOwner）：MediaPacket 独立拥有托管数据副本（兼容非引用计数来源）
-- `Dispose` 释放所有者（原生引用计数减一）；释放后不得再访问 `Data`
+**拷贝路径**（无 dataOwner）：MediaPacket 独立拥有托管数据副本（兼容非引用计数来源）。
+
+`Dispose` 释放所有者（原生引用计数减一）；释放后不得再访问 `Data`。
 
 ## 成员
 

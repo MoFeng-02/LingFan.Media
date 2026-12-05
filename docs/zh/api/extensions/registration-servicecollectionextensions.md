@@ -2,7 +2,7 @@
 title: "ServiceCollectionExtensions"
 type: "class"
 namespace: "LingFan.Media.Extensions"
-source: "src/Infrastructure/LingFan.Media.Extensions/ServiceCollectionExtensions.cs"
+source: "src/Infrastructure/LingFan.Media.Extensions/Registration/ServiceCollectionExtensions.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
 symbols: ["ServiceCollectionExtensions", "AddLingFanMedia"]
@@ -10,7 +10,7 @@ lang: "zh-CN"
 ---
 # ServiceCollectionExtensions
 
-源码: [`ServiceCollectionExtensions.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/ServiceCollectionExtensions.cs)
+源码: [`ServiceCollectionExtensions.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/Registration/ServiceCollectionExtensions.cs)
 
 DI 注册主入口。提供 `AddLingFanMedia(IServiceCollection, Action{MediaOptions})` 扩展方法注册核心媒体服务。
 
@@ -36,7 +36,7 @@ Infrastructure（Singleton）：无状态工厂 / 共享资源。
 
 - `IMediaStreamFactory` -&gt; `MediaStreamFactory`（持有 `IHttpClientFactory`）
 
-- `IMediaDemuxerFactory` -&gt; 由各后端 `AddXxx()` 经 TryAddEnumerable 集合注册（不再默认注册，支持多后端并存回退）
+- `IMediaDemuxerFactory` -&gt; 由各后端 `AddXxx()` 经 TryAddEnumerable 集合注册（支持多后端并存回退）
 
 - `IMediaPlayerFactory` -&gt; `BackendFallbackMediaPlayerFactory`（运行时回退调度；
 同一实例同时以 `IBackendRegistry` 对外。核心组装工厂 `MediaPlayerFactory` 以 keyed `"composer"` 注册，供回退调度器选定后端组后建 Session）

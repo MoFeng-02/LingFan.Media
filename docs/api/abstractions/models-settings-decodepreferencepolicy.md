@@ -12,8 +12,8 @@ lang: "en-US"
 
 Source: [`DecodePreferencePolicy.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Models/Settings/DecodePreferencePolicy.cs)
 
-Decoding preference strategy: Use the "decoding cost score" instead of the pure resolution threshold to determine whether the content exceeds the software's real-time decoding capability,
-Thus, it was decided that "hardware acceleration should be prioritized." Cost score = Width x Height x Frame Rate x Coding Complexity Weight x Bitdepth Weight.
+解码偏好策略：以「解码成本分」判断内容是否超出软件解码的实时能力，从而决定是否「优先硬件加速」。
+成本分 = 宽 x 高 x 帧率 x 编码复杂度权重 x 位深权重。
 
 ## Declaration
 
@@ -25,15 +25,11 @@ public static class DecodePreferencePolicy
 
 ## Remarks
 
-Design motivation: Pure resolution thresholds miss scenes with high frame rates (such as 1440p@120) and high complexity coding (AV1/HEVC);
-10-bit software decoding is about 30% more expensive than 8-bit software. Cost analysis combines all three factors to provide more stable judgments. Experience points:
-1080p@60 H265 is approximately 199M, 1440p@60 H265 is approximately 354M, 4K@60 H264 is about 498M, and 4K@60 H265 is about 796M (unit: weighted pixels per second).
+只看分辨率的判据会漏掉高帧率（1440p@120）与高复杂度编码（AV1/HEVC），成本分综合分辨率、帧率、编码与位深三者：单位为加权像素/秒，10-bit 的软件解码成本约为 8-bit 的 1.3 倍，常见档位从 1080p@60 H265 的约 2 亿到 4K@60 H265 的约 8 亿，默认阈值 3 亿落在 2K@60 H265 附近。
 
-Semantics are "Preferred Hardware" rather than "Force": This policy only determines whether hard solves should be attempted;
-Whether hardware decryption can be done depends on whether GPU device context is available at runtime, and if hardware decryption fails, it must gracefully switch back to soft decryption (guaranteed by default).
-The user's intention to explicitly disable hardware acceleration always takes precedence—the policy does not override false in `EnableHardwareAcceleration`.
+语义为「优先硬件加速」（PreferHardware）而非「强制」：本策略只决定硬解是否应被尝试，能否真正硬解取决于运行时是否有可用的 GPU 设备上下文，且硬解失败时必须优雅回落软解。用户显式关闭硬件加速的意图始终优先——策略不会覆盖 `EnableHardwareAcceleration` 的 false。
 
-Pure static, non-reflective, and unallocated to meet AOT Zero Warning requirements.
+纯静态、无反射、无分配，符合 AOT 零警告要求。
 
 ## Members
 
@@ -43,8 +39,7 @@ Pure static, non-reflective, and unallocated to meet AOT Zero Warning requiremen
 public const long DefaultSoftwareDecodeThreshold = 300_000_000L;
 ```
 
-Default software decoding capability threshold (cost score). Approximately equal to 2K (2560x1440) @ 60 H265 8-bit weighted values,
-Used as the default starting point for "Recommended Priority Hard Decoding." Exceeding this is considered software decoding difficult in real time on typical CPUs.
+默认软件解码能力阈值（成本分）。约等于 2K (2560x1440)@60 H265 8-bit 的加权值，作为「建议优先硬解」的默认起点；超过即视为软件解码在典型 CPU 上难以实时。
 
 ### ComputeScore
 

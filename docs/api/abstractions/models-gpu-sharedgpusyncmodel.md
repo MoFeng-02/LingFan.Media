@@ -24,15 +24,9 @@ public sealed class SharedGpuAdapterIdentity
 
 ## Remarks
 
-**Why You Need It**: Importing textures to share across devices requires producers and synthesizers to be on the same physical GPU
-(This is especially critical on multi-GPU machines). If producers select equipment based on their own preference scores, they may choose adapters different from synthesizers,
-Causing import failure or silent black screen. The consumer communicates their adapter identity to the factory, and the producer selects the equipment accordingly.
-If no match is possible, `NotSupportedException` should be thrown to have the caller revert cleanly.
+**为什么需要它**：跨设备共享纹理的导入要求生产者与合成器位于同一物理 GPU（多 GPU 机器上尤为关键）。生产者若自行按偏好评分选设备，可能选中与合成器不同的适配器，导致导入失败或静默黑屏。消费方把自身适配器身份透传给工厂，生产者据此优选匹配设备，无法匹配时应抛 `NotSupportedException` 让调用方干净回退。
 
-**Field Source**: `DeviceUuid` Corresponds to Vulkan
-`VkPhysicalDeviceIDProperties.deviceUUID` (16 bytes);
-`DeviceLuid` Corresponds to DXGI adapter LUID (8 bytes).
-The host may only provide one of these or even none (in which case the producer chooses according to their own preference).
+**字段来源**：`DeviceUuid` 对应 Vulkan `VkPhysicalDeviceIDProperties.deviceUUID`（16 字节）；`DeviceLuid` 对应 DXGI 适配器 LUID（8 字节）。宿主可能只提供其中之一，甚至都不提供（此时生产者按自身偏好选择）。
 
 ## Members
 

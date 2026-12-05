@@ -2,7 +2,7 @@
 title: "ServiceCollectionExtensions"
 type: "class"
 namespace: "LingFan.Media.Extensions"
-source: "src/Infrastructure/LingFan.Media.Extensions/ServiceCollectionExtensions.cs"
+source: "src/Infrastructure/LingFan.Media.Extensions/Registration/ServiceCollectionExtensions.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
 symbols: ["ServiceCollectionExtensions", "AddLingFanMedia"]
@@ -10,7 +10,7 @@ lang: "en-US"
 ---
 # ServiceCollectionExtensions
 
-Source: [`ServiceCollectionExtensions.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/ServiceCollectionExtensions.cs)
+Source: [`ServiceCollectionExtensions.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/Registration/ServiceCollectionExtensions.cs)
 
 DI registration main portal. Provides `AddLingFanMedia(IServiceCollection, Action{MediaOptions})` extension method to register core media services.
 
@@ -24,37 +24,37 @@ public static class ServiceCollectionExtensions
 
 ## Remarks
 
-Usage Mode:
+使用模式：
 
 ```csharp
-services. AddLingFanMedia(). AddFFmpeg(). AddD3D11Renderer(). AddWasapiOutput();
+services.AddLingFanMedia().AddFFmpeg().AddD3D11Renderer().AddWasapiOutput();
 ```
 
-**Lifecycle Model**:
+**生命周期模型**：
 
-Infrastructure (Singleton): stateless factory / shared resource.
+Infrastructure（Singleton）：无状态工厂 / 共享资源。
 
-- `IMediaStreamFactory` -&gt; `MediaStreamFactory` (hold `IHttpClientFactory`)
+- `IMediaStreamFactory` -&gt; `MediaStreamFactory`（持有 `IHttpClientFactory`）
 
-- `IMediaDemuxerFactory` -&gt; Registered by each backend `AddXxx()` via the TryAddEnumerable collection (no longer registered by default, supports multiple backends concurrent saves and rollbacks)
+- `IMediaDemuxerFactory` -&gt; 由各后端 `AddXxx()` 经 TryAddEnumerable 集合注册（支持多后端并存回退）
 
-- `IMediaPlayerFactory` -&gt; `BackendFallbackMediaPlayerFactory` (runtime rollback scheduling;
-The same instance is simultaneously exposed with `IBackendRegistry`. Core assembly factory `MediaPlayerFactory` registered as keyed `"composer"` for the backend scheduler to select a backend group and then create a session)
+- `IMediaPlayerFactory` -&gt; `BackendFallbackMediaPlayerFactory`（运行时回退调度；
+同一实例同时以 `IBackendRegistry` 对外。核心组装工厂 `MediaPlayerFactory` 以 keyed `"composer"` 注册，供回退调度器选定后端组后建 Session）
 
-Session (Transient): Only register `IMediaPlayer`; internal components are manually new by the Factory without going through DI.
+Session（Transient）：仅注册 `IMediaPlayer`，内部组件由 Factory 手动 new 不走 DI。
 
-**The following factories are registered by submodule extension methods (not in AddLingFanMedia)**:
+**以下工厂由各子模块扩展方法注册（不在 AddLingFanMedia 中）**：
 
-- `AddFFmpeg()` / `AddMediaFoundation()` / `AddVLCNative()` -&gt; Each registered as a TryAddEnumerable collection
-`IMediaDemuxerFactory` / `IVideoDecoderFactory` / `IAudioDecoderFactory` / `ISubtitleDecoderFactory` (Multiple backends can coexist, rollback in registration order)
+- `AddFFmpeg()` / `AddMediaFoundation()` / `AddVLCNative()` -&gt; 各以 TryAddEnumerable 集合注册
+`IMediaDemuxerFactory` / `IVideoDecoderFactory` / `IAudioDecoderFactory` / `ISubtitleDecoderFactory`（可多后端并存，按注册顺序回退）
 
 - `AddD3D11Renderer()` -&gt; `IVideoRendererFactory`
 
 - `AddWasapiOutput()` / `AddAAudioOutput()` / `AddOpenSlesOutput()` / `AddAvAudioEngineOutput()` /
 `AddCoreAudioOutput()` / `AddOpenALOutput()` -&gt; `IAudioOutputFactory`
-(True voice production is implemented by platform selection, all provided by `LingFan.Media.Outputs`; `AddSilentAudioOutput()` is the NoOp that discards the samples)
+（按平台选真实发声实现，均由 `LingFan.Media.Outputs` 提供；`AddSilentAudioOutput()` 则是丢弃采样的 NoOp）
 
-This method is a synchronous configuration with no I/O or asynchronous.
+此方法为同步配置，无 I/O、无异步。
 
 ## Members
 

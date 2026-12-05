@@ -89,9 +89,9 @@ Output pixel format (null means using source format).
 public ReadOnlyMemory<byte> CodecConfiguration { get; init; }
 ```
 
-Codec private configurations (such as SPS+PPS / avcC / hvcC on H264/H265), provided by the decapsurer in the track information,
-Pass-through to the decoder to set the input media type (MF backend passes through `MF_MT_MPEG_SEQUENCE_HEADER`, FFmpeg and other backends are usually ignored).
-Zero external references (BCL `ReadOnlyMemory{T}`), which complies with the contract layer's "only increments, no changes" evolution criterion.
+编解码器私有配置（如 H264/H265 的 SPS+PPS / avcC / hvcC），由解封装器在轨道信息中提供，
+透传给解码器设置输入媒体类型（MF 后端经 `MF_MT_MPEG_SEQUENCE_HEADER`，FFmpeg 等后端通常忽略）。
+零外部引用（BCL `ReadOnlyMemory{T}`）；只增不改，避免破坏调用方。
 
 ### TimeBase
 

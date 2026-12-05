@@ -26,14 +26,11 @@ public interface IShareableFrameResource : IFrameResource
 
 ## 备注
 
-计数语义：创建时计数为 1（创建者持有）；TryRetain 成功加一；
-Release 减一；计数归零时释放底层资源（含挂接的寿命钉扎所有者）。
+计数语义：创建时计数为 1（创建者持有）；TryRetain 成功加一；Release 减一；计数归零时释放底层资源（含挂接的寿命钉扎所有者）。
 
-Dispose 等价于释放创建者持有的那一份引用（幂等）；
-仍有其他引用时底层资源不释放，最后一份 Release 时才真正释放。
+Dispose 等价于释放创建者持有的那一份引用（幂等）；仍有其他引用时底层资源不释放，最后一份 Release 时才真正释放。
 
-寿命钉扎复用导入源 LifetimeOwner 范式：资源把导入期钉扎所有者挂接在自身寿命上，
-计数归零释放时一并 Dispose 该所有者；不发明第二套寿命机制。
+寿命钉扎复用导入源 LifetimeOwner 范式：资源把导入期钉扎所有者挂接在自身寿命上，计数归零释放时一并 Dispose 该所有者；不发明第二套寿命机制。
 
 线程：TryRetain 与 Release 必须可从任意线程调用（原子计数）。
 
@@ -47,7 +44,7 @@ Dispose 等价于释放创建者持有的那一份引用（幂等）；
 bool TryRetain();
 ```
 
-尝试增加一份引用。资源已释放或不可共享时返回 false（不假绿）。
+尝试增加一份引用。资源已释放或不可共享时返回 false。
 
 ### Release
 

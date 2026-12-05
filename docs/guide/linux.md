@@ -1,6 +1,6 @@
 ---
 title: Linux Deployment
-sources: ["src/Backends/LingFan.Media.Backends.FFmpeg/Interop/Loading/FFmpegLibraryLoader.cs", "src/Renderers/LingFan.Media.Renderers.Vulkan/LingFan.Media.Renderers.Vulkan.csproj", "src/Renderers/LingFan.Media.Renderers.OpenGL/LingFan.Media.Renderers.OpenGL.csproj", "src/Outputs/LingFan.Media.Outputs/LingFan.Media.Outputs.csproj"]
+sources: ["src/Backends/LingFan.Media.Backends.FFmpeg/Interop/Loading/FFmpegLibraryLoader.cs", "src/Renderers/LingFan.Media.Renderers.Vulkan/LingFan.Media.Renderers.Vulkan.csproj", "src/Renderers/LingFan.Media.Renderers.OpenGL/LingFan.Media.Renderers.OpenGL.csproj", "src/Outputs/LingFan.Media.Outputs.OpenAL/LingFan.Media.Outputs.OpenAL.csproj"]
 symbols: ["IVideoRenderer", "IAudioOutput", "IFrameResource", "GPUApiType"]
 lang: en
 ---

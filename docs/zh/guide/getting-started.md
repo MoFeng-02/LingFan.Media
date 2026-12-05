@@ -1,6 +1,6 @@
 ---
 title: 快速开始
-sources: ["src/Infrastructure/LingFan.Media.Extensions/ServiceCollectionExtensions.cs", "src/Infrastructure/LingFan.Media.Extensions/ModuleExtensions.cs", "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Player/IMediaPlayer.cs", "src/Infrastructure/LingFan.Media.Sources/Sources/FileMediaSource.cs"]
+sources: ["src/Infrastructure/LingFan.Media.Extensions/Registration/ServiceCollectionExtensions.cs", "src/Infrastructure/LingFan.Media.Extensions/Discovery/ModuleExtensions.cs", "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Player/IMediaPlayer.cs", "src/Infrastructure/LingFan.Media.Sources/Sources/FileMediaSource.cs"]
 symbols: ["IMediaPlayer", "IMediaPlayerFactory", "IMediaSource", "FileMediaSource", "VideoFrame", "AudioFrame", "MediaState"]
 lang: zh
 ---

@@ -30,7 +30,7 @@ public interface ISubtitleDecoderFactory
 
 Singleton 工厂，每次 Create() 返回新实例。
 
-优先使用 `CreateAsync`（对称一致性，未来网络字幕加载 I/O，支持 CT）。
+优先使用 `CreateAsync`（对称一致性、支持 CT；为需要 I/O 的字幕源预留异步通道）。
 
 ## 成员
 

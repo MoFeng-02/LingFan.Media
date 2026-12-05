@@ -30,7 +30,7 @@ public interface IGpuDeviceContext
 **异步策略**：`InitializeAsync` 为接口契约——当底层共享 GPU 设备已由
 工厂（如 `D3D11RendererFactory`）创建、本方法仅做能力查询（同步 COM 调用）**无真实 I/O await** 时，
 实现返回 `CompletedTask`（非伪异步，因无隐藏阻塞）。若某后端实现中确需异步初始化，
-则一路 `await` 实现真异步。判断口诀：方法体有无真实 await -&gt; 有则 async，无则 Task.CompletedTask。
+则一路 `await` 实现真异步。判断口诀：方法体有无真实 await -&gt; 有则走 async，无则返回 Task.CompletedTask。
 
 ## 成员
 
@@ -115,7 +115,7 @@ bool SupportsVideoProfileIndependent => false;
 `videoMaintenance1` 特性）。启用后 DPB 图像可带
 `VK_IMAGE_CREATE_VIDEO_PROFILE_INDEPENDENT_BIT_KHR`，绕过「flags 属于驱动格式支持集的子集」
 检查（VUID-06811），使 per-plane 视图所需的 MUTABLE_FORMAT 在支持集 flags=0 的驱动上仍合法。
-非 Vulkan 后端恒 `false`。默认 false（DIM 兼容既有实现）。
+非 Vulkan 后端恒 `false`。默认 false（未覆写该属性的实现按不支持处理）。
 
 ### IsInitialized
 

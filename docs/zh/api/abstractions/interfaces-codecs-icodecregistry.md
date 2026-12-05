@@ -31,7 +31,7 @@ public interface ICodecRegistry
 可空枚举，绝不包装为 `Task`（否则即伪异步）。
 
 仅引用跨层枚举 `ContainerFormat` / `VideoCodec` / `AudioCodec`
-（均为 Abstractions 已有类型），零外部引用，依赖倒置严守。
+（均为本契约层类型），零外部引用，依赖倒置严守。
 
 ## 成员
 

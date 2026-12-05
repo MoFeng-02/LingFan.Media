@@ -2,7 +2,7 @@
 title: "ModuleExtensions"
 type: "class"
 namespace: "LingFan.Media.Extensions"
-source: "src/Infrastructure/LingFan.Media.Extensions/ModuleExtensions.cs"
+source: "src/Infrastructure/LingFan.Media.Extensions/Discovery/ModuleExtensions.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
 symbols: ["ModuleExtensions"]
@@ -10,7 +10,7 @@ lang: "en-US"
 ---
 # ModuleExtensions
 
-Source: [`ModuleExtensions.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/ModuleExtensions.cs)
+Source: [`ModuleExtensions.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/Discovery/ModuleExtensions.cs)
 
 Auxiliary extension methods for service registration within each submodule.
 

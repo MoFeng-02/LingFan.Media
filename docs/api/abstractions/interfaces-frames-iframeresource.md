@@ -66,11 +66,8 @@ bool TryCopy(out IFrameResource? copy);
 
 Attempt to deep-copy media data to a new resource (coupling zero reference to the original resource). Returns false by default to indicate unsupported.
 
-Implementation requirements: GPU resource implementations should prioritize device-side copies of the same GPU API (blit to new resources,
-Implementing self-sustaining device context); When the device-side copy is unavailable, it rolls back the CPU read, resulting in CPU resources.
-Pixel format changes are self-reported as the product resource's Format. Slow rollback is an acceptable cost,
-However, do not bypass the GPU path when device-side copies are available.
+实现要求：GPU 资源应优先做同 GPU API 的设备侧拷贝（blit 到新资源，实现自持设备上下文）；设备侧拷贝不可用时回退 CPU 回读，产物为 CPU 资源，像素格式变化以产物资源的 Format 如实自报。回退慢是可接受代价，但不得在设备侧拷贝可用时绕过 GPU 路径。
 
-CPU resources are used for memory copying, preserving pixel format, line stride, and layout.
+CPU 资源做内存拷贝，保留像素格式、行步幅与布局。
 
-Ownership of the product belongs to the caller (OwnedTransfer) and is released after use. Synchronous operation with no I/O.
+产物所有权归调用方（OwnedTransfer），用完释放。同步操作，无 I/O。

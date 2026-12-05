@@ -24,14 +24,14 @@ public interface ICodecRegistry
 
 ## Remarks
 
-Provides static mapping queries for container format -&gt; codecs for automatic backend selection
-(`MediaOptions.EnableAutoBackendSelection`) and ability detection for use.
+提供容器格式 -&gt; 编解码器的静态映射查询，供后端自动选择
+（`MediaOptions.EnableAutoBackendSelection`）与能力探测使用。
 
-Pure memory static table, fully synchronized: no I/O, no await, implements return to normal `bool` /
-Can be empty enumerated and never wrapped as `Task` (otherwise it is pseudo-asynchronous).
+纯内存静态表，全部同步：无 I/O、无 await，实现返回普通 `bool` /
+可空枚举，绝不包装为 `Task`（否则即伪异步）。
 
-Only reference cross-level enumerations `ContainerFormat` / `VideoCodec` / `AudioCodec`
-(All are types already in Abstractions), zero external references, dependency inversion strictly enforced.
+仅引用跨层枚举 `ContainerFormat` / `VideoCodec` / `AudioCodec`
+（均为本契约层类型），零外部引用，依赖倒置严守。
 
 ## Members
 

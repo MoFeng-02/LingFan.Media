@@ -2,7 +2,7 @@
 title: "ModuleExtensions"
 type: "class"
 namespace: "LingFan.Media.Extensions"
-source: "src/Infrastructure/LingFan.Media.Extensions/ModuleExtensions.cs"
+source: "src/Infrastructure/LingFan.Media.Extensions/Discovery/ModuleExtensions.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
 symbols: ["ModuleExtensions"]
@@ -10,7 +10,7 @@ lang: "zh-CN"
 ---
 # ModuleExtensions
 
-源码: [`ModuleExtensions.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/ModuleExtensions.cs)
+源码: [`ModuleExtensions.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/Discovery/ModuleExtensions.cs)
 
 各子模块内部服务注册的辅助扩展方法。
 

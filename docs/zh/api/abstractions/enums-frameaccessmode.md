@@ -24,17 +24,13 @@ public enum FrameAccessMode
 
 ## 备注
 
-语义收敛：
+`ReadOnlyBorrow`：提供方（管线/源）释放，不可跨线程或跨调用持有，回调返回或下一次写入后失效——只读消费回调的入参。
 
-- `ReadOnlyBorrow`：提供方（管线/源）释放；不可跨线程/跨调用持有；
-回调返回或下一次写入后失效。对应只读消费回调入参。
-- `OwnedTransfer`：当前持有者释放；单所有者内可跨调用持有；Dispose 失效。
-对应管线主干帧与导入源寿命钉扎。
-- `SharedReference`：各持有者各还一份引用；可跨线程持有；最后一份 Release 后底层资源才释放。
-对应 Clone 产物、Retain 钉扎中的帧、带寿命钉扎的出口描述符。
+`OwnedTransfer`：当前持有者释放，单所有者内可跨调用持有，Dispose 后失效——管线主干帧与导入源的寿命钉扎。
 
-既有只读借用契约语义不变：ReadOnlyBorrow 路径不因本枚举获得延寿权；
-延长寿命必须走显式 Retain/Clone 通道。
+`SharedReference`：各持有者各还一份引用，可跨线程持有，最后一份 Release 后底层资源才释放——Clone 产物、Retain 钉扎中的帧、带寿命钉扎的出口描述符。
+
+ReadOnlyBorrow 不获得延寿权；延长寿命必须走显式 Retain/Clone 通道。
 
 ## 枚举值
 

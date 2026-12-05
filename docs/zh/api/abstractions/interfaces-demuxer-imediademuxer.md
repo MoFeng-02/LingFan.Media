@@ -85,18 +85,11 @@ Task<bool> SeekAsync(TimeSpan position, CancellationToken ct = default);
 
 定位到指定位置。`true` 只表示「定位请求已被接受」，不保证精确落点。
 
-**返回值语义**：`true` 表示请求被接受、后续读取从新位置继续；
-容器通常只能定位到关键帧/块边界，因此**不等于**已精确落在 `position`。
-需要精确落点的一方必须读回实际位置确认，或自行丢弃目标时间之前的帧。
+**返回值语义**：`true` 表示请求被接受、后续读取从新位置继续；容器通常只能定位到关键帧/块边界，**不等于**已精确落在 `position`。需要精确落点的一方必须读回实际位置确认，或自行丢弃目标时间之前的帧。
 
 **失败语义**：容器本身不可定位时返回 `false`，不抛异常。
 
-**状态语义**：已释放（`Dispose` / `DisposeAsync` 之后）时调用**必须**抛
-`ObjectDisposedException`。至于「已创建但尚未 `OpenAsync`」与
-「`Close` 之后尚未释放」这两种状态，本接口**不统一规定**：实现可返回
-`false` 表示未定位，也可抛 `InvalidOperationException` 表示调用时机错误，
-但必须在实现自身的文档里写明所采用的一种；调用方不得依赖任何一侧的具体行为，
-应先保证 `OpenAsync` 成功、并在释放后不再调用。
+**状态语义**：已释放（`Dispose` / `DisposeAsync` 之后）时调用**必须**抛 `ObjectDisposedException`。「已创建但尚未 `OpenAsync`」与「`Close` 之后尚未释放」两种状态本接口**不统一规定**：实现可返回 `false`，也可抛 `InvalidOperationException`，但必须在自身文档写明所采用的一种；调用方不得依赖任何一侧的具体行为，应先保证 `OpenAsync` 成功、并在释放后不再调用。
 
 **参数**
 

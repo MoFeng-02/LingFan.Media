@@ -24,21 +24,15 @@ public interface IRendererHealth
 
 ## Remarks
 
-**Purpose**: The renderer may succeed at `Attach` but cannot output during runtime
-(For example, Composition compositor fails to import cross-device textures). If the game remains silent and blank without reverting, it violates the rule of "not allowing a renderer to become unplayable."
-Fairness requirements. The renderer implementing this interface triggers `Unhealthy` when it repeatedly fails, and the host uses this to trigger the renderer
-Block and rebuild the fallback chain (such as Composition -&gt; Skia) to ensure there is always an available path to the drawing.
+**用途**：渲染器可能在 `Attach` 成功、但运行期持续无法出画（如 Composition 合成器导入跨设备纹理失败）。此时若仍静默空白且不回退，宿主将失去可用出画路径。实现本接口的渲染器在持续失败时触发 `Unhealthy`，宿主据此把该渲染器移出候选链并重建回退链（如 Composition -&gt; Skia）。
 
-**Decoupling**: Defined in Abstractions, the UI layer (VideoView) subscribes only by contract and does not reference specific renderer types.
+**解耦**：定义在 Abstractions，UI 层（VideoView）只按契约订阅，不引用具体渲染器类型。
 
-**Trigger Diameter**: This event is a **single ** signal—the same instance can trigger at most once, and must be prevented by using an atomic gate
-Pipeline threads and UI threads trigger concurrently and repeatedly. The threshold for "consecutive failures" is self-defined by implementation,
-The contract only requires the criterion to be **consecutive** failures rather than cumulative failures, and that the threshold is greater than or equal to 1: a single sudden failure should not directly block the renderer.
+**触发条件**：本事件是**单次**信号——同一实例至多触发一次，实现须用原子闸门防止管线线程与 UI 线程并发重复触发。「连续失败」的阈值由实现自定，契约只要求判据是**连续**失败而非累计失败、且阈值大于等于 1：突发一次失败不应直接弃用渲染器。
 
-**No Recovery Channel**: This contract does not provide "recovery of health" notifications. After receiving it, the host should include the instance along with its factory type
-Move out of the candidate chain and roll back to the next renderer; The same instance will not be restored to availability through this contract, nor can it be re-enabled.
+**无恢复通道**：本契约不提供「恢复健康」的通知。宿主收到后应把该实例与其工厂类型一起移出候选链并回退到下一个渲染器；同一实例不会经本契约回到可用状态，也不得被重新启用。
 
-**AOT Compatible**: Declare only events, no reflections.
+**AOT 兼容**：仅声明事件，无反射。
 
 ## Members
 

@@ -12,8 +12,7 @@ lang: "en-US"
 
 Source: [`ISharedGpuSurfaceSource.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Gpu/ISharedGpuSurfaceSource.cs)
 
-`ISharedGpuSurfaceSource` Factory (Neutral Pact). Multiple implementations registered by DI,
-The consumer selects usable users based on the "host compositor-supported handle types."
+`ISharedGpuSurfaceSource` 的工厂（中立契约）。经 DI 注册多个实现，由消费方按「宿主合成器支持的句柄类型」挑选可用者。
 
 ## Declaration
 
@@ -25,13 +24,9 @@ public interface ISharedGpuSurfaceSourceFactory
 
 ## Remarks
 
-**Register and plug in**: Each GPU backend registers a factory; UI layer traversal
-`IEnumerable<ISharedGpuSurfaceSourceFactory>`, select the first one
-`IsAvailable` Factory where the handle type is supported by the host compositor.
-Therefore, the UI layer does not contain any hard-coded branches that prioritize D3D11 / Vulkan second.
+**注册即插拔**：每个 GPU 后端注册一个工厂；UI 层遍历 `IEnumerable<ISharedGpuSurfaceSourceFactory>`，选中第一个 `IsAvailable` 且句柄类型被宿主合成器支持的工厂，因此 UI 层不含「优先 D3D11 / 其次 Vulkan」这类硬编码分支。
 
-**Out-of-the-box principle**: `IsAvailable` should be considered lightweight (platform/DI availability),
-**must not** touch native resources here; Actual device/texture creation is delayed to `Create`.
+**开箱即用原则**：`IsAvailable` 应为轻量判定（平台/DI 可用性），**不得**在此触碰原生资源；真正的设备/纹理创建延迟到 `Create`。
 
 ## Members
 

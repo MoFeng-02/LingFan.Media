@@ -92,7 +92,7 @@
         "Reset",
         "Dispose"
       ],
-      "sourceHash": "31bb4233fa825a6d415f3cc929961b2847670f7aa9fa1521f3ac5f55197bbfb8",
+      "sourceHash": "f3c6089e4045de22a0c7b275397c287c90d25c6a7da0d3cb68e3c01719ce7e3c",
       "project": "abstractions"
     },
     {
@@ -163,7 +163,7 @@
       "pageZh": "zh/api/abstractions/models-frames-bt601fullrange",
       "symbol": "LingFan.Media.Abstractions.Bt601FullRange",
       "members": [],
-      "sourceHash": "8d9034d5aff15af40c2731b6e0d76f10483aae7827f7ebe8696da75e5172a7b7",
+      "sourceHash": "ab2b6fec57312ae1654b1ff66e961f997f67675ed8940ae89579a5dbfd6fcc35",
       "project": "abstractions"
     },
     {
@@ -301,7 +301,7 @@
         "ExceedsSoftwareDecodeCapability",
         "BitDepthOf"
       ],
-      "sourceHash": "3ee94d9a91cc1dfc1af10a8dfa34864edd377f2198e586cafa0af8623559921b",
+      "sourceHash": "b7750d00154e8fc3860136ce7244cb6c8579dfadd3d57263329700a95069f3d5",
       "project": "abstractions"
     },
     {
@@ -317,7 +317,7 @@
         "OwnedTransfer",
         "SharedReference"
       ],
-      "sourceHash": "485791e50505f1f1c691424aad3f6a9271ceae29e2ac407eded58badb0492874",
+      "sourceHash": "ba766d856ae779abfecf3787dc7d9b20f46078ffff5792e367276279804ef8da",
       "project": "abstractions"
     },
     {
@@ -372,7 +372,7 @@
         "GpuDeviceLostException",
         "GpuDeviceLostException"
       ],
-      "sourceHash": "47811d0f92081455c74748c1bdd5adb528b9a7a2254086c33425a40e22f29e56",
+      "sourceHash": "8cdfd78f83abe0f13487fc82b359b8e9d83fb965890ba8f95e8216c706874a24",
       "project": "abstractions"
     },
     {
@@ -391,7 +391,7 @@
         "IOSurface",
         "VulkanImage"
       ],
-      "sourceHash": "3fed7f442bb095e31c88e8a49eba9fb5d423f5014f135ab906cdb0d0c78171fe",
+      "sourceHash": "2ee4975c397fa2aef07b03f833b0218354bc0a3e388360c3d79ce5500c0bb4e1",
       "project": "abstractions"
     },
     {
@@ -419,7 +419,7 @@
         "PlanePitches",
         "LifetimeOwner"
       ],
-      "sourceHash": "3fed7f442bb095e31c88e8a49eba9fb5d423f5014f135ab906cdb0d0c78171fe",
+      "sourceHash": "2ee4975c397fa2aef07b03f833b0218354bc0a3e388360c3d79ce5500c0bb4e1",
       "project": "abstractions"
     },
     {
@@ -440,7 +440,7 @@
         "GpuTextureReadback",
         "Dispose"
       ],
-      "sourceHash": "9fe8a37943ee27596fa5f6cb38dd4f58d26dcc7e545871bc330a27d3c8cfeee0",
+      "sourceHash": "9747e177a22f6d6ce3a424bec4918d557f87d8eacaf07ce0e23eb92f7ccfb878",
       "project": "abstractions"
     },
     {
@@ -460,7 +460,7 @@
         "OutputSampleRate",
         "OutputChannels"
       ],
-      "sourceHash": "0865316e55c9a9a55b9c0ab3006b5552be139dddf2d4dfe6ac46c83d7ed1b66b",
+      "sourceHash": "43516b8bcb0d97e84ed8f2f9274732e071534435660b8e7f7ee29567d385888a",
       "project": "abstractions"
     },
     {
@@ -491,7 +491,7 @@
         "Warmup",
         "WarmupAsync"
       ],
-      "sourceHash": "68e06a8d41533a56b13addc951e861dedf3be28d86ba8fd92b52d36da53fc2c6",
+      "sourceHash": "8a0d989792d13dad04fa938479fa0a75d0597a54c2ffa05c84acd6ac0aea62ef",
       "project": "abstractions"
     },
     {
@@ -543,7 +543,7 @@
       "members": [
         "SetSourceFormat"
       ],
-      "sourceHash": "91e8a479a25230680543c9571f59598dc25adc5ed2c714fd19bce8be8d06be6e",
+      "sourceHash": "f1b9d51263d64c90d94c15678e191d7d78832847e22c8a175235c8d2ddcbc468",
       "project": "abstractions"
     },
     {
@@ -562,7 +562,7 @@
         "Flush",
         "Reset"
       ],
-      "sourceHash": "c7cafbed54a69b10a399f450e50162fe817fb01091a62fb45d0d8a069bfc7269",
+      "sourceHash": "eae82903b1fadc8f7b33ee4eae43bd966b0fd3e61e3a20512017cf1ba5c54375",
       "project": "abstractions"
     },
     {
@@ -591,7 +591,7 @@
         "SubmitBatch",
         "SubmitBatch"
       ],
-      "sourceHash": "4d19b1b8a03a9ca97885c2202603716af568e31cfb4fdafb20f53dd1182178e2",
+      "sourceHash": "99ad6480a70761467ea9f44719ba05757ba06600b543e562a940a66c30422cc3",
       "project": "abstractions"
     },
     {
@@ -630,7 +630,7 @@
         "GetDefaultVideoCodec",
         "GetDefaultAudioCodec"
       ],
-      "sourceHash": "f45ba1b765bef21489ac710c06797a5c7ef1dad66ca7715ec93f701e7a513bbb",
+      "sourceHash": "09dc26efae69a2be60ea1d803903729ea9a236f5a53df845605a593a7c9880af",
       "project": "abstractions"
     },
     {
@@ -675,7 +675,7 @@
         "Unsubscribe",
         "Emit"
       ],
-      "sourceHash": "b6884a9b5658836029f13e044e02b57a0aa6014e0e4dca1822683148789346f9",
+      "sourceHash": "84727cc77701720a51f09f90ced168ea8945d8ec9826fafb91cd27c03f87e293",
       "project": "abstractions"
     },
     {
@@ -690,7 +690,7 @@
         "Rent",
         "Return"
       ],
-      "sourceHash": "12554fcf4ea1e2fb2cfb003e3317a96021907cfee62889125b15005cb3402e44",
+      "sourceHash": "01986fa52eec528c04756910ba011baed0d0083315155cf442a022090afd13c7",
       "project": "abstractions"
     },
     {
@@ -722,7 +722,7 @@
         "TryCopy",
         "false"
       ],
-      "sourceHash": "f005133d43a2a6c2be815e9da28a03ab2dd59c048522607f00e3d127ee6b4679",
+      "sourceHash": "5129b29bc46f71d49047949f01ff3379fb7087899b4a3a7464d04558f575fd5b",
       "project": "abstractions"
     },
     {
@@ -736,7 +736,7 @@
       "members": [
         "OnFrame"
       ],
-      "sourceHash": "b6884a9b5658836029f13e044e02b57a0aa6014e0e4dca1822683148789346f9",
+      "sourceHash": "84727cc77701720a51f09f90ced168ea8945d8ec9826fafb91cd27c03f87e293",
       "project": "abstractions"
     },
     {
@@ -760,7 +760,7 @@
         "InitializeAsync",
         "GetCapabilities"
       ],
-      "sourceHash": "adeabf574c8f5adeeaa3b9bcd3db05aff466c277e3faecb7958f3899a3f77c4f",
+      "sourceHash": "39f25c86c4712ddeb50d0a8d66453b7c02995fca1917dd1455eae02b796cc4af",
       "project": "abstractions"
     },
     {
@@ -777,7 +777,7 @@
         "IsImportSupported",
         "null"
       ],
-      "sourceHash": "3fed7f442bb095e31c88e8a49eba9fb5d423f5014f135ab906cdb0d0c78171fe",
+      "sourceHash": "2ee4975c397fa2aef07b03f833b0218354bc0a3e388360c3d79ce5500c0bb4e1",
       "project": "abstractions"
     },
     {
@@ -880,7 +880,7 @@
         "SeekAsync",
         "Close"
       ],
-      "sourceHash": "66434f24eecfd72718e7e7545e5269f42750a6fb8ab6043f27f9668206857015",
+      "sourceHash": "2ff4ed6b4ae2a67977aaf7262860d031632431540b43ec8e3f7843906749433d",
       "project": "abstractions"
     },
     {
@@ -928,7 +928,7 @@
         "VideoFrameAvailable",
         "VideoDroppedFrames"
       ],
-      "sourceHash": "f6c99cef9b1c7a61b331890ff2865afdcd991915fbe4fd36ca271bcf01c663b8",
+      "sourceHash": "5cf61c1579152d101560505b3e296b5913845d4d9960221a629bf896594eaf5a",
       "project": "abstractions"
     },
     {
@@ -943,7 +943,7 @@
         "Create",
         "Create"
       ],
-      "sourceHash": "34cd3bac63a37f67e9d28c028ce3279219eb1e5b7e5f041bc3d175c0f0f950a3",
+      "sourceHash": "d372edfd7b21daad65416f27007ec669582643c772f5c754ce2be422501d3a82",
       "project": "abstractions"
     },
     {
@@ -1065,7 +1065,7 @@
       "members": [
         "Unhealthy"
       ],
-      "sourceHash": "fe82c8b045fa7246350f009117322f98819bdb8416085be85619be136c742ef2",
+      "sourceHash": "83d5ba77c1311977a870c1f44e2d0919b8c46e1e096ae48ff9c915538417d387",
       "project": "abstractions"
     },
     {
@@ -1098,7 +1098,7 @@
       "members": [
         "RequestRedraw"
       ],
-      "sourceHash": "29a88f25ecd014bcc3aa7d4cf59c1143b9ae019398e39556b9b824dcad666428",
+      "sourceHash": "086ba2765a147adcab3787670ebcd0f1fa4f3c9de0e45bfb612c29727bae0912",
       "project": "abstractions"
     },
     {
@@ -1113,7 +1113,7 @@
         "TryRetain",
         "Release"
       ],
-      "sourceHash": "1a03c0c0ee1cf26195524dc9d102221938c4c00ec57ab0ade7278c2c86545272",
+      "sourceHash": "1cd0cd80b292a2b591e033d799e6b32dc55420dd470978d0755f9793cdec052a",
       "project": "abstractions"
     },
     {
@@ -1132,7 +1132,7 @@
         "Semaphores",
         "TryWriteFrame"
       ],
-      "sourceHash": "f0108a5c0f67a0347e7dba800ce7aabcafd2891ccf0b0f337556424a57056032",
+      "sourceHash": "121a4150c279a6c927ce85b71889b744271be3fc2c6fe7db8ea32fbca1553d87",
       "project": "abstractions"
     },
     {
@@ -1148,7 +1148,7 @@
         "IsAvailable",
         "Create"
       ],
-      "sourceHash": "f0108a5c0f67a0347e7dba800ce7aabcafd2891ccf0b0f337556424a57056032",
+      "sourceHash": "121a4150c279a6c927ce85b71889b744271be3fc2c6fe7db8ea32fbca1553d87",
       "project": "abstractions"
     },
     {
@@ -1180,7 +1180,7 @@
         "Create",
         "CreateAsync"
       ],
-      "sourceHash": "88d293effed522f30057b5896207da68bb1d45348582882056c094231d483b59",
+      "sourceHash": "fcf398b446b8c5744100caa5affe49de80e9a59271a4bcf4946cf03866715d06",
       "project": "abstractions"
     },
     {
@@ -1194,7 +1194,7 @@
       "members": [
         "TryExportSurfaceToDmaBuf"
       ],
-      "sourceHash": "fc20276f27f1f758a4efea5b6ce1a12f9deed9062bb3ed40ac432eb44b78e152",
+      "sourceHash": "f255a8981b3f3bad3cd48482de3aa9a81aae01a62abfca216aad7736ca214dd6",
       "project": "abstractions"
     },
     {
@@ -1425,7 +1425,7 @@
         "TakeDecodedFrameResource",
         "Dispose"
       ],
-      "sourceHash": "d378f98268c0ebf6089507adddacf670d2907be7ff081c3d700c05d9f123f611",
+      "sourceHash": "bc7eabc7590ce9cdafea5fb9ba37680deb5fe27e276197b914cb99c91d8527f4",
       "project": "abstractions"
     },
     {
@@ -1527,7 +1527,7 @@
         "VideoInfo",
         "AudioInfo"
       ],
-      "sourceHash": "bc7635d00cca7c2e3781756046757aecb576a794d4a15298566f4b6f4f8549d9",
+      "sourceHash": "b566e35fb802fe7481de23a273ff10324065ef0fbf8ba9659812dc11dace3503",
       "project": "abstractions"
     },
     {
@@ -1637,7 +1637,7 @@
         "S32",
         "F32"
       ],
-      "sourceHash": "2c4896aa9f45a57f77b5d8979e2318c288d1c7df8578eff2219a5762956c47ab",
+      "sourceHash": "7347b437da2dd69e30c2cacb319088f8c8807e586a3f75129f9131b5c45c6e85",
       "project": "abstractions"
     },
     {
@@ -1656,7 +1656,7 @@
         "MatchesDeviceUuid",
         "MatchesDeviceLuid"
       ],
-      "sourceHash": "b10ccfa983812ca85e9a591d3bd2b1703d72fdaaf34dde75fad6a5f04ed36f57",
+      "sourceHash": "c0ac3893721f1dd24e01bfc519352c08275a4e26b398310f5808c9e53c7d0ad5",
       "project": "abstractions"
     },
     {
@@ -1678,7 +1678,7 @@
         "GlTexture",
         "LinuxDmaBufFd"
       ],
-      "sourceHash": "127587a323b73e9a2d8d937b5fdabdb4f2670cdffe931d80afeaddec03cf03db",
+      "sourceHash": "db3d8eeebf8dcd405c71e88eef1237554a06027fb86147c314161002c46612c1",
       "project": "abstractions"
     },
     {
@@ -1694,7 +1694,7 @@
         "VulkanOpaquePosixFileDescriptor",
         "MetalSharedEvent"
       ],
-      "sourceHash": "b10ccfa983812ca85e9a591d3bd2b1703d72fdaaf34dde75fad6a5f04ed36f57",
+      "sourceHash": "c0ac3893721f1dd24e01bfc519352c08275a4e26b398310f5808c9e53c7d0ad5",
       "project": "abstractions"
     },
     {
@@ -1706,7 +1706,7 @@
       "pageZh": "zh/api/abstractions/models-gpu-sharedgpusourcepolicy",
       "symbol": "LingFan.Media.Abstractions.SharedGpuSourcePolicy",
       "members": [],
-      "sourceHash": "ea2f2e13588305ef2460320ab0054b29e6724895ae0d4c92e2094748ef78b25c",
+      "sourceHash": "926e1efbaeaa75dad01363454b68032fc6e2de5d9ca73b8f91435cd33a964747",
       "project": "abstractions"
     },
     {
@@ -1721,7 +1721,7 @@
         "B8G8R8A8UNorm",
         "R8G8B8A8UNorm"
       ],
-      "sourceHash": "127587a323b73e9a2d8d937b5fdabdb4f2670cdffe931d80afeaddec03cf03db",
+      "sourceHash": "db3d8eeebf8dcd405c71e88eef1237554a06027fb86147c314161002c46612c1",
       "project": "abstractions"
     },
     {
@@ -1737,7 +1737,7 @@
         "Semaphores",
         "None"
       ],
-      "sourceHash": "b10ccfa983812ca85e9a591d3bd2b1703d72fdaaf34dde75fad6a5f04ed36f57",
+      "sourceHash": "c0ac3893721f1dd24e01bfc519352c08275a4e26b398310f5808c9e53c7d0ad5",
       "project": "abstractions"
     },
     {
@@ -1764,7 +1764,7 @@
         "TryCopy",
         "Dispose"
       ],
-      "sourceHash": "fe9d43823645d15a1276c6e3f7f8445490ef72f17734aabdc56afdcfacf4df32",
+      "sourceHash": "3e69604214314c96ea970c9b882a0fd00ebeb0f5470d0ec79ffcf3a15a1b0d36",
       "project": "abstractions"
     },
     {
@@ -1795,7 +1795,7 @@
         "PlanePitches",
         "0"
       ],
-      "sourceHash": "f19f2ff0df8007c1d307bada994f8855f86f5a51d0742a0a4e5d3b483af6c605",
+      "sourceHash": "6e0993c85ec9ee27c7e066b584e66fe656c2f389da63feabcfe36d359b219cf4",
       "project": "abstractions"
     },
     {
@@ -1807,7 +1807,7 @@
       "pageZh": "zh/api/abstractions/models-frames-videocolorinfo",
       "symbol": "LingFan.Media.Abstractions.struct",
       "members": [],
-      "sourceHash": "c237b17b1f219dc5ed44c31041905eedf79b72c13ddeefb2f486fa499e05ae86",
+      "sourceHash": "a6fefe98fc72cdb2f0387d60cb929be9d4988521440700c478cb591aefeb9cef",
       "project": "abstractions"
     },
     {
@@ -1821,7 +1821,7 @@
       "members": [
         "0"
       ],
-      "sourceHash": "127587a323b73e9a2d8d937b5fdabdb4f2670cdffe931d80afeaddec03cf03db",
+      "sourceHash": "db3d8eeebf8dcd405c71e88eef1237554a06027fb86147c314161002c46612c1",
       "project": "abstractions"
     },
     {
@@ -1833,7 +1833,7 @@
       "pageZh": "zh/api/abstractions/models-gpu-sharedgpusyncmodel",
       "symbol": "LingFan.Media.Abstractions.struct",
       "members": [],
-      "sourceHash": "b10ccfa983812ca85e9a591d3bd2b1703d72fdaaf34dde75fad6a5f04ed36f57",
+      "sourceHash": "c0ac3893721f1dd24e01bfc519352c08275a4e26b398310f5808c9e53c7d0ad5",
       "project": "abstractions"
     },
     {
@@ -1977,7 +1977,7 @@
         "PlaneOffsets",
         "PlanePitches"
       ],
-      "sourceHash": "fc20276f27f1f758a4efea5b6ce1a12f9deed9062bb3ed40ac432eb44b78e152",
+      "sourceHash": "f255a8981b3f3bad3cd48482de3aa9a81aae01a62abfca216aad7736ca214dd6",
       "project": "abstractions"
     },
     {
@@ -2051,7 +2051,7 @@
         "CodecConfiguration",
         "TimeBase"
       ],
-      "sourceHash": "dd628a4e86643f6d756bba4f6c01260b6286cf2504e6395577371480a8e1c397",
+      "sourceHash": "f5bad00c271acffc753eb7551bd3d1cd050ea3056919284e54498fc6cc4654ca",
       "project": "abstractions"
     },
     {
@@ -2073,7 +2073,7 @@
         "CodecConfiguration",
         "TimeBase"
       ],
-      "sourceHash": "fcfd5e0a2f08bf58aaf9601b72dd36605aa562f6ba4fb62c75da330abcd28285",
+      "sourceHash": "fa868eb7c3d8df62620f5a7d38c47eac146526bb482041ca06c686f69a5fb98a",
       "project": "abstractions"
     },
     {
@@ -2096,39 +2096,39 @@
       "name": "BackendStubs",
       "kind": "class",
       "namespace": "LingFan.Media.Extensions",
-      "source": "src/Infrastructure/LingFan.Media.Extensions/BackendStubs.cs",
-      "page": "api/extensions/backendstubs",
-      "pageZh": "zh/api/extensions/backendstubs",
+      "source": "src/Infrastructure/LingFan.Media.Extensions/Stubs/BackendStubs.cs",
+      "page": "api/extensions/stubs-backendstubs",
+      "pageZh": "zh/api/extensions/stubs-backendstubs",
       "symbol": "LingFan.Media.Extensions.BackendStubs",
       "members": [
         "AddGStreamer",
         "AddWebRTC"
       ],
-      "sourceHash": "5f6ca38ce107749916a1c59b56fc699a9a28b580a4fbe6c38d7c8605c016db3e",
+      "sourceHash": "1f7909fa19b088439df5f163e6304bf2b054a2c0359048c340811e19cc5249d2",
       "project": "extensions"
     },
     {
       "name": "GStreamerOptions",
       "kind": "class",
       "namespace": "LingFan.Media.Extensions",
-      "source": "src/Infrastructure/LingFan.Media.Extensions/BackendStubs.cs",
-      "page": "api/extensions/backendstubs",
-      "pageZh": "zh/api/extensions/backendstubs",
+      "source": "src/Infrastructure/LingFan.Media.Extensions/Stubs/BackendStubs.cs",
+      "page": "api/extensions/stubs-backendstubs",
+      "pageZh": "zh/api/extensions/stubs-backendstubs",
       "symbol": "LingFan.Media.Extensions.GStreamerOptions",
       "members": [
         "PluginPath",
         "EnableHardwareDecode"
       ],
-      "sourceHash": "5f6ca38ce107749916a1c59b56fc699a9a28b580a4fbe6c38d7c8605c016db3e",
+      "sourceHash": "1f7909fa19b088439df5f163e6304bf2b054a2c0359048c340811e19cc5249d2",
       "project": "extensions"
     },
     {
       "name": "MediaBuilderPipelineExtensions",
       "kind": "class",
       "namespace": "LingFan.Media.Extensions",
-      "source": "src/Infrastructure/LingFan.Media.Extensions/MediaBuilderPipelineExtensions.cs",
-      "page": "api/extensions/mediabuilderpipelineextensions",
-      "pageZh": "zh/api/extensions/mediabuilderpipelineextensions",
+      "source": "src/Infrastructure/LingFan.Media.Extensions/Registration/MediaBuilderPipelineExtensions.cs",
+      "page": "api/extensions/registration-mediabuilderpipelineextensions",
+      "pageZh": "zh/api/extensions/registration-mediabuilderpipelineextensions",
       "symbol": "LingFan.Media.Extensions.MediaBuilderPipelineExtensions",
       "members": [
         "WithAudioPipeline",
@@ -2143,9 +2143,9 @@
       "name": "ModuleExtensions",
       "kind": "class",
       "namespace": "LingFan.Media.Extensions",
-      "source": "src/Infrastructure/LingFan.Media.Extensions/ModuleExtensions.cs",
-      "page": "api/extensions/moduleextensions",
-      "pageZh": "zh/api/extensions/moduleextensions",
+      "source": "src/Infrastructure/LingFan.Media.Extensions/Discovery/ModuleExtensions.cs",
+      "page": "api/extensions/discovery-moduleextensions",
+      "pageZh": "zh/api/extensions/discovery-moduleextensions",
       "symbol": "LingFan.Media.Extensions.ModuleExtensions",
       "members": [],
       "sourceHash": "70d354ccac85d2805aa8397c3f4d194e4ae80d93ca583a92f87ed0129ba50e77",
@@ -2155,29 +2155,29 @@
       "name": "ServiceCollectionExtensions",
       "kind": "class",
       "namespace": "LingFan.Media.Extensions",
-      "source": "src/Infrastructure/LingFan.Media.Extensions/ServiceCollectionExtensions.cs",
-      "page": "api/extensions/servicecollectionextensions",
-      "pageZh": "zh/api/extensions/servicecollectionextensions",
+      "source": "src/Infrastructure/LingFan.Media.Extensions/Registration/ServiceCollectionExtensions.cs",
+      "page": "api/extensions/registration-servicecollectionextensions",
+      "pageZh": "zh/api/extensions/registration-servicecollectionextensions",
       "symbol": "LingFan.Media.Extensions.ServiceCollectionExtensions",
       "members": [
         "AddLingFanMedia",
         "AddLingFanMedia"
       ],
-      "sourceHash": "077b8bc9e14edeea2ccfe16092e7b312140c08117011a4818c289398b347950e",
+      "sourceHash": "fd1d5ab101b57682e5d0f07d243e372d431817831fda27371aef307cebb22ad4",
       "project": "extensions"
     },
     {
       "name": "WebRTCOptions",
       "kind": "class",
       "namespace": "LingFan.Media.Extensions",
-      "source": "src/Infrastructure/LingFan.Media.Extensions/BackendStubs.cs",
-      "page": "api/extensions/backendstubs",
-      "pageZh": "zh/api/extensions/backendstubs",
+      "source": "src/Infrastructure/LingFan.Media.Extensions/Stubs/BackendStubs.cs",
+      "page": "api/extensions/stubs-backendstubs",
+      "pageZh": "zh/api/extensions/stubs-backendstubs",
       "symbol": "LingFan.Media.Extensions.WebRTCOptions",
       "members": [
         "EnableHardwareDecode"
       ],
-      "sourceHash": "5f6ca38ce107749916a1c59b56fc699a9a28b580a4fbe6c38d7c8605c016db3e",
+      "sourceHash": "1f7909fa19b088439df5f163e6304bf2b054a2c0359048c340811e19cc5249d2",
       "project": "extensions"
     }
   ],
@@ -2266,7 +2266,7 @@
       "page": "api/abstractions/enums-frameaccessmode",
       "pageZh": "zh/api/abstractions/enums-frameaccessmode",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Enums/FrameAccessMode.cs",
-      "sourceHash": "485791e50505f1f1c691424aad3f6a9271ceae29e2ac407eded58badb0492874",
+      "sourceHash": "ba766d856ae779abfecf3787dc7d9b20f46078ffff5792e367276279804ef8da",
       "project": "abstractions",
       "types": [
         "FrameAccessMode"
@@ -2346,7 +2346,7 @@
       "page": "api/abstractions/enums-sampleformat",
       "pageZh": "zh/api/abstractions/enums-sampleformat",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Enums/SampleFormat.cs",
-      "sourceHash": "2c4896aa9f45a57f77b5d8979e2318c288d1c7df8578eff2219a5762956c47ab",
+      "sourceHash": "7347b437da2dd69e30c2cacb319088f8c8807e586a3f75129f9131b5c45c6e85",
       "project": "abstractions",
       "types": [
         "SampleFormat"
@@ -2466,7 +2466,7 @@
       "page": "api/abstractions/exceptions-gpudevicelostexception",
       "pageZh": "zh/api/abstractions/exceptions-gpudevicelostexception",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Exceptions/GpuDeviceLostException.cs",
-      "sourceHash": "47811d0f92081455c74748c1bdd5adb528b9a7a2254086c33425a40e22f29e56",
+      "sourceHash": "8cdfd78f83abe0f13487fc82b359b8e9d83fb965890ba8f95e8216c706874a24",
       "project": "abstractions",
       "types": [
         "GpuDeviceLostException"
@@ -2476,7 +2476,7 @@
       "page": "api/abstractions/interfaces-audio-iaudiotimestretch",
       "pageZh": "zh/api/abstractions/interfaces-audio-iaudiotimestretch",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Audio/IAudioTimeStretch.cs",
-      "sourceHash": "c7cafbed54a69b10a399f450e50162fe817fb01091a62fb45d0d8a069bfc7269",
+      "sourceHash": "eae82903b1fadc8f7b33ee4eae43bd966b0fd3e61e3a20512017cf1ba5c54375",
       "project": "abstractions",
       "types": [
         "IAudioTimeStretch"
@@ -2486,7 +2486,7 @@
       "page": "api/abstractions/interfaces-codecs-icodecregistry",
       "pageZh": "zh/api/abstractions/interfaces-codecs-icodecregistry",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Codecs/ICodecRegistry.cs",
-      "sourceHash": "f45ba1b765bef21489ac710c06797a5c7ef1dad66ca7715ec93f701e7a513bbb",
+      "sourceHash": "09dc26efae69a2be60ea1d803903729ea9a236f5a53df845605a593a7c9880af",
       "project": "abstractions",
       "types": [
         "ICodecRegistry"
@@ -2526,7 +2526,7 @@
       "page": "api/abstractions/interfaces-core-iframechannel",
       "pageZh": "zh/api/abstractions/interfaces-core-iframechannel",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Core/IFrameChannel.cs",
-      "sourceHash": "b6884a9b5658836029f13e044e02b57a0aa6014e0e4dca1822683148789346f9",
+      "sourceHash": "84727cc77701720a51f09f90ced168ea8945d8ec9826fafb91cd27c03f87e293",
       "project": "abstractions",
       "types": [
         "IFrameSink",
@@ -2557,7 +2557,7 @@
       "page": "api/abstractions/interfaces-decoders-iaudiodecoder",
       "pageZh": "zh/api/abstractions/interfaces-decoders-iaudiodecoder",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Decoders/IAudioDecoder.cs",
-      "sourceHash": "0865316e55c9a9a55b9c0ab3006b5552be139dddf2d4dfe6ac46c83d7ed1b66b",
+      "sourceHash": "43516b8bcb0d97e84ed8f2f9274732e071534435660b8e7f7ee29567d385888a",
       "project": "abstractions",
       "types": [
         "IAudioDecoder"
@@ -2577,7 +2577,7 @@
       "page": "api/abstractions/interfaces-decoders-iaudiosourceformataware",
       "pageZh": "zh/api/abstractions/interfaces-decoders-iaudiosourceformataware",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Decoders/IAudioSourceFormatAware.cs",
-      "sourceHash": "91e8a479a25230680543c9571f59598dc25adc5ed2c714fd19bce8be8d06be6e",
+      "sourceHash": "f1b9d51263d64c90d94c15678e191d7d78832847e22c8a175235c8d2ddcbc468",
       "project": "abstractions",
       "types": [
         "IAudioSourceFormatAware"
@@ -2597,7 +2597,7 @@
       "page": "api/abstractions/interfaces-decoders-isubtitledecoderfactory",
       "pageZh": "zh/api/abstractions/interfaces-decoders-isubtitledecoderfactory",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Decoders/ISubtitleDecoderFactory.cs",
-      "sourceHash": "88d293effed522f30057b5896207da68bb1d45348582882056c094231d483b59",
+      "sourceHash": "fcf398b446b8c5744100caa5affe49de80e9a59271a4bcf4946cf03866715d06",
       "project": "abstractions",
       "types": [
         "ISubtitleDecoderFactory"
@@ -2627,7 +2627,7 @@
       "page": "api/abstractions/interfaces-demuxer-imediademuxer",
       "pageZh": "zh/api/abstractions/interfaces-demuxer-imediademuxer",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Demuxer/IMediaDemuxer.cs",
-      "sourceHash": "66434f24eecfd72718e7e7545e5269f42750a6fb8ab6043f27f9668206857015",
+      "sourceHash": "2ff4ed6b4ae2a67977aaf7262860d031632431540b43ec8e3f7843906749433d",
       "project": "abstractions",
       "types": [
         "IMediaDemuxer"
@@ -2667,7 +2667,7 @@
       "page": "api/abstractions/interfaces-frames-iframepool",
       "pageZh": "zh/api/abstractions/interfaces-frames-iframepool",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IFramePool.cs",
-      "sourceHash": "12554fcf4ea1e2fb2cfb003e3317a96021907cfee62889125b15005cb3402e44",
+      "sourceHash": "01986fa52eec528c04756910ba011baed0d0083315155cf442a022090afd13c7",
       "project": "abstractions",
       "types": [
         "IFramePool"
@@ -2687,7 +2687,7 @@
       "page": "api/abstractions/interfaces-frames-iframeresource",
       "pageZh": "zh/api/abstractions/interfaces-frames-iframeresource",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IFrameResource.cs",
-      "sourceHash": "f005133d43a2a6c2be815e9da28a03ab2dd59c048522607f00e3d127ee6b4679",
+      "sourceHash": "5129b29bc46f71d49047949f01ff3379fb7087899b4a3a7464d04558f575fd5b",
       "project": "abstractions",
       "types": [
         "IFrameResource"
@@ -2697,7 +2697,7 @@
       "page": "api/abstractions/interfaces-frames-igpuframeproducer",
       "pageZh": "zh/api/abstractions/interfaces-frames-igpuframeproducer",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IGpuFrameProducer.cs",
-      "sourceHash": "3fed7f442bb095e31c88e8a49eba9fb5d423f5014f135ab906cdb0d0c78171fe",
+      "sourceHash": "2ee4975c397fa2aef07b03f833b0218354bc0a3e388360c3d79ce5500c0bb4e1",
       "project": "abstractions",
       "types": [
         "GpuFrameImportKind",
@@ -2719,7 +2719,7 @@
       "page": "api/abstractions/interfaces-frames-ishareableframeresource",
       "pageZh": "zh/api/abstractions/interfaces-frames-ishareableframeresource",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IShareableFrameResource.cs",
-      "sourceHash": "1a03c0c0ee1cf26195524dc9d102221938c4c00ec57ab0ade7278c2c86545272",
+      "sourceHash": "1cd0cd80b292a2b591e033d799e6b32dc55420dd470978d0755f9793cdec052a",
       "project": "abstractions",
       "types": [
         "IShareableFrameResource"
@@ -2729,7 +2729,7 @@
       "page": "api/abstractions/interfaces-frames-ivaapiexport",
       "pageZh": "zh/api/abstractions/interfaces-frames-ivaapiexport",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IVaApiExport.cs",
-      "sourceHash": "fc20276f27f1f758a4efea5b6ce1a12f9deed9062bb3ed40ac432eb44b78e152",
+      "sourceHash": "f255a8981b3f3bad3cd48482de3aa9a81aae01a62abfca216aad7736ca214dd6",
       "project": "abstractions",
       "types": [
         "IVaApiExport",
@@ -2740,7 +2740,7 @@
       "page": "api/abstractions/interfaces-gpu-igpudevicecontext",
       "pageZh": "zh/api/abstractions/interfaces-gpu-igpudevicecontext",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Gpu/IGpuDeviceContext.cs",
-      "sourceHash": "adeabf574c8f5adeeaa3b9bcd3db05aff466c277e3faecb7958f3899a3f77c4f",
+      "sourceHash": "39f25c86c4712ddeb50d0a8d66453b7c02995fca1917dd1455eae02b796cc4af",
       "project": "abstractions",
       "types": [
         "IGpuDeviceContext"
@@ -2750,7 +2750,7 @@
       "page": "api/abstractions/interfaces-gpu-isharedgpusurfacesource",
       "pageZh": "zh/api/abstractions/interfaces-gpu-isharedgpusurfacesource",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Gpu/ISharedGpuSurfaceSource.cs",
-      "sourceHash": "f0108a5c0f67a0347e7dba800ce7aabcafd2891ccf0b0f337556424a57056032",
+      "sourceHash": "121a4150c279a6c927ce85b71889b744271be3fc2c6fe7db8ea32fbca1553d87",
       "project": "abstractions",
       "types": [
         "ISharedGpuSurfaceSource",
@@ -2771,7 +2771,7 @@
       "page": "api/abstractions/interfaces-outputs-iaudioengine",
       "pageZh": "zh/api/abstractions/interfaces-outputs-iaudioengine",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Outputs/IAudioEngine.cs",
-      "sourceHash": "68e06a8d41533a56b13addc951e861dedf3be28d86ba8fd92b52d36da53fc2c6",
+      "sourceHash": "8a0d989792d13dad04fa938479fa0a75d0597a54c2ffa05c84acd6ac0aea62ef",
       "project": "abstractions",
       "types": [
         "IAudioEngine"
@@ -2801,7 +2801,7 @@
       "page": "api/abstractions/interfaces-outputs-ibatchaudiosubmit",
       "pageZh": "zh/api/abstractions/interfaces-outputs-ibatchaudiosubmit",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Outputs/IBatchAudioSubmit.cs",
-      "sourceHash": "4d19b1b8a03a9ca97885c2202603716af568e31cfb4fdafb20f53dd1182178e2",
+      "sourceHash": "99ad6480a70761467ea9f44719ba05757ba06600b543e562a940a66c30422cc3",
       "project": "abstractions",
       "types": [
         "IBatchAudioSubmit"
@@ -2831,7 +2831,7 @@
       "page": "api/abstractions/interfaces-player-imediaplayer",
       "pageZh": "zh/api/abstractions/interfaces-player-imediaplayer",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Player/IMediaPlayer.cs",
-      "sourceHash": "f6c99cef9b1c7a61b331890ff2865afdcd991915fbe4fd36ca271bcf01c663b8",
+      "sourceHash": "5cf61c1579152d101560505b3e296b5913845d4d9960221a629bf896594eaf5a",
       "project": "abstractions",
       "types": [
         "IMediaPlayer"
@@ -2841,7 +2841,7 @@
       "page": "api/abstractions/interfaces-player-imediaplayerfactory",
       "pageZh": "zh/api/abstractions/interfaces-player-imediaplayerfactory",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Player/IMediaPlayerFactory.cs",
-      "sourceHash": "34cd3bac63a37f67e9d28c028ce3279219eb1e5b7e5f041bc3d175c0f0f950a3",
+      "sourceHash": "d372edfd7b21daad65416f27007ec669582643c772f5c754ce2be422501d3a82",
       "project": "abstractions",
       "types": [
         "IMediaPlayerFactory"
@@ -2871,7 +2871,7 @@
       "page": "api/abstractions/interfaces-renderers-irendererhealth",
       "pageZh": "zh/api/abstractions/interfaces-renderers-irendererhealth",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Renderers/IRendererHealth.cs",
-      "sourceHash": "fe82c8b045fa7246350f009117322f98819bdb8416085be85619be136c742ef2",
+      "sourceHash": "83d5ba77c1311977a870c1f44e2d0919b8c46e1e096ae48ff9c915538417d387",
       "project": "abstractions",
       "types": [
         "IRendererHealth"
@@ -2891,7 +2891,7 @@
       "page": "api/abstractions/interfaces-renderers-irendertargetredrawrequest",
       "pageZh": "zh/api/abstractions/interfaces-renderers-irendertargetredrawrequest",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Renderers/IRenderTargetRedrawRequest.cs",
-      "sourceHash": "29a88f25ecd014bcc3aa7d4cf59c1143b9ae019398e39556b9b824dcad666428",
+      "sourceHash": "086ba2765a147adcab3787670ebcd0f1fa4f3c9de0e45bfb612c29727bae0912",
       "project": "abstractions",
       "types": [
         "IRenderTargetRedrawRequest"
@@ -2961,7 +2961,7 @@
       "page": "api/abstractions/models-frames-audioframe",
       "pageZh": "zh/api/abstractions/models-frames-audioframe",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/AudioFrame.cs",
-      "sourceHash": "31bb4233fa825a6d415f3cc929961b2847670f7aa9fa1521f3ac5f55197bbfb8",
+      "sourceHash": "f3c6089e4045de22a0c7b275397c287c90d25c6a7da0d3cb68e3c01719ce7e3c",
       "project": "abstractions",
       "types": [
         "AudioFrame"
@@ -2971,7 +2971,7 @@
       "page": "api/abstractions/models-frames-bt601fullrange",
       "pageZh": "zh/api/abstractions/models-frames-bt601fullrange",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/Bt601FullRange.cs",
-      "sourceHash": "8d9034d5aff15af40c2731b6e0d76f10483aae7827f7ebe8696da75e5172a7b7",
+      "sourceHash": "ab2b6fec57312ae1654b1ff66e961f997f67675ed8940ae89579a5dbfd6fcc35",
       "project": "abstractions",
       "types": [
         "Bt601FullRange"
@@ -2981,7 +2981,7 @@
       "page": "api/abstractions/models-frames-frameexportdescriptor",
       "pageZh": "zh/api/abstractions/models-frames-frameexportdescriptor",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/FrameExportDescriptor.cs",
-      "sourceHash": "f19f2ff0df8007c1d307bada994f8855f86f5a51d0742a0a4e5d3b483af6c605",
+      "sourceHash": "6e0993c85ec9ee27c7e066b584e66fe656c2f389da63feabcfe36d359b219cf4",
       "project": "abstractions",
       "types": [
         "struct"
@@ -2991,7 +2991,7 @@
       "page": "api/abstractions/models-frames-gputexturereadback",
       "pageZh": "zh/api/abstractions/models-frames-gputexturereadback",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/GpuTextureReadback.cs",
-      "sourceHash": "9fe8a37943ee27596fa5f6cb38dd4f58d26dcc7e545871bc330a27d3c8cfeee0",
+      "sourceHash": "9747e177a22f6d6ce3a424bec4918d557f87d8eacaf07ce0e23eb92f7ccfb878",
       "project": "abstractions",
       "types": [
         "GpuTextureReadback"
@@ -3001,7 +3001,7 @@
       "page": "api/abstractions/models-frames-mediapacket",
       "pageZh": "zh/api/abstractions/models-frames-mediapacket",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/MediaPacket.cs",
-      "sourceHash": "d378f98268c0ebf6089507adddacf670d2907be7ff081c3d700c05d9f123f611",
+      "sourceHash": "bc7eabc7590ce9cdafea5fb9ba37680deb5fe27e276197b914cb99c91d8527f4",
       "project": "abstractions",
       "types": [
         "MediaPacket"
@@ -3011,7 +3011,7 @@
       "page": "api/abstractions/models-frames-softwareframeresource",
       "pageZh": "zh/api/abstractions/models-frames-softwareframeresource",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/SoftwareFrameResource.cs",
-      "sourceHash": "fe9d43823645d15a1276c6e3f7f8445490ef72f17734aabdc56afdcfacf4df32",
+      "sourceHash": "3e69604214314c96ea970c9b882a0fd00ebeb0f5470d0ec79ffcf3a15a1b0d36",
       "project": "abstractions",
       "types": [
         "SoftwareFrameResource"
@@ -3031,7 +3031,7 @@
       "page": "api/abstractions/models-frames-videocolorinfo",
       "pageZh": "zh/api/abstractions/models-frames-videocolorinfo",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoColorInfo.cs",
-      "sourceHash": "c237b17b1f219dc5ed44c31041905eedf79b72c13ddeefb2f486fa499e05ae86",
+      "sourceHash": "a6fefe98fc72cdb2f0387d60cb929be9d4988521440700c478cb591aefeb9cef",
       "project": "abstractions",
       "types": [
         "struct"
@@ -3061,7 +3061,7 @@
       "page": "api/abstractions/models-gpu-sharedgpusourcepolicy",
       "pageZh": "zh/api/abstractions/models-gpu-sharedgpusourcepolicy",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Gpu/SharedGpuSourcePolicy.cs",
-      "sourceHash": "ea2f2e13588305ef2460320ab0054b29e6724895ae0d4c92e2094748ef78b25c",
+      "sourceHash": "926e1efbaeaa75dad01363454b68032fc6e2de5d9ca73b8f91435cd33a964747",
       "project": "abstractions",
       "types": [
         "SharedGpuSourcePolicy"
@@ -3071,7 +3071,7 @@
       "page": "api/abstractions/models-gpu-sharedgpusurfacedescriptor",
       "pageZh": "zh/api/abstractions/models-gpu-sharedgpusurfacedescriptor",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Gpu/SharedGpuSurfaceDescriptor.cs",
-      "sourceHash": "127587a323b73e9a2d8d937b5fdabdb4f2670cdffe931d80afeaddec03cf03db",
+      "sourceHash": "db3d8eeebf8dcd405c71e88eef1237554a06027fb86147c314161002c46612c1",
       "project": "abstractions",
       "types": [
         "SharedGpuHandleKind",
@@ -3083,7 +3083,7 @@
       "page": "api/abstractions/models-gpu-sharedgpusyncmodel",
       "pageZh": "zh/api/abstractions/models-gpu-sharedgpusyncmodel",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Gpu/SharedGpuSyncModel.cs",
-      "sourceHash": "b10ccfa983812ca85e9a591d3bd2b1703d72fdaaf34dde75fad6a5f04ed36f57",
+      "sourceHash": "c0ac3893721f1dd24e01bfc519352c08275a4e26b398310f5808c9e53c7d0ad5",
       "project": "abstractions",
       "types": [
         "SharedGpuSyncMode",
@@ -3166,7 +3166,7 @@
       "page": "api/abstractions/models-settings-decodepreferencepolicy",
       "pageZh": "zh/api/abstractions/models-settings-decodepreferencepolicy",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Settings/DecodePreferencePolicy.cs",
-      "sourceHash": "3ee94d9a91cc1dfc1af10a8dfa34864edd377f2198e586cafa0af8623559921b",
+      "sourceHash": "b7750d00154e8fc3860136ce7244cb6c8579dfadd3d57263329700a95069f3d5",
       "project": "abstractions",
       "types": [
         "DecodePreferencePolicy"
@@ -3186,7 +3186,7 @@
       "page": "api/abstractions/models-settings-videosettings",
       "pageZh": "zh/api/abstractions/models-settings-videosettings",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Settings/VideoSettings.cs",
-      "sourceHash": "dd628a4e86643f6d756bba4f6c01260b6286cf2504e6395577371480a8e1c397",
+      "sourceHash": "f5bad00c271acffc753eb7551bd3d1cd050ea3056919284e54498fc6cc4654ca",
       "project": "abstractions",
       "types": [
         "VideoSettings"
@@ -3216,7 +3216,7 @@
       "page": "api/abstractions/models-tracks-mediatrack",
       "pageZh": "zh/api/abstractions/models-tracks-mediatrack",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Tracks/MediaTrack.cs",
-      "sourceHash": "bc7635d00cca7c2e3781756046757aecb576a794d4a15298566f4b6f4f8549d9",
+      "sourceHash": "b566e35fb802fe7481de23a273ff10324065ef0fbf8ba9659812dc11dace3503",
       "project": "abstractions",
       "types": [
         "MediaTrack"
@@ -3226,38 +3226,16 @@
       "page": "api/abstractions/models-tracks-videotrackinfo",
       "pageZh": "zh/api/abstractions/models-tracks-videotrackinfo",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Tracks/VideoTrackInfo.cs",
-      "sourceHash": "fcfd5e0a2f08bf58aaf9601b72dd36605aa562f6ba4fb62c75da330abcd28285",
+      "sourceHash": "fa868eb7c3d8df62620f5a7d38c47eac146526bb482041ca06c686f69a5fb98a",
       "project": "abstractions",
       "types": [
         "VideoTrackInfo"
       ]
     },
     {
-      "page": "api/extensions/backendstubs",
-      "pageZh": "zh/api/extensions/backendstubs",
-      "source": "src/Infrastructure/LingFan.Media.Extensions/BackendStubs.cs",
-      "sourceHash": "5f6ca38ce107749916a1c59b56fc699a9a28b580a4fbe6c38d7c8605c016db3e",
-      "project": "extensions",
-      "types": [
-        "BackendStubs",
-        "GStreamerOptions",
-        "WebRTCOptions"
-      ]
-    },
-    {
-      "page": "api/extensions/mediabuilderpipelineextensions",
-      "pageZh": "zh/api/extensions/mediabuilderpipelineextensions",
-      "source": "src/Infrastructure/LingFan.Media.Extensions/MediaBuilderPipelineExtensions.cs",
-      "sourceHash": "736a32caf2d54ea3ae6b143a2230d3986decbe9a4b6e3c9d88974a700fe3a913",
-      "project": "extensions",
-      "types": [
-        "MediaBuilderPipelineExtensions"
-      ]
-    },
-    {
-      "page": "api/extensions/moduleextensions",
-      "pageZh": "zh/api/extensions/moduleextensions",
-      "source": "src/Infrastructure/LingFan.Media.Extensions/ModuleExtensions.cs",
+      "page": "api/extensions/discovery-moduleextensions",
+      "pageZh": "zh/api/extensions/discovery-moduleextensions",
+      "source": "src/Infrastructure/LingFan.Media.Extensions/Discovery/ModuleExtensions.cs",
       "sourceHash": "70d354ccac85d2805aa8397c3f4d194e4ae80d93ca583a92f87ed0129ba50e77",
       "project": "extensions",
       "types": [
@@ -3265,13 +3243,35 @@
       ]
     },
     {
-      "page": "api/extensions/servicecollectionextensions",
-      "pageZh": "zh/api/extensions/servicecollectionextensions",
-      "source": "src/Infrastructure/LingFan.Media.Extensions/ServiceCollectionExtensions.cs",
-      "sourceHash": "077b8bc9e14edeea2ccfe16092e7b312140c08117011a4818c289398b347950e",
+      "page": "api/extensions/registration-mediabuilderpipelineextensions",
+      "pageZh": "zh/api/extensions/registration-mediabuilderpipelineextensions",
+      "source": "src/Infrastructure/LingFan.Media.Extensions/Registration/MediaBuilderPipelineExtensions.cs",
+      "sourceHash": "736a32caf2d54ea3ae6b143a2230d3986decbe9a4b6e3c9d88974a700fe3a913",
+      "project": "extensions",
+      "types": [
+        "MediaBuilderPipelineExtensions"
+      ]
+    },
+    {
+      "page": "api/extensions/registration-servicecollectionextensions",
+      "pageZh": "zh/api/extensions/registration-servicecollectionextensions",
+      "source": "src/Infrastructure/LingFan.Media.Extensions/Registration/ServiceCollectionExtensions.cs",
+      "sourceHash": "fd1d5ab101b57682e5d0f07d243e372d431817831fda27371aef307cebb22ad4",
       "project": "extensions",
       "types": [
         "ServiceCollectionExtensions"
+      ]
+    },
+    {
+      "page": "api/extensions/stubs-backendstubs",
+      "pageZh": "zh/api/extensions/stubs-backendstubs",
+      "source": "src/Infrastructure/LingFan.Media.Extensions/Stubs/BackendStubs.cs",
+      "sourceHash": "1f7909fa19b088439df5f163e6304bf2b054a2c0359048c340811e19cc5249d2",
+      "project": "extensions",
+      "types": [
+        "BackendStubs",
+        "GStreamerOptions",
+        "WebRTCOptions"
       ]
     }
   ]

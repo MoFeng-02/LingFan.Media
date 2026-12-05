@@ -2,7 +2,7 @@
 title: "WebRTCOptions"
 type: "class"
 namespace: "LingFan.Media.Extensions"
-source: "src/Infrastructure/LingFan.Media.Extensions/BackendStubs.cs"
+source: "src/Infrastructure/LingFan.Media.Extensions/Stubs/BackendStubs.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
 symbols: ["WebRTCOptions", "EnableHardwareDecode"]
@@ -10,9 +10,9 @@ lang: "en-US"
 ---
 # WebRTCOptions
 
-Source: [`BackendStubs.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/BackendStubs.cs)
+Source: [`BackendStubs.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Extensions/Stubs/BackendStubs.cs)
 
-WebRTC backend configuration options (stubs, reserved for API compatibility).
+WebRTC 后端配置选项（桩；该后端不支持，类型仅用于保持 API 形状）。
 
 ## Declaration
 

@@ -24,8 +24,8 @@ public sealed class MediaTrack
 
 ## Remarks
 
-Codec field split into `VideoCodec` / `AudioCodec` / `SubtitleCodec`
-Three independent empty attributes, no generics needed.
+Codec 用 `VideoCodec` / `AudioCodec` / `SubtitleCodec`
+三个独立可空属性表达，不用泛型。
 
 ## Members
 

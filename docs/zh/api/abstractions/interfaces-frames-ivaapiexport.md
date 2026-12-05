@@ -54,7 +54,7 @@ public int Height { get; init; }
 public uint DrmFourcc { get; init; }
 ```
 
-DRM fourcc（如 `0x3231564E` = 'NV12'）。
+DRM fourcc（NV12 等）。
 
 ### Modifier
 

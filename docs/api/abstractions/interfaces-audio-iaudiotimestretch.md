@@ -24,16 +24,16 @@ public interface IAudioTimeStretch : IDisposable
 
 ## Remarks
 
-**1-&gt;N Semantics**: Time stretching changes the number of samples; one input frame can produce 0..N output frames (internal buffer).
-Output frames `Timestamp` / `Duration` are marked according to **Original Media Time**
-(Duration = output sample count / sample rate * Rate), `FrameCount` / `Data`
-This is the actual sample after stretching. The caller feeds the master clock and output frame by frame by output frame, allowing the original media to advance by pressing Rate.
+**1-&gt;N 语义**：一个输入帧可产出 0..N 个输出帧（内部缓冲）。输出帧的
+`Timestamp` / `Duration` 按**原始媒体时间**打标
+（Duration = 输出样本数 / 采样率 * Rate），`FrameCount` / `Data`
+是拉伸后的实际样本。调用方按输出帧逐帧喂主时钟与输出，即在原始媒体进度上按 Rate 推进。
 
-**Ownership**: `Process` Takes over ownership of the input frame and disposes it, returning a new frame list (the caller is responsible for returning/releasing).
+**所有权**：`Process` 接管并 Dispose 输入帧，返回新帧列表，由调用方归还或释放。
 
-**Thread Model**: Single-threaded (audio pipeline thread) calls, non-thread-safe. Pure CPU synchronous processing, no I/O, no async.
+**线程**：仅音频管线线程调用，非线程安全；纯 CPU 同步处理，无 I/O、无 async。
 
-**Self-Reporting**: `IsAvailable` If set to false, the engine is unavailable. The caller should revert to the disclosed speed limit, not falsely green.
+**能力自报**：`IsAvailable` 为 false 时引擎不可用，调用方须回退到已披露的倍速限制，不得假定倍速可用。
 
 ## Members
 
@@ -59,7 +59,7 @@ Target speed (1.0 = pass-through). Synchronized by pipelines each turn from the 
 void Configure(int sampleRate, int channels, SampleFormat format);
 ```
 
-Configure input formats (sample rate/channels/rebuild internal state when sampling format changes).
+配置输入格式；采样率/声道/采样格式变化时重建内部状态。
 
 ### Process
 
@@ -67,8 +67,8 @@ Configure input formats (sample rate/channels/rebuild internal state when sampli
 IReadOnlyList<AudioFrame> Process(AudioFrame frame);
 ```
 
-Process one frame: take over and dispose the input frame, returning 0..N stretched frames (original media time marking).
-Rate=1.0 transmits (returns a single frame without changing the sample).
+处理一帧：接管并 Dispose 输入帧，返回 0..N 个拉伸帧（按原始媒体时间打标）。
+Rate=1.0 时透传，返回单帧且不改变样本。
 
 ### Flush
 
@@ -76,7 +76,7 @@ Rate=1.0 transmits (returns a single frame without changing the sample).
 IReadOnlyList<AudioFrame> Flush();
 ```
 
-End flush: outputs the stretch tail residual from the internal buffer (raw media time marking).
+流末冲刷：输出内部缓冲残留的拉伸尾巴（按原始媒体时间打标）。
 
 ### Reset
 
@@ -84,4 +84,4 @@ End flush: outputs the stretch tail residual from the internal buffer (raw media
 void Reset();
 ```
 
-Resets the internal state of cross-location (called after Seek/Flush call), returns to the initial silent state, and does not reassign buffers.
+重置跨位置内部状态（Seek/Flush 后调用）：回到初始静默态，不重分配缓冲。

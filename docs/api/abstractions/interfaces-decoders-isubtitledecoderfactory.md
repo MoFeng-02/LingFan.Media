@@ -24,13 +24,13 @@ public interface ISubtitleDecoderFactory
 
 ## Remarks
 
-Symmetric with IVideoDecoderFactory / IAudioDecoderFactory:
+与 IVideoDecoderFactory / IAudioDecoderFactory 对称：
 
-The factory creates the corresponding ISubtitleDecoder instance by stream (MediaTrack).
+工厂按流（MediaTrack）创建对应的 ISubtitleDecoder 实例。
 
-Singleton factory, each time Create() returns a new instance.
+Singleton 工厂，每次 Create() 返回新实例。
 
-Prioritize using `CreateAsync` (symmetric consistency, future network subtitle loading I/O, supports CT).
+优先使用 `CreateAsync`（对称一致性、支持 CT；为需要 I/O 的字幕源预留异步通道）。
 
 ## Members
 

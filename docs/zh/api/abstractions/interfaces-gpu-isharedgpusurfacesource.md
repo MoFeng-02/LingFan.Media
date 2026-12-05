@@ -12,8 +12,7 @@ lang: "zh-CN"
 
 源码: [`ISharedGpuSurfaceSource.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Gpu/ISharedGpuSurfaceSource.cs)
 
-`ISharedGpuSurfaceSource` 的工厂（中立契约）。经 DI 注册多个实现，
-由消费方按「宿主合成器支持的句柄类型」挑选可用者。
+`ISharedGpuSurfaceSource` 的工厂（中立契约）。经 DI 注册多个实现，由消费方按「宿主合成器支持的句柄类型」挑选可用者。
 
 ## 声明
 
@@ -25,13 +24,9 @@ public interface ISharedGpuSurfaceSourceFactory
 
 ## 备注
 
-**注册即插拔**：每个 GPU 后端注册一个工厂；UI 层遍历
-`IEnumerable<ISharedGpuSurfaceSourceFactory>`，选中第一个
-`IsAvailable` 且句柄类型被宿主合成器支持的工厂。
-因此 UI 层不含任何「优先 D3D11 / 其次 Vulkan」的硬编码分支。
+**注册即插拔**：每个 GPU 后端注册一个工厂；UI 层遍历 `IEnumerable<ISharedGpuSurfaceSourceFactory>`，选中第一个 `IsAvailable` 且句柄类型被宿主合成器支持的工厂，因此 UI 层不含「优先 D3D11 / 其次 Vulkan」这类硬编码分支。
 
-**开箱即用原则**：`IsAvailable` 应为轻量判定（平台/DI 可用性），
-**不得**在此触碰原生资源；真正的设备/纹理创建延迟到 `Create`。
+**开箱即用原则**：`IsAvailable` 应为轻量判定（平台/DI 可用性），**不得**在此触碰原生资源；真正的设备/纹理创建延迟到 `Create`。
 
 ## 成员
 

@@ -24,7 +24,7 @@ public sealed class AudioFrame : IDisposableFrame
 
 ## 备注
 
-Span 访问模式（文档注释）：
+Span 访问模式：
 
 ```csharp
 ReadOnlySpan&lt;float&gt; samples = MemoryMarshal.Cast&lt;byte, float&gt;(frame.Data.Span);
@@ -33,10 +33,7 @@ ReadOnlySpan&lt;short&gt; samples = MemoryMarshal.Cast&lt;byte, short&gt;(frame.
 
 属性使用 internal set，`Reset` 方法供解码器复用帧实例（帧池化）。
 
-**零拷贝支持**：`Data` 可直接映射原生引用计数 buffer，
-所有者以中立 `IDisposable` 经 `Reset` 传入；
-`Dispose` 与下一次 `Reset` 均会释放所有者（原生引用计数减一）。
-所有者释放后不得再访问 `Data`。
+**零拷贝支持**：`Data` 可直接映射原生引用计数 buffer，所有者以中立 `IDisposable` 经 `Reset` 传入；`Dispose` 与下一次 `Reset` 均会释放所有者（原生引用计数减一）。所有者释放后不得再访问 `Data`。
 
 ## 成员
 

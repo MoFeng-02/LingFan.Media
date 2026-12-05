@@ -26,11 +26,7 @@ public interface IMediaPlayer : IDisposable, IAsyncDisposable
 
 线程安全：公共方法线程安全，可在任意线程调用。
 
-CancellationToken 传播策略：
-
-- 需要 CT 的方法：OpenAsync / StopAsync / SeekAsync
-- 不需要 CT 的方法：PlayAsync / PauseAsync——不接 CT 是有意为之：这两个方法签名上不提供取消，
-实现内部可能仍含等待（seek 复位、管线启停），失败经 `ErrorOccurred` 上报而非靠取消令牌
+**CancellationToken 传播策略**：OpenAsync / StopAsync / SeekAsync 接受 CT；PlayAsync / PauseAsync 有意不接——这两个方法签名上不提供取消，实现内部可能仍含等待（seek 复位、管线启停），失败经 `ErrorOccurred` 上报而非靠取消令牌。
 
 ## 成员
 
@@ -57,13 +53,11 @@ Task PlayAsync();
 
 开始播放（纯内存状态转换，无 CT）。
 
-**前置条件**：媒体源须已成功打开，且状态处于就绪（Idle）/Paused/Stopped/Ended；
-未打开、Opening/Buffering/Error 态调用抛 `InvalidOperationException`（不启动管线、不改状态）。
+**前置条件**：媒体源须已成功打开，且状态处于就绪（Idle）/Paused/Stopped/Ended；未打开、Opening/Buffering/Error 态调用抛 `InvalidOperationException`（不启动管线、不改状态）。
 
 **幂等**：Playing 态重复调用直接返回，不重启管线。
 
-**失败语义**：守卫拒绝抛异常（不发错误事件）；启动过程中的失败经
-`ErrorOccurred` 上报、不抛出（与既有行为一致）。
+**失败语义**：守卫拒绝抛异常（不发错误事件）；启动过程中的失败经 `ErrorOccurred` 上报、不抛出。
 
 **返回**：表示播放启动操作的任务；启动过程中的失败经 `ErrorOccurred` 上报。
 
@@ -85,11 +79,9 @@ Task StopAsync(CancellationToken ct = default);
 
 停止播放。不阻塞、不等待管线线程退出；`ct` 当前不受理（保留位）。
 
-**实现现状**：当前实现只下发停止请求并返回已完成的 Task，**完全忽略 `ct`**，
-也不等待解码/渲染线程真正退出——停止是异步完成的。保留该参数是为了将来支持「等待式停止」时不破坏签名。
+**停止语义**：只下发停止请求并返回已完成的 Task，**忽略 `ct`**，也不等待解码/渲染线程真正退出——停止是异步完成的。保留该参数，使「等待式停止」落地时不破坏签名。
 
-因此调用方不得把本方法返回视为「管线线程已停」的凭据；需要该保证时应自行等待或重新
-`OpenAsync`。
+因此调用方不得把本方法返回视为「管线线程已停」的凭据；需要该保证时应自行等待或重新 `OpenAsync`。
 
 **参数**
 
@@ -105,16 +97,11 @@ Task SeekAsync(TimeSpan position, CancellationToken ct = default);
 
 定位到指定位置。支持取消。
 
-**失败语义**：定位失败必须**抛异常**而不是静默返回——当前实现先触发
-`ErrorOccurred`（`SeekFailed`）再抛出原异常，调用方据此可只处理异常、
-也可只订阅事件。
+**失败语义**：定位失败必须**抛异常**而不是静默返回——实现先触发 `ErrorOccurred`（`SeekFailed`）再抛出原异常，调用方可只处理异常，也可只订阅事件。
 
-**前置条件**：媒体源须已成功打开且状态非 Opening/Error——此时没有可定位的解封装器，
-定位无从执行。违反前置条件抛 `InvalidOperationException`（守卫拒绝，不发错误事件、
-不动时钟与缓冲）。
+**前置条件**：媒体源须已成功打开且状态非 Opening/Error——此时没有可定位的解封装器，定位无从执行。违反前置条件抛 `InvalidOperationException`（守卫拒绝，不发错误事件、不动时钟与缓冲）。
 
-**精度**：上层只承诺「已下发定位请求」，落点精度由解封装器决定
-（见 `IMediaDemuxer.SeekAsync` 的返回值语义）。
+**精度**：上层只承诺「已下发定位请求」，落点精度由解封装器决定（见 `IMediaDemuxer.SeekAsync` 的返回值语义）。
 
 **参数**
 
@@ -171,11 +158,9 @@ float PlaybackRate { get; set; }
 
 播放速率 (1.0=正常)。
 
-音频域经保音调时间拉伸支持倍速，视频域按缩放后的主时钟呈现，两域独立生效。
-含音频轨的会话由音频提交进度锚定主时钟，拉伸使提交节奏随倍速缩放。
+音频域经保音调时间拉伸支持倍速，视频域按缩放后的主时钟呈现，两域独立生效。含音频轨的会话由音频提交进度锚定主时钟，拉伸使提交节奏随倍速缩放。
 
-**能力回退**：时间拉伸引擎不可用（如未注册提供拉伸的后端）时，含音频轨的会话
-倍速暂不生效，实现记录告警披露；纯视频会话不受影响。
+**能力回退**：时间拉伸引擎不可用（如未注册提供拉伸的后端）时，含音频轨的会话倍速暂不生效，实现记录告警披露；纯视频会话不受影响。
 
 ### Mode
 
@@ -214,12 +199,9 @@ event EventHandler<MediaErrorEventArgs> ErrorOccurred;
 
 错误事件。
 
-只通报错误，**不隐式改变状态**：订阅方收到后不得假定 `State` 已变为
-`Error`。
+只通报错误，**不隐式改变状态**：订阅方收到后不得假定 `State` 已变为 `Error`。
 
-致命错误另有通道——`OpenAsync` 会抛出异常并由实现把状态置为 `Error`，
-此时本事件与 `StateChanged` 都会出现，但**两者先后顺序不作保证**，
-订阅方须各自幂等处理，不得依赖次序推断因果。
+致命错误另有通道——`OpenAsync` 会抛出异常并由实现把状态置为 `Error`，此时本事件与 `StateChanged` 都会出现，但**两者先后顺序不作保证**，订阅方须各自幂等处理，不得依赖次序推断因果。
 
 ### PositionChanged
 
@@ -245,7 +227,7 @@ event Action<AudioFrame>? AudioDataAvailable;
 
 音频采样数据到达事件（供 AudioVisualizer 等可视化器消费）。
 由音频管线在每帧提交给输出前**同步触发**（音频管线线程），
-订阅方**仅可只读借用**传入的 `AudioFrame`：须在其回调内同步拷贝所需数据
+订阅方**仅可只读借用**传入的 `AudioFrame`：须在回调内同步拷贝所需数据
 （PCM 字节 / 采样格式 / 采样率 / 声道数），**不得 Dispose、不得跨线程持有该帧引用**。
 未订阅时不触发（零额外开销）。
 
@@ -259,7 +241,7 @@ event Action<VideoFrame>? VideoFrameAvailable;
 
 视频帧到达事件（供 Skia 软渲染 Presenter 等消费）。
 由视频管线在 `SyncAction.Present` 分支、且 UI 已订阅（Skia 模式）时**同步触发**
-（视频管线线程），订阅方**仅可只读借用**传入的 `VideoFrame`：须在其回调内同步拷贝所需数据
+（视频管线线程），订阅方**仅可只读借用**传入的 `VideoFrame`：须在回调内同步拷贝所需数据
 （像素缓冲 / 宽高 / 像素格式），**不得 Dispose、不得跨线程持有该帧引用**。
 未订阅（D3D11 原生 GPU 模式）时管线直接 Present 到已 Attach 的共享 SwapChain，不触发此事件，保持零额外开销。
 

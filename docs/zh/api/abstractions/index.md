@@ -26,7 +26,7 @@ generator: "scripts/gen-api.mjs"
 | [`ColorStandard`](/zh/api/abstractions/enums-colorstandard) | enum | 视频的色彩原色与亮度矩阵标准（ITU-R BT 系列），用于 YUV-&gt;RGB 转换时选择正确的亮度/色差系数。 |
 | [`ColorTransfer`](/zh/api/abstractions/enums-colortransfer) | enum | 光电传输特性（OETF/EOTF 曲线），用于标识内容是否为 HDR。 |
 | [`ContainerFormat`](/zh/api/abstractions/enums-containerformat) | enum | 容器格式类型。 |
-| [`DecodePreferencePolicy`](/zh/api/abstractions/models-settings-decodepreferencepolicy) | class | 解码偏好策略：以"解码成本分"替代纯分辨率阈值，判断内容是否超出软件解码的实时能力， 从而决定应"优先硬件加速"。成本分 = 宽x高x帧率 x 编码复杂度权重 x 位深权重。 |
+| [`DecodePreferencePolicy`](/zh/api/abstractions/models-settings-decodepreferencepolicy) | class | 解码偏好策略：以「解码成本分」判断内容是否超出软件解码的实时能力，从而决定是否「优先硬件加速」。 成本分 = 宽 x 高 x 帧率 x 编码复杂度权重 x 位深权重。 |
 | [`FrameAccessMode`](/zh/api/abstractions/enums-frameaccessmode) | enum | 帧访问模式（中立枚举）。声明当前帧包装或出口句柄的访问权与释放责任。 |
 | [`GPUApiType`](/zh/api/abstractions/enums-gpuapitype) | enum | GPU API 类型。 |
 | [`GpuDeviceCapabilities`](/zh/api/abstractions/models-gpu-gpudevicecapabilities) | class | GPU 设备能力（中立模型，跨层共享）。 |
@@ -36,7 +36,7 @@ generator: "scripts/gen-api.mjs"
 | [`GpuTextureReadback`](/zh/api/abstractions/models-frames-gputexturereadback) | class | GPU 纹理 CPU 回读结果（中立、零外部引用）。 |
 | [`IAudioDecoder`](/zh/api/abstractions/interfaces-decoders-iaudiodecoder) | interface | 音频解码器接口。 |
 | [`IAudioDecoderFactory`](/zh/api/abstractions/interfaces-decoders-iaudiodecoderfactory) | interface | 音频解码器工厂接口。 |
-| [`IAudioEngine`](/zh/api/abstractions/interfaces-outputs-iaudioengine) | interface | 音频引擎（Infrastructure 级长期原生资源）。表示"进程内唯一、跨播放会话共享"的底层音频子系统连接， 与 `IAudioOutput`（Session 级、每次 `OpenAsync` 新建）严格分层。 |
+| [`IAudioEngine`](/zh/api/abstractions/interfaces-outputs-iaudioengine) | interface | 音频引擎（Infrastructure 级长期原生资源）。表示「进程内唯一、跨播放会话共享」的底层音频子系统连接， 与 `IAudioOutput`（Session 级、每次 `OpenAsync` 新建）严格分层。 |
 | [`IAudioOutput`](/zh/api/abstractions/interfaces-outputs-iaudiooutput) | interface | 音频输出接口。 |
 | [`IAudioOutputFactory`](/zh/api/abstractions/interfaces-outputs-iaudiooutputfactory) | interface | 音频输出工厂接口。 |
 | [`IAudioSourceFormatAware`](/zh/api/abstractions/interfaces-decoders-iaudiosourceformataware) | interface | 源音频格式感知接口。可选实现：**直通型**音频解码器（自身不做解码、由解封装层已产出 PCM） 通过此接口从调用方接收真实的 PCM 输出格式。 |
@@ -51,7 +51,7 @@ generator: "scripts/gen-api.mjs"
 | [`IFramePool`](/zh/api/abstractions/interfaces-frames-iframepool) | interface | 帧对象池接口。供解码器等组件复用帧实例，降低分配与 GC 压力。 |
 | [`IFramePoolAware`](/zh/api/abstractions/interfaces-frames-iframepoolaware) | interface | 帧池感知接口。可选实现，支持帧对象池的组件通过此接口接收池引用。 |
 | [`IFrameResource`](/zh/api/abstractions/interfaces-frames-iframeresource) | interface | 帧资源接口。统一 CPU 内存帧和 GPU 纹理帧的资源管理。 |
-| [`IFrameSink`](/zh/api/abstractions/interfaces-core-iframechannel) | interface | 视频帧消费者（Sink）。所有视频末端——无头计算、Skia 软渲染、D3D11 零拷贝 GPU 呈现——均实现本接口， 经统一 `IFrameChannel` 订阅消费。消除"有头 vs 无头"两条独立路径：它们同饮一条通道， 差异仅在终端动作（上屏 / 喂算法）与能力（能否消费 GPU 纹理帧）。 |
+| [`IFrameSink`](/zh/api/abstractions/interfaces-core-iframechannel) | interface | 视频帧消费者（Sink）。所有视频末端——无头计算、Skia 软渲染、D3D11 零拷贝 GPU 呈现——均实现本接口， 经统一 `IFrameChannel` 订阅消费。有头与无头走同一条通道， 差异仅在终端动作（上屏 / 喂算法）与能力（能否消费 GPU 纹理帧）。 |
 | [`IGpuDeviceContext`](/zh/api/abstractions/interfaces-gpu-igpudevicecontext) | interface | 中立 GPU 设备上下文契约（跨层共享，零外部引用）。 |
 | [`IGpuFrameProducer`](/zh/api/abstractions/interfaces-frames-igpuframeproducer) | interface | 中立 GPU 帧生产者桥：由渲染器程序集实现并注册为 Singleton，解码后端仅依赖此抽象。 |
 | [`IGpuTextureResource`](/zh/api/abstractions/interfaces-frames-igputextureresource) | interface | 中立 GPU 纹理帧资源契约（跨层共享，零外部引用）。 |
@@ -74,7 +74,7 @@ generator: "scripts/gen-api.mjs"
 | [`IRenderTargetRedrawRequest`](/zh/api/abstractions/interfaces-renderers-irendertargetredrawrequest) | interface | 渲染目标的「请求重绘」能力（可选契约）。 |
 | [`IShareableFrameResource`](/zh/api/abstractions/interfaces-frames-ishareableframeresource) | interface | 可共享帧资源（可选能力接口）。实现本接口的帧资源支持引用计数延长寿命， 是帧层 Retain 与 Clone 操作的底层原语。 消费方以 pattern matching 探测本接口；未实现即不支持共享，须走深拷贝或同步拷贝。 |
 | [`ISharedGpuSurfaceSource`](/zh/api/abstractions/interfaces-gpu-isharedgpusurfacesource) | interface | 共享 GPU 表面源（中立契约）。把一帧视频写入一块**可被宿主 UI 合成器直接导入**的 跨设备共享 GPU 纹理，从而实现「无空域、纯控件级」的 GPU 上屏。 |
-| [`ISharedGpuSurfaceSourceFactory`](/zh/api/abstractions/interfaces-gpu-isharedgpusurfacesource) | interface | `ISharedGpuSurfaceSource` 的工厂（中立契约）。经 DI 注册多个实现， 由消费方按「宿主合成器支持的句柄类型」挑选可用者。 |
+| [`ISharedGpuSurfaceSourceFactory`](/zh/api/abstractions/interfaces-gpu-isharedgpusurfacesource) | interface | `ISharedGpuSurfaceSource` 的工厂（中立契约）。经 DI 注册多个实现，由消费方按「宿主合成器支持的句柄类型」挑选可用者。 |
 | [`ISubtitleDecoder`](/zh/api/abstractions/interfaces-decoders-isubtitledecoder) | interface | 字幕解码器接口。 |
 | [`ISubtitleDecoderFactory`](/zh/api/abstractions/interfaces-decoders-isubtitledecoderfactory) | interface | 字幕解码器工厂接口。 |
 | [`IVaApiExport`](/zh/api/abstractions/interfaces-frames-ivaapiexport) | interface | VA-API 导出抽象（依赖倒置）：解码后端经此把 VA Surface 导出为 dma_buf 描述符， 具体实现由 `LingFan.Media.Platforms` 的 `VaApiInterop` 注册（Linux 专属）， 后端绝不可反向引用平台程序集。 |
@@ -108,7 +108,7 @@ generator: "scripts/gen-api.mjs"
 | [`SharedGpuSurfaceFormat`](/zh/api/abstractions/models-gpu-sharedgpusurfacedescriptor) | enum | 共享 GPU 表面的像素格式（中立枚举）。 |
 | [`SharedGpuSyncMode`](/zh/api/abstractions/models-gpu-sharedgpusyncmodel) | enum | 共享 GPU 表面的同步模型（中立枚举，跨 GPU API）。 |
 | [`SoftwareFrameResource`](/zh/api/abstractions/models-frames-softwareframeresource) | class | CPU 内存帧资源。实现 `IFrameResource`。 |
-| [`struct`](/zh/api/abstractions/models-frames-frameexportdescriptor) | record | 中立帧出口描述符（纯数据值对象）。描述一块可被任意下游（自有渲染管线、推理、合成）导入的帧资源。 泛化共享表面描述符蓝本：保留源格式与色彩快照（不做 RGBA 收敛），可携带寿命钉扎与逐平面布局。 |
+| [`struct`](/zh/api/abstractions/models-frames-frameexportdescriptor) | record | 中立帧出口描述符（纯数据值对象）。描述一块可被任意下游（自有渲染管线、推理、合成）导入的帧资源。 沿用共享表面描述符的结构蓝本：保留源格式与色彩快照（不做 RGBA 收敛），可携带寿命钉扎与逐平面布局。 |
 | [`struct`](/zh/api/abstractions/models-frames-videocolorinfo) | record | 视频帧的色彩空间描述（由解码器从容器/输出格式透传，供渲染端选择正确的 YUV-&gt;RGB 转换）。 |
 | [`struct`](/zh/api/abstractions/models-gpu-sharedgpusurfacedescriptor) | record | 共享 GPU 表面描述符（中立值对象）。描述一块可被宿主合成器导入的跨设备共享纹理。 |
 | [`struct`](/zh/api/abstractions/models-gpu-sharedgpusyncmodel) | record | 共享 GPU 表面的信号量对（中立值对象）。用于 `Semaphores` 模型。 |

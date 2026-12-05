@@ -24,13 +24,9 @@ public interface IMediaPlayer : IDisposable, IAsyncDisposable
 
 ## Remarks
 
-Thread safety: Public methods are thread-safe and can be called by any thread.
+线程安全：公共方法线程安全，可在任意线程调用。
 
-CancellationToken propagation strategy:
-
-- Methods requiring CT: OpenAsync / StopAsync / SeekAsync
-- Methods that do not require CT: PlayAsync / PauseAsync—not using CT is intentional: these two methods do not provide cancellation in their signatures,
-Implementations may still include waiting (seek reset, pipeline start/stop), and failures are reported via `ErrorOccurred` instead of revoking tokens
+**CancellationToken 传播策略**：OpenAsync / StopAsync / SeekAsync 接受 CT；PlayAsync / PauseAsync 有意不接——这两个方法签名上不提供取消，实现内部可能仍含等待（seek 复位、管线启停），失败经 `ErrorOccurred` 上报而非靠取消令牌。
 
 ## Members
 
@@ -57,13 +53,11 @@ Task PlayAsync();
 
 Start playback (pure memory state transition, no CT).
 
-**Prerequisites**: The media source must have been successfully opened and be in Idle/Paused/Stopped/Ended status;
-Not open, Opening/Buffering/Error state calls throw `InvalidOperationException` (no pipeline started, no state changed).
+**前置条件**：媒体源须已成功打开，且状态处于就绪（Idle）/Paused/Stopped/Ended；未打开、Opening/Buffering/Error 态调用抛 `InvalidOperationException`（不启动管线、不改状态）。
 
-**Idempotent** :P laying state repeatedly calls and returns directly without restarting the pipeline.
+**幂等**：Playing 态重复调用直接返回，不重启管线。
 
-**Failure Semantics**: Guards refuse to throw exceptions (no error events); Failures during the startup process
-`ErrorOccurred` Report, do not throw (consistent with existing behavior).
+**失败语义**：守卫拒绝抛异常（不发错误事件）；启动过程中的失败经 `ErrorOccurred` 上报、不抛出。
 
 **Returns**: Represents the task that plays the start operation; Failures during startup are reported by `ErrorOccurred`.
 
@@ -85,11 +79,9 @@ Task StopAsync(CancellationToken ct = default);
 
 Stop playing. No blocking, no waiting for pipeline threads to exit; `ct` Currently not accepted (reserved bit).
 
-**Current Implementation**: The current implementation only issues stop requests and returns completed Tasks, **completely ignoring `ct`**,
-Nor does it wait for the decoding/rendering thread to actually exit—stopping is done asynchronously. This parameter is retained to prevent signing from being broken when supporting "wait-and-hold stop" in the future.
+**停止语义**：只下发停止请求并返回已完成的 Task，**忽略 `ct`**，也不等待解码/渲染线程真正退出——停止是异步完成的。保留该参数，使「等待式停止」落地时不破坏签名。
 
-Therefore, the caller must not return this method as a credential that is considered "the pipeline thread has stopped"; If this guarantee is needed, you should wait or redo it yourself
-`OpenAsync`。
+因此调用方不得把本方法返回视为「管线线程已停」的凭据；需要该保证时应自行等待或重新 `OpenAsync`。
 
 **Parameters**
 
@@ -105,16 +97,11 @@ Task SeekAsync(TimeSpan position, CancellationToken ct = default);
 
 Locate to the specified location. Support cancellation.
 
-**Failure Semantics**: Location failure requires **throwing an exception** instead of returning silently—the current implementation triggers first
-`ErrorOccurred`(`SeekFailed`) and throws the original exception, allowing the caller to handle only the exception,
-You can also subscribe to events only.
+**失败语义**：定位失败必须**抛异常**而不是静默返回——实现先触发 `ErrorOccurred`（`SeekFailed`）再抛出原异常，调用方可只处理异常，也可只订阅事件。
 
-**Prerequisite**: The media source must have been successfully opened and the status is not Opening/Error—there is no locative decapsulator available at this time,
-Positioning cannot be performed. Violation of prerequisites throws `InvalidOperationException` (Guard refuses, no error event issued,
-Still clock and buffer).
+**前置条件**：媒体源须已成功打开且状态非 Opening/Error——此时没有可定位的解封装器，定位无从执行。违反前置条件抛 `InvalidOperationException`（守卫拒绝，不发错误事件、不动时钟与缓冲）。
 
-**Accuracy**: The upper layer only promises "positioning request issued," and the placement accuracy is determined by the unpacker
-(See the return value semantics of `IMediaDemuxer.SeekAsync`).
+**精度**：上层只承诺「已下发定位请求」，落点精度由解封装器决定（见 `IMediaDemuxer.SeekAsync` 的返回值语义）。
 
 **Parameters**
 
@@ -171,11 +158,9 @@ float PlaybackRate { get; set; }
 
 Playback rate (1.0 = normal).
 
-The audio domain is extended by tuning and time preservation to support speed multiplier, while the video domain is displayed at the zoomed master clock, with both domains operating independently.
-Sessions with audio tracks are anchored to the master clock by audio commit progress, and stretching causes the commit rhythm to scale at double speed.
+音频域经保音调时间拉伸支持倍速，视频域按缩放后的主时钟呈现，两域独立生效。含音频轨的会话由音频提交进度锚定主时钟，拉伸使提交节奏随倍速缩放。
 
-**Capability Rollback**: Sessions containing audio tracks when the time stretch engine is unavailable (e.g., unregistered backend providing stretching).
-Speed multiplier is temporarily disabled, enabling record alert disclosure; Pure video sessions are not affected.
+**能力回退**：时间拉伸引擎不可用（如未注册提供拉伸的后端）时，含音频轨的会话倍速暂不生效，实现记录告警披露；纯视频会话不受影响。
 
 ### Mode
 
@@ -214,12 +199,9 @@ event EventHandler<MediaErrorEventArgs> ErrorOccurred;
 
 Error event.
 
-Only report errors, **no implicit state changes**: Subscribers must not assume that `State` has been changed to after receiving it
-`Error`。
+只通报错误，**不隐式改变状态**：订阅方收到后不得假定 `State` 已变为 `Error`。
 
-Fatal errors have another channel—`OpenAsync` throws an exception and the implementation sets the state to `Error`,
-At this time, both this event and `StateChanged` will appear, but **the order of the two is not guaranteed**,
-Subscribers must handle their own idempotent matters and must not infer causality based on order.
+致命错误另有通道——`OpenAsync` 会抛出异常并由实现把状态置为 `Error`，此时本事件与 `StateChanged` 都会出现，但**两者先后顺序不作保证**，订阅方须各自幂等处理，不得依赖次序推断因果。
 
 ### PositionChanged
 
@@ -243,11 +225,11 @@ Subtitle frame arrival event (null = no active subtitles, UI clears display).
 event Action<AudioFrame>? AudioDataAvailable;
 ```
 
-Audio sampled data arrival event (for consumption by visualizers such as AudioVisualizer).
-**synchronously triggered** by the audio pipeline before each frame is submitted to output (audio pipeline thread),
-Subscriber **read-only** incoming `AudioFrame`: must synchronize the required copy within its callback
-(PCM bytes / sample format / sample rate / number of channels), **Do not dispose, do not hold references to this frame across threads**.
-Does not trigger when not subscribed (zero additional overhead).
+音频采样数据到达事件（供 AudioVisualizer 等可视化器消费）。
+由音频管线在每帧提交给输出前**同步触发**（音频管线线程），
+订阅方**仅可只读借用**传入的 `AudioFrame`：须在回调内同步拷贝所需数据
+（PCM 字节 / 采样格式 / 采样率 / 声道数），**不得 Dispose、不得跨线程持有该帧引用**。
+未订阅时不触发（零额外开销）。
 
 The event parameter is contract layer type `AudioFrame`, compliant with zero external references.
 
@@ -257,11 +239,11 @@ The event parameter is contract layer type `AudioFrame`, compliant with zero ext
 event Action<VideoFrame>? VideoFrameAvailable;
 ```
 
-Video frame arrival events (for consumption such as Skia soft rendering Presenter).
-**Synchronously triggered** when the video pipeline branches at `SyncAction.Present` and the UI is subscribed (Skia mode)
-(Video pipeline thread), subscriber **can only borrow read-only** incoming `VideoFrame`: must synchronously copy the required data within its callback
-(Pixel buffer / width / pixel format), **Do not Dispose, do not hold the frame reference across threads**.
-When unsubscribed (D3D11 native GPU mode), the pipeline is directly presented to the attached shared SwapChain, preventing this event from being triggered and maintaining zero additional overhead.
+视频帧到达事件（供 Skia 软渲染 Presenter 等消费）。
+由视频管线在 `SyncAction.Present` 分支、且 UI 已订阅（Skia 模式）时**同步触发**
+（视频管线线程），订阅方**仅可只读借用**传入的 `VideoFrame`：须在回调内同步拷贝所需数据
+（像素缓冲 / 宽高 / 像素格式），**不得 Dispose、不得跨线程持有该帧引用**。
+未订阅（D3D11 原生 GPU 模式）时管线直接 Present 到已 Attach 的共享 SwapChain，不触发此事件，保持零额外开销。
 
 The event parameter is contract layer type `VideoFrame`, compliant with zero external references.
 

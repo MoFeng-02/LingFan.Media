@@ -24,19 +24,13 @@ public interface IGpuFrameProducer
 
 ## Remarks
 
-The decoder outputs its native decoded output (D3D11 shared handle / Linux dma_buf / AHardwareBuffer / IOSurface).
-Import the texture (`IGpuTextureResource`) from the current renderer's GPU-API via this bridge to achieve zero-copy onscreen.
-Along with `IGpuDeviceContext`, it is an Abstractions neutral bridge, strictly adhering to dependency inversion—
-The decoding backend does not backreference renderer assemblies, nor is it aware of the specific details of GPU-API binding creation (VkImage creation is done by the producer).
+解码器把其原生解码输出（D3D11 共享句柄 / Linux dma_buf / AHardwareBuffer / IOSurface）经本桥导入为当前渲染器 GPU-API 的纹理（`IGpuTextureResource`），实现零拷贝上屏。与 `IGpuDeviceContext` 同为 Abstractions 中立桥，严守依赖倒置——解码后端不反向引用渲染器程序集，亦不感知具体 GPU-API 绑定的创建细节（VkImage 创建由生产者完成）。
 
-**Ability self-report + behavioral side effects dual criteria (S_OK does not equal acceptance)**: `TryImport` Not available in extension,
-If the native handle is invalid or import fails, `false` is returned. The caller must decode the software and count it in the CPU copy statistics.
-Never report "ready" fake green reports.
+**能力自报 + 行为副作用双判据**：`TryImport` 在扩展不可用、原生句柄无效或导入失败时返回 `false`，调用方须回落软件解码并计入 CPU 拷贝统计。
 
-**Asynchronous Policy**: `TryImport` is a synchronous native call—GPU texture import without I/O await;
-Implements synchronization without async (padding means pseudo-asynchronous).
+**异步策略**：`TryImport` 为同步原生调用——GPU 纹理导入无 I/O await；实现保持同步，不补 async（补即伪异步）。
 
-**Multiple registration matching criteria**: When multiple producers register for the same ApiType, the consumer takes the first registration order match (registration order is priority).
+**多注册匹配口径**：同 ApiType 有多个生产者注册时，消费方取注册序首个匹配（注册顺序即优先级）。
 
 ## Members
 
@@ -56,8 +50,7 @@ bool TryImport(GpuFrameImportSource source, out IGpuTextureResource? texture);
 
 Try importing the native decoded output as a renderer's GPU-API texture (zero-copy).
 
-FD ownership (Linux dma_buf): When returning `false`, the producer must close all enabled FDs carried by the source
-(Based on PlaneFds, including Handle); When returning `true`, FD is closed after consumption by the importer (single responsible party, no double insurance).
+fd 所有权（Linux dma_buf）：返回 `false` 时生产者必须关闭 source 携带的全部已开启 fd（以 PlaneFds 为准，含 Handle）；返回 `true` 时 fd 由导入方消费后关闭（单一责任人，不做双保险）。
 
 **Parameters**
 
@@ -74,16 +67,11 @@ bool IsImportSupported(GpuFrameImportKind kind) => false;
 
 Preflight: Whether this producer supports importing native decoding outputs of specified types (the decoder decides whether to enable the corresponding zero-copy path accordingly).
 
-**Division of labor with `TryImport`**: This method is a pre-test of capabilities before path activation (such as Android decoders).
-Determine AHB import feasibility before configuring to the ImageReader Surface), avoiding decoder consumption on paths destined to fail
-Reconstruction costs; `TryImport` Still the behavior criterion imported at runtime (dual criterion for ability self-report + behavioral side effects, not fake green).
+**与 `TryImport` 的分工**：本方法是「路径启用前」的能力预检（如 Android 解码器在 configure 到 ImageReader Surface 前判定 AHB 导入可行性），避免在注定失败的路径上消耗解码器重建成本；`TryImport` 仍是运行时导入的行为判据。
 
-By default, it returns conservatively `false` (capability self-reporting is not false: if support is not explicitly declared, it is considered not supported,
-The decoder therefore does not enable the corresponding zero-copy path, avoiding wasting decoder rebuild costs on paths destined to fail).
+默认实现保守返回 `false`：未显式声明支持即视为不支持，解码器据此不启用对应零拷贝路径。
 
-**Requirements for Producers**: Producers supporting a certain `GpuFrameImportKind` must override this method
-Return according to actual ability `true`; This precheck must be consistent with the platform/type gating of `TryImport`.
-Pretest passes are still backed by the TryImport runtime (dual criteria for ability self-report + behavioral side effects).
+**对生产者的要求**：支持某 `GpuFrameImportKind` 的生产者必须覆写本方法按实际能力返回 `true`；本预检须与 `TryImport` 的平台/类型门控一致，运行时仍由 TryImport 兜底。
 
 **Parameters**
 
@@ -97,18 +85,10 @@ Pretest passes are still backed by the TryImport runtime (dual criteria for abil
 byte[]? DecodeAdapterLuidHint => null;
 ```
 
-Decoder device alignment prompt (optional): The producer declares "Which GPU should the decoder-side shared handle be produced from" for the decoder to create
-Align adapters before your own decoding device, ensuring cross-API imports fall on the same GPU.
+解码设备对齐提示（可选）：生产者声明解码侧共享句柄应产自哪张 GPU，供解码器在创建自有解码设备前对齐适配器，使跨 API 导入落在同一 GPU 上。
 
-**Why do you need it?**: Importing shared handles across GPU/vendors will be rejected by the driver. Most renderers allow free card selection
-(For example, Vulkan aligns LUID to the decoder card); But some rendering contexts are pinned to specific GPUs by the platform—typically
-Windows WGL: GL context binds the GPU of the monitor where the window is located; renderers cannot move it. At this point, the alignment direction must be reversed:
-The decoding device moves closer to the GPU where the rendering context is located. This property is the neutral channel to be reverse-aligned.
+**用途**：跨 GPU/跨厂商导入共享句柄会被驱动拒绝。多数渲染器可自由选卡（如 Vulkan 按 LUID 对齐到解码卡）；但有的渲染上下文被平台钉死在特定 GPU——典型是 Windows WGL：GL 上下文绑定窗口所在显示器的 GPU，渲染器无法搬走。此时对齐方向必须反转，解码设备向渲染上下文所在 GPU 靠拢，本属性即该反向对齐的中立通道。
 
-**Semantics**: Returns an 8-byte adapter LUID (little-endian, and DXGI_ADAPTER_DESC1. LUID consistent).
-"It is recommended that the decoding device be placed on this adapter"; Returning `null` means no alignment requirement (the decoder retains its own pick strategy).
-The prompt is **suggestion, not mandatory**: The decoder must first verify that the target adapter has the required decoding capability; if not, it ignores the prompt and falls back according to its own strategy.
+**语义**：返回 8 字节适配器 LUID（小端，与 DXGI_ADAPTER_DESC1.LUID 一致）表示建议解码设备落在该适配器；返回 `null` 表示无对齐要求（解码器沿用自身选卡策略）。提示是**建议而非强制**：解码器须先验证目标适配器具备所需解码能力，不具备时忽略提示并按自身策略回落。
 
-**Asynchronous Policy**: Synchronous properties (pure query or lightweight native calls, no I/O await).
-
-The default implementation returns `null` (no alignment requirement, compatible with existing producer behavior).
+**异步策略**：同步属性（纯查询或轻量原生调用，无 I/O await）。默认实现返回 `null`。
