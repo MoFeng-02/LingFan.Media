@@ -77,12 +77,16 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
         if (backends.Count == 0)
             throw new MediaBackendUnsupportedException(key);
 
-        // 决定回退起点（公平、无硬编码）
-        // 优先：格式级记忆（同 (容器, 视频编码) 上次回退成功命中的后端）—避免每次同格式重走回退；
-        // 其次：文件级记忆（同一文件上次命中的后端）；
-        // 兜底：从 0 顺序试。三种都会环绕尝试其余后端，确保记忆失效时仍能回退。
+        // 决定回退起点
+        // 优先级：首选后端（宿主配置）> 格式级记忆（同 (容器, 视频编码) 上次命中）> 文件级记忆（同一文件上次命中）> 从 0 顺序试。
+        // 四种都会环绕尝试其余后端，故任一记忆或偏好失效时仍能落到可用后端。
         int start = 0;
-        if (detectedContainer != ContainerFormat.Unknown && detectedVideo != VideoCodec.Unknown
+        int preferred = _owner.PreferredIndex;
+        if (preferred >= 0)
+        {
+            start = preferred;
+        }
+        else if (detectedContainer != ContainerFormat.Unknown && detectedVideo != VideoCodec.Unknown
             && _owner.FormatCache.TryGetValue(new FormatKey(detectedContainer, detectedVideo), out var fmtHit)
             && fmtHit >= 0 && fmtHit < backends.Count)
         {

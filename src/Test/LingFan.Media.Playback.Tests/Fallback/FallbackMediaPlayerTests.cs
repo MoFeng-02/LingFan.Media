@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using AwesomeAssertions;
 using LingFan.Media.Abstractions;
 using LingFan.Media.Playback.Tests.Fakes;
@@ -169,6 +170,80 @@ namespace LingFan.Media.Playback.Tests.Fallback
 
             fixture.Composer.Created.Select(p => p.BackendName).Should().Equal("Beta", "Alpha");
             player.State.Should().Be(MediaState.Playing);
+        }
+
+        /// <summary>配置了首选后端时，从它起试，而不是从注册序第一个起。</summary>
+        [Fact]
+        public async Task OpenAsync_PreferredBackend_StartsFromThatBackend()
+        {
+            var fixture = new Fixture(preferredBackend: "Beta");
+
+            await using var player = fixture.CreatePlayer();
+            await player.OpenAsync(new TestMediaSource("a.mp4"), TestContext.Current.CancellationToken);
+
+            fixture.Composer.Created.Should().ContainSingle();
+            fixture.Composer.Created[0].BackendName.Should().Be("Beta");
+        }
+
+        /// <summary>首选后端优先于已建立的回退记忆。</summary>
+        [Fact]
+        public async Task OpenAsync_PreferredBackend_OverridesRememberedBackend()
+        {
+            var fixture = new Fixture(preferredBackend: "Beta");
+            var source = new TestMediaSource("same.mp4");
+            // 两组记忆都指向 Alpha（索引 0），偏好指向 Beta（索引 1）。
+            fixture.Cache["same.mp4"] = 0;
+            fixture.FormatCache[new FormatKey(ContainerFormat.MP4, VideoCodec.H264)] = 0;
+            fixture.Detector.Profile = new MediaFormatProfile(ContainerFormat.MP4, VideoCodec.H264);
+
+            await using var player = fixture.CreatePlayer();
+            await player.OpenAsync(source, TestContext.Current.CancellationToken);
+
+            fixture.Composer.Created[0].BackendName.Should().Be("Beta");
+        }
+
+        /// <summary>首选后端打不开时环绕到其余后端，偏好不是白名单。</summary>
+        [Fact]
+        public async Task OpenAsync_PreferredBackendFails_WrapsAroundToOthers()
+        {
+            var fixture = new Fixture(preferredBackend: "Beta");
+            fixture.Composer.Selector = demuxer => demuxer switch
+            {
+                BetaDemuxerFactory => fixture.Player("Beta", new InvalidOperationException("beta 打不开")),
+                AlphaDemuxerFactory => fixture.Player("Alpha"),
+                _ => null,
+            };
+
+            await using var player = fixture.CreatePlayer();
+            await player.OpenAsync(new TestMediaSource("a.mp4"), TestContext.Current.CancellationToken);
+
+            fixture.Composer.Created.Select(p => p.BackendName).Should().Equal("Beta", "Alpha");
+            player.State.Should().Be(MediaState.Playing);
+        }
+
+        /// <summary>首选后端名未注册时按无偏好处理，仍能正常打开。</summary>
+        [Fact]
+        public async Task OpenAsync_UnknownPreferredBackend_FallsBackToNormalOrder()
+        {
+            var fixture = new Fixture(preferredBackend: "Nonexistent");
+
+            await using var player = fixture.CreatePlayer();
+            await player.OpenAsync(new TestMediaSource("a.mp4"), TestContext.Current.CancellationToken);
+
+            fixture.Composer.Created.Should().ContainSingle();
+            fixture.Composer.Created[0].BackendName.Should().Be("Alpha");
+        }
+
+        /// <summary>首选后端名匹配不区分大小写。</summary>
+        [Fact]
+        public async Task OpenAsync_PreferredBackend_MatchesCaseInsensitively()
+        {
+            var fixture = new Fixture(preferredBackend: "bEtA");
+
+            await using var player = fixture.CreatePlayer();
+            await player.OpenAsync(new TestMediaSource("a.mp4"), TestContext.Current.CancellationToken);
+
+            fixture.Composer.Created[0].BackendName.Should().Be("Beta");
         }
 
         /// <summary>打开过程中被取消时原样上抛，且不回退到下一个后端。</summary>
@@ -484,7 +559,7 @@ namespace LingFan.Media.Playback.Tests.Fallback
         /// </remarks>
         private sealed class Fixture
         {
-            public Fixture(bool registerBackends = true)
+            public Fixture(bool registerBackends = true, string? preferredBackend = null)
             {
                 Provider = new FakeServiceProvider();
 
@@ -508,7 +583,8 @@ namespace LingFan.Media.Playback.Tests.Fallback
                 Provider.AddKeyed(typeof(IMediaPlayerFactory), "composer", Composer);
 
                 _factory = new Lazy<BackendFallbackMediaPlayerFactory>(
-                    () => new BackendFallbackMediaPlayerFactory(Provider, loggerFactory: null, StreamFactory, Detector));
+                    () => new BackendFallbackMediaPlayerFactory(
+                        Provider, loggerFactory: null, StreamFactory, Detector, preferredBackend));
             }
 
             public FakeServiceProvider Provider { get; }
@@ -525,6 +601,12 @@ namespace LingFan.Media.Playback.Tests.Fallback
 
             /// <summary>整个 fixture 共用同一个工厂：回退记忆存放在工厂上，换新工厂等于清空记忆。</summary>
             public BackendFallbackMediaPlayerFactory CreateFactory() => _factory.Value;
+
+            /// <summary>文件级回退记忆，键为源标识。</summary>
+            public ConcurrentDictionary<string, int> Cache => CreateFactory().Cache;
+
+            /// <summary>格式级回退记忆，键为 (容器, 视频编码)。</summary>
+            public ConcurrentDictionary<FormatKey, int> FormatCache => CreateFactory().FormatCache;
 
             private readonly Lazy<BackendFallbackMediaPlayerFactory> _factory;
 

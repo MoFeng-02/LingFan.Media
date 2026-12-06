@@ -25,9 +25,11 @@ public sealed class BackendFallbackMediaPlayerFactory : IMediaPlayerFactory, IBa
     private readonly IServiceProvider _sp;
     private readonly ILogger? _logger;
     private readonly IMediaPlayerFactory _composer;
+    private readonly string? _preferredBackend;
     internal readonly IMediaStreamFactory? _streamFactory;
     internal readonly IFormatDetector? _formatDetector;
     private IReadOnlyList<BackendDescriptor>? _backends;
+    private int _preferredWarned;
 
     /// <summary>source 标识 -> 命中后端索引（单次标记，后续直接命中）。跨所有 FallbackMediaPlayer 实例共享。</summary>
     internal readonly ConcurrentDictionary<string, int> Cache = new();
@@ -44,17 +46,20 @@ public sealed class BackendFallbackMediaPlayerFactory : IMediaPlayerFactory, IBa
     /// <param name="streamFactory">可选媒体流工厂；与 <paramref name="formatDetector"/> 同时提供时，
     /// 文件源在打开前做格式探测以命中格式级记忆（见 <see cref="FallbackMediaPlayer"/>）。</param>
     /// <param name="formatDetector">可选格式探测器。</param>
+    /// <param name="preferredBackend">可选首选后端名；与已注册后端同名（大小写不敏感）时该组优先于格式记忆与源记忆。</param>
     /// <exception cref="InvalidOperationException">核心 composer 未注册（DI 中缺少 keyed "composer" 的 <see cref="IMediaPlayerFactory"/>）。</exception>
     public BackendFallbackMediaPlayerFactory(
         IServiceProvider sp,
         ILoggerFactory? loggerFactory = null,
         IMediaStreamFactory? streamFactory = null,
-        IFormatDetector? formatDetector = null)
+        IFormatDetector? formatDetector = null,
+        string? preferredBackend = null)
     {
         _sp = sp;
         _logger = loggerFactory?.CreateLogger<BackendFallbackMediaPlayerFactory>();
         _streamFactory = streamFactory;
         _formatDetector = formatDetector;
+        _preferredBackend = preferredBackend;
         _composer = sp.GetKeyedService<IMediaPlayerFactory>("composer")
                     ?? throw new InvalidOperationException(
                         "未找到 keyed \"composer\" 的 IMediaPlayerFactory（AddLingFanMedia 未注册核心 composer）。");
@@ -91,6 +96,28 @@ public sealed class BackendFallbackMediaPlayerFactory : IMediaPlayerFactory, IBa
                     _sp.GetServices<ISubtitleDecoderFactory>().ToArray());
             }
             return _backends;
+        }
+    }
+
+    /// <summary>首选后端在回退顺位中的索引；未配置或未命中为 -1。</summary>
+    /// <remarks>
+    /// <para>未命中只告警一次：名称拼错或该后端未注册时，每次打开都刷一条日志没有价值，
+    /// 也不应阻断回退——按无偏好处理，仍能正常播放。</para>
+    /// </remarks>
+    internal int PreferredIndex
+    {
+        get
+        {
+            if (_preferredBackend is null) return -1;
+            var index = BackendGrouping.IndexOfName(Backends, _preferredBackend);
+            if (index < 0 && Interlocked.Exchange(ref _preferredWarned, 1) == 0)
+            {
+                _logger?.LogWarning(
+                    "[Playback] 首选后端 {PreferredBackend} 未注册，已忽略该偏好并按常规顺序回退。已注册后端：{Backends}",
+                    _preferredBackend,
+                    string.Join(", ", Backends.Select(b => b.Name)));
+            }
+            return index;
         }
     }
 }

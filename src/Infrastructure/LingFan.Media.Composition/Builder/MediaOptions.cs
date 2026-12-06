@@ -18,7 +18,15 @@ public sealed class MediaOptions
     /// <summary>默认音频输出类型（null = 自动选择）。</summary>
     public Type? DefaultAudioOutput { get; set; }
 
-    /// <summary>首选后端名称（null = 自动选择，如 "FFmpeg"）。</summary>
+    /// <summary>
+    /// 首选后端名称（null = 无偏好）。
+    /// </summary>
+    /// <remarks>
+    /// <para>取值为后端名（如 <c>"FFmpeg"</c> / <c>"MediaFoundation"</c> / <c>"VLCNative"</c>），大小写不敏感；
+    /// 可用 <c>IBackendRegistry.Backends</c> 枚举实际注册的后端名。</para>
+    /// <para>命中时该后端组优先于回退记忆（格式级与文件级）作为起点；它只是起点而非白名单——
+    /// 该后端打不开时仍会环绕尝试其余后端。未注册的名称按无偏好处理并记录一次警告。</para>
+    /// </remarks>
     public string? PreferredBackend { get; set; }
 
     /// <summary>是否启用硬件解码（默认 true）。</summary>

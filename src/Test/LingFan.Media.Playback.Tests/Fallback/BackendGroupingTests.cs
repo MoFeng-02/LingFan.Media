@@ -206,5 +206,49 @@ namespace LingFan.Media.Playback.Tests.Fallback
         private sealed class PlainFactory
         {
         }
+
+        /// <summary>按名查找返回其在回退顺位中的索引。</summary>
+        [Fact]
+        public void IndexOfName_RegisteredName_ReturnsItsIndex()
+        {
+            var groups = BackendGrouping.Group(
+                [new BetaDemuxerFactory(), new AlphaDemuxerFactory()],
+                [new VideoFakes.AlphaDecoderFactory()],
+                [],
+                []);
+
+            BackendGrouping.IndexOfName(groups, "Alpha").Should().Be(1);
+            BackendGrouping.IndexOfName(groups, "Beta").Should().Be(0);
+        }
+
+        /// <summary>按名查找不区分大小写。</summary>
+        [Fact]
+        public void IndexOfName_DifferentCase_StillMatches()
+        {
+            var groups = BackendGrouping.Group(
+                [new AlphaDemuxerFactory()],
+                [new VideoFakes.AlphaDecoderFactory()],
+                [],
+                []);
+
+            BackendGrouping.IndexOfName(groups, "aLpHa").Should().Be(0);
+        }
+
+        /// <summary>未注册的名字、空名字、null 均返回 -1，不抛异常。</summary>
+        [Theory]
+        [InlineData("Nonexistent")]
+        [InlineData("")]
+        [InlineData("   ")]
+        [InlineData(null)]
+        public void IndexOfName_Unmatched_ReturnsMinusOne(string? name)
+        {
+            var groups = BackendGrouping.Group(
+                [new AlphaDemuxerFactory()],
+                [new VideoFakes.AlphaDecoderFactory()],
+                [],
+                []);
+
+            BackendGrouping.IndexOfName(groups, name).Should().Be(-1);
+        }
     }
 }

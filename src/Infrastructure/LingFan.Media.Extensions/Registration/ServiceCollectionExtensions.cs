@@ -187,7 +187,14 @@ public static class ServiceCollectionExtensions
         // 回退中间件（契约纯净，仅依赖 Abstractions + DI.Abstractions）：同时以 IMediaPlayerFactory（对外调度）
         // 与 IBackendRegistry（只读检视后端组）两个契约对外。两者必须指向同一 Singleton 实例——
         // 否则会解析出两个对象图、各持一份回退 Cache，导致「命中缓存」语义失效。
-        services.AddSingleton<BackendFallbackMediaPlayerFactory>();
+        // 首选后端以字符串注入：Playback 只依赖 Abstractions，不认识 MediaOptions；
+        // 委托在首次解析时执行，此时 builder.Options 的宿主配置已全部就位。
+        services.AddSingleton(sp => new BackendFallbackMediaPlayerFactory(
+            sp,
+            sp.GetService<ILoggerFactory>(),
+            sp.GetService<IMediaStreamFactory>(),
+            sp.GetService<IFormatDetector>(),
+            builder.Options.PreferredBackend));
         services.AddSingleton<IMediaPlayerFactory>(sp => sp.GetRequiredService<BackendFallbackMediaPlayerFactory>());
         services.AddSingleton<IBackendRegistry>(sp => sp.GetRequiredService<BackendFallbackMediaPlayerFactory>());
 

@@ -143,7 +143,7 @@ namespace LingFan.Media.Playback.Tests.Fallback
         /// <summary>用例装配：两个后端按需注册，可切换注册顺序。</summary>
         private sealed class Fixture
         {
-            public Fixture(bool registerBetaFirst = false)
+            public Fixture(bool registerBetaFirst = false, string? preferredBackend = null)
             {
                 Provider = new FakeServiceProvider();
 
@@ -160,9 +160,12 @@ namespace LingFan.Media.Playback.Tests.Fallback
                 Provider.AddFactories<IAudioDecoderFactory>(new AudioFakes.AlphaDecoderFactory());
                 Provider.AddFactories<ISubtitleDecoderFactory>();
                 Provider.AddKeyed(typeof(IMediaPlayerFactory), "composer", Composer);
+                PreferredBackend = preferredBackend;
             }
 
             public FakeServiceProvider Provider { get; }
+
+            public string? PreferredBackend { get; }
 
             /// <summary>默认后端都能打开；用例可改写以制造失败。</summary>
             public FakeComposerFactory Composer { get; } = new()
@@ -171,7 +174,7 @@ namespace LingFan.Media.Playback.Tests.Fallback
             };
 
             public BackendFallbackMediaPlayerFactory CreateFactory()
-                => new(Provider, loggerFactory: null, new FakeStreamFactory(), new FakeFormatDetector());
+                => new(Provider, loggerFactory: null, new FakeStreamFactory(), new FakeFormatDetector(), PreferredBackend);
         }
     }
 }

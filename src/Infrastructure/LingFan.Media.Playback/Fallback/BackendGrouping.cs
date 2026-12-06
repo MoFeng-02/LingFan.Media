@@ -72,6 +72,24 @@ internal static class BackendGrouping
         return list;
     }
 
+    /// <summary>按后端名查找其在回退顺位中的索引；名字为空或未命中返回 -1。</summary>
+    /// <param name="backends">已聚合的后端组列表（顺序即回退顺位）。</param>
+    /// <param name="name">后端名（如 <c>MediaOptions.PreferredBackend</c>）。</param>
+    /// <remarks>
+    /// <para>匹配为大小写不敏感：<paramref name="name"/> 来自宿主配置字符串，而 <see cref="Group"/> 的分组名取自运行时类型名。</para>
+    /// <para>未命中返回 -1 而非抛异常：调用方据此区分「未配置」与「配置了不存在的后端」，两种情形均按无偏好继续回退。</para>
+    /// </remarks>
+    internal static int IndexOfName(IReadOnlyList<BackendDescriptor> backends, string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return -1;
+        for (int i = 0; i < backends.Count; i++)
+        {
+            if (string.Equals(backends[i].Name, name, StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+        return -1;
+    }
+
     /// <summary>按后端名建索引（同名多注册取首个，保持注册序语义）。</summary>
     private static Dictionary<string, T> IndexByName<T>(T[] factories) where T : class
     {
