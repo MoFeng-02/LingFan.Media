@@ -41,8 +41,8 @@ jobs:
 
       - name: Install platform workloads
         # nuget.slnx 含 net10.0-android 工程（MediaCodec / GPUShare.Android / Avalonia.Android）
-        # 与 MAUI 控件库（maui-windows）。runner 镜像不保证预装，显式安装避免 NETSDK1147。
-        run: dotnet workload install android maui-windows --skip-manifest-update
+        # 与 MAUI 控件库（maui-windows + maui-android）。runner 镜像不保证预装，显式安装避免 NETSDK1147。
+        run: dotnet workload install android maui-windows maui-android --skip-manifest-update
 
       - name: Cache NuGet packages
         uses: actions/cache@v4
@@ -96,11 +96,12 @@ jobs:
           Write-Host "Resolved ASSEMBLY_VERSION=$cleanVersion"
 
       - name: Restore
-        run: dotnet restore ${{ env.PACK_SLNX }}
+        run: dotnet restore ${{ env.PACK_SLNX }} -p:EnableAndroidTargets=true
 
       - name: Build
         run: >-
           dotnet build ${{ env.PACK_SLNX }} -c Release --no-restore
+          -p:EnableAndroidTargets=true
           -p:Version=${{ env.PACKAGE_VERSION }}
           -p:InformationalVersion=${{ env.PACKAGE_VERSION }}
           -p:AssemblyVersion=${{ env.ASSEMBLY_VERSION }}
@@ -113,6 +114,7 @@ jobs:
         run: >-
           dotnet pack nuget.slnx -c Release --no-build --no-restore
           -o ./artifacts
+          -p:EnableAndroidTargets=true
           -p:Version=${{ env.PACKAGE_VERSION }}
           -p:PackageVersion=${{ env.PACKAGE_VERSION }}
 
