@@ -43,8 +43,14 @@
 	</PropertyGroup>
 
 	<ItemGroup Condition="'$(IsPackable)' == 'true'">
-		<!-- 仓库根 README 作为 NuGet 包说明；相对路径在 GitHub/仓库渲染时亦可用 -->
-		<None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" />
+		<!-- 包说明：工程自带 Docs/README.md 时打包它（每包专属的上手说明），
+		     没有则回退到仓库根 README.md。两者在包内同名 README.md，
+		     故 PackageReadmeFile 恒为 README.md，无需按工程改写。
+		     注意：Docs/README.md 属于工程目录，由 SDK 默认 None 通配符收进；
+		     其打包元数据在 Directory.Build.targets 里补，因为通配符在 props 之后才展开。 -->
+		<None Include="$(MSBuildThisFileDirectory)README.md"
+		      Condition="!Exists('$(MSBuildProjectDirectory)/Docs/README.md')"
+		      Pack="true" PackagePath="\" />
 		<!-- 专用小尺寸包图标（由 logo/LingFan.png 生成，256x256，避免塞入 5.6MB 原图） -->
 		<None Include="$(MSBuildThisFileDirectory)logo/LingFan.icon.png" Pack="true" PackagePath="\" />
 		<!-- Apache 合规随包文件（中英双语声明） -->
