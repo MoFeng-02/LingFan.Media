@@ -7,7 +7,7 @@ The composition primitives that every `AddXxx()` registration extension hangs of
 You normally do not call this package directly. `AddLingFanMedia()` returns a `MediaBuilder`, and each backend, renderer, and audio output package contributes an extension method on that builder. This package defines the builder and the global options those methods read and write.
 
 - `MediaBuilder` — carries `IServiceCollection` plus `MediaOptions` through the fluent registration chain. Constructed internally so it can only come from `AddLingFanMedia()`.
-- `MediaOptions` — global switches: default renderer and audio output, hardware decode, buffer target duration, logging, default volume.
+- `MediaOptions` — global switches: default renderer and audio output, preferred backend, hardware decode, buffer target duration, logging, default volume.
 - `AddLazySupport()` — makes `Lazy<T>` resolvable from the container, so backends can defer native initialization until a session actually opens.
 - `ApplyPlatformRegistrar()` — applies a platform registration hook supplied by a shared or UI layer.
 
@@ -21,6 +21,7 @@ services.AddLingFanMedia(options =>
     options.EnableHardwareDecode = true;
     options.BufferTargetDuration = TimeSpan.FromSeconds(3);
     options.DefaultVolume = 0.8f;
+    options.PreferredBackend = "FFmpeg";   // optional backend preference
 });
 ```
 
