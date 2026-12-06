@@ -51,4 +51,7 @@
     <Project Path="src/UI/Avalonia/LingFan.Media.Avalonia/LingFan.Media.Avalonia.csproj" />
     <Project Path="src/UI/Avalonia/LingFan.Media.Avalonia.Android/LingFan.Media.Avalonia.Android.csproj" />
   </Folder>
+  <Folder Name="/UI/Maui/">
+    <Project Path="src/UI/Maui/LingFan.Media.Maui/LingFan.Media.Maui.csproj" />
+  </Folder>
 </Solution>
