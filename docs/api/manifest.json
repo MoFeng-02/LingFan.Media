@@ -2163,7 +2163,7 @@
         "AddLingFanMedia",
         "AddLingFanMedia"
       ],
-      "sourceHash": "fd1d5ab101b57682e5d0f07d243e372d431817831fda27371aef307cebb22ad4",
+      "sourceHash": "745e92fd41006c769470a216ca16d46fafce57fc392c6ba577f2297d45ad6f94",
       "project": "extensions"
     },
     {
@@ -3256,7 +3256,7 @@
       "page": "api/extensions/registration-servicecollectionextensions",
       "pageZh": "zh/api/extensions/registration-servicecollectionextensions",
       "source": "src/Infrastructure/LingFan.Media.Extensions/Registration/ServiceCollectionExtensions.cs",
-      "sourceHash": "fd1d5ab101b57682e5d0f07d243e372d431817831fda27371aef307cebb22ad4",
+      "sourceHash": "745e92fd41006c769470a216ca16d46fafce57fc392c6ba577f2297d45ad6f94",
       "project": "extensions",
       "types": [
         "ServiceCollectionExtensions"
