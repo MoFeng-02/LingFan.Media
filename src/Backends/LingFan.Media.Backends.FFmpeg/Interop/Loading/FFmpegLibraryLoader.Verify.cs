@@ -12,9 +12,12 @@ internal static partial class FF
     {
         uint v = avutil_version();
         int major = (int)((v >> 16) & 0xFF);
-        if (major < 56 || major > 61)
+        // 结构体镜像按 avutil 60（FFmpeg 8.x）逐字段校准，与 8.x / 9.0 两个 ABI 一致（AVFrame 等声明逐行比对无差异），
+        // 对 7.x 及更早则必然错位（AVFrame 中段整体前移），故门禁只放行这两个主版本。
+        if (major < 60 || major > 61)
             throw new InvalidOperationException(
-                $"不支持的 FFmpeg 主版本 {major}（avutil_version=0x{v:X}）。本后端支持 4.x–9.0（avutil 56–61）。");
+                $"不支持的 FFmpeg 主版本 {major}（avutil_version=0x{v:X}）。本后端支持 8.x / 9.0（avutil 60/61），" +
+                "结构体镜像按该区间逐字段校准；更早版本请改用随库存放的构建产物。");
     }
 
     /// <summary>
@@ -55,6 +58,7 @@ internal static partial class FF
         {
             ("avutil_version", "avutil"), ("av_malloc", "avutil"), ("av_dict_get", "avutil"), ("av_opt_set_int", "avutil"),
             ("av_frame_alloc", "avutil"), ("av_frame_get_buffer", "avutil"), ("av_buffer_ref", "avutil"),
+            ("av_frame_copy_props", "avutil"), ("av_channel_layout_check", "avutil"),
             ("av_channel_layout_default", "avutil"), ("av_hwdevice_ctx_alloc", "avutil"),
             ("av_image_get_buffer_size", "avutil"), ("av_image_copy_to_buffer", "avutil"),
             ("avcodec_alloc_context3", "avcodec"), ("avcodec_open2", "avcodec"), ("avcodec_send_packet", "avcodec"),
@@ -79,14 +83,15 @@ internal static partial class FF
     }
 
     /// <summary>
-    /// 布局损坏防护：结构体镜像偏移跨 FFmpeg 主版本敏感（hw_device_ctx 等中段字段在 4.x 与 9.0 间可能不同）。
+    /// 布局损坏防护：结构体镜像偏移跨 FFmpeg 主版本敏感（hw_device_ctx 等中段字段在 7.x 与 9.0 间即不同）。
     /// 这里在加载期分配真实原生结构体，用 av_opt 在多个深度写哨兵、再经镜像读回，整体校验布局一致性。
-    /// 任一已加载版本（含 4.x）只要镜像与真实库不符，立即 fail-fast 报出具体字段，而非静默内存损坏。
+    /// 只要镜像与真实库不符即 fail-fast 报出具体字段，而非静默内存损坏。
     /// </summary>
     private static void VerifyStructLayout()
     {
         VerifyCodecContextLayout();
         VerifyStreamLayout();
+        VerifyFrameLayout();
     }
 
     private static unsafe void VerifyCodecContextLayout()
@@ -98,7 +103,7 @@ internal static partial class FF
             // 在结构体不同深度布点（覆盖 hwaccel/hw_frames_ctx/hw_device_ctx@536-560 关键区前后）。
             // 布点字段须同时满足：是 AVCodecContext 的 AVOption（经 av_opt_set_int 写入原生真实偏移）
             // 且镜像有同名字段（按 Marshal.OffsetOf 读回比对）。
-            // 选用 FFmpeg 4.x-9.0 选项表全程存在的字段：8.0 大版本从选项表移除了
+            // 选用 FFmpeg 8.x / 9.0 选项表共有的字段：8.0 大版本从选项表移除了
             // strict_std_compliance / err_recognition / workaround_bugs / error_concealment 等
             // （结构体字段仍在，但不可再经 av_opt 写），width/height 则从来不是 AVCodecContext 选项。
             // 哨兵值取各选项 min/max 合法区间内的值（越界会被 av_opt 以 ERANGE 拒绝）。
@@ -128,7 +133,7 @@ internal static partial class FF
         if (actual != sentinel)
             throw new InvalidOperationException(
                 $"FFmpeg 结构镜像偏移错误：字段 '{fieldName}' 经 av_opt 写入 {sentinel}，" +
-                $"但自绑定镜像（偏移 {offset}）读回 {actual}。当前镜像基于 avutil 60（FFmpeg 8.x）校验；" +
+                $"但自绑定镜像（偏移 {offset}）读回 {actual}。当前镜像按 avutil 60/61（FFmpeg 8.x / 9.0）校准；" +
                 $"实际加载的 FFmpeg 版本结构体布局不一致，请调整 FFmpegStructures.cs 中对应字段偏移或收窄支持版本范围。");
     }
 
@@ -146,7 +151,7 @@ internal static partial class FF
             if ((IntPtr)stream->codecpar == IntPtr.Zero || ((long)(IntPtr)stream->codecpar & 7) != 0)
                 throw new InvalidOperationException(
                     "FFmpeg 结构镜像偏移错误：AVStream.codecpar 经镜像读回无效指针。" +
-                    "当前镜像基于 avutil 60（FFmpeg 8.x）；实际加载版本结构体布局不一致，请调整 FFmpegStructures.cs。");
+                    "当前镜像按 avutil 60/61（FFmpeg 8.x / 9.0）校准；实际加载版本结构体布局不一致，请调整 FFmpegStructures.cs。");
 
             // streams[0] 应等于刚分配的 stream（验证 streams 偏移 + 解引用语义）。
             if (fmt->streams == null || fmt->streams[0] != stream)
@@ -157,5 +162,117 @@ internal static partial class FF
         {
             FF.avformat_free_context(fmt);
         }
+    }
+
+    /// <summary>
+    /// AVFrame 镜像自测。AVCodecContext / AVStream 的哨兵自测覆盖不到帧结构体的<b>后半段</b>
+    /// （音频布局与缓冲指针区），而解码出的每帧都要按该段偏移读写；错位的后果是音频采样率、
+    /// 声道布局与平面指针被读成相邻字段的字节，表现为静音、声道颠倒或越界写入，且不报错。
+    /// <para>
+    /// 两段互补的判据。<b>甲段</b>把布局校验交给原生：用镜像写 <c>format</c>/<c>nb_samples</c>，
+    /// 由 <c>av_channel_layout_default</c> 在<b>真实偏移</b>写入立体声布局，再调用 <c>av_frame_get_buffer</c>；
+    /// 该函数以原生读到的布局做 <c>av_channel_layout_check</c> 判定，布局不合法即拒绝分配。
+    /// 故「经镜像读回的布局正确」且「原生愿意分配」两条同时成立，才说明镜像偏移与真实布局一致；
+    /// 缺少后者时，仅凭镜像自读无法区分「偏移对」与「偏移错但恰好读到零」。
+    /// </para>
+    /// <para>
+    /// <b>乙段</b>针对 <c>sample_rate</c> 这类会被原生逐字段搬运的属性：经镜像写入哨兵，交由
+    /// <c>av_frame_copy_props</c> 在真实偏移上复制到另一帧，再经镜像读回。多个字段同时比对，
+    /// 单字段偶然落在被搬运的邻域字段上不足以让全部哨兵同时吻合。
+    /// </para>
+    /// </summary>
+    private static unsafe void VerifyFrameLayout()
+    {
+        const int ExpectedSamples = 1024;
+        AVFrame* frame = FF.av_frame_alloc();
+        if (frame == null) return; // 极端 OOM：跳过自测，不阻断加载（正常必非 null）
+        try
+        {
+            // 甲段：布局凭证由原生写入，分配结果由原生判定。
+            frame->format = (int)AVSampleFormat.AV_SAMPLE_FMT_S16;
+            frame->nb_samples = ExpectedSamples;
+            FF.av_channel_layout_default(&frame->ch_layout, 2);
+
+            // 镜像读回：原生刚在真实偏移写入 order=NATIVE / nb_channels=2 / mask=前左|前右。
+            if (frame->ch_layout.order != AVChannelOrder.AV_CHANNEL_ORDER_NATIVE
+                || frame->ch_layout.nb_channels != 2
+                || frame->ch_layout.u != 0x3)
+                throw new InvalidOperationException(
+                    "FFmpeg 结构镜像偏移错误：AVFrame.ch_layout 经 av_channel_layout_default 写入立体声布局后，" +
+                    $"镜像读回 order={(int)frame->ch_layout.order} / nb_channels={frame->ch_layout.nb_channels} / " +
+                    $"mask=0x{frame->ch_layout.u:X}（期望 1 / 2 / 0x3）。" +
+                    "当前镜像按 avutil 60/61 校准；实际加载版本结构体布局不一致，请调整 FFmpegStructures.cs。");
+
+            // 原生按真实偏移复核 format / nb_samples / ch_layout；布局不合法即以 EINVAL 拒绝。
+            int ret = FF.av_frame_get_buffer(frame, 0);
+            if (ret < 0)
+                throw new InvalidOperationException(
+                    $"FFmpeg 结构镜像偏移错误：av_frame_get_buffer 返回 {ret}（format / nb_samples / ch_layout 之一" +
+                    "未被原生按真实偏移读到）。当前镜像按 avutil 60/61 校准；实际加载版本结构体布局不一致，" +
+                    "请调整 FFmpegStructures.cs。");
+
+            // 分配成功后，缓冲指针区（data / buf / linesize / extended_data）必须同时可见。
+            if ((IntPtr)frame->data[0] == IntPtr.Zero || (IntPtr)frame->buf[0] == IntPtr.Zero)
+                throw new InvalidOperationException(
+                    "FFmpeg 结构镜像偏移错误：av_frame_get_buffer 成功，但经镜像读回 AVFrame.data[0] / buf[0] 为空指针。" +
+                    "当前镜像按 avutil 60/61 校准；实际加载版本结构体布局不一致，请调整 FFmpegStructures.cs。");
+            if (frame->linesize[0] <= 0)
+                throw new InvalidOperationException(
+                    $"FFmpeg 结构镜像偏移错误：AVFrame.linesize[0] 经镜像读回 {frame->linesize[0]}（应为正）。");
+            // 单一平面布局下 extended_data 指回 data 数组首地址（即帧自身地址）。
+            if (frame->extended_data != (byte**)frame)
+                throw new InvalidOperationException(
+                    "FFmpeg 结构镜像偏移错误：AVFrame.extended_data 未指回 data 数组（单一平面布局的既定语义）。");
+
+            // 乙段：属性搬运往返。哨兵取值互不相同，避免某字段错位到另一哨兵上仍然吻合。
+            AVFrame* src = FF.av_frame_alloc();
+            AVFrame* dst = FF.av_frame_alloc();
+            if (src == null || dst == null) return;
+            try
+            {
+                src->sample_rate = 44100;
+                src->duration = 0x123456789ABC;
+                src->pts = 0x0BADF00DCAFE;
+                src->pict_type = 6;
+                src->quality = 31337;
+                src->repeat_pict = 977;
+
+                int copyRet = FF.av_frame_copy_props(dst, src);
+                if (copyRet < 0)
+                    throw new InvalidOperationException($"FFmpeg 结构镜像自测失败：av_frame_copy_props 返回 {copyRet}。");
+
+                CheckCopiedInt("sample_rate", dst->sample_rate, src->sample_rate);
+                CheckCopiedLong("duration", dst->duration, src->duration);
+                CheckCopiedLong("pts", dst->pts, src->pts);
+                CheckCopiedInt("pict_type", dst->pict_type, src->pict_type);
+                CheckCopiedInt("quality", dst->quality, src->quality);
+                CheckCopiedInt("repeat_pict", dst->repeat_pict, src->repeat_pict);
+            }
+            finally
+            {
+                FF.av_frame_free(&src);
+                FF.av_frame_free(&dst);
+            }
+        }
+        finally
+        {
+            FF.av_frame_free(&frame);
+        }
+    }
+
+    private static void CheckCopiedInt(string fieldName, int actual, int expected)
+    {
+        if (actual != expected)
+            throw new InvalidOperationException(
+                $"FFmpeg 结构镜像偏移错误：字段 '{fieldName}' 经 av_frame_copy_props 搬运后读回 {actual}（期望 {expected}）。" +
+                "当前镜像按 avutil 60/61 校准；实际加载版本结构体布局不一致，请调整 FFmpegStructures.cs 中对应字段偏移。");
+    }
+
+    private static void CheckCopiedLong(string fieldName, long actual, long expected)
+    {
+        if (actual != expected)
+            throw new InvalidOperationException(
+                $"FFmpeg 结构镜像偏移错误：字段 '{fieldName}' 经 av_frame_copy_props 搬运后读回 {actual}（期望 {expected}）。" +
+                "当前镜像按 avutil 60/61 校准；实际加载版本结构体布局不一致，请调整 FFmpegStructures.cs 中对应字段偏移。");
     }
 }

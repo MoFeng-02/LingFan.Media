@@ -57,6 +57,11 @@ internal static partial class FF
     [LibraryImport(LibAvutil)]
     internal static unsafe partial int av_frame_get_buffer(AVFrame* frame, int align);
 
+    // 逐字段复制「非图像数据」属性（pict_type / pts / duration / sample_rate / time_base / flags 等）。
+    // 供结构镜像自测：经镜像写入的字段值能否被原生在【真实偏移】上完整搬到另一帧，作为偏移一致性的旁证。
+    [LibraryImport(LibAvutil)]
+    internal static unsafe partial int av_frame_copy_props(AVFrame* dst, AVFrame* src);
+
     [LibraryImport(LibAvutil)]
     internal static unsafe partial AVBufferRef* av_hwdevice_ctx_alloc(AVHWDeviceType type);
 

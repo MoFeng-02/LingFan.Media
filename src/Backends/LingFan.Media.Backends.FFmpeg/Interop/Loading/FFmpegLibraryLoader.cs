@@ -10,11 +10,14 @@ namespace LingFan.Media.Backends.FFmpeg.Interop;
 /// FFmpeg 原生库加载器。
 /// <list type="bullet">
 ///   <item>按平台（Windows/Linux/macOS/iOS/Android）构造带版本号的文件名（如 avutil-61.dll / libavutil.61.dylib / libavutil.so.61）。</item>
-///   <item>按已知发布版本（9.0 到 4.x）成组探测，保证同一发布内各组件主版本一致（avutil 61 与 avcodec 63 配对 …），杜绝混装错配。</item>
+///   <item>按已知发布版本成组探测（新版本优先），保证同一发布内各组件主版本一致（avutil 61 与 avcodec 63 配对 …），杜绝混装错配。
+///         探测表也覆盖旧发布，以便在旧环境上给出「版本过低」的具体原因，而不是笼统的「未能加载」。</item>
 ///   <item>通过 <see cref="NativeLibrary.SetDllImportResolver"/> 把 [LibraryImport("avutil")] 等解析到已加载句柄，无需文件系统别名 hack。</item>
-///   <item>加载后调用 avutil_version() 做版本门禁（仅支持 4.x-9.0，avutil 56-61），不支持版本快速失败。</item>
+///   <item>加载后调用 avutil_version() 做版本门禁（仅支持 8.x / 9.0，avutil 60/61），不支持版本快速失败。
+///         结构体镜像按 avutil 60 逐字段校准，与 9.0 的 ABI 一致；7.x 及更早的布局与镜像不符，故不放行。</item>
 ///   <item>加载后做<b>结构体镜像运行时自测</b>（VerifyStructLayout）：分配真实原生结构体，用 av_opt 在多个深度写哨兵再经镜像读回，
-///        整体校验布局一致性。任一已加载版本（含 4.x）只要镜像与真实库不符即 fail-fast 报出具体字段，而非静默内存损坏。
+///        另用 av_frame_get_buffer / av_frame_copy_props 校验帧结构体后半段（音频布局与缓冲指针区）。
+///        任一已加载版本只要镜像与真实库不符即 fail-fast 报出具体字段，而非静默内存损坏。
 ///        这是针对结构体偏移跨主版本敏感的布局损坏防护。</item>
 ///   <item>iOS 静态链接（libavcodec.a 等链入 App 主镜像）兜底：动态 .dylib 探测全失败后，加载 App 可执行文件主镜像复用其符号。</item>
 ///   <item>Android 额外命名形态兜底（libavcodec-61.so 等），与无版本 libavcodec.so 并列尝试。</item>
@@ -69,7 +72,14 @@ internal static partial class FF
     /// </summary>
     private static readonly string[] CoreComponents = { "avutil", "swresample", "swscale", "avcodec", "avformat" };
 
-    /// <summary>已知发布版本 -> 各组件主版本号（新->旧，优先最新兼容版本）。</summary>
+    /// <summary>
+    /// 已知发布版本 -> 各组件主版本号（新->旧，优先最新兼容版本）。
+    /// <para>
+    /// 这是<b>探测表</b>，不是支持范围声明：装载阶段按此表逐组成对尝试，旧版本仍被探测（旧环境上能给出
+    /// 「检测到 5.x，请改用随库存放的构建」这类具体原因，比笼统的「未能加载原生库」可诊断）；
+    /// 但只有 avutil 60/61 能通过 <c>VerifyVersion</c> 门禁，其余命中后立即失败。
+    /// </para>
+    /// </summary>
     private static readonly (int util, int codec, int format, int swscale, int swresample, int avfilter)[] Releases =
     {
         (61, 63, 63, 10, 7, 12), // FFmpeg 9.0

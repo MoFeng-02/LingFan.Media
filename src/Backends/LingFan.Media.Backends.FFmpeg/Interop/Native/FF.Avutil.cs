@@ -43,6 +43,12 @@ internal static partial class FF
     [LibraryImport(LibAvutil)]
     internal static unsafe partial void av_channel_layout_default(AVChannelLayout* ch_layout, int nb_channels);
 
+    // 原生通道布局合法性判定（返回 1 合法 / 0 非法）。av_frame_get_buffer 在音频分支上即以它为准，
+    // 故它是「经镜像写入 ch_layout 后由原生按真实偏移复核」的唯一现成关口：镜像偏移一旦错位，
+    // 原生读到的仍是全零布局，检查必然返回 0，取缓冲随即以 EINVAL 失败。
+    [LibraryImport(LibAvutil)]
+    internal static unsafe partial int av_channel_layout_check(AVChannelLayout* ch_layout);
+
     [LibraryImport(LibAvutil)]
     internal static unsafe partial uint avutil_version();
 
