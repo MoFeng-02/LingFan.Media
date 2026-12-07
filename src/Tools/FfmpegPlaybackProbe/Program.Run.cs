@@ -99,7 +99,7 @@ internal static partial class Program
             Console.WriteLine();
             Console.WriteLine("FFmpeg 原生库加载失败。可能原因：");
             Console.WriteLine("  1) 目标机是否安装 Microsoft Visual C++ 2015-2022 Redistributable (x64)（vcruntime140.dll 等）；");
-            Console.WriteLine("  2) ThirdParty/ffmpeg 共享 DLL 版本是否在 4.x–9.0 范围（avutil 56–61，本构建为 7.x/8.0 系列）；");
+            Console.WriteLine("  2) ThirdParty/ffmpeg 共享 DLL 版本是否在 8.x–9.0 范围（avutil 60/61）；");
             Console.WriteLine("  3) FFmpegOptions.FFmpegLibraryPath 是否指向含上述 DLL 的目录。");
             return 3;
         }
@@ -108,7 +108,7 @@ internal static partial class Program
         // 自写原生绑定按带版本号名（如 avutil-60.dll / libavutil.so.60）加载，并通过
         // NativeLibrary.SetDllImportResolver 把 [LibraryImport("avutil")] 等解析到已加载句柄，无需文件系统别名。
         // 上一步 NativeLibrary.TryLoad 成功已证明文件可加载且依赖可解析；真正的绑定与版本门禁在 FFmpeg 后端
-        // 构造时执行（FF.Initialize -> avutil_version() 校验 4.x-9.0），失败时由下方 [FATAL] 捕获并打印可读错误。
+        // 构造时执行（FF.Initialize -> avutil_version() 校验 8.x / 9.0），失败时由下方 [FATAL] 捕获并打印可读错误。
         Console.WriteLine("  自绑定加载将在后端初始化时进行（见 OpenAsync 前的诊断输出）。");
 
         Console.WriteLine("  FFmpeg 原生库预检通过。");

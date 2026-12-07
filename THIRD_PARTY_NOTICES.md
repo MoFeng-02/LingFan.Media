@@ -28,9 +28,10 @@ Platform validation status and the backend matrix are documented in the
   shared libraries at runtime. The path is configurable via
   `FFmpegOptions.FFmpegLibraryPath` (default: application base directory); users can
   replace/upgrade the libraries independently without recompiling this project.
-- **ABI coverage**: FFmpeg 4.x–9.0 (avutil major versions 56–61), verified via
+- **ABI coverage**: FFmpeg 8.x-9.0 (avutil major versions 60/61), verified via
   `avutil_version()` after loading. Component major versions must match within a
-  deployment.
+  deployment. Earlier releases are rejected at load time because the struct mirrors
+  are calibrated to the 60/61 layout.
 - **Distribution**: the shared libraries are not distributed with this repository's
   sources or NuGet packages; the host application places them at deployment time. Local
   development copies are `.gitignore`d.

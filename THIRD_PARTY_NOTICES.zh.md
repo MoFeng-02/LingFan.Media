@@ -23,8 +23,9 @@
 - **加载方式**：自写绑定（`[LibraryImport]` + `NativeLibrary`）在运行时动态加载共享库；
   路径经 `FFmpegOptions.FFmpegLibraryPath` 配置（默认应用程序基目录），共享库可由用户
   独立替换/升级，无需重编译本项目。
-- **版本覆盖（ABI）**：FFmpeg 4.x–9.0（avutil 主版本 56–61）；加载后以 `avutil_version()`
-  校验。同一部署内各组件主版本须一致。
+- **版本覆盖（ABI）**：FFmpeg 8.x-9.0（avutil 主版本 60/61）；加载后以 `avutil_version()`
+  校验。同一部署内各组件主版本须一致。更早版本在加载期即被拒绝，因为结构体镜像按
+  60/61 的布局校准。
 - **分发形态**：共享库不随本仓库源码或 NuGet 包分发，由宿主应用部署时自行放置；
   本地开发目录副本已被 `.gitignore` 忽略。
 - **源码与许可证文本**：<https://ffmpeg.org/legal.html>。

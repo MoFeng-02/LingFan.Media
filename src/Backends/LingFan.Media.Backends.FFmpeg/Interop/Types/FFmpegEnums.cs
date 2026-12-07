@@ -51,7 +51,7 @@ internal enum AVPixelFormat
     /// <summary>平面 YUV 4:4:0，8bit。</summary>
     AV_PIX_FMT_YUV440P = 31,
     // 数值严格对齐 libavutil/pixfmt.h（FFmpeg 8.1 头文件权威解析）。
-    // 跨 FFmpeg 4.x-9.0（avutil 56-61）ABI 稳定，既有枚举值不随版本变更。
+    // 跨 FFmpeg 8.x / 9.0（avutil 60/61）ABI 稳定，既有枚举值不随版本变更。
     /// <summary>VAAPI 硬件表面（data[3] 为 VA surface id）。</summary>
     AV_PIX_FMT_VAAPI = 44,
     /// <summary>平面 YUV 4:2:0，10bit 右对齐存于 16-bit 字，小端。</summary>
