@@ -24,7 +24,9 @@ internal sealed partial class AndroidVideoDecoder
         // 画面即宏块错乱，且不报任何错误。排空的帧并入队列后再取队首，顺序不变。
         if (_pendingFrames.Count > 0)
         {
-            DrainOutput(0);
+            // 排空只并入 FIFO，不消费：此处必须用 DrainInto 而非 DrainOutput，
+            // 后者的返回值一旦丢弃就等于每轮白丢一帧（交付帧率恰为解码帧率的一半）。
+            DrainInto(0);
             return _pendingFrames.Count > 0 ? _pendingFrames.Dequeue() : null;
         }
         // Surface 桥接路径必须阻塞等待输出（SurfaceDrainWaitUs）；ByteBuffer/CPU 路径保持 0 非阻塞。
@@ -84,19 +86,36 @@ internal sealed partial class AndroidVideoDecoder
         }
     }
 
-    /// <summary>排空解码器输出，将可用帧入 FIFO，返回队首（超时内无帧返回 null）。
+    /// <summary>排空解码器输出并交付一帧（超时内无帧返回 null）。
     /// 双路径分发：<see cref="_useAhbFrames"/> 为真走 GLES 桥接零拷贝（<see cref="DrainOutputAhb"/>），
     /// 否则走 ByteBuffer CPU 提取。</summary>
     private VideoFrame? DrainOutput(long timeoutUs)
     {
-        if (_useAhbFrames)
-            return DrainOutputAhb(timeoutUs);
-
         // 优先吐出上次已解码、尚未取走的帧：否则每取一帧都要先走一次 DequeueOutputBuffer
         // 并白等整个超时窗口（EOS 排空阶段 timeoutUs=40ms），末段上百帧将耗时数秒，
         // 且极易在等待途中被上层误判为「已排空」而提前收尾。
+        // 双路径共用此 FIFO：DrainInto 也会往这里并入帧，绕过它取帧会打乱交付序。
         if (_pendingFrames.Count > 0)
             return _pendingFrames.Dequeue();
+
+        if (_useAhbFrames)
+            return DrainOutputAhb(timeoutUs);
+
+        DrainInto(timeoutUs);
+        return _pendingFrames.Count > 0 ? _pendingFrames.Dequeue() : null;
+    }
+
+    /// <summary>排空解码器输出，把可用帧全部并入 FIFO，**不消费 FIFO**。
+    /// 与 <see cref="DrainOutput"/> 分开是必须的：需要「顺便排空」的调用方若改用
+    /// <see cref="DrainOutput"/>，其返回值会被丢弃，等于每轮白丢一帧。</summary>
+    private void DrainInto(long timeoutUs)
+    {
+        if (_useAhbFrames)
+        {
+            if (DrainOutputAhb(timeoutUs) is { } ahb)
+                _pendingFrames.Enqueue(ahb);
+            return;
+        }
 
         _drainCalls++;
         int dequeuedThisCall = 0;
@@ -200,8 +219,6 @@ internal sealed partial class AndroidVideoDecoder
                 _drainCalls, _drainDequeued, _drainTryAgain, _inputQueued, _framesProduced, _ptsRegressions,
                 _reorder.Count, _reorderCorrections, _pendingInput.Count,
                 _postDrainFed, _postDrainCalls, _inputDequeueBlocked, _releaseGaps);
-
-        return _pendingFrames.Count > 0 ? _pendingFrames.Dequeue() : null;
     }
 
     /// <summary>排空解码器输出（GLES 桥接零拷贝路径）：dequeueOutputBuffer -> ReleaseOutputBuffer(render:true)
