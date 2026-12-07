@@ -158,11 +158,6 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
         _logger.LogInformation("[ANDROID-VID] csd({Len}B) hex={Hex}",
             csd.Length, Convert.ToHexString(csd.Span));
         int frameW = settings.Width ?? 0, frameH = settings.Height ?? 0;
-        // 手写 SPS 位流解析可能大幅误判尺寸，仅用于日志对照。
-        // 绝不可参与 configure 决策（错误尺寸喂硬解会导致 0 帧产出）。
-        if (csd.Length > 0 && AndroidCodecMaps.TryParseH264WidthHeight(csd.ToArray(), out int pw, out int ph))
-            _logger.LogInformation("[ANDROID-VID] SPS 诊断解析 {W}x{H}（容器声明 {DW}x{DH}；仅供对照，不参与决策）",
-                pw, ph, frameW, frameH);
 
         // 双路径：GLES 桥接零拷贝（Surface 输出 -> RGBA AHB，增强档按开关启用）与 ByteBuffer CPU 路径（默认）
         // 平台契约（MediaCodec「原始视频缓冲区」节）明文：灵活 YUV 缓冲（COLOR_FormatYUV420Flexible）
