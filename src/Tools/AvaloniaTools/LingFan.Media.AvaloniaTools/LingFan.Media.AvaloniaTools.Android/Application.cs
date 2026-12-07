@@ -85,9 +85,11 @@ namespace LingFan.Media.AvaloniaTools.Android
                 MediaBuilderPlatformRegistrar.PlatformRegistrar =
                     b =>
                     {
-                        // 硬件零拷贝只在共享 Vulkan device 可用时开启：AHB 帧须经 dma_buf 导入
-                        // 同一 VkDevice 才能上屏，无 device 时开它只会让解码器产出无法消费的帧。
-                        b.AddMediaCodec(o => o.EnableHardwareZeroCopy = sharedVulkanReady);
+                        // 零拷贝解码与 Vulkan 显示无关：解码侧走 GLES 桥接（MediaCodec->SurfaceTexture
+                        // ->GL 渲染进 RGBA AHB），该桥接只依赖 EGL/GLES，不需要 VkDevice。
+                        // 显示侧才分两条：有共享 VkDevice 走 Vulkan AHB 导入，否则走 GL 纹理导入
+                        // （OpenGLSharedSurfaceSource，EGL 即可）。桥接自身不可用时解码器会回落 CPU 帧档。
+                        b.AddMediaCodec(o => o.EnableHardwareZeroCopy = true);
                         // 共享 App 构建完成后按此契约把自建 device 注入 VulkanRendererFactory
                         //（同 device 化 dma_buf 导入）。引导已失败时不得注册：共享 App 会在
                         // OnFrameworkInitializationCompleted 里调用 GetSharedDevice()，其内部幂等懒
