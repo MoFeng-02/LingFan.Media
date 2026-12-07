@@ -12,22 +12,29 @@ namespace LingFan.Media.Avalonia;
 // 渲染统计与帧号水印职责段（部分类，按职责拆分，编译期等价）：阶段耗时采样、节流日志、帧率水印字库。
 public sealed partial class SkiaVideoPresenter
 {
-    // 分体计时（仅诊断，不影响算法）：累计 YUV->BGRA 转换耗时，周期报平均，定位卡顿瓶颈。
+    // 分体计时（仅诊断，不影响算法）：累计呈现段各子步骤耗时，周期报平均，定位卡顿瓶颈。
+    // 一律用 double 毫秒累加，不用 TimeSpan.Ticks：Stopwatch.Frequency 在 Windows 为 1e7、
+    // 在 Linux/Android 为 1e9，把 TimeSpan.Ticks 交给 Stopwatch.GetElapsedTime(0, x)
+    // 会按频率比例缩放，非 Windows 上读数偏小一个数量级。
     private int _convertSamples;
-    private long _convertTicks;
+    private double _convertMs;
+    private double _lockWaitMs;
+    private double _rentMs;
+    private double _presentTotalMs;
     // 转换性能采样间隔。取小值 8：呈现帧率极低的场景（CPU 软渲）下大阈值永远达不到，
     // 诊断形同虚设；小间隔才能尽早拿到 YUV->BGRA 真实耗时（用于区分「转换慢」与「等时钟/等队列」）。
     private const int ConvertLogInterval = 8;
     // 位图 Lock+拷贝耗时诊断（区分「像素转换慢」与「位图上传/等 vsync 慢」）。
     private int _uploadSamples;
-    private long _uploadTicks;
+    private double _uploadMs;
     private const int UploadLogInterval = 30;
     // 渲染线程整帧计时：Render() 自身的耗时、DrawImage 耗时，以及两次 Render 的调用间隔。
     // 三者的关系直接回答「上屏 fps 是谁限的」：间隔大而自身耗时小，说明合成器/调度在等；
     // 自身耗时长，说明渲染线程自己就是瓶颈。
     private int _renderSamples;
-    private long _renderTicks;
-    private long _drawTicks;
+    private double _renderMs;
+    private double _drawMs;
+    /// <summary>两次 Render 的调用间隔累加，存裸 Stopwatch 时间戳差（与 Frequency 同单位，可直接换算）。</summary>
     private long _renderGapTicks;
     private long _lastRenderTs;
     private const int RenderLogInterval = 30;

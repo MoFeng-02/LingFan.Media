@@ -20,6 +20,8 @@ public sealed partial class SkiaVideoPresenter
         if (_disposed)
             return;
 
+        long presentStart = Stopwatch.GetTimestamp();
+        bool sampled = false;
         try
         {
             if (frame.Resource is SoftwareFrameResource sw)
@@ -27,8 +29,10 @@ public sealed partial class SkiaVideoPresenter
                 int w = sw.Width, h = sw.Height;
                 bool fpOn = FpDue(_fpSeq);
                 string fpSrc = fpOn ? FpYuv(sw.Data.Span, w, h) : string.Empty;
+                long lockWaitStart = Stopwatch.GetTimestamp();
                 lock (_gate)
                 {
+                    double lockWaitMs = Stopwatch.GetElapsedTime(lockWaitStart).TotalMilliseconds;
                     // 【先判定、后转换】上一帧还没被渲染线程取走时，本帧转换完几乎必然被顶掉
                     // （渲染线程落后时大量帧未渲染即被顶掉，
                     //  而每次转换耗时可观，全白花在管线线程上，还会挤压解码喂入的节拍）。
@@ -52,7 +56,9 @@ public sealed partial class SkiaVideoPresenter
                         return;
                     }
 
+                    long rentStart = Stopwatch.GetTimestamp();
                     byte[] buf = RentBuffer(w * h * 4);
+                    double rentMs = Stopwatch.GetElapsedTime(rentStart).TotalMilliseconds;
                     long convStart = Stopwatch.GetTimestamp();
                     unsafe
                     {
@@ -111,18 +117,13 @@ public sealed partial class SkiaVideoPresenter
                     _pendingH = h;
                     _pendingTicks = Stopwatch.GetTimestamp();
 
-                    // 分体计时：仅 YUV->BGRA 转换本身（不含锁/拷贝外的渲染开销）。
+                    // 分体计时：把整段呈现拆成「等锁 / 租缓冲 / 转换」三段。
+                    // 只报转换耗时会让锁等待与分配开销隐身，误判为「转换慢」。
                     _convertSamples++;
-                    _convertTicks += Stopwatch.GetElapsedTime(convStart).Ticks;
-                    if (_convertSamples >= ConvertLogInterval)
-                    {
-                        double avgMs = Stopwatch.GetElapsedTime(0, _convertTicks).TotalMilliseconds / _convertSamples;
-                        _logger?.LogInformation(
-                            "[SKIA-CONVERT] YUV→BGRA 转换性能: 样本={N} 平均={AvgMs:F2}ms/帧 格式={Fmt} 尺寸={W}x{H}",
-                            _convertSamples, avgMs, sw.Format, w, h);
-                        _convertSamples = 0;
-                        _convertTicks = 0;
-                    }
+                    _lockWaitMs += lockWaitMs;
+                    _rentMs += rentMs;
+                    _convertMs += Stopwatch.GetElapsedTime(convStart).TotalMilliseconds;
+                    sampled = true;
                 }
             }
             else if (frame.Resource is IGpuTextureResource gpu)
@@ -175,6 +176,25 @@ public sealed partial class SkiaVideoPresenter
         {
             // 单帧异常（如 GPU 回读失败）记录但不向上抛到管线线程打断播放；不记录则回读不支持等失败会静默白屏。
             _logger?.LogWarning(ex, "SkiaVideoPresenter 帧转位图失败（跳过本帧）。");
+        }
+
+        // 呈现段总耗时与分段均值：总计 - (等锁+租缓冲+转换) = 记账外的开销（如指纹采样、
+        // 水印烧入、格式分派）。三者相加仍显著小于总计，说明还有未计时的重活。
+        if (sampled)
+        {
+            _presentTotalMs += Stopwatch.GetElapsedTime(presentStart).TotalMilliseconds;
+            if (_convertSamples >= ConvertLogInterval)
+            {
+                double n = _convertSamples;
+                _logger?.LogInformation(
+                    "[SKIA-CONVERT] 呈现分段: 样本={N} 总计={Total:F2}ms 等锁={LockWait:F2}ms 租缓冲={Rent:F2}ms 转换={Conv:F2}ms",
+                    _convertSamples, _presentTotalMs / n, _lockWaitMs / n, _rentMs / n, _convertMs / n);
+                _convertSamples = 0;
+                _lockWaitMs = 0;
+                _rentMs = 0;
+                _convertMs = 0;
+                _presentTotalMs = 0;
+            }
         }
     }
 }

@@ -105,12 +105,12 @@ public sealed partial class SkiaVideoPresenter
                     }
                 }
 
-                // 位图上传耗时诊断（每 60 帧一次）：区分「转换慢」与「位图 Lock/拷贝慢」。
+                // 位图上传耗时诊断：区分「转换慢」与「位图 Lock/拷贝慢」。
                 _uploadSamples++;
-                _uploadTicks += Stopwatch.GetElapsedTime(lockStart).Ticks;
+                _uploadMs += Stopwatch.GetElapsedTime(lockStart).TotalMilliseconds;
                 if (_uploadSamples >= UploadLogInterval)
                 {
-                    double avgMs = Stopwatch.GetElapsedTime(0, _uploadTicks).TotalMilliseconds / _uploadSamples;
+                    double avgMs = _uploadMs / _uploadSamples;
                     int freeDepth;
                     int overwritten;
                     int skipped;
@@ -130,7 +130,7 @@ public sealed partial class SkiaVideoPresenter
                         "缓冲池自由={Free} 未渲染被顶掉={Ovr} 跳过转换={Skip} 池空在途跳帧={PoolSkip}（后三者>0 即渲染线程落后于管线）",
                         _uploadSamples, avgMs, sw, sh, freeDepth, overwritten, skipped, poolSkipped);
                     _uploadSamples = 0;
-                    _uploadTicks = 0;
+                    _uploadMs = 0;
                 }
             }
 
@@ -196,25 +196,25 @@ public sealed partial class SkiaVideoPresenter
             });
             long drawStart = Stopwatch.GetTimestamp();
             drawingContext.DrawImage(_bitmap, destRect);
-            _drawTicks += Stopwatch.GetElapsedTime(drawStart).Ticks;
+            _drawMs += Stopwatch.GetElapsedTime(drawStart).TotalMilliseconds;
         }
 
         // 渲染线程整帧诊断：区分「渲染线程自己慢」与「合成器调用频率低」。
         // 未渲染被顶掉的计数持续为正，说明上屏 fps 低于管线 fps，须结合本组计时定位瓶颈归属。
         _renderSamples++;
-        _renderTicks += Stopwatch.GetElapsedTime(renderStart).Ticks;
+        _renderMs += Stopwatch.GetElapsedTime(renderStart).TotalMilliseconds;
         _renderGapTicks += gap;
         if (_renderSamples >= RenderLogInterval)
         {
-            double selfMs = Stopwatch.GetElapsedTime(0, _renderTicks).TotalMilliseconds / _renderSamples;
-            double drawMs = Stopwatch.GetElapsedTime(0, _drawTicks).TotalMilliseconds / _renderSamples;
+            double selfMs = _renderMs / _renderSamples;
+            double drawMs = _drawMs / _renderSamples;
             double gapMs = Stopwatch.GetElapsedTime(0, _renderGapTicks).TotalMilliseconds / _renderSamples;
             _logger?.LogInformation(
                 "[SKIA-RENDER] 渲染线程: 样本={N} 调用间隔={Gap:F1}ms(⇒{Fps:F1}fps) Render自身={Self:F2}ms DrawImage={Draw:F2}ms",
                 _renderSamples, gapMs, gapMs > 0 ? 1000.0 / gapMs : 0, selfMs, drawMs);
             _renderSamples = 0;
-            _renderTicks = 0;
-            _drawTicks = 0;
+            _renderMs = 0;
+            _drawMs = 0;
             _renderGapTicks = 0;
         }
     }
