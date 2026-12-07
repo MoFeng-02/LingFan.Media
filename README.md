@@ -8,6 +8,8 @@
 
 **LingFan.Media (灵泛)** is a cross-platform media infrastructure for the .NET platform. It provides a modular, DI-friendly, and AOT-ready abstraction layer that decouples core playback logic from the concrete engines (decoders, demuxers, renderers, audio outputs) so they can be swapped by platform, licensing, or deployment.
 
+> **Note:** This is not a conventional media infrastructure layer. It differs from one in ways a short description cannot capture — refer to the source code for the specifics.
+
 > Status: The library is actively developed on **.NET 10**. **Windows, Linux, and Android** are supported, tested targets — Windows through the MediaFoundation / FFmpeg / LibVLC backends; Linux through the FFmpeg backend (VAAPI hardware decode + Vulkan / OpenGL renderers, OpenAL audio, tested), with the LibVLC backend implemented there but not yet validated; Android is validated on real devices (MediaCodec hardware decode + AHB zero-copy presentation); **macOS / iOS are on hold — no hardware is available, so implementation and testing cannot proceed for now (please wait)** (see [Platform & backend status](#platform--backend-status)). It is not yet a feature-complete, every-platform media framework — the design is built to get there without breaking the public surface. **Local-file and network sources are both validated end-to-end on Windows**: network playback, range-based seeking and mid-playback seeking were exercised against an HTTP source with `Accept-Ranges` support, playing to natural end with zero dropped frames.
 
 ## Why another media layer
