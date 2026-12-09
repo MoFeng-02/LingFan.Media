@@ -99,11 +99,16 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     private float _volume = 1.0f;
 
     // 缓冲池 + 背压信号
-    private readonly ConcurrentQueue<IntPtr> _freeBuffers = new();
-    private readonly ConcurrentQueue<IntPtr> _inFlightBuffers = new();
+    private readonly ConcurrentQueue<NativeBuffer> _freeBuffers = new();
+    private readonly ConcurrentQueue<NativeBuffer> _inFlightBuffers = new();
     private readonly SemaphoreSlim _backpressure = new(MaxInFlightBuffers, MaxInFlightBuffers);
     private GCHandle _thisHandle;
     private BufferQueueCallback? _bqCallback; // 保持存活，防止 GC
+
+    /// <summary>原生 PCM 缓冲（指针 + 实际分配字节数）。</summary>
+    /// <remarks>容量必须随指针一起流转：同一格式下帧长会变化（解码残帧、重采样输出长度抖动），
+    /// 只记指针会让复用时按新帧长写入旧分配，造成原生堆越界写。</remarks>
+    private readonly record struct NativeBuffer(IntPtr Ptr, int Capacity);
 
     // 主时钟记账（ExoPlayer AudioSink 范式：消费帧数 + 首帧媒体 PTS 锚点）。
     // 不读 SLPlayItf::GetPosition：部分厂商设备返回半冻结值（间歇小幅推进后长时间停滞），不可作主时钟。
@@ -173,7 +178,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
             clear(_bqItf);
             // 清空在途缓冲回到空闲池（被清缓冲未播完，不计入主时钟消费）
             int drained = 0;
-            while (_inFlightBuffers.TryDequeue(out IntPtr buf))
+            while (_inFlightBuffers.TryDequeue(out NativeBuffer buf))
             {
                 _freeBuffers.Enqueue(buf);
                 drained++;

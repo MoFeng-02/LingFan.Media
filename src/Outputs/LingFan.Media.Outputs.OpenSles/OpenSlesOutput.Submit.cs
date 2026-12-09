@@ -39,96 +39,140 @@ internal sealed unsafe partial class OpenSlesOutput
         // 背压：等待有空闲缓冲（最多 MaxInFlightBuffers 个在途）
         _backpressure.Wait();
 
-        // 取一个空闲原生缓冲（无则分配）
-        if (!_freeBuffers.TryDequeue(out IntPtr buffer))
-            buffer = Marshal.AllocHGlobal(byteLength);
+        // 取一个空闲原生缓冲（无则分配；池中缓冲容量不足时按新帧长重新分配并立即释放旧分配，
+        // 否则按新帧长写入旧分配会造成原生堆越界写）
+        NativeBuffer buffer;
+        if (_freeBuffers.TryDequeue(out NativeBuffer pooled) && pooled.Capacity >= byteLength)
+        {
+            buffer = pooled;
+        }
+        else
+        {
+            if (pooled.Ptr != IntPtr.Zero) Marshal.FreeHGlobal(pooled.Ptr);
+            buffer = new NativeBuffer(Marshal.AllocHGlobal(byteLength), byteLength);
+        }
 
+        // 先入在途队列再交给原生：完成回调由 OpenSL ES 内部线程触发，可能在 Enqueue 返回前到达，
+        // 先入队可保证回调一定能取到对应的缓冲与采样数。
+        _inFlightBuffers.Enqueue(buffer);
+        _inFlightSamples.Enqueue(frame.FrameCount);
         try
         {
             // 拷贝 PCM（S16）到原生缓冲
             var src = frame.Data.Span[..byteLength];
-            var dst = new Span<byte>((void*)buffer, byteLength);
+            var dst = new Span<byte>((void*)buffer.Ptr, byteLength);
             src.CopyTo(dst);
 
-            _inFlightBuffers.Enqueue(buffer);
-            _inFlightSamples.Enqueue(frame.FrameCount);
             // 首帧锚点（一次性）：主时钟 = 锚点 PTS + 已消费采样数/采样率 = 当前「可闻」媒体时间。
             // 用首帧 PTS 而非 0 作锚：音频管线不等 PTS 直接提交，可闻媒体时间从首帧 PTS 起算
             // 才与实际听到的内容对齐。
             Interlocked.CompareExchange(ref _anchorMediaTicks, frame.Timestamp.Ticks, long.MinValue);
 
             var enqueue = GetVTable<SLResult_EnqueueDelegate>(_bqItf, SLOT_BQ_Enqueue);
-            int ret = enqueue(_bqItf, buffer, (uint)byteLength);
+            int ret = enqueue(_bqItf, buffer.Ptr, (uint)byteLength);
             if (ret != SL_RESULT_SUCCESS)
                 throw new InvalidOperationException($"BufferQueue Enqueue 失败，code={ret}。");
         }
         catch
         {
-            // Enqueue 失败：回收缓冲 + 释放背压
-            if (buffer != IntPtr.Zero)
+            // 原生未接手该缓冲：必须从在途队列移除后回池并归还背压，否则同一指针会同时留在
+            // 在途与空闲两处，后续被二次释放。
+            RollbackInFlight(buffer);
+            throw;
+        }
+    }
+
+    /// <summary>提交失败时回收刚入队的缓冲。</summary>
+    /// <remarks>在途队列、背压与采样记账必须与完成回调及 Flush 互斥（两者都改这三者），
+    /// 故整段在 <c>_gate</c> 内完成；缓冲已被 Flush/Dispose 排空时不得重复入池或归还背压。</remarks>
+    /// <param name="target">待回收的缓冲。</param>
+    private void RollbackInFlight(NativeBuffer target)
+    {
+        lock (_gate)
+        {
+            var buffers = new List<NativeBuffer>();
+            var samples = new List<int>();
+            while (_inFlightBuffers.TryDequeue(out var b)) buffers.Add(b);
+            while (_inFlightSamples.TryDequeue(out int s)) samples.Add(s);
+
+            int idx = buffers.FindLastIndex(b => b.Ptr == target.Ptr);
+            if (idx >= 0)
             {
-                _freeBuffers.Enqueue(buffer);
+                buffers.RemoveAt(idx);
+                if (idx < samples.Count) samples.RemoveAt(idx);
+                _freeBuffers.Enqueue(target);
                 _backpressure.Release();
             }
-            throw;
+
+            foreach (var b in buffers) _inFlightBuffers.Enqueue(b);
+            foreach (int s in samples) _inFlightSamples.Enqueue(s);
         }
     }
 
     private void OnBufferCompleted(IntPtr bq, IntPtr context)
     {
-        // 一个缓冲播放完成：回收一个在途缓冲到空闲池，并释放背压信号。
-        // 锁 _gate：重建窗口（STOPPED->清池->Destroy）内可能收到迟到回调；
-        // TryDequeue 失败（池已被清空）则不 Release，防止信号量计数溢出（SemaphoreFullException）。
-        lock (_gate)
+        // 本回调由 OpenSL ES 内部线程经反向 P/Invoke 调用：托管异常穿透原生栈会直接终止进程，
+        // 故整个回调体必须兜底。
+        try
         {
-            if (_inFlightBuffers.TryDequeue(out IntPtr buffer))
+            // 一个缓冲播放完成：回收一个在途缓冲到空闲池，并释放背压信号。
+            // 锁 _gate：重建窗口（STOPPED->清池->Destroy）内可能收到迟到回调；
+            // TryDequeue 失败（池已被清空）则不 Release，防止信号量计数溢出（SemaphoreFullException）。
+            lock (_gate)
             {
-                _freeBuffers.Enqueue(buffer);
-                _backpressure.Release();
-                // 主时钟记账：该缓冲的采样已实际播完（可闻）。同时记录步进时刻与缓冲时长，
-                // 供 GetPlaybackPosition 在两次步进之间做 1x 实时插值（消除阶梯量化）。
-                if (_inFlightSamples.TryDequeue(out int samples))
+                if (_inFlightBuffers.TryDequeue(out NativeBuffer buffer))
                 {
-                    Interlocked.Add(ref _framesConsumed, samples);
-                    long nowQpc = System.Diagnostics.Stopwatch.GetTimestamp();
-                    Volatile.Write(ref _lastStepQpc, nowQpc);
-                    _lastBufferSamples = samples;
-
-                    // 节拍仪表：完成回调间隔 = 该缓冲实际播放时长（健康 约等于 capMs）+ 设备排空时间。
-                    double capMs = samples * 1000.0 / _sampleRate;
-                    int inFlightNow = _inFlightBuffers.Count;
-                    if (inFlightNow < _paceInFlightMin) _paceInFlightMin = inFlightNow;
-                    if (_pacePrevStepQpc != 0)
+                    _freeBuffers.Enqueue(buffer);
+                    _backpressure.Release();
+                    // 主时钟记账：该缓冲的采样已实际播完（可闻）。同时记录步进时刻与缓冲时长，
+                    // 供 GetPlaybackPosition 在两次步进之间做 1x 实时插值（消除阶梯量化）。
+                    if (_inFlightSamples.TryDequeue(out int samples))
                     {
-                        double intervalMs = System.Diagnostics.Stopwatch.GetElapsedTime(_pacePrevStepQpc, nowQpc).TotalMilliseconds;
-                        _paceStepCount++;
-                        _paceIntervalSumMs += intervalMs;
-                        if (intervalMs > _paceIntervalPeakMs) _paceIntervalPeakMs = intervalMs;
-                        if (intervalMs > capMs * 1.25)
+                        Interlocked.Add(ref _framesConsumed, samples);
+                        long nowQpc = System.Diagnostics.Stopwatch.GetTimestamp();
+                        Volatile.Write(ref _lastStepQpc, nowQpc);
+                        _lastBufferSamples = samples;
+
+                        // 节拍仪表：完成回调间隔 = 该缓冲实际播放时长（健康 约等于 capMs）+ 设备排空时间。
+                        double capMs = samples * 1000.0 / _sampleRate;
+                        int inFlightNow = _inFlightBuffers.Count;
+                        if (inFlightNow < _paceInFlightMin) _paceInFlightMin = inFlightNow;
+                        if (_pacePrevStepQpc != 0)
                         {
-                            _underrunCount++;
-                            _underrunDebtMs += intervalMs - capMs;
+                            double intervalMs = System.Diagnostics.Stopwatch.GetElapsedTime(_pacePrevStepQpc, nowQpc).TotalMilliseconds;
+                            _paceStepCount++;
+                            _paceIntervalSumMs += intervalMs;
+                            if (intervalMs > _paceIntervalPeakMs) _paceIntervalPeakMs = intervalMs;
+                            if (intervalMs > capMs * 1.25)
+                            {
+                                _underrunCount++;
+                                _underrunDebtMs += intervalMs - capMs;
+                            }
+                            if (_paceWindowStartQpc == 0)
+                                _paceWindowStartQpc = nowQpc;
+                            double windowSec = System.Diagnostics.Stopwatch.GetElapsedTime(_paceWindowStartQpc, nowQpc).TotalSeconds;
+                            if (windowSec >= 5.0 && _paceStepCount >= 2)
+                            {
+                                double avg = _paceIntervalSumMs / _paceStepCount;
+                                double debtRatio = _underrunDebtMs / (windowSec * 1000.0);
+                                int minShown = _paceInFlightMin == int.MaxValue ? -1 : _paceInFlightMin;
+                                _logger.LogInformation(
+                                    "[OPENSLES-pace] 窗口={Sec:F1}s 欠载={Count} 次/累计 {Debt:F0} ms（占比 {Ratio:P0}）回调间隔均/峰={Avg:F1}/{Peak:F1} ms 在途最小={Min} 单缓冲={Cap:F1} ms",
+                                    windowSec, _underrunCount, _underrunDebtMs, debtRatio, avg, _paceIntervalPeakMs, minShown, capMs);
+                                _paceWindowStartQpc = nowQpc;
+                                _paceStepCount = 0; _paceIntervalSumMs = 0; _paceIntervalPeakMs = 0;
+                                _underrunCount = 0; _underrunDebtMs = 0;
+                                _paceInFlightMin = int.MaxValue;
+                            }
                         }
-                        if (_paceWindowStartQpc == 0)
-                            _paceWindowStartQpc = nowQpc;
-                        double windowSec = System.Diagnostics.Stopwatch.GetElapsedTime(_paceWindowStartQpc, nowQpc).TotalSeconds;
-                        if (windowSec >= 5.0 && _paceStepCount >= 2)
-                        {
-                            double avg = _paceIntervalSumMs / _paceStepCount;
-                            double debtRatio = _underrunDebtMs / (windowSec * 1000.0);
-                            int minShown = _paceInFlightMin == int.MaxValue ? -1 : _paceInFlightMin;
-                            _logger.LogInformation(
-                                "[OPENSLES-pace] 窗口={Sec:F1}s 欠载={Count} 次/累计 {Debt:F0} ms（占比 {Ratio:P0}）回调间隔均/峰={Avg:F1}/{Peak:F1} ms 在途最小={Min} 单缓冲={Cap:F1} ms",
-                                windowSec, _underrunCount, _underrunDebtMs, debtRatio, avg, _paceIntervalPeakMs, minShown, capMs);
-                            _paceWindowStartQpc = nowQpc;
-                            _paceStepCount = 0; _paceIntervalSumMs = 0; _paceIntervalPeakMs = 0;
-                            _underrunCount = 0; _underrunDebtMs = 0;
-                            _paceInFlightMin = int.MaxValue;
-                        }
+                        _pacePrevStepQpc = nowQpc;
                     }
-                    _pacePrevStepQpc = nowQpc;
                 }
             }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "OpenSL ES 缓冲完成回调异常");
         }
     }
 }

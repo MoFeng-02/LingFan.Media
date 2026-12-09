@@ -104,8 +104,8 @@ internal sealed unsafe partial class OpenSlesOutput
         ReleaseNdkObjects();
 
         // 释放缓冲池
-        while (_freeBuffers.TryDequeue(out IntPtr b)) Marshal.FreeHGlobal(b);
-        while (_inFlightBuffers.TryDequeue(out IntPtr b)) Marshal.FreeHGlobal(b);
+        while (_freeBuffers.TryDequeue(out NativeBuffer b)) Marshal.FreeHGlobal(b.Ptr);
+        while (_inFlightBuffers.TryDequeue(out NativeBuffer b)) Marshal.FreeHGlobal(b.Ptr);
         if (_thisHandle.IsAllocated) _thisHandle.Free();
         _bqCallback = null;
 

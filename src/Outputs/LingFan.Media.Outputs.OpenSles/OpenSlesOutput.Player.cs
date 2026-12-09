@@ -151,19 +151,30 @@ internal sealed unsafe partial class OpenSlesOutput
                 catch { /* 忽略停止错误 */ }
             }
 
-            // 2. 清空缓冲池（旧格式缓冲大小不匹配，复用会越界）并重置背压信号
-            while (_inFlightBuffers.TryDequeue(out IntPtr b)) Marshal.FreeHGlobal(b);
-            while (_freeBuffers.TryDequeue(out IntPtr b)) Marshal.FreeHGlobal(b);
-            _inFlightSamples.Clear(); // 主时钟记账同步（重建丢弃的缓冲未播完，不计消费）
-            int deficit = MaxInFlightBuffers - _backpressure.CurrentCount;
-            if (deficit > 0) _backpressure.Release(deficit);
-
-            // 3. 销毁旧 player（play/bq/volume 接口随之失效）并释放回调句柄
+            // 2. 清空设备缓冲队列并销毁旧 player（play/bq/volume 接口随之失效），再释放回调句柄。
+            // 顺序必须是「停 -> 清队 -> 销毁 -> 释放缓冲」：原生 mixer 线程在销毁前仍可能触碰
+            // 在途缓冲，先释放缓冲会读到已释放内存。
+            if (_bqItf != IntPtr.Zero)
+            {
+                try
+                {
+                    var clear = GetVTable<SLResult_VoidDelegate>(_bqItf, SLOT_BQ_Clear);
+                    clear(_bqItf);
+                }
+                catch { /* 忽略清队错误 */ }
+            }
             _playItf = IntPtr.Zero;
             _bqItf = IntPtr.Zero;
             _volumeItf = IntPtr.Zero;
             DestroyObject(ref _playerObject);
             if (_thisHandle.IsAllocated) _thisHandle.Free();
+
+            // 3. 清空缓冲池（旧格式缓冲大小不匹配，复用会越界）并重置背压信号
+            while (_inFlightBuffers.TryDequeue(out NativeBuffer b)) Marshal.FreeHGlobal(b.Ptr);
+            while (_freeBuffers.TryDequeue(out NativeBuffer b)) Marshal.FreeHGlobal(b.Ptr);
+            _inFlightSamples.Clear(); // 主时钟记账同步（重建丢弃的缓冲未播完，不计消费）
+            int deficit = MaxInFlightBuffers - _backpressure.CurrentCount;
+            if (deficit > 0) _backpressure.Release(deficit);
         }
 
         int oldRate = _sampleRate;
