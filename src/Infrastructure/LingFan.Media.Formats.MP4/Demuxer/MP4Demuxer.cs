@@ -50,6 +50,13 @@ internal sealed partial class MP4Demuxer : IMediaDemuxer
         ArgumentNullException.ThrowIfNull(stream);
         if (_opened) throw new InvalidOperationException("解封装器已打开。");
 
+        // 新会话开始即清空上一会话的轨道与元数据：解析失败时不得暴露上一会话的陈旧数据。
+        _videoTracks = Array.Empty<VideoTrack>();
+        _publicTracks = Array.Empty<MediaTrack>();
+        _cursors = Array.Empty<int>();
+        Metadata = new MediaMetadata();
+        _closed = false;
+
         await stream.ConnectAsync(ct).ConfigureAwait(false);
         var moov = await MoovParser.ParseAsync(stream, ct).ConfigureAwait(false);
         _videoTracks = TrackBuilder.BuildVideoTracks(moov);
@@ -59,7 +66,7 @@ internal sealed partial class MP4Demuxer : IMediaDemuxer
         double ticksPerUnit = (double)TimeSpan.TicksPerSecond / moov.Header.Timescale;
         Metadata = new MediaMetadata
         {
-            Duration = TimeSpan.FromTicks((long)(moov.Header.Duration * ticksPerUnit)),
+            Duration = TimeSpan.FromTicks(TrackBuilder.ToTicksChecked(moov.Header.Duration * ticksPerUnit, "影片时长")),
             ContainerFormat = ContainerFormat.MP4,
         };
         _stream = stream;

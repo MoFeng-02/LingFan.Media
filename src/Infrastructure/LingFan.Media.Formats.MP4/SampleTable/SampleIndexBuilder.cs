@@ -11,6 +11,9 @@ namespace LingFan.Media.Formats.MP4.SampleTable;
 /// </remarks>
 internal static class SampleIndexBuilder
 {
+    /// <summary>单采样字节数上界（256 MiB；流长度已知时取两者较小值）。</summary>
+    private const long MaxSampleBytes = 256L * 1024 * 1024;
+
     /// <summary>交叉校验并展开为统一索引。</summary>
     /// <param name="stts">解码时间步进表（必需）。</param>
     /// <param name="ctts">合成偏移表（可为 null：PTS=DTS）。</param>
@@ -18,10 +21,12 @@ internal static class SampleIndexBuilder
     /// <param name="sizes">stsz 展开的逐采样大小（必需）。</param>
     /// <param name="chunkOffsets">stco/co64 chunk 偏移（必需）。</param>
     /// <param name="syncNumbers">stss 同步采样序号（1 起；null=全部同步）。</param>
-    /// <exception cref="NotSupportedException">表间数量不一致、映射越界或同步序号越界。</exception>
+    /// <param name="streamLength">媒体流长度（字节）；未知为 -1，用于给采样大小与 chunk 偏移定上界。</param>
+    /// <exception cref="NotSupportedException">表间数量不一致、映射越界、同步序号越界或声明值超出流长度上界。</exception>
     public static SampleIndex Build(
         SttsEntry[] stts, CttsEntry[]? ctts, StscEntry[] stsc,
-        uint[] sizes, ulong[] chunkOffsets, uint[]? syncNumbers)
+        uint[] sizes, ulong[] chunkOffsets, uint[]? syncNumbers,
+        long streamLength = -1)
     {
         long sttsTotal = 0;
         foreach (var e in stts) sttsTotal += e.SampleCount;
@@ -38,6 +43,21 @@ internal static class SampleIndexBuilder
         long stscTotal = ExpandStscTotal(stsc, chunkOffsets.Length);
         if (stscTotal != sampleCount)
             throw new NotSupportedException($"采样表不一致：stsc 展开总数 {stscTotal} != stsz 条目数 {sampleCount}。");
+
+        // 采样大小与 chunk 偏移的声明值不可信：越界值会让读取期租借/定位失败或读到流之外，
+        // 此处必须先按流长度定上界再展开。
+        long maxSampleBytes = streamLength >= 0 ? Math.Min(streamLength, MaxSampleBytes) : MaxSampleBytes;
+        foreach (uint size in sizes)
+        {
+            if (size > maxSampleBytes)
+                throw new NotSupportedException($"采样大小 {size} 超出上界 {maxSampleBytes}（声明值不可信）。");
+        }
+        long maxChunkOffset = streamLength >= 0 ? streamLength : long.MaxValue;
+        foreach (ulong offset in chunkOffsets)
+        {
+            if (offset > (ulong)maxChunkOffset)
+                throw new NotSupportedException($"chunk 偏移 {offset} 超出上界 {maxChunkOffset}（声明值不可信）。");
+        }
 
         var entries = new SampleEntry[sampleCount];
         var syncFlags = BuildSyncFlags(syncNumbers, sampleCount);

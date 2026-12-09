@@ -29,6 +29,18 @@ internal ref struct PayloadReader
     /// <summary>当前读取位置（字节）。</summary>
     public int Position => _pos;
 
+    /// <summary>校验 box 声明的条目数在剩余载荷内可读完（分配数组前调用）。</summary>
+    /// <param name="count">box 声明的条目数。</param>
+    /// <param name="entryBytes">每条目字节数。</param>
+    /// <exception cref="NotSupportedException">声明条目数超出剩余字节（截断或损坏）。</exception>
+    public void EnsureEntriesFit(uint count, int entryBytes)
+    {
+        // 此处必须先校验再分配，否则声明的 count 可触发任意大内存分配
+        if ((long)count * entryBytes > Remaining)
+            throw new NotSupportedException(
+                $"声明 {count} 条目（每条 {entryBytes} 字节）超出载荷剩余 {Remaining} 字节（越界）：截断或损坏。");
+    }
+
     /// <summary>读取 FullBox 的 version+flags 头（4 字节），返回 version。</summary>
     /// <returns>version（0 或 1，决定后续时间/时长字段位宽）。</returns>
     public byte ReadFullBoxHeader()

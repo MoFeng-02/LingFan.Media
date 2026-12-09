@@ -60,6 +60,7 @@ internal static class SampleTableWalker
             TimeTableParsers.ParseStsc(stsc),
             LayoutTableParsers.ParseStsz(stsz),
             chunkOffsets,
-            stss == null ? null : LayoutTableParsers.ParseStss(stss));
+            stss == null ? null : LayoutTableParsers.ParseStss(stss),
+            stream.Length);
     }
 }

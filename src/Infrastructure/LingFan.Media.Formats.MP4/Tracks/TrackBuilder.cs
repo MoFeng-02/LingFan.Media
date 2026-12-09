@@ -47,15 +47,15 @@ internal static class TrackBuilder
             // elst：media_time>0 -> 呈现自平移后的媒体时间起（PTS 减 media_time）；
             // 空编辑（media_time=-1）-> 前置呈现延迟（PTS 加 segment_duration，影片 timescale）。
             long offsetTicks = model.EditMediaTime > 0
-                ? -(long)(model.EditMediaTime * ticksPerUnit)
-                : (long)(model.EditEmptyDuration * ((double)TimeSpan.TicksPerSecond / moov.Header.Timescale));
+                ? -ToTicksChecked(model.EditMediaTime * ticksPerUnit, "elst media_time")
+                : ToTicksChecked(model.EditEmptyDuration * ((double)TimeSpan.TicksPerSecond / moov.Header.Timescale), "elst 空编辑时长");
 
             var info = new VideoTrackInfo
             {
                 Width = model.CodedWidth > 0 ? model.CodedWidth : model.DisplayWidth,
                 Height = model.CodedHeight > 0 ? model.CodedHeight : model.DisplayHeight,
                 FrameRate = EstimateFrameRate(samples, model.MediaTimescale),
-                Duration = TimeSpan.FromTicks((long)(model.MediaDuration * ticksPerUnit)),
+                Duration = TimeSpan.FromTicks(ToTicksChecked(model.MediaDuration * ticksPerUnit, "媒体时长")),
                 CodecConfiguration = model.CodecConfiguration,
                 TimeBase = new Rational(1, (int)model.MediaTimescale),
             };
@@ -73,6 +73,18 @@ internal static class TrackBuilder
         if (result.Count == 0)
             throw new NotSupportedException("文件无可支持的视频轨（首期仅 H.264/H.265 视频轨），由回退处理。");
         return result;
+    }
+
+    /// <summary>时长换算（媒体单位 -> TimeSpan ticks），越界显式拒绝。</summary>
+    /// <param name="ticks">换算后的 ticks（double 域）。</param>
+    /// <param name="what">用于异常消息的字段名。</param>
+    /// <exception cref="NotSupportedException">换算结果超出 TimeSpan 可表示范围。</exception>
+    internal static long ToTicksChecked(double ticks, string what)
+    {
+        // double → long 的越界转换结果未定义，必须先在 double 域判界，否则会静默产出垃圾时长
+        if (double.IsNaN(ticks) || ticks < TimeSpan.MinValue.Ticks || ticks > TimeSpan.MaxValue.Ticks)
+            throw new NotSupportedException($"{what}换算结果超出 TimeSpan 可表示范围。");
+        return (long)ticks;
     }
 
     /// <summary>由前若干采样时长中位估计帧率（VFR 流为近似值，仅供 UI 展示）。</summary>

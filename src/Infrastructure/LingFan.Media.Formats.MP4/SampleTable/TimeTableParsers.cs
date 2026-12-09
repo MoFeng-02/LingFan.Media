@@ -26,7 +26,7 @@ internal static class TimeTableParsers
 {
     /// <summary>解析 stts（解码时间步进表）。</summary>
     /// <param name="payload">stts box 载荷。</param>
-    /// <exception cref="NotSupportedException">截断、空表或零时长 run。</exception>
+    /// <exception cref="NotSupportedException">截断、空表、零时长 run 或声明条目数超出载荷。</exception>
     public static SttsEntry[] ParseStts(ReadOnlySpan<byte> payload)
     {
         var r = new Container.PayloadReader(payload);
@@ -34,6 +34,8 @@ internal static class TimeTableParsers
         uint count = r.ReadU32();
         if (count == 0)
             throw new NotSupportedException("stts 为空表（无采样时间声明）。");
+        // 此处必须先校验再分配，否则声明的 count 可触发任意大内存分配
+        r.EnsureEntriesFit(count, 8);
         var entries = new SttsEntry[count];
         for (int i = 0; i < count; i++)
         {
@@ -48,12 +50,14 @@ internal static class TimeTableParsers
 
     /// <summary>解析 ctts（合成偏移表；v1 的 offset 为有符号）。</summary>
     /// <param name="payload">ctts box 载荷。</param>
-    /// <exception cref="NotSupportedException">截断或空 run。</exception>
+    /// <exception cref="NotSupportedException">截断、空 run 或声明条目数超出载荷。</exception>
     public static CttsEntry[] ParseCtts(ReadOnlySpan<byte> payload)
     {
         var r = new Container.PayloadReader(payload);
         byte version = r.ReadFullBoxHeader();
         uint count = r.ReadU32();
+        // 此处必须先校验再分配，否则声明的 count 可触发任意大内存分配
+        r.EnsureEntriesFit(count, 8);
         var entries = new CttsEntry[count];
         for (int i = 0; i < count; i++)
         {
@@ -69,7 +73,7 @@ internal static class TimeTableParsers
 
     /// <summary>解析 stsc（采样->chunk 映射表）。</summary>
     /// <param name="payload">stsc box 载荷。</param>
-    /// <exception cref="NotSupportedException">截断、空表或 FirstChunk 非严格递增。</exception>
+    /// <exception cref="NotSupportedException">截断、空表、FirstChunk 非严格递增、首条非 1 或声明条目数超出载荷。</exception>
     public static StscEntry[] ParseStsc(ReadOnlySpan<byte> payload)
     {
         var r = new Container.PayloadReader(payload);
@@ -77,6 +81,8 @@ internal static class TimeTableParsers
         uint count = r.ReadU32();
         if (count == 0)
             throw new NotSupportedException("stsc 为空表（无 chunk 映射声明）。");
+        // 此处必须先校验再分配，否则声明的 count 可触发任意大内存分配
+        r.EnsureEntriesFit(count, 12);
         var entries = new StscEntry[count];
         uint prevFirst = 0;
         for (int i = 0; i < count; i++)
@@ -89,6 +95,11 @@ internal static class TimeTableParsers
             entries[i] = new StscEntry(first, perChunk);
             prevFirst = first;
         }
+        // 首条 run 必须自 chunk 1 起：否则「按 chunk 总数展开」与「逐 chunk 展开」两个口径不一致，
+        // 索引构建期会越界读取时间表。
+        if (entries[0].FirstChunk != 1)
+            throw new NotSupportedException(
+                $"stsc 首条 FirstChunk 为 {entries[0].FirstChunk}（须为 1）：chunk 区间划分与展开口径不一致。");
         return entries;
     }
 }

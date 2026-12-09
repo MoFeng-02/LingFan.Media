@@ -36,6 +36,8 @@ internal static class MediaHeaderParser
         for (int i = 0; i < 3; i++)
         {
             int v = (packed >> (10 - i * 5)) & 0x1F;
+            // 取值 1..26 对应 a..z；0（未声明）或越界值不构成合法语言码，整体按未声明处理。
+            if (v < 1 || v > 26) return null;
             chars[i] = (char)(v + 0x60);
         }
         return new string(chars);

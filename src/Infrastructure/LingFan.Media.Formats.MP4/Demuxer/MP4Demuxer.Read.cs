@@ -32,9 +32,10 @@ internal sealed partial class MP4Demuxer
         // 采样字节租自共享池（ArrayPool）：高码率素材单包可达大对象堆阈值，逐包
         // new byte[] 会触发高频 Gen2 GC，停顿与解码/呈现线程争抢造成供帧抖动。
         // 所有权经 dataOwner 归还：MediaPacket.Dispose -> Return。
+        // 先定位再租借：Seek 抛异常时不得留下未归还的池缓冲。
+        stream.Seek(sample.FileOffset, SeekOrigin.Begin);
         int sampleSize = checked((int)sample.Size);
         var data = System.Buffers.ArrayPool<byte>.Shared.Rent(sampleSize);
-        stream.Seek(sample.FileOffset, SeekOrigin.Begin);
         try
         {
             await BoxReader.ReadExactAsync(stream, new Memory<byte>(data, 0, sampleSize), ct).ConfigureAwait(false);
@@ -73,6 +74,13 @@ internal sealed partial class MP4Demuxer
     /// <summary>媒体时间单位 -> TimeSpan ticks（double 中转防长时长乘法溢出）。</summary>
     /// <param name="units">媒体时间单位数。</param>
     /// <param name="timescale">轨道 timescale（单位/秒）。</param>
+    /// <exception cref="NotSupportedException">换算结果超出 TimeSpan 可表示范围。</exception>
     private static long ToTicks(long units, uint timescale)
-        => (long)(units * ((double)TimeSpan.TicksPerSecond / timescale));
+    {
+        double ticks = units * ((double)TimeSpan.TicksPerSecond / timescale);
+        // double → long 的越界转换结果未定义，必须先在 double 域判界，否则会静默产出垃圾时间戳
+        if (double.IsNaN(ticks) || ticks < TimeSpan.MinValue.Ticks || ticks > TimeSpan.MaxValue.Ticks)
+            throw new NotSupportedException($"时间戳换算超出 TimeSpan 可表示范围（units={units}, timescale={timescale}）。");
+        return (long)ticks;
+    }
 }
