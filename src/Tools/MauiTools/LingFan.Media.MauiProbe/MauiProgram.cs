@@ -13,6 +13,7 @@ using LingFan.Media.Renderers.D3D11;
 #elif ANDROID
 using LingFan.Media.Backends.MediaCodec;
 using LingFan.Media.Renderers.OpenGLES;
+using LingFan.Media.Outputs.OpenSLES;
 #endif
 
 namespace LingFan.Media.MauiProbe;
@@ -88,7 +89,11 @@ public static class MauiProgram
 #endif
 
         media.AddMauiVideoRenderer();
+#if ANDROID
+        media.AddOpenSlesOutput();
+#else
         media.AddSilentAudioOutput();
+#endif
 
         return builder.Build();
     }

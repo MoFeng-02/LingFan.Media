@@ -103,6 +103,7 @@
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
 		<ProjectReference Include="..\..\..\Backends\LingFan.Media.Backends.MediaCodec\LingFan.Media.Backends.MediaCodec.csproj" />
 		<ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.OpenGLES\LingFan.Media.Renderers.OpenGLES.csproj" />
+		<ProjectReference Include="..\..\..\Outputs\LingFan.Media.Outputs.OpenSles\LingFan.Media.Outputs.OpenSles.csproj" />
 	</ItemGroup>
 
 	<!-- 测试素材随输出：Windows 直接放输出目录（文件系统路径可直接播）。 -->
