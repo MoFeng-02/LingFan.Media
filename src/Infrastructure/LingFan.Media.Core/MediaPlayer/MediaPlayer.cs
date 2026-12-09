@@ -171,6 +171,10 @@ public sealed partial class MediaPlayer : IMediaPlayer
         get => _playbackRate;
         set
         {
+            // 非有限值与负值会把主时钟与时间拉伸带进不可恢复状态：NaN 使后续任何 Speed 赋值与
+            // Pause 都抛异常，+Infinity 使 atempo 分解死循环，公开入口必须显式拒绝。
+            if (!float.IsFinite(value) || value <= 0f)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "播放速率必须是大于 0 的有限值。");
             _playbackRate = value;
             if (_clock != null)
                 _clock.Speed = value;

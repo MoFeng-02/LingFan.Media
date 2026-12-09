@@ -67,6 +67,7 @@ public interface IMediaPlayer : IDisposable, IAsyncDisposable
     /// <remarks>
     /// <para>音频域经保音调时间拉伸支持倍速，视频域按缩放后的主时钟呈现，两域独立生效。含音频轨的会话由音频提交进度锚定主时钟，拉伸使提交节奏随倍速缩放。</para>
     /// <para><b>能力回退</b>：时间拉伸引擎不可用（如未注册提供拉伸的后端）时，含音频轨的会话倍速暂不生效，实现记录告警披露；纯视频会话不受影响。</para>
+    /// <para><b>取值约束</b>：必须是大于 0 的有限值；NaN、无穷大与负值由实现显式拒绝（抛 <see cref="ArgumentOutOfRangeException"/>）。</para>
     /// </remarks>
     float PlaybackRate { get; set; }
 
