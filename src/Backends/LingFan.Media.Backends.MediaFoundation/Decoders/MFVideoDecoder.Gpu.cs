@@ -101,7 +101,19 @@ internal sealed partial class MFVideoDecoder
                 }
             }
 
-            return new MfD3D11TextureResource(tex, _width, _height, PixelFormat.NV12, (int)sub);
+            // 切片保活：纹理视图活着不等于 DXVA 切片不被解码器复用给下一帧，必须钉住来源 buffer
+            // 到本资源释放（与 MfDxgiTextureExtractor 同一做法）。
+            Marshal.AddRef(buffer);
+            try
+            {
+                return new MfD3D11TextureResource(tex, _width, _height, PixelFormat.NV12, (int)sub, buffer);
+            }
+            catch
+            {
+                Marshal.Release(buffer);
+                Marshal.Release(tex);
+                throw;
+            }
         }
         catch (Exception ex)
         {

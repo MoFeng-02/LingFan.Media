@@ -106,9 +106,15 @@ public sealed class MetalGpuFrameProducer : IGpuFrameProducer, IGpuDeviceContext
         try
         {
             if (source.Kind != GpuFrameImportKind.IOSurface || source.Handle == nint.Zero)
+            {
+                source.LifetimeOwner?.Dispose(); // 失败：钉扎所有者归生产者释放（契约）
                 return false;
+            }
             if (!EnsureDevice())
+            {
+                source.LifetimeOwner?.Dispose(); // 同上
                 return false;
+            }
 
             texture = new MetalIOSurfaceTextureResource(
                 _device, _queue, _cache, source.Handle,

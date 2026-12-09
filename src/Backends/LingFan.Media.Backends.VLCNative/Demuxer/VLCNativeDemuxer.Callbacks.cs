@@ -9,6 +9,10 @@ namespace LingFan.Media.Backends.VLCNative.Demuxer;
 // 字段与核心编排（ctor/Open/ReadPacket/Seek/Close/Dispose）在主文件；VLC 回调式帧交付适配为拉取式接口。
 internal sealed partial class VLCNativeDemuxer
 {
+    // 视频帧缓冲由 VLC 回调线程（OnVideoFormat/OnVideoLock/OnVideoUnlock/OnVideoCleanup）与
+    // 调用方线程（Close）共同读写；无同步时 Close 释放缓冲后回调仍会 Marshal.Copy 已释放内存。
+    private readonly object _videoBufferLock = new();
+
     private uint OnVideoFormat(IntPtr opaque, IntPtr chroma, IntPtr width, IntPtr height, IntPtr pitches, IntPtr lines)
     {
         _videoFormatReceived = true; // 视频轨存在的权威信号（弥补播放前 tracks_get 漏列）
@@ -20,42 +24,59 @@ internal sealed partial class VLCNativeDemuxer
         Marshal.WriteInt32(pitches, (int)pitch);
         Marshal.WriteInt32(lines, (int)h);
 
-        _videoWidth = (int)w;
-        _videoHeight = (int)h;
-        _videoPitch = (int)pitch;
         _videoPtsAnchorStarted = false; // 新格式/新流起点：重置 PTS 墙钟锚点
         RestartAudioRelease(); // 同步重置音频释放实时速率锚点（同生命周期）
 
-        if (_videoBuffer != IntPtr.Zero)
-            Marshal.FreeHGlobal(_videoBuffer);
-        _videoBuffer = Marshal.AllocHGlobal((int)(pitch * h));
+        lock (_videoBufferLock)
+        {
+            _videoWidth = (int)w;
+            _videoHeight = (int)h;
+            _videoPitch = (int)pitch;
+            if (_videoBuffer != IntPtr.Zero)
+                Marshal.FreeHGlobal(_videoBuffer);
+            _videoBuffer = Marshal.AllocHGlobal((int)(pitch * h));
+        }
 
         return 1;
     }
 
     private void OnVideoCleanup(IntPtr opaque)
     {
-        if (_videoBuffer != IntPtr.Zero)
+        lock (_videoBufferLock)
         {
-            Marshal.FreeHGlobal(_videoBuffer);
-            _videoBuffer = IntPtr.Zero;
+            if (_videoBuffer != IntPtr.Zero)
+            {
+                Marshal.FreeHGlobal(_videoBuffer);
+                _videoBuffer = IntPtr.Zero;
+            }
         }
     }
 
     private IntPtr OnVideoLock(IntPtr opaque, IntPtr planes)
     {
-        if (_videoBuffer != IntPtr.Zero)
-            Marshal.WriteIntPtr(planes, _videoBuffer);
+        lock (_videoBufferLock)
+        {
+            if (_videoBuffer != IntPtr.Zero)
+                Marshal.WriteIntPtr(planes, _videoBuffer);
+        }
         return IntPtr.Zero;
     }
 
     private void OnVideoUnlock(IntPtr opaque, IntPtr picture, IntPtr planes)
     {
-        if (_videoBuffer == IntPtr.Zero || _videoTrackIndex < 0) return;
+        byte[] data;
+        int videoWidth, videoHeight, videoPitch;
+        lock (_videoBufferLock)
+        {
+            if (_videoBuffer == IntPtr.Zero || _videoTrackIndex < 0) return;
 
-        int dataSize = _videoPitch * _videoHeight;
-        byte[] data = new byte[dataSize];
-        Marshal.Copy(_videoBuffer, data, 0, dataSize);
+            int dataSize = _videoPitch * _videoHeight;
+            data = new byte[dataSize];
+            Marshal.Copy(_videoBuffer, data, 0, dataSize);
+            videoWidth = _videoWidth;
+            videoHeight = _videoHeight;
+            videoPitch = _videoPitch;
+        }
 
         // 视频帧 PTS：以播放起始墙钟为锚、按真实投递时刻合成，并对齐帧最小间距：
         //   突发（多帧同刻到达）-> 取「上一 PTS + 单帧时长」保持帧序与间距；
@@ -78,7 +99,7 @@ internal sealed partial class VLCNativeDemuxer
             _videoTrackIndex, data,
             pts,
             TimeSpan.Zero, keyFrame: true,
-            width: _videoWidth, height: _videoHeight, stride: _videoPitch);
+            width: videoWidth, height: videoHeight, stride: videoPitch);
 
         _videoChannel.Writer.TryWrite(packet);
     }

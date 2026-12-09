@@ -14,13 +14,12 @@ internal sealed partial class VLCNativeDemuxer
         if (!_opened) return;
         _opened = false;
 
-        // 取消音频释放线程并等待排空（避免与 VLC 回调并发写通道）
-        try { _audioReleaseCts?.Cancel(); } catch { }
-        try { _audioReleaseTask?.Wait(TimeSpan.FromMilliseconds(AudioReleaseDrainTimeoutMs)); } catch { }
-        try { _audioReleaseCts?.Dispose(); } catch { }
-        _audioReleaseCts = null;
-        _audioReleaseTask = null;
-        while (_audioJitter.TryDequeue(out var p)) p.Dispose();
+        // 取消音频释放线程并等待排空（避免与 VLC 回调并发写通道）。
+        // 与 RestartAudioRelease 共用同一把锁：两处的「取消 → 等待 → 释放 → 置空」序列必须互斥。
+        lock (_audioReleaseLock)
+        {
+            StopAudioReleaseLocked();
+        }
 
         if (_mediaPlayer != IntPtr.Zero)
         {
@@ -36,10 +35,13 @@ internal sealed partial class VLCNativeDemuxer
 
         _sourceStream?.Close();
 
-        if (_videoBuffer != IntPtr.Zero)
+        lock (_videoBufferLock)
         {
-            Marshal.FreeHGlobal(_videoBuffer);
-            _videoBuffer = IntPtr.Zero;
+            if (_videoBuffer != IntPtr.Zero)
+            {
+                Marshal.FreeHGlobal(_videoBuffer);
+                _videoBuffer = IntPtr.Zero;
+            }
         }
 
         if (_mediaPlayer != IntPtr.Zero)

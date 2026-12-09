@@ -15,21 +15,45 @@ internal sealed partial class VLCNativeDemuxer
         lock (_audioReleaseLock)
         {
             if (_audioReleaseTask is { IsCompleted: false }) return;
-            RestartAudioRelease();
+            RestartAudioReleaseLocked();
         }
     }
 
     private void RestartAudioRelease()
     {
-        try { _audioReleaseCts?.Cancel(); } catch { }
-        try { _audioReleaseCts?.Dispose(); } catch { }
-        _audioReleaseCts = null;
-        _audioReleaseTask = null;
-        while (_audioJitter.TryDequeue(out var p)) p.Dispose();
+        lock (_audioReleaseLock)
+        {
+            RestartAudioReleaseLocked();
+        }
+    }
+
+    /// <summary>停掉旧释放线程并起一个新线程。调用方必须持有 <see cref="_audioReleaseLock"/>。</summary>
+    private void RestartAudioReleaseLocked()
+    {
+        StopAudioReleaseLocked();
 
         _audioReleaseCts = new CancellationTokenSource();
         var ct = _audioReleaseCts.Token;
         _audioReleaseTask = Task.Run(() => AudioReleaseLoop(ct), ct);
+    }
+
+    /// <summary>取消并等待释放线程、释放令牌源、置空字段并清空抖动缓冲。调用方必须持有 <see cref="_audioReleaseLock"/>。</summary>
+    /// <remarks>
+    /// 重启与关闭共用此序列并互斥：令牌源被并发释放后，释放线程在令牌上注册回调（通道写入与延时）
+    /// 会抛 <see cref="ObjectDisposedException"/>，使任务 faulted、线程静默死亡。等待用带超时的同步等待，
+    /// 锁内不 await；释放线程不取本锁，故等待不会死锁。
+    /// </remarks>
+    private void StopAudioReleaseLocked()
+    {
+        var cts = _audioReleaseCts;
+        var task = _audioReleaseTask;
+        _audioReleaseCts = null;
+        _audioReleaseTask = null;
+
+        try { cts?.Cancel(); } catch { }
+        try { task?.Wait(TimeSpan.FromMilliseconds(AudioReleaseDrainTimeoutMs)); } catch { }
+        try { cts?.Dispose(); } catch { }
+        while (_audioJitter.TryDequeue(out var p)) p.Dispose();
     }
 
     private async Task AudioReleaseLoop(CancellationToken ct)
@@ -50,6 +74,9 @@ internal sealed partial class VLCNativeDemuxer
             }
         }
         catch (OperationCanceledException) { }
+        // 令牌源被并发释放后，在令牌上注册回调会抛 ObjectDisposedException；此属取消路径的收尾，
+        // 不得逃逸成 faulted 任务，否则释放线程静默死亡、音频抖动缓冲不再被释放。
+        catch (ObjectDisposedException) { }
         finally
         {
             while (_audioJitter.TryDequeue(out var leftover)) leftover.Dispose();

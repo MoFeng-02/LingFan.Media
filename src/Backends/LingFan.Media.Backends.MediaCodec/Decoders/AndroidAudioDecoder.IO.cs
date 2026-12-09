@@ -89,17 +89,38 @@ internal sealed partial class AndroidAudioDecoder
                 break;
             }
 
-            var pkt = _pendingInput.Dequeue();
+            ByteBuffer? buf = _codec.GetInputBuffer(idx);
+            if (buf is null)
+            {
+                // 先判空再出队：包保留在队首等待下次重试，任何分支都不得静默丢包。
+                _inputBufferNull++;
+                if (_inputBufferNull <= 8)
+                    _logger.LogWarning(
+                        "[ANDROID-AUD] GetInputBuffer({Idx}) 返回 null（共 {N} 次），保留该包待下次重试（绝不静默丢包）",
+                        idx, _inputBufferNull);
+                break;
+            }
+
+            // 先 Peek 不 Dequeue：只有确认能安全喂入才出队（先 Dequeue 再校验会让异常分支里的包在 finally 中被 Dispose 掉且无日志）。
+            var pkt = _pendingInput.Peek();
+
+            // 装不下就必须整包跳过、绝不能截断喂入：截断的 AAC 帧会让解码器解出残缺或错位的 PCM。
+            if (buf.Remaining() < pkt.Data.Length)
+            {
+                _inputTruncated++;
+                if (_inputTruncated <= 8)
+                    _logger.LogWarning(
+                        "[ANDROID-AUD] 输入 buffer 容量({Cap})小于包大小({Len})，跳过整包（绝不截断喂入，避免解码错位）",
+                        buf.Remaining(), pkt.Data.Length);
+                _pendingInput.Dequeue();
+                pkt.Dispose();
+                continue;
+            }
+
+            _pendingInput.Dequeue();
             try
             {
-                ByteBuffer? buf = _codec.GetInputBuffer(idx);
-                if (buf is null) continue;
-
-                int len = Math.Min(pkt.Data.Length, buf.Remaining());
-                if (len != pkt.Data.Length)
-                    _logger.LogWarning("[ANDROID-AUD] 输入 buffer 容量({Cap})小于包大小({Len})，截断喂入",
-                        buf.Remaining(), pkt.Data.Length);
-
+                int len = pkt.Data.Length;
                 var mem = pkt.Data;
                 if (MemoryMarshal.TryGetArray(mem, out ArraySegment<byte> seg) && seg.Array is not null)
                     buf.Put(seg.Array, seg.Offset, len);
@@ -158,8 +179,17 @@ internal sealed partial class AndroidAudioDecoder
                 continue;
             }
 
-            var frame = ExtractFrame(idx, info);
-            _codec.ReleaseOutputBuffer(idx, false);
+            AudioFrame frame;
+            try
+            {
+                frame = ExtractFrame(idx, info);
+            }
+            finally
+            {
+                // 输出缓冲必须无条件归还：ExtractFrame 抛异常时若漏掉归还，该索引会被计入
+                // client-held buffer，累计到上限后解码器不再产出任何输出。
+                _codec.ReleaseOutputBuffer(idx, false);
+            }
             _drainProduced++;
             _pendingFrames.Enqueue(frame);
         }

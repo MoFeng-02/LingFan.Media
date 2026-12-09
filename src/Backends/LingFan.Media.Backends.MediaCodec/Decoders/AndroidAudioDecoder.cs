@@ -48,6 +48,8 @@ internal sealed partial class AndroidAudioDecoder : IAudioDecoder
     private int _packetsFed;
     // 喂入侧可见性：输入槽阻塞与已喂入计数（诊断「解码器吃包不吐帧」还是「根本喂不进」）。
     private long _inputQueued, _inputBlocked;
+    private long _inputBufferNull; // GetInputBuffer 返回 null 的次数（异常，包保留重试）
+    private long _inputTruncated;  // 输入槽装不下整包而被跳过的包数（绝不截断喂入）
     private bool _eosQueued;     // EOS 已入队（FlushAsync 重试语义，Reset 清零）
     private bool _eosOutputSeen; // 解码器已回报输出 EOS（DRAIN 完成判据）
 

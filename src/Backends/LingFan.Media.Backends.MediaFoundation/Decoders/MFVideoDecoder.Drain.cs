@@ -46,16 +46,15 @@ internal sealed partial class MFVideoDecoder
         bool isEos = ReferenceEquals(sourcePacket, DrainPacket); // EOS/DRAIN 模式：豁免稳态背压，必须排空 DPB 残留
         for (int i = 0; i < MaxOutputsPerDrain; i++)
         {
+            // 稳态背压判据必须在取帧之前：帧一旦经 ProcessOutput 离开 MFT 就只能入队或释放，
+            // 取帧后再判超限会让该帧既不入队也不释放。
+            if (!isEos && _pendingOutputs.Count >= PendingOutputHardCeiling)
+                break;
             var frame = ProcessOutputOnce(sourcePacket, out bool needMoreInput);
             if (needMoreInput)
                 break; // MFT 真正排空（DRAIN 收口信号）：调用方据此正常结束 EOS 排空
             if (frame != null)
             {
-                // 稳态背压：仅稳态限制内部缓冲上限，超界即停止继续从 MFT 取帧；
-                // 未取走的帧留在 MFT 内部（绝不丢），下一次 DecodeAsync 借 NOTACCEPTING->Drain 自然取回。
-                // EOS/DRAIN 模式豁免（isEos），否则尾段 DPB 残留帧无法排空（尾帧丢失）。
-                if (!isEos && _pendingOutputs.Count >= PendingOutputHardCeiling)
-                    break;
                 _pendingOutputs.Enqueue(frame);
                 produced++;
                 noFramePulls = 0;
