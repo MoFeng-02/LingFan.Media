@@ -23,8 +23,11 @@ internal sealed partial class MFVideoDecoder
     /// <para>依赖倒置：仅经 <see cref="IGpuFrameProducer"/> 抽象，不引用渲染器模块；
     /// COM 引用计数严守 GetResource 配对（成功导入时释放 tex 的 GetResource 引用，共享句柄由渲染器侧消费）。</para>
     /// </remarks>
-    private IGpuTextureResource? TryExtractGpuTexture(IntPtr buffer)
+    /// <param name="buffer">输出缓冲（IMFMediaBuffer）。</param>
+    /// <param name="lifetimeOwner">需要随帧保活的原生引用（导入成功时钉住来源缓冲），由调用方挂到帧上。</param>
+    private IGpuTextureResource? TryExtractGpuTexture(IntPtr buffer, out IDisposable? lifetimeOwner)
     {
+        lifetimeOwner = null;
         Guid iidDxgi = MFConstants.IID_IMFDXGIBuffer;
         int hr = Marshal.QueryInterface(buffer, in iidDxgi, out IntPtr dxgi);
         if (hr < 0 || dxgi == IntPtr.Zero)
@@ -92,6 +95,10 @@ internal sealed partial class MFVideoDecoder
                 {
                     // 导入成功：GPU 纹理已绑定外部内存，原 tex 的 GetResource 引用可回收；句柄所有权已由生产者接管。
                     Marshal.Release(tex);
+                    // 切片保活：来源 buffer 释放后解码器即可把该 DXVA 切片复用给下一帧，
+                    // 必须钉住它直到帧释放，否则渲染器可能采样到已被覆写的切片。
+                    Marshal.AddRef(buffer);
+                    lifetimeOwner = new ComBufferOwner(buffer);
                     return gpuTex;
                 }
             }
@@ -198,6 +205,19 @@ internal sealed partial class MFVideoDecoder
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "[DXVA-DIAG] 深度诊断自身异常（忽略）");
+        }
+    }
+
+    /// <summary>COM 引用保活所有者：释放时归还一次引用（幂等）。</summary>
+    private sealed class ComBufferOwner(IntPtr ptr) : IDisposable
+    {
+        private IntPtr _ptr = ptr;
+
+        /// <inheritdoc/>
+        public void Dispose()
+        {
+            IntPtr p = Interlocked.Exchange(ref _ptr, IntPtr.Zero);
+            if (p != IntPtr.Zero) Marshal.Release(p);
         }
     }
 }

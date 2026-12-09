@@ -54,13 +54,13 @@ internal sealed partial class MFVideoDecoder
                 int hrRaw = getBuffer(sample, 0, out rawBuffer);
             if (hrRaw >= 0 && rawBuffer != IntPtr.Zero)
             {
-                var gpu = TryExtractGpuTexture(rawBuffer);
+                var gpu = TryExtractGpuTexture(rawBuffer, out IDisposable? lifetimeOwner);
                     if (gpu is not null)
                     {
                         System.Threading.Interlocked.Increment(ref _gpuZeroCopyFrames);
                         // rawBuffer 是 IMFMediaBuffer 自身的引用（GetBufferByIndex 已 AddRef），纹理引用由 gpu 持有。
                         InteropTrace.ReleaseComPtr(rawBuffer, "ExtractFrame:dxva-rawBuffer");
-                        return new VideoFrame(_width, _height, PixelFormat.NV12, gpu, ts, dur, sourcePacket.KeyFrame);
+                        return new VideoFrame(_width, _height, PixelFormat.NV12, gpu, ts, dur, sourcePacket.KeyFrame, dataOwner: lifetimeOwner);
                     }
                     // 原始 buffer 非 DXGI（或 GetResource 失败）：释放 rawBuffer，回落 ConvertToContiguousBuffer 软解。
                     InteropTrace.ReleaseComPtr(rawBuffer, "ExtractFrame:dxva-rawBuffer-fallback");
