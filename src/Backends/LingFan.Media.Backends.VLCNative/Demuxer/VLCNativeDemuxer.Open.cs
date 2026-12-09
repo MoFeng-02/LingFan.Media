@@ -18,26 +18,29 @@ internal sealed partial class VLCNativeDemuxer
 
         nint instance = _backend.Instance.Handle;
 
-        // 地址式打开优先（location 打开比 imem 内存源更可靠）。
-        // 地址式路径流本身不被读取（URL 交 VLC 网络栈打开），故不预建连（避免白建连接）；
-        // imem 路径回调内同步读流，必须预建连（网络流）。
+        // 地址式打开优先（location 打开比 imem 内存源更可靠），但网络地址除外：
+        // 交给 VLC 会由它自行解析与建连，绕过受管链路的 SSRF 钉扎，
+        // 故网络源改走 imem 读本库已按校验目标建好的连接。
         string? location = stream.Location;
-        if (!string.IsNullOrEmpty(location))
+        Uri? locationUri = location is null ? null
+            : (Uri.TryCreate(location, UriKind.Absolute, out var parsed) ? parsed : null);
+        bool isHttpLocation = locationUri is { Scheme: "http" or "https" };
+
+        if (!string.IsNullOrEmpty(location) && !isHttpLocation)
         {
             _sourceStream = stream;
             // 关键：libvlc_media_new_location 要求合法 MRL（file:///...、http://...），
             // 裸 Windows 盘符路径会被 VLC 拒开（"unable to open the MRL"）。
             // 本地文件系统路径必须走 libvlc_media_new_path，由 VLC 内部转 MRL；
-            // 仅当 location 是格式良好的 URL（http/rtsp/mms/file:// 等）才用 new_location。
-            bool isWellFormedUrl = Uri.TryCreate(location, UriKind.Absolute, out var uri)
-                                   && uri.IsWellFormedOriginalString();
+            // 仅当 location 是格式良好的 URL（rtsp/mms/file:// 等）才用 new_location。
+            bool isWellFormedUrl = locationUri is not null && locationUri.IsWellFormedOriginalString();
             _media = isWellFormedUrl
                 ? LibVlcNative.libvlc_media_new_location(instance, location)
                 : LibVlcNative.libvlc_media_new_path(instance, location);
         }
         else
         {
-            // 无地址（内存/透传流）：回退 imem 路径。VLC 下 imem 仍受 get/release 指针校验限制，罕见路径。
+            // 受管流（网络源与无地址内存/透传流）：imem 回调内同步读流，必须预建连。
             await stream.ConnectAsync(ct).ConfigureAwait(false);
             _mediaInput = new VLCNativeMediaStreamInput(stream);
             _media = _mediaInput.CreateMedia(instance);
