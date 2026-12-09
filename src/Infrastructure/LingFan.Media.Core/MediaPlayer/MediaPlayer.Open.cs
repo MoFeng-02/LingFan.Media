@@ -13,6 +13,13 @@ public sealed partial class MediaPlayer
     /// <inheritdoc />
     public async Task OpenAsync(IMediaSource source, CancellationToken ct = default)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        // 重复打开：先释放上一会话的全部资源。新会话会覆盖全部会话字段，
+        // 不先释放会让旧对象失去唯一引用而永久泄漏。
+        if (_stream != null || _demuxer != null)
+            await CleanupAsync();
+
         // 重置状态机（从 Error/Stopped 恢复到 Idle）后再进入 Opening
         _controller.Reset();
         TransitionState(MediaState.Opening);

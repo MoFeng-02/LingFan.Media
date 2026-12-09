@@ -13,6 +13,10 @@ public interface IMediaPlayer : IDisposable, IAsyncDisposable
     /// <param name="source">媒体源。</param>
     /// <param name="ct">取消令牌。</param>
     /// <returns>表示打开操作的任务；失败时抛出异常（致命错误通道，见 <see cref="ErrorOccurred"/> remarks）。</returns>
+    /// <remarks>
+    /// <para><b>重复打开</b>：实例上已有会话时，本方法先释放上一会话的全部资源再装配新会话，不要求调用方先行停止或释放。</para>
+    /// <para><b>已释放</b>：实例已释放时抛 <see cref="ObjectDisposedException"/>。</para>
+    /// </remarks>
     Task OpenAsync(IMediaSource source, CancellationToken ct = default);
 
     /// <summary>开始播放（纯内存状态转换，无 CT）。</summary>
