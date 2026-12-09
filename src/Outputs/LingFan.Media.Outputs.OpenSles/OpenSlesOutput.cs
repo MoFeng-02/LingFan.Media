@@ -125,17 +125,18 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     private long _lastStepQpc;      // 最近一次消费步进时刻（Volatile 读写；0=尚未步进）
     private int _lastBufferSamples; // 最近一个完成缓冲的采样数（插值封顶用）
 
-    // 节拍仪表（欠载定位）：完成回调到达间隔 约等于 单缓冲时长为健康（队列常满，mixer 1x 消费）；
-    // 间隔超出 capMs 的部分 = 设备 BufferQueue 排空时间（喂帧跟不上）或回调调度延迟。
-    // 窗口欠载占比应与 [SYNC] 快照的「1 - 时钟比」吻合，用于区分「喂帧被饿」与「回调调度延迟」。
+    // 节拍仪表（欠载定位）：完成回调到达间隔 约等于 单缓冲时长为健康（队列常满，mixer 1x 消费）。
+    // 间隔超出 capMs 时必须区分两种成因：在途缓冲已排空 = 设备没数据可播（喂帧被饿，可闻）；
+    // 在途仍有缓冲 = 回调线程调度延迟，由在途缓冲吸收，不可闻。两者分开计数，避免把抖动误报成欠载。
     // 全部字段在回调线程 _gate 内读写（步进与状态输出同处持锁），零额外锁开销。
     private long _pacePrevStepQpc;      // 上一次步进时刻（0=无前值，跳过首个间隔）
     private long _paceWindowStartQpc;   // 状态窗口起点（5s 滚动；0=未开窗）
     private int _paceStepCount;         // 窗口内回调步进数
     private double _paceIntervalSumMs;  // 窗口内回调间隔和（均值分母 = 步进数）
     private double _paceIntervalPeakMs; // 窗口内回调间隔峰值
-    private int _underrunCount;         // 窗口内欠载事件数（间隔 > 1.25xcapMs）
-    private double _underrunDebtMs;     // 窗口内欠载累计时长（间隔超出 capMs 的部分）
+    private int _underrunCount;         // 窗口内真实欠载事件数（回调到达时在途缓冲已排空）
+    private double _underrunDebtMs;     // 窗口内真实欠载累计时长（间隔超出 capMs 的部分）
+    private int _callbackLateCount;     // 窗口内回调迟到次数（间隔超 1.25xcapMs 但在途仍有缓冲）
     private int _paceInFlightMin = int.MaxValue; // 窗口内在途缓冲最小值：=0 即设备完全排空（喂帧被饿实锤）；
                                                  // >0 而间隔仍拉伸 -> 回调调度延迟路径
     private volatile bool _clockRunning; // 播放中（Resume 置位；Pause/重播复位清除）

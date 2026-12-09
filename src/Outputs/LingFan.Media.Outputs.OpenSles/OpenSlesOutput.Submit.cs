@@ -143,10 +143,16 @@ internal sealed unsafe partial class OpenSlesOutput
                             _paceStepCount++;
                             _paceIntervalSumMs += intervalMs;
                             if (intervalMs > _paceIntervalPeakMs) _paceIntervalPeakMs = intervalMs;
-                            if (intervalMs > capMs * 1.25)
+                            // 真实欠载以「在途缓冲排空」为准：队列仍有缓冲时回调迟到只是调度抖动，
+                            // 由在途缓冲吸收、不可闻；两者分开计数，否则抖动会被误报成欠载。
+                            if (inFlightNow == 0)
                             {
                                 _underrunCount++;
                                 _underrunDebtMs += intervalMs - capMs;
+                            }
+                            else if (intervalMs > capMs * 1.25)
+                            {
+                                _callbackLateCount++;
                             }
                             if (_paceWindowStartQpc == 0)
                                 _paceWindowStartQpc = nowQpc;
@@ -157,11 +163,11 @@ internal sealed unsafe partial class OpenSlesOutput
                                 double debtRatio = _underrunDebtMs / (windowSec * 1000.0);
                                 int minShown = _paceInFlightMin == int.MaxValue ? -1 : _paceInFlightMin;
                                 _logger.LogInformation(
-                                    "[OPENSLES-pace] 窗口={Sec:F1}s 欠载={Count} 次/累计 {Debt:F0} ms（占比 {Ratio:P0}）回调间隔均/峰={Avg:F1}/{Peak:F1} ms 在途最小={Min} 单缓冲={Cap:F1} ms",
-                                    windowSec, _underrunCount, _underrunDebtMs, debtRatio, avg, _paceIntervalPeakMs, minShown, capMs);
+                                    "[OPENSLES-pace] 窗口={Sec:F1}s 欠载={Count} 次/累计 {Debt:F0} ms（占比 {Ratio:P0}）回调迟到={Late} 次 回调间隔均/峰={Avg:F1}/{Peak:F1} ms 在途最小={Min} 单缓冲={Cap:F1} ms",
+                                    windowSec, _underrunCount, _underrunDebtMs, debtRatio, _callbackLateCount, avg, _paceIntervalPeakMs, minShown, capMs);
                                 _paceWindowStartQpc = nowQpc;
                                 _paceStepCount = 0; _paceIntervalSumMs = 0; _paceIntervalPeakMs = 0;
-                                _underrunCount = 0; _underrunDebtMs = 0;
+                                _underrunCount = 0; _underrunDebtMs = 0; _callbackLateCount = 0;
                                 _paceInFlightMin = int.MaxValue;
                             }
                         }
