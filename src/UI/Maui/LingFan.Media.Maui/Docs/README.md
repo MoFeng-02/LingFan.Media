@@ -11,6 +11,8 @@ Two calls, both needed:
 | `UseLingFanMediaVideo()` | `MauiProgram.CreateMauiApp` | Registers the `VideoViewHandler` so the MAUI control has a platform implementation. |
 | `AddMauiVideoRenderer()` | your DI setup | Registers the platform video renderer: Win2D on Windows, OpenGL ES on Android. |
 
+Only Windows and Android are implemented. On any other target `AddMauiVideoRenderer()` throws `PlatformNotSupportedException` rather than registering a factory that would do nothing.
+
 ## How to use it
 
 ```csharp
@@ -24,24 +26,68 @@ public static MauiApp CreateMauiApp()
 
     builder.Services.AddLingFanMedia()
             .AddFFmpeg()
-            .AddMauiVideoRenderer()
+            .AddD3D11Renderer()        // shared GPU device — required for Windows zero-copy
+            .AddMauiVideoRenderer()    // must come after AddD3D11Renderer
             .AddWasapiOutput();
 
     return builder.Build();
 }
 ```
 
+`AddD3D11Renderer()` publishes the shared GPU device context — the same device the decoder produces textures on. Without it the control still plays, but only software frames can be drawn and hardware frames are skipped with a log entry.
+
+The control resolves its renderers from DI, and MAUI does not hand it a service provider automatically. Assign it when the page is constructed, otherwise no video reaches the screen:
+
+```csharp
+public MainPage(IServiceProvider services)
+{
+    MauiXaml.Init();            // required before InitializeComponent
+    InitializeComponent();
+    Video.Services = services;
+}
+```
+
+`MauiXaml.Init()` is the code reference the XAML compiler requires when a type is resolved through a custom namespace schema; without it the compiler cannot find the assembly that defines the type. It also keeps the control type statically reachable for the trimmer.
+
 Then in XAML:
 
 ```xml
-<ContentPage xmlns:media="clr-namespace:LingFan.Media.Maui;assembly=LingFan.Media.Maui">
-    <media:VideoView />
+<ContentPage xmlns:media="https://github.com/MoFeng-02/LingFan.Media">
+    <media:VideoView x:Name="Video" AspectRatioMode="Uniform" />
 </ContentPage>
 ```
 
+The package maps its CLR namespace to that URI. The `clr-namespace:LingFan.Media.Maui;assembly=LingFan.Media.Maui` form keeps working — the mapping is additive.
+
+Bind a player only **after** it is open — the property-changed callback is a synchronous `void` and cannot await:
+
+```csharp
+var player = factory.Create();
+await player.OpenAsync(new FileMediaSource("path/to/video.mp4"));
+Video.Player = player;
+await player.PlayAsync();
+```
+
+### Control members
+
+| Member | Type | Default |
+| --- | --- | --- |
+| `Player` | `IMediaPlayer?` | `null` |
+| `RendererType` | `Type?` | `null` — matched against the factory type name, tried first |
+| `AspectRatioMode` | `AspectRatioMode` | `Uniform` |
+| `IsLoading` | `bool` | `false` — read-only |
+| `Services` | `IServiceProvider?` | `null` |
+| `ActiveRendererFactory` | `Type?` | read-only; which factory won |
+| `PlayerChanged` | event | — |
+| `DisposeMedia()` | method | synchronous release |
+
 ## Design notes
 
-- **Windows and Android only.** `AddMauiVideoRenderer()` throws `PlatformNotSupportedException` on any other platform. This package does not pretend to support iOS or macOS yet.
+- **Two platform channels.** Windows goes through a Win2D canvas control; Android exposes the `TextureView`'s native window to the OpenGL ES renderer. Both render into the control's own surface, so there is no child window and no airspace hole — any XAML element can sit above or below the video.
+- **Windows zero-copy, honestly bounded.** A hardware frame is converted to BGRA on the GPU and wrapped as a canvas bitmap without a CPU round-trip: zero CPU copies, two GPU-side operations. A software frame must be uploaded once from CPU memory.
+- **One pending frame, not a queue.** The renderer holds a single slot. When the UI thread draws slower than the pipeline delivers, the new frame is dropped and counted rather than queued, because queuing would let latency grow without bound.
+- **The fallback chain is exception-driven.** The control tries every registered renderer factory in registration order; a renderer that cannot attach on this host throws and the next one is tried. A renderer needing a window pointer always loses inside the control, which reports no pointer handle by design.
+- **Android zero-copy is opt-in.** Hardware buffer frames require `EnableHardwareZeroCopy` on the MediaCodec backend; frames whose resource is a plain GPU texture are rejected by the OpenGL ES renderer.
 - **Multi-targeted by host.** The project enables only the target frameworks the current machine has MAUI workloads for, so it builds on Windows and on macOS without requiring every workload. `EnableAndroidTargets` / `EnableAppleTargets` turn on cross-targeting explicitly.
 - **AOT compatible.** No reflection; the Win2D path goes through the shared vtable helper.
 
