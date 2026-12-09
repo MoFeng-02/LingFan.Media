@@ -80,9 +80,7 @@ internal sealed unsafe partial class AppleVideoDecoder
                     // 默认 flags=0：回调在返回前同步触发（Apple 文档保证）。
                     // 诊断档 ASYNC=1：异步标志 + 逐帧排空（保持「调用返回时帧已就绪」语义，走会话异步内部路径）。
                     uint flags = s_diagAsync ? AppleRuntime.kVTDecodeFrame_EnableAsynchronousDecompression : 0u;
-                    Console.WriteLine($"[VT-DIAG] decodeFrame-begin pts={pkt.Timestamp.TotalSeconds:F3} len={total} flags=0x{flags:X}");
-                    int dst = AppleRuntime.VTDecompressionSessionDecodeFrame(_session, sbuf, flags, nint.Zero, nint.Zero);
-                    Console.WriteLine($"[VT-DIAG] decodeFrame-end status={dst}");
+                    _ = AppleRuntime.VTDecompressionSessionDecodeFrame(_session, sbuf, flags, nint.Zero, nint.Zero);
                     if (s_diagAsync)
                     {
                         int wst = AppleRuntime.VTDecompressionSessionWaitForAsynchronousFrames(_session);
@@ -112,9 +110,9 @@ internal sealed unsafe partial class AppleVideoDecoder
             var dec = GCHandle.FromIntPtr(refCon).Target as AppleVideoDecoder;
             dec?.OnFrameDecoded(status, imageBuffer);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Console.WriteLine($"[VT-DIAG] OnDecompressed 异常: {ex.GetType().Name}: {ex.Message}");
+            // 此处必须吞掉异常，否则托管异常穿透 UnmanagedCallersOnly 回调边界导致进程中止。
         }
     }
 
@@ -125,10 +123,8 @@ internal sealed unsafe partial class AppleVideoDecoder
         Interlocked.Increment(ref _callbackCount);
         if (status != AppleRuntime.noErr || imageBuffer == nint.Zero)
         {
-            Console.WriteLine($"[VT-DIAG] callback status={status} buffer=0x{imageBuffer:X}");
             return;
         }
-        Console.WriteLine($"[VT-DIAG] callback ok buffer=0x{imageBuffer:X} zeroCopy={_zeroCopyActive}");
 
         // 诊断档 NO_COPY=1：只计数不触碰像素（区分「回调内拷贝段崩溃」与「VT 内部崩溃」；不出帧属预期）
         if (s_diagNoCopy)
@@ -157,7 +153,6 @@ internal sealed unsafe partial class AppleVideoDecoder
     private VideoFrame? TryZeroCopyFrame(nint imageBuffer)
     {
         nint ioSurface = AppleRuntime.CVPixelBufferGetIOSurface(imageBuffer);
-        Console.WriteLine($"[VT-DIAG] zeroCopy ioSurface=0x{ioSurface:X}");
         if (ioSurface == nint.Zero) return null; // 非 IOSurface-backed（属性字典未生效等），回落
 
         uint fmt = AppleRuntime.CVPixelBufferGetPixelFormatType(imageBuffer);
@@ -188,10 +183,8 @@ internal sealed unsafe partial class AppleVideoDecoder
         };
         if (_gpuProducer!.TryImport(source, out var gpuTex) && gpuTex is not null)
         {
-            Console.WriteLine($"[VT-DIAG] import ok tex={gpuTex.GetType().Name}");
             return new VideoFrame(w, h, pf, gpuTex, _currentPts, _currentDur, _currentKey);
         }
-        Console.WriteLine("[VT-DIAG] import failed → CPU fallback");
 
         // TryImport 失败契约：生产者已释放 LifetimeOwner，此处不得再释放
         return null;
@@ -208,7 +201,6 @@ internal sealed unsafe partial class AppleVideoDecoder
         int lockSt = AppleRuntime.CVPixelBufferLockBaseAddress(imageBuffer, lockFlags);
         if (lockSt != AppleRuntime.noErr)
         {
-            Console.WriteLine($"[VT-DIAG] lock 失败 status={lockSt} flags=0x{lockFlags:X}");
             return null;
         }
         try

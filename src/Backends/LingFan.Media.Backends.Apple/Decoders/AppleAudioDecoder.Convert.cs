@@ -148,9 +148,9 @@ internal sealed unsafe partial class AppleAudioDecoder
         {
             return InputProcCore(ioNumberDataPackets, ioData, outDataPacketDescription, userData);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            Console.WriteLine($"[AUD-DIAG] InputProc 异常: {ex.GetType().Name}: {ex.Message}");
+            // 此处必须吞掉异常并按无数据应答，否则托管异常穿透 UnmanagedCallersOnly 回调边界导致进程中止。
             *ioNumberDataPackets = 0;
             return AppleRuntime.noErr;
         }

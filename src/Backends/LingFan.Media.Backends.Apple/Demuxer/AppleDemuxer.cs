@@ -143,9 +143,7 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
             var o = outputs[idx];
             if (o.Eof) continue;
 
-            Console.WriteLine($"[DEMUX-DIAG] read output[{idx}]");
             nint sbuf = AppleAvFoundation.CopyNextSampleBuffer(o.Output);
-            Console.WriteLine($"[DEMUX-DIAG] sbuf=0x{sbuf:X}");
             if (sbuf == nint.Zero)
             {
                 o.Eof = true;
@@ -160,19 +158,14 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
 
                 AppleRuntime.CMBlockBufferGetDataPointer(
                     dataBuffer, 0, out _, out nuint totalLength, out nint dataPtr);
-                Console.WriteLine($"[DEMUX-DIAG] data len={totalLength}");
                 if (dataPtr == nint.Zero || totalLength == 0) continue;
 
                 var data = new byte[(int)totalLength];
                 Marshal.Copy(dataPtr, data, 0, (int)totalLength);
 
-                Console.WriteLine("[DEMUX-DIAG] pts-begin");
                 double pts = AppleRuntime.CMSampleBufferGetPresentationTimeStamp(sbuf).ToSeconds();
-                Console.WriteLine($"[DEMUX-DIAG] pts={pts:F3} dur-begin");
                 double dur = AppleRuntime.CMSampleBufferGetDuration(sbuf).ToSeconds();
-                Console.WriteLine($"[DEMUX-DIAG] dur={dur:F3} sync-begin");
                 bool notSync = AppleAvFoundation.IsNotSyncSample(sbuf);
-                Console.WriteLine($"[DEMUX-DIAG] sync={!notSync}");
 
                 _nextOutput = (idx + 1) % outputs.Count;
                 return new MediaPacket(

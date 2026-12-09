@@ -30,7 +30,6 @@ public static unsafe partial class AppleAvFoundation
             {
                 var data = new byte[(int)len];
                 Marshal.Copy(ptr, data, 0, (int)len);
-                Console.WriteLine($"[APPLE-DIAG] cookie raw={len}bytes head={Convert.ToHexString(data.AsSpan(0, Math.Min(8, data.Length)))}");
                 byte[] asc = TryParseCookieAsAsc(data);
                 if (asc.Length > 0) return asc;
             }
