@@ -37,14 +37,21 @@ internal sealed partial class MFDemuxer
         _stream = stream;
 
         // 从 IMediaStream 获取 URL（文件路径或网络 URL）
-        // MFSourceReader 需要 URL 或 IMFByteStream。
-        // 不调用 stream.ConnectAsync：MF 按地址自建连接，流本身不会被读取（预建连只会白建一条连接）。
         _url = ExtractUrl(stream);
 
         if (string.IsNullOrEmpty(_url))
         {
             throw new NotSupportedException(
                 "MediaFoundation 后端当前仅支持 URL/文件路径源。对于流式输入，请使用 FFmpeg 后端。");
+        }
+
+        // 网络地址交给 MF 会由它自行解析与建连，绕过受管链路的 SSRF 钉扎。
+        // 打开前先让受管流自行建连并校验解析结果，不合规即拒绝打开；校验后立即关闭该连接
+        //（MF 按地址自建连接，不读本流）。剩余窗口为本次校验与 MF 建连之间。
+        if (IsHttpUrl(_url))
+        {
+            await stream.ConnectAsync(ct).ConfigureAwait(false);
+            stream.Close();
         }
 
         // 伪异步：MFCreateSourceReaderFromURL + 轨道解析为同步 COM 调用。

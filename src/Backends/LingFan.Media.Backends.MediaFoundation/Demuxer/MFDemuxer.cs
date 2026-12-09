@@ -172,4 +172,9 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
         return stream.Location;
     }
 
+    /// <summary>判定地址是否为 http(s)（此类地址由 MF 网络栈自行解析与建连，需在打开前补一次校验）。</summary>
+    private static bool IsHttpUrl(string location)
+        => Uri.TryCreate(location, UriKind.Absolute, out var uri)
+           && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
 }
