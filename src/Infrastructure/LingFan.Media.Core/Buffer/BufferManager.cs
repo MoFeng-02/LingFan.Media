@@ -146,15 +146,33 @@ public sealed partial class BufferManager : IBufferManager
     }
 
     /// <summary>
-    /// 配置为网络流模式（更大缓冲目标）。
+    /// 配置本地文件缓冲目标（就绪阈值按目标时长的 2/5 推算）。
     /// </summary>
-    public void ConfigureForNetworkStream()
+    /// <param name="target">缓冲目标时长；null 用默认 5 秒，非正值忽略（保留当前值）。</param>
+    public void ConfigureLocalBuffer(TimeSpan? target = null)
     {
+        TimeSpan effective = target ?? TimeSpan.FromSeconds(5);
+        if (effective <= TimeSpan.Zero) return;
         lock (_stateLock)
         {
-            _targetDuration = TimeSpan.FromSeconds(30);
-            _readyThreshold = TimeSpan.FromSeconds(5);
-            _starvedThreshold = TimeSpan.FromSeconds(1);
+            _targetDuration = effective;
+            _readyThreshold = TimeSpan.FromTicks(effective.Ticks * 2 / 5);
+        }
+    }
+
+    /// <summary>
+    /// 配置为网络流模式（更大缓冲目标；就绪与饥饿阈值按目标时长的 1/6 与 1/30 推算）。
+    /// </summary>
+    /// <param name="target">缓冲目标时长；null 用默认 30 秒，非正值忽略（保留当前值）。</param>
+    public void ConfigureForNetworkStream(TimeSpan? target = null)
+    {
+        TimeSpan effective = target ?? TimeSpan.FromSeconds(30);
+        if (effective <= TimeSpan.Zero) return;
+        lock (_stateLock)
+        {
+            _targetDuration = effective;
+            _readyThreshold = TimeSpan.FromTicks(effective.Ticks / 6);
+            _starvedThreshold = TimeSpan.FromTicks(effective.Ticks / 30);
         }
     }
 

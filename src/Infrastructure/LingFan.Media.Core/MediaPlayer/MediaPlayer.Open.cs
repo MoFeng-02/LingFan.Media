@@ -34,8 +34,8 @@ public sealed partial class MediaPlayer
 
             // 4. 创建管线内部对象
             _clock = new MediaClock();
-            _frameQueue = new FrameQueue();
-            _sampleQueue = new SampleQueue();
+            _frameQueue = new FrameQueue(_options.VideoFrameQueueCapacity);
+            _sampleQueue = new SampleQueue(_options.AudioSampleQueueCapacity);
             _synchronizer = new Synchronizer(_clock);
             // LINGFAN_CLOCK_AUDIO_POS=1 时：用音频设备真实播放游标驱动视频主时钟，
             // 取代批提交内逐帧 SyncTo 的突发锯齿。闭包延后读取 _audioOutput（此时尚未 Create，调用时已就绪）。
@@ -241,9 +241,12 @@ public sealed partial class MediaPlayer
                 () => _synchronizer?.CurrentMasterTime ?? TimeSpan.Zero,
                 enabled: _mode == ProcessingMode.RealTime);
 
-            // 11. 配置网络流缓冲
-            if (isLive)
-                _bufferManager.ConfigureForNetworkStream();
+            // 11. 配置缓冲目标：网络源按网络目标（与是否直播无关，VOD 网络源同样需要更大缓冲），
+            // 其余按本地目标。
+            if (source.Type == MediaSourceType.Network)
+                _bufferManager.ConfigureForNetworkStream(_options.NetworkBufferTarget);
+            else
+                _bufferManager.ConfigureLocalBuffer(_options.LocalBufferTarget);
 
             // 12. 启动缓冲
             TransitionState(MediaState.Buffering);
