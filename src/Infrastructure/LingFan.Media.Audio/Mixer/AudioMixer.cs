@@ -32,7 +32,13 @@ public sealed class AudioMixer : IDisposable
     public float MasterVolume
     {
         get => _masterVolume;
-        set => _masterVolume = Math.Clamp(value, 0f, 1f);
+        set
+        {
+            // NaN 会绕过 Math.Clamp 的两次比较原样写入，并污染混音输出，公开入口必须显式拒绝。
+            if (float.IsNaN(value))
+                throw new ArgumentOutOfRangeException(nameof(value), value, "主音量不得为 NaN。");
+            _masterVolume = Math.Clamp(value, 0f, 1f);
+        }
     }
 
     /// <summary>混音输出设置。</summary>

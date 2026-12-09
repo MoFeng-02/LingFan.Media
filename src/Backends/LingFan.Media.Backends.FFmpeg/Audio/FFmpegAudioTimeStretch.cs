@@ -89,23 +89,34 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
             return new[] { frame };
         }
 
-        Configure(frame.SampleRate, frame.Channels, frame.SampleFormat);
-        EnsureGraph();
-
-        int frameCount = frame.FrameCount;
-        var floats = new float[frameCount * _channels];
-        DecodeToFloat(frame.Data.Span, _format, floats);
-        frame.Dispose(); // 接管输入所有权
-
-        var result = new List<AudioFrame>(2);
-        fixed (float* fp = floats)
+        bool handedOff = false;
+        try
         {
-            FillInputFrame(fp, frameCount);
-            int ret = FF.av_buffersrc_add_frame_flags(_src, _inFrame, 0);
-            if (ret < 0) throw new InvalidOperationException($"av_buffersrc_add_frame_flags 失败: {ret}");
-            PullOutput(result);
+            Configure(frame.SampleRate, frame.Channels, frame.SampleFormat);
+            EnsureGraph();
+
+            int frameCount = frame.FrameCount;
+            var floats = new float[frameCount * _channels];
+            DecodeToFloat(frame.Data.Span, _format, floats);
+            frame.Dispose(); // 接管输入所有权
+            handedOff = true;
+
+            var result = new List<AudioFrame>(2);
+            fixed (float* fp = floats)
+            {
+                FillInputFrame(fp, frameCount);
+                int ret = FF.av_buffersrc_add_frame_flags(_src, _inFrame, 0);
+                if (ret < 0) throw new InvalidOperationException($"av_buffersrc_add_frame_flags 失败: {ret}");
+                PullOutput(result);
+            }
+            return result;
         }
-        return result;
+        catch
+        {
+            // 输入帧的所有权已转移给本方法：任何失败路径都必须归还，否则原生缓冲泄漏。
+            if (!handedOff) frame.Dispose();
+            throw;
+        }
     }
 
     /// <inheritdoc />

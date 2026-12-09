@@ -99,50 +99,55 @@ public sealed partial class AudioPipeline
     {
         if (batch.Count == 0) return;
 
-        // 预处理：变换链 + 主时钟 + 数据事件（逐帧执行，不随批量化改变语义）
         var prepared = new List<AudioFrame>(batch.Count);
-        foreach (var frame in batch)
-        {
-            var f = frame;
-            if (_transforms != null)
-            {
-                foreach (var transform in _transforms)
-                {
-                    f = transform(f);
-                    if (f == null)
-                    {
-                        _logger.LogWarning("音频变换链丢弃帧（返回 null），跳过提交");
-                        goto nextFrame; // 变换已 Dispose 输入帧，不归还
-                    }
-                }
-            }
-
-            _synchronizer.OnAudioFrameSubmitted(f);
-            _audioDataSink?.Invoke(f);
-            prepared.Add(f);
-        nextFrame: ;
-        }
-
-        // 时间拉伸展开级（倍速）：上方逐帧 SyncTo 已按原始媒体进度锚定主时钟；此处把原始帧
-        // 展开为拉伸帧（原始媒体时间打标、样本数 = 拉伸后）再交输出。输出按实时消耗拉伸样本
-        // -> 提交节奏 = Rate -> 主钟按 Rate 推进。1->N，故不能塞进 1->1 变换链，须独立展开级。
-        bool stretchActive = _timeStretch != null && _timeStretch.IsAvailable
-            && Math.Abs(_clock.Speed - 1.0f) > float.Epsilon;
-        List<AudioFrame> toOutput;
-        if (stretchActive)
-        {
-            _timeStretch!.Rate = _clock.Speed;
-            toOutput = new List<AudioFrame>(prepared.Count);
-            foreach (var f in prepared)
-                toOutput.AddRange(_timeStretch.Process(f)); // Process 接管并 Dispose 原始帧
-        }
-        else
-        {
-            toOutput = prepared;
-        }
-
+        List<AudioFrame>? toOutput = null;
+        bool stretchActive = false;
+        int consumed = 0;
         try
         {
+            // 预处理：变换链 + 主时钟 + 数据事件（逐帧执行，不随批量化改变语义）
+            foreach (var frame in batch)
+            {
+                consumed++;
+                var f = frame;
+                if (_transforms != null)
+                {
+                    foreach (var transform in _transforms)
+                    {
+                        f = transform(f);
+                        if (f == null)
+                        {
+                            _logger.LogWarning("音频变换链丢弃帧（返回 null），跳过提交");
+                            goto nextFrame; // 变换已 Dispose 输入帧，不归还
+                        }
+                    }
+                }
+
+                _synchronizer.OnAudioFrameSubmitted(f);
+                _audioDataSink?.Invoke(f);
+                prepared.Add(f);
+            nextFrame: ;
+            }
+
+            // 时间拉伸展开级（倍速）：上方逐帧 SyncTo 已按原始媒体进度锚定主时钟；此处把原始帧
+            // 展开为拉伸帧（原始媒体时间打标、样本数 = 拉伸后）再交输出。输出按实时消耗拉伸样本
+            // -> 提交节奏 = Rate -> 主钟按 Rate 推进。1->N，故不能塞进 1->1 变换链，须独立展开级。
+            stretchActive = _timeStretch != null && _timeStretch.IsAvailable
+                && Math.Abs(_clock.Speed - 1.0f) > float.Epsilon;
+            if (stretchActive)
+            {
+                _timeStretch!.Rate = _clock.Speed;
+                var stretched = new List<AudioFrame>(prepared.Count);
+                foreach (var f in prepared)
+                    stretched.AddRange(_timeStretch.Process(f)); // Process 接管并 Dispose 原始帧
+                prepared.Clear(); // 原始帧所有权已转移，本方法不再持有
+                toOutput = stretched;
+            }
+            else
+            {
+                toOutput = prepared;
+            }
+
             if (_output is IBatchAudioSubmit batched)
                 batched.SubmitBatch(toOutput, ct);
             else
@@ -160,13 +165,25 @@ public sealed partial class AudioPipeline
         finally
         {
             // 帧所有权始终在 pipeline 线程归还（帧池非线程安全，严禁跨线程归还）。
-            // 拉伸帧为引擎新建（非池租借），直接 Dispose；原始帧走池归还。
-            if (stretchActive)
-                foreach (var f in toOutput)
-                    f.Dispose();
+            // 无论成功、失败还是中途异常，凡本方法已取得所有权的帧都必须在此归还，否则原生缓冲泄漏。
+            if (toOutput != null)
+            {
+                // 拉伸帧为引擎新建（非池租借），直接 Dispose；原始帧走池归还。
+                if (stretchActive)
+                    foreach (var f in toOutput)
+                        f.Dispose();
+                else
+                    foreach (var f in toOutput)
+                        ReturnFrame(f);
+            }
             else
-                foreach (var f in toOutput)
+            {
+                // 展开完成前中断：已变换完成的帧与尚未处理的批内帧都归本方法。
+                foreach (var f in prepared)
                     ReturnFrame(f);
+                for (int i = consumed; i < batch.Count; i++)
+                    ReturnFrame(batch[i]);
+            }
         }
     }
 

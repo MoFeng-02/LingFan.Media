@@ -45,6 +45,10 @@ internal sealed unsafe partial class OpenALOutput
         // S16 直传；S32/F32 归一到 S16（经租用缓冲）
         if (frame.SampleFormat == SampleFormat.S16)
         {
+            // 直传路径把 s16ByteLength 原样交给原生 alBufferData：数据长度不足时原生会越界读，
+            // 此处必须先校验。
+            if (frame.Data.Length < s16ByteLength)
+                throw new ArgumentException($"音频帧数据不足：期望 {s16ByteLength} 字节，实际 {frame.Data.Length} 字节。", nameof(frame));
             fixed (byte* p = frame.Data.Span)
             {
                 QueueConvertedFrame(p, s16ByteLength, frameCount);

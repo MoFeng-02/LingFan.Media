@@ -112,6 +112,8 @@ internal sealed class BiquadFilter
     public void Process(Span<float> samples, float sampleRate, int channels, float freqHz, float gainDb, float q)
     {
         if (channels <= 0 || samples.Length == 0) return;
+        // 采样率为 0 时角频率会算出无穷大并把全部系数写成 NaN，必须在重算前拒绝。
+        if (sampleRate <= 0) return;
         if (sampleRate != _coeffRate || freqHz != _coeffFreq || gainDb != _coeffGain || q != _coeffQ)
             Recompute(freqHz, gainDb, q, sampleRate);
         if (_x1.Length != channels)

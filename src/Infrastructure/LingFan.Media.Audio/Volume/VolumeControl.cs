@@ -39,6 +39,9 @@ public sealed class VolumeControl
         }
         set
         {
+            // NaN 会绕过 Math.Clamp 的两次比较原样写入，并沿变换链污染有状态效果，公开入口必须显式拒绝。
+            if (float.IsNaN(value))
+                throw new ArgumentOutOfRangeException(nameof(value), value, "音量不得为 NaN。");
             _volume = Math.Clamp(value, 0f, 1f);
             _isRamping = false;
         }
@@ -63,6 +66,9 @@ public sealed class VolumeControl
     /// </remarks>
     public void ApplyRamp(float targetVolume, TimeSpan duration)
     {
+        // NaN 会绕过 Math.Clamp 的两次比较原样写入，并沿变换链污染有状态效果，公开入口必须显式拒绝。
+        if (float.IsNaN(targetVolume))
+            throw new ArgumentOutOfRangeException(nameof(targetVolume), targetVolume, "目标音量不得为 NaN。");
         targetVolume = Math.Clamp(targetVolume, 0f, 1f);
 
         if (duration <= TimeSpan.Zero)

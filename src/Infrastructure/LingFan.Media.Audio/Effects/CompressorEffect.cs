@@ -136,27 +136,32 @@ public sealed class CompressorEffect : IAudioEffect
             float coef = level > _envelope ? aCoef : rCoef;
             _envelope = _envelope + coef * (level - _envelope);
 
-            // 计算目标增益衰减（dB）
+            // 计算目标增益衰减（dB）。软膝区间以 threshold 为中心、宽 knee：区间内按二次曲线
+            // 从 0 过渡到 knee/2 的压缩量，区间外按硬膝斜率，两端连续（区间上端压缩量恰为
+            // knee/2 x (1-1/ratio)，与外侧直线在同一点取值相同）。
             float envDb = 20f * MathF.Log10(_envelope + 1e-6f);
-            float targetDb = 0f;
-            if (envDb > threshold)
+            float targetDb;
+            if (knee > 0f)
             {
-                if (knee > 0f)
+                float lower = threshold - knee / 2f;
+                float upper = threshold + knee / 2f;
+                if (envDb <= lower)
                 {
-                    float lower = threshold - knee / 2f;
-                    if (envDb < lower) targetDb = 0f;
-                    else if (envDb > threshold + knee / 2f)
-                        targetDb = (envDb - (threshold + knee / 2f)) * oneMinusInvRatio;
-                    else
-                    {
-                        float k = (envDb - lower) / knee;
-                        targetDb = k * k * knee / 2f * oneMinusInvRatio;
-                    }
+                    targetDb = 0f;
                 }
-                else
+                else if (envDb >= upper)
                 {
                     targetDb = (envDb - threshold) * oneMinusInvRatio;
                 }
+                else
+                {
+                    float d = envDb - lower;
+                    targetDb = d * d / (2f * knee) * oneMinusInvRatio;
+                }
+            }
+            else
+            {
+                targetDb = envDb > threshold ? (envDb - threshold) * oneMinusInvRatio : 0f;
             }
 
             float targetGain = MathF.Pow(10f, -targetDb / 20f);

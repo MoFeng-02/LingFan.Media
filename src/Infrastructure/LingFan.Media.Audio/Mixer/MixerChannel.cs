@@ -24,7 +24,7 @@ public sealed class MixerChannel : IDisposable
     private int _readPos;
     private int _count;
     private readonly object _lock = new();
-    private int _inputChannels;
+    private volatile int _inputChannels;
     private bool _disposed;
 
     /// <summary>通道最近一次提交输入的声道数（供 AudioMixer 自动声道转换）。</summary>
@@ -37,7 +37,14 @@ public sealed class MixerChannel : IDisposable
     public float Volume
     {
         get => _volume;
-        set => _volume = Math.Clamp(value, 0f, 1f);
+        set
+        {
+            // NaN 会绕过 Math.Clamp 的两次比较原样写入：比较结果全为 false 会让该通道在混音时被
+            // 整体跳过，公开入口必须显式拒绝。
+            if (float.IsNaN(value))
+                throw new ArgumentOutOfRangeException(nameof(value), value, "通道音量不得为 NaN。");
+            _volume = Math.Clamp(value, 0f, 1f);
+        }
     }
     private float _volume = 1.0f;
 
@@ -79,11 +86,16 @@ public sealed class MixerChannel : IDisposable
         var fmt = frame.SampleFormat;
         int bps = PcmConversions.BytesPerSample(fmt);
         var bytes = frame.Data.Span;
-        int sampleCount = bytes.Length / bps;
-        _inputChannels = frame.Channels;
+        int channels = Math.Max(1, frame.Channels);
+        // 入环采样数按整帧对齐并以 FrameCount 为准：数据长度可能含行对齐填充（大于
+        // FrameCount x Channels x bps），不截断会在环里留下半帧残留，后续读取整体错位
+        // （左右声道相位错位）并持续累积。
+        int sampleCount = Math.Min(bytes.Length / bps, Math.Max(0, frame.FrameCount) * channels);
+        sampleCount -= sampleCount % channels;
 
         lock (_lock)
         {
+            _inputChannels = frame.Channels;
             EnsureCapacity(_count + sampleCount);
             DecodeIntoRing(bytes[..(sampleCount * bps)], fmt, sampleCount);
         }
