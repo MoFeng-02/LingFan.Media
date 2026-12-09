@@ -41,8 +41,13 @@ public sealed class MediaStreamFactory : IMediaStreamFactory
 
         // 网络流：真实异步建立网络连接（DNS 解析），并在解析后做 SSRF 校验。
         // DNS 重绑定防护要求在校验通过后再建立连接，故校验点必须位于 DNS 解析之后。
-        if (source.Type == MediaSourceType.Network && source is NetworkMediaSource netSource)
+        if (source.Type == MediaSourceType.Network)
         {
+            // 声明为网络类型却不实现 NetworkMediaSource 的源无法提供 URL 与 SSRF 选项，
+            // 必须当场拒绝：不得跳过校验分支后再抛类型转换异常。
+            if (source is not NetworkMediaSource netSource)
+                throw new NotSupportedException("声明为网络类型的媒体源必须实现 NetworkMediaSource（需提供 URL 与 SSRF 相关选项）。");
+
             var uri = new Uri(netSource.Url);
             var ips = await Dns.GetHostAddressesAsync(uri.Host, ct).ConfigureAwait(false);
             SsrfGuard.Validate(uri.Host, ips, netSource.AllowPrivateAddresses);

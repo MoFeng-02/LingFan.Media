@@ -42,18 +42,39 @@ public sealed partial class NetworkMediaStream
 
         try
         {
-            newResponse.EnsureSuccessStatusCode();
+            try
+            {
+                newResponse.EnsureSuccessStatusCode();
+            }
+            catch (HttpRequestException ex)
+            {
+                // 契约只声明 NotSupportedException / IOException / ObjectDisposedException，
+                // 状态码失败必须转成 IOException，不得让 HttpRequestException 逃出契约。
+                throw new IOException($"Seek 重开连接被服务器拒绝（目标偏移 {target}）：{ex.Message}", ex);
+            }
 
             // 服务器宣称支持 Range 却对非零起点返回 200（完整正文）——绝不能把 0 号字节当 target 号字节读。
             if ((int)newResponse.StatusCode == 200 && target > 0)
                 throw new IOException("服务器未按 Range 请求返回 206，定位被拒绝（保留原连接）。");
 
-            // 首连未拿到 Content-Length 时，经 Content-Range 的 total 补全（bytes X-Y/Z 之 Z）。
+            // 无正文响应不能当作「从 target 起有数据」，否则会被当成正常流末（假 EOF）。
+            if ((int)newResponse.StatusCode is 204 or 205)
+                throw new IOException($"服务器对 Range 请求返回 {(int)newResponse.StatusCode}（无正文），定位被拒绝（保留原连接）。");
+
+            // 206 的 Content-Range 起点必须等于请求起点：起点不一致时按请求起点继续读会让后续
+            // 字节整体错位且不可察觉，必须显式拒绝。
+            var contentRange = newResponse.Content.Headers.ContentRange;
+            if (newResponse.StatusCode == HttpStatusCode.PartialContent
+                && (contentRange is null || contentRange.From != target))
+                throw new IOException($"服务器返回的 Content-Range 起点 {contentRange?.From} 与请求起点 {target} 不一致，定位被拒绝（保留原连接）。");
+
+            // Content-Range 的 total（bytes X-Y/Z 之 Z）比首连的 Content-Length 更权威：两者不一致时
+            // 以 Range 响应为准，否则 Seek 的越界判据会继续用过期长度。
             // 解析须在换流前完成：畸形头异常走本 catch 释放新响应、保留原连接，不误杀已接管的新流。
             long? totalLength = null;
-            if (_length < 0 && newResponse.Content.Headers.ContentRange is { HasLength: true } range)
+            if (contentRange is { HasLength: true } range && range.Length is { } len && len >= 0)
             {
-                totalLength = range.Length ?? -1;
+                totalLength = len;
             }
 
             var newStream = newResponse.Content.ReadAsStream();
@@ -99,9 +120,19 @@ public sealed partial class NetworkMediaStream
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
 
         using var request = BuildGetRequest(null);
-        var response = await _httpClient
-            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linkedCts.Token)
-            .ConfigureAwait(false);
+        HttpResponseMessage response;
+        try
+        {
+            response = await _httpClient
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linkedCts.Token)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            // 连接超时必须与用户取消区分：上层按取消处理时不会发 ErrorOccurred，
+            // 超时会被静默成「无错误停止」。
+            throw new TimeoutException($"建立连接超时（{_source.Timeout.TotalSeconds:0.#} 秒）。");
+        }
 
         try
         {
