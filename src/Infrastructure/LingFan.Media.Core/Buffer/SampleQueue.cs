@@ -37,10 +37,12 @@ public sealed class SampleQueue
         _maxDuration = maxDuration ?? TimeSpan.FromSeconds(3);
         _maxBytes = maxBytes ?? 100 * 1024 * 1024L;
 
+        // SingleReader 必须为 false：除管线提交线程外，定位复位与释放路径也会从读端取帧
+        //（Clear/Reset），超时分支下两者可能并发。
         _channel = Channel.CreateBounded<AudioFrame>(new BoundedChannelOptions(capacity)
         {
             FullMode = BoundedChannelFullMode.Wait,
-            SingleReader = true,
+            SingleReader = false,
             SingleWriter = false
         });
     }
@@ -168,7 +170,7 @@ public sealed class SampleQueue
         _channel = Channel.CreateBounded<AudioFrame>(new BoundedChannelOptions(_capacity)
         {
             FullMode = BoundedChannelFullMode.Wait,
-            SingleReader = true,
+            SingleReader = false,
             SingleWriter = false
         });
 

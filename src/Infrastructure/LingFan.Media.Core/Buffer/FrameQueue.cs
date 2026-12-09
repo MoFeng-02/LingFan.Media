@@ -45,10 +45,12 @@ public sealed class FrameQueue
         _maxDuration = maxDuration ?? _defaultMaxDuration;
         _maxBytes = maxBytes ?? _defaultMaxBytes;
 
+        // SingleReader 必须为 false：除呈现线程外，定位复位与释放路径也会从读端取帧
+        //（Clear/Reset/Peek），超时分支下两者可能并发。
         _channel = Channel.CreateBounded<VideoFrame>(new BoundedChannelOptions(capacity)
         {
             FullMode = BoundedChannelFullMode.Wait,
-            SingleReader = true,
+            SingleReader = false,
             SingleWriter = false
         });
     }
@@ -187,7 +189,7 @@ public sealed class FrameQueue
         _channel = Channel.CreateBounded<VideoFrame>(new BoundedChannelOptions(_capacity)
         {
             FullMode = BoundedChannelFullMode.Wait,
-            SingleReader = true,
+            SingleReader = false,
             SingleWriter = false
         });
 
