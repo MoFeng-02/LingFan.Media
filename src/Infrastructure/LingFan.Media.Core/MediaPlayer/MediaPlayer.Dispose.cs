@@ -17,6 +17,10 @@ public sealed partial class MediaPlayer
             // 先停 BufferManager 读取线程
             _bufferManager?.Stop();
 
+            // 时长收尾巡检定时器挂在 host 上：只停管线不会销毁它，释放后它仍会周期性回调
+            // 已释放的主时钟与管线，故必须先停 host。
+            try { _pipelineHost?.Stop(); } catch { }
+
             _videoPipeline?.Stop();
             _audioPipeline?.Stop();
             _subtitleProcessor?.Stop();
@@ -62,7 +66,6 @@ public sealed partial class MediaPlayer
             // 线程已退出（或超时），安全释放管线内部资源（解码锁和 CTS）
             try { _videoPipeline?.Dispose(); } catch { }
             try { _audioPipeline?.Dispose(); } catch { }
-        try { _timeStretch?.Dispose(); } catch { }
             try { _timeStretch?.Dispose(); } catch { }
             try { _subtitleProcessor?.Dispose(); } catch { }
         }

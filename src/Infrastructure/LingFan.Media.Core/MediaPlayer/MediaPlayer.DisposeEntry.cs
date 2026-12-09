@@ -129,6 +129,10 @@ public sealed partial class MediaPlayer
         {
             _positionTimer?.Dispose();
 
+            // 时长收尾巡检定时器挂在 host 上：只停管线不会销毁它，释放后它仍会周期性回调
+            // 已释放的主时钟与管线，故必须先停 host。
+            try { _pipelineHost?.Stop(); } catch { }
+
             // 同步停止管线（发 cts.Cancel）
             try { _bufferManager?.Stop(); } catch { }
             try { _videoPipeline?.Stop(); } catch { }

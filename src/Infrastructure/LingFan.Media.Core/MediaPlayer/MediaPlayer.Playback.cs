@@ -14,6 +14,8 @@ public sealed partial class MediaPlayer
         /// <inheritdoc />
     public async Task PlayAsync()
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
         // 状态前置守卫（先于任何管线/时钟动作）：
         //   Playing -> 幂等早退（重复 Play 不重启管线、不重走启动编排）；
         //   Opening/Buffering/Error/未打开 -> 抛 InvalidOperationException，不得静默启动管线
@@ -68,6 +70,8 @@ public sealed partial class MediaPlayer
     /// <inheritdoc />
     public Task PauseAsync()
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
         try
         {
             _clock?.Pause();
@@ -85,6 +89,8 @@ public sealed partial class MediaPlayer
     /// <inheritdoc />
     public Task StopAsync(CancellationToken ct = default)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
         try
         {
             _clock?.Reset();
@@ -105,6 +111,8 @@ public sealed partial class MediaPlayer
     /// <inheritdoc />
     public async Task SeekAsync(TimeSpan position, CancellationToken ct = default)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
         // 状态前置守卫（先于停读线程/清缓冲等任何动作）：未打开或 Opening/Error 态没有可定位的
         // 解封装器，定位无从执行——抛 InvalidOperationException，不得静默推进时钟/重填缓冲。
         if (!_controller.CanSeek(_demuxer != null))
