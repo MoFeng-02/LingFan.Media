@@ -1946,6 +1946,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "483eeb7a13c539a03b36030a107a2ef76568f573": {
+      "src": "公式（Y/U/V 为 0..255 整数域，色度中心 128）：R = Y + `Rv`·(V-128)；G = Y - `Gu`·(U-128) - `Gv`·(V-128)；B = Y + `Bu`·(U-128)；结果钳制到 0..255。\n\n归一化域（0..1，色度中心 0.5）使用同一组系数。GPU 着色器路径（D3D11 HLSL / GLSL / MSL / SPIR-V）内嵌同一组数值，修改本类时须同步核对各着色器源，否则 CPU 兜底与 GPU 主路径色彩漂移。\n\n本类只覆盖 BT.601-Full 默认矩阵；BT.709/BT.2020 与 limited-range 补偿系数由消费方按 `VideoColorInfo` 另行选择，不在本类范围。",
+      "dst": "Formula (Y/U/V are integers in 0..255, chroma center 128): R = Y + `Rv`·(V-128); G = Y - `Gu`·(U-128) - `Gv`·(V-128); B = Y + `Bu`·(U-128); the result is clamped to 0..255.\n\nThe normalized domain (0..1, chroma center 0.5) uses the same coefficients. GPU shader paths (D3D11 HLSL / GLSL / MSL / SPIR-V) embed the same values; when changing this class, verify every shader source in sync, otherwise the CPU fallback and the GPU main path drift in color.\n\nThis class only covers the BT.601-Full default matrix; BT.709/BT.2020 and limited-range compensation coefficients are selected separately by the consumer via `VideoColorInfo` and are out of scope here.",
+      "engine": "manual",
+      "reviewed": true
+    },
     "487521d2ac5fed4d4f4018999f6721e04504bf5a": {
       "src": "批量提交音频帧（可感知取消令牌）。语义同 `SubmitBatch(IEnumerable{AudioFrame})`，\n但当 `ct` 触发取消时，实现应尽快放弃阻塞等待（背压/渲染线程握手）并返回，\n使调用方（音频管线）能在 Stop/Dispose 时立即退出，避免退出挂起。",
       "dst": "Batch submission of audio frames (perceptible cancel tokens). Same as `SubmitBatch(IEnumerable{AudioFrame})`,\nBut when `ct` triggers cancellation, the implementation should quickly abandon blocking wait (backpressure/render thread handshake) and return,\nAllows the caller (audio pipeline) to exit immediately upon Stop/Dispose to avoid exit pending.",
@@ -4478,6 +4484,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "a42d15106724d0c1976b1758b7a181f5ab9949c4": {
+      "src": "音频域经保音调时间拉伸支持倍速，视频域按缩放后的主时钟呈现，两域独立生效。含音频轨的会话由音频提交进度锚定主时钟，拉伸使提交节奏随倍速缩放。\n\n**能力回退**：时间拉伸引擎不可用（如未注册提供拉伸的后端）时，含音频轨的会话倍速暂不生效，实现记录告警披露；纯视频会话不受影响。\n\n**取值约束**：必须是大于 0 的有限值；NaN、无穷大与负值由实现显式拒绝（抛 `ArgumentOutOfRangeException`）。",
+      "dst": "The audio domain is extended by tuning and time preservation to support speed multiplier, while the video domain is displayed at the zoomed master clock, with both domains operating independently. Sessions with audio tracks are anchored to the master clock by audio commit progress, and stretching causes the commit rhythm to scale at double speed.\n\n**Capability Rollback**: When the time stretch engine is unavailable (e.g., unregistered backend for stretching), session speeds with audio tracks are temporarily disabled, enabling record alert disclosure; Pure video sessions are not affected.\n\n**Value constraint**: must be a finite value greater than 0; NaN, infinity, and negative values are explicitly rejected by implementation (throwing `ArgumentOutOfRangeException`).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "a49ee6110910035261000ecbd44d478f3453f2f1": {
       "src": "**必须在同步 `Read` 之前调用**：FFmpeg AVIO 原生回调与 FormatDetector 同步探测\n均为同步边界，无法 await 建连。网络流若不预建连，`Read` 会抛\n`InvalidOperationException`。",
       "dst": "**Must be called before synchronizing `Read`**: FFmpeg AVIO native callback synchronizes probes with FormatDetector\nAll are synchronous boundaries, and you cannot await connections. If the network flow is not pre-established, `Read` will be dropped\n`InvalidOperationException`。",
@@ -6991,12 +7003,6 @@
       "dst": "Provides static mapping queries for container format -> codecs for automatic backend selection\n(`MediaOptions.EnableAutoBackendSelection`) and ability detection for use.\n\nPure memory static table, fully synchronized: no I/O, no await, implements return to normal `bool` /\nCan be empty enumerated and never wrapped as `Task` (otherwise it is pseudo-asynchronous).\n\nOnly reference cross-level enumerations `ContainerFormat` / `VideoCodec` / `AudioCodec`\n(All are types already in Abstractions), zero external references, dependency inversion strictly enforced.",
       "engine": "edge-free",
       "reviewed": false
-    },
-    "483eeb7a13c539a03b36030a107a2ef76568f573": {
-      "src": "公式（Y/U/V 为 0..255 整数域，色度中心 128）：R = Y + `Rv`·(V-128)；G = Y - `Gu`·(U-128) - `Gv`·(V-128)；B = Y + `Bu`·(U-128)；结果钳制到 0..255。\n\n归一化域（0..1，色度中心 0.5）使用同一组系数。GPU 着色器路径（D3D11 HLSL / GLSL / MSL / SPIR-V）内嵌同一组数值，修改本类时须同步核对各着色器源，否则 CPU 兜底与 GPU 主路径色彩漂移。\n\n本类只覆盖 BT.601-Full 默认矩阵；BT.709/BT.2020 与 limited-range 补偿系数由消费方按 `VideoColorInfo` 另行选择，不在本类范围。",
-      "dst": "Formula (Y/U/V are integers in 0..255, chroma center 128): R = Y + `Rv`·(V-128); G = Y - `Gu`·(U-128) - `Gv`·(V-128); B = Y + `Bu`·(U-128); the result is clamped to 0..255.\n\nThe normalized domain (0..1, chroma center 0.5) uses the same coefficients. GPU shader paths (D3D11 HLSL / GLSL / MSL / SPIR-V) embed the same values; when changing this class, verify every shader source in sync, otherwise the CPU fallback and the GPU main path drift in color.\n\nThis class only covers the BT.601-Full default matrix; BT.709/BT.2020 and limited-range compensation coefficients are selected separately by the consumer via `VideoColorInfo` and are out of scope here.",
-      "engine": "manual",
-      "reviewed": true
     }
   }
 }

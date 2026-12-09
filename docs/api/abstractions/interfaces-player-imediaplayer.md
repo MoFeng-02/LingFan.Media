@@ -162,6 +162,8 @@ The audio domain is extended by tuning and time preservation to support speed mu
 
 **Capability Rollback**: When the time stretch engine is unavailable (e.g., unregistered backend for stretching), session speeds with audio tracks are temporarily disabled, enabling record alert disclosure; Pure video sessions are not affected.
 
+**Value constraint**: must be a finite value greater than 0; NaN, infinity, and negative values are explicitly rejected by implementation (throwing `ArgumentOutOfRangeException`).
+
 ### Mode
 
 ```csharp

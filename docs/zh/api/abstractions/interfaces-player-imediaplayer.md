@@ -162,6 +162,8 @@ float PlaybackRate { get; set; }
 
 **能力回退**：时间拉伸引擎不可用（如未注册提供拉伸的后端）时，含音频轨的会话倍速暂不生效，实现记录告警披露；纯视频会话不受影响。
 
+**取值约束**：必须是大于 0 的有限值；NaN、无穷大与负值由实现显式拒绝（抛 `ArgumentOutOfRangeException`）。
+
 ### Mode
 
 ```csharp

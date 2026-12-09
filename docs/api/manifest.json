@@ -928,7 +928,7 @@
         "VideoFrameAvailable",
         "VideoDroppedFrames"
       ],
-      "sourceHash": "5cf61c1579152d101560505b3e296b5913845d4d9960221a629bf896594eaf5a",
+      "sourceHash": "a493a32b9781e481224187c6ebffd515dc201589b737255c76920a55bbb42dd2",
       "project": "abstractions"
     },
     {
@@ -2831,7 +2831,7 @@
       "page": "api/abstractions/interfaces-player-imediaplayer",
       "pageZh": "zh/api/abstractions/interfaces-player-imediaplayer",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Player/IMediaPlayer.cs",
-      "sourceHash": "5cf61c1579152d101560505b3e296b5913845d4d9960221a629bf896594eaf5a",
+      "sourceHash": "a493a32b9781e481224187c6ebffd515dc201589b737255c76920a55bbb42dd2",
       "project": "abstractions",
       "types": [
         "IMediaPlayer"
