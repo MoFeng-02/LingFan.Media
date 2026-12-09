@@ -9,4 +9,10 @@
     <SupportedOSPlatform>windows</SupportedOSPlatform>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- 网络流复现需要真实媒体流实现；文件流与网络流走同一适配层，便于二分差异。 -->
+    <ProjectReference Include="../../Infrastructure/LingFan.Media.Abstractions/LingFan.Media.Abstractions.csproj" />
+    <ProjectReference Include="../../Infrastructure/LingFan.Media.Sources/LingFan.Media.Sources.csproj" />
+  </ItemGroup>
+
 </Project>

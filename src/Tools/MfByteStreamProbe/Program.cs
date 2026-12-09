@@ -1,16 +1,22 @@
 using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using LingFan.Media.Abstractions;
+using LingFan.Media.Sources;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MfByteStreamProbe;
 
 // MediaFoundation 字节流互操作最小复现探针。
 //
-// 只验证一件事：把一个流适配为 IMFByteStream，交给 MFCreateSourceReaderFromByteStream，并读出若干采样。
+// 只验证一件事：把一个媒体流适配为 IMFByteStream，交给 MFCreateSourceReaderFromByteStream，并读出若干采样。
 // 不挂任何媒体管线，便于在原生调试器下定位崩溃栈。
 //
 // 用法：
-//   MfByteStreamProbe [--file <路径>] [--samples <N>] [--trace]
+//   MfByteStreamProbe [--file <路径> | --url <地址>] [--samples <N>] [--trace]
 //
 // 关键结论（已验证）：
 //   异步读取必须用 MFCreateAsyncResult + MFInvokeCallback 派发——由 MF 创建异步结果并负责回调投递。
@@ -21,7 +27,7 @@ namespace MfByteStreamProbe;
 //   mfreadwrite.h IMFSourceReaderVtbl
 //   本探针的 VTable.Get 按「绝对槽位」索引（与后端 MfVTable 的相对槽位约定不同）。
 
-internal static unsafe partial class Program
+internal static partial class Program
 {
     private const int S_OK = 0;
     private const int E_NOTIMPL = unchecked((int)0x80004001);
@@ -38,27 +44,51 @@ internal static unsafe partial class Program
         Console.Out.Flush();
     }
 
-    private static int Main(string[] args)
+    private static async Task<int> Main(string[] args)
     {
         string file = "Resources/Video/m1.mp4";
+        string? url = null;
+        string? serveFile = null;
         int samples = 30;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
             {
                 case "--file" when i + 1 < args.Length: file = args[++i]; break;
+                case "--url" when i + 1 < args.Length: url = args[++i]; break;
+                case "--serve" when i + 1 < args.Length: serveFile = args[++i]; break;
                 case "--samples" when i + 1 < args.Length: samples = int.Parse(args[++i]); break;
                 case "--trace": _trace = true; break;
             }
         }
 
-        if (!File.Exists(file))
+        using var server = serveFile is null ? null : new LocalRangeServer(serveFile);
+        if (server is not null) url = server.Url;
+
+        IMediaStream mediaStream;
+        if (url is not null)
         {
-            Console.Error.WriteLine($"找不到文件：{file}");
-            return 2;
+            var services = new ServiceCollection();
+            services.AddHttpClient();
+            var provider = services.BuildServiceProvider();
+            var factory = new MediaStreamFactory(provider.GetRequiredService<IHttpClientFactory>());
+            var source = new NetworkMediaSource(url, allowPrivateAddresses: true);
+            mediaStream = await factory.CreateAsync(source);
+            await mediaStream.ConnectAsync();
+            Console.WriteLine($"源=网络 {url} 长度={mediaStream.Length} 可定位={mediaStream.CanSeek}");
+        }
+        else
+        {
+            if (!File.Exists(file))
+            {
+                Console.Error.WriteLine($"找不到文件：{file}");
+                return 2;
+            }
+            mediaStream = new FileMediaStream(new FileMediaSource(file));
+            Console.WriteLine($"源=文件 长度={mediaStream.Length} 可定位={mediaStream.CanSeek}");
         }
 
-        Console.WriteLine($"文件={file} 采样数={samples} 追踪={_trace}");
+        Console.WriteLine($"采样数={samples} 追踪={_trace}");
 
         int hr = Native.MFStartup(0x00020070, 0);
         if (hr < 0)
@@ -69,8 +99,7 @@ internal static unsafe partial class Program
 
         try
         {
-            var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
-            var stream = new ProbeByteStream(fs);
+            var stream = new ProbeByteStream(mediaStream);
             IntPtr reader = IntPtr.Zero;
             try
             {
@@ -111,7 +140,7 @@ internal static unsafe partial class Program
             {
                 if (reader != IntPtr.Zero) Marshal.Release(reader);
                 stream.Dispose();
-                fs.Dispose();
+                mediaStream.Close();
             }
         }
         finally
@@ -168,7 +197,7 @@ internal static unsafe partial class Program
     }
 
     /// <summary>IMFByteStream 实现（对象内存只有 vtable 指针，实例经静态登记表反查）。</summary>
-    private sealed class ProbeByteStream : IDisposable
+    private sealed unsafe class ProbeByteStream : IDisposable
     {
         private static readonly Guid IID_IUnknown = new("00000000-0000-0000-c000-000000000046");
         private static readonly Guid IID_IMFByteStream = new("ad4c1b00-4bf7-422f-9175-756693d9130d");
@@ -176,13 +205,13 @@ internal static unsafe partial class Program
         private static readonly IntPtr* Vtbl = CreateVtbl();
         private static readonly ConcurrentDictionary<IntPtr, ProbeByteStream> Registry = new();
 
-        private readonly FileStream _file;
+        private readonly IMediaStream _file;
         private readonly object _gate = new();
         private IntPtr _self;
         private int _refCount = 1;
         private bool _disposed;
 
-        public ProbeByteStream(FileStream file)
+        public ProbeByteStream(IMediaStream file)
         {
             _file = file;
             _self = Marshal.AllocHGlobal(IntPtr.Size);
@@ -471,7 +500,7 @@ internal static unsafe partial class Program
                 Trace($"Seek origin={seekOrigin} offset={offset} -> {pos}");
                 return S_OK;
             }
-            catch (Exception ex) { Trace($"Seek 异常 {ex.GetType().Name}"); return E_FAIL; }
+            catch (Exception ex) { Trace($"Seek 异常 {ex.GetType().Name}: {ex.Message}"); return E_FAIL; }
         }
 
         [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
@@ -481,8 +510,107 @@ internal static unsafe partial class Program
         private static int Close(IntPtr self) => S_OK;
     }
 
+    /// <summary>本地 Range 服务器：让网络流路径完全确定（无 CDN、无签名过期、无限流）。</summary>
+    /// <remarks>用 TcpListener 手写最小 HTTP/1.1 响应：无需管理员权限，端口自动分配。</remarks>
+    private sealed class LocalRangeServer : IDisposable
+    {
+        private readonly TcpListener _listener;
+        private readonly byte[] _content;
+        private readonly CancellationTokenSource _cts = new();
+
+        public LocalRangeServer(string path)
+        {
+            _content = File.ReadAllBytes(path);
+            _listener = new TcpListener(IPAddress.Loopback, 0);
+            _listener.Start();
+            int port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+            Url = $"http://127.0.0.1:{port}/{Path.GetFileName(path)}";
+            _ = Task.Run(ServeAsync);
+        }
+
+        public string Url { get; }
+
+        public void Dispose()
+        {
+            _cts.Cancel();
+            try { _listener.Stop(); } catch { }
+            _cts.Dispose();
+        }
+
+        private async Task ServeAsync()
+        {
+            while (!_cts.IsCancellationRequested)
+            {
+                TcpClient client;
+                try { client = await _listener.AcceptTcpClientAsync().ConfigureAwait(false); }
+                catch { return; }
+
+                _ = Task.Run(() => HandleAsync(client));
+            }
+        }
+
+        private async Task HandleAsync(TcpClient client)
+        {
+            const char CR = (char)13;
+            const char LF = (char)10;
+            string crlf = new string(new[] { CR, LF });
+
+            try
+            {
+                using (client)
+                await using (var stream = client.GetStream())
+                {
+                    var header = new List<byte>();
+                    byte[] one = new byte[1];
+                    while (await stream.ReadAsync(one.AsMemory(0, 1)).ConfigureAwait(false) == 1)
+                    {
+                        header.Add(one[0]);
+                        int n = header.Count;
+                        if (n >= 4 && header[n - 4] == (byte)CR && header[n - 3] == (byte)LF
+                            && header[n - 2] == (byte)CR && header[n - 1] == (byte)LF) break;
+                    }
+
+                    string text = Encoding.ASCII.GetString(header.ToArray());
+                    long total = _content.LongLength;
+                    long start = 0;
+                    bool partial = false;
+                    foreach (string line in text.Split(new[] { crlf }, StringSplitOptions.None))
+                    {
+                        if (!line.StartsWith("Range:", StringComparison.OrdinalIgnoreCase)) continue;
+                        string spec = line["Range:".Length..].Trim();
+                        if (!spec.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase)) continue;
+                        string body = spec["bytes=".Length..];
+                        int dash = body.IndexOf('-');
+                        if (dash > 0 && long.TryParse(body[..dash], out long parsed) && parsed < total)
+                        {
+                            start = parsed;
+                            partial = true;
+                        }
+                    }
+
+                    long length = total - start;
+                    var head = new StringBuilder();
+                    head.Append(partial ? "HTTP/1.1 206 Partial Content" : "HTTP/1.1 200 OK").Append(crlf);
+                    head.Append("Accept-Ranges: bytes").Append(crlf);
+                    head.Append("Content-Type: video/mp4").Append(crlf);
+                    head.Append("Content-Length: ").Append(length).Append(crlf);
+                    if (partial) head.Append("Content-Range: bytes ").Append(start).Append('-').Append(total - 1).Append('/').Append(total).Append(crlf);
+                    head.Append("Connection: close").Append(crlf).Append(crlf);
+
+                    await stream.WriteAsync(Encoding.ASCII.GetBytes(head.ToString())).ConfigureAwait(false);
+                    await stream.WriteAsync(_content.AsMemory((int)start, (int)length)).ConfigureAwait(false);
+                    await stream.FlushAsync().ConfigureAwait(false);
+                }
+            }
+            catch
+            {
+                // 连接被对端关闭属正常路径。
+            }
+        }
+    }
+
     /// <summary>承载一次异步读字节数的 IUnknown（作为 MFCreateAsyncResult 的对象参数）。</summary>
-    private sealed class ProbeReadObject
+    private sealed unsafe class ProbeReadObject
     {
         private static readonly Guid IID_IUnknown = new("00000000-0000-0000-c000-000000000046");
         private static readonly IntPtr* Vtbl = CreateVtbl();
