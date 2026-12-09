@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoFrame.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["VideoFrame", "Width", "Height", "Format", "Resource", "Timestamp", "Duration", "KeyFrame", "ColorInfo", "RotationDegrees", "IsDisposed", "AccessMode", "TryRetain", "Release", "TryClone", "TryCopy", "Reset", "Dispose"]
+symbols: ["VideoFrame", "Width", "Height", "Format", "Resource", "Timestamp", "Duration", "KeyFrame", "ColorInfo", "RotationDegrees", "IsDisposed", "AccessMode", "DataOwner", "TryRetain", "Release", "TryClone", "TryCopy", "Reset", "Dispose"]
 lang: "zh-CN"
 ---
 # VideoFrame
@@ -124,6 +124,16 @@ public FrameAccessMode AccessMode { get; internal set; } = FrameAccessMode.Owned
 
 访问模式（默认 OwnedTransfer；TryRetain/TryClone 后置 SharedReference）。
 
+### DataOwner
+
+```csharp
+public IDisposable? DataOwner { get; internal set; }
+```
+
+随帧一并释放的原生所有权（可空）。
+
+零拷贝场景下用于钉住解码器切片等原生引用直到帧释放；与 `Resource` 一并级联释放。
+
 ### TryRetain
 
 ```csharp
@@ -161,7 +171,7 @@ public bool TryCopy(out VideoFrame? copy);
 ```csharp
 public VideoFrame(int width, int height, PixelFormat format, IFrameResource resource,
     TimeSpan timestamp, TimeSpan duration, bool keyFrame, VideoColorInfo? colorInfo = null,
-    int rotationDegrees = 0);
+    int rotationDegrees = 0, IDisposable? dataOwner = null);
 ```
 
 初始化 `VideoFrame` 的新实例。
@@ -177,6 +187,7 @@ public VideoFrame(int width, int height, PixelFormat format, IFrameResource reso
 - `keyFrame`：是否关键帧。
 - `colorInfo`：色彩空间描述（可空）。
 - `rotationDegrees`：显示旋转角度（0/90/180/270）。
+- `dataOwner`：随帧释放的原生所有权（可空）。
 
 ### 构造函数
 
@@ -193,7 +204,7 @@ public VideoFrame();
 ```csharp
 public void Reset(int width, int height, PixelFormat format, IFrameResource? resource,
     TimeSpan timestamp, TimeSpan duration, bool keyFrame, VideoColorInfo? colorInfo = null,
-    int rotationDegrees = 0);
+    int rotationDegrees = 0, IDisposable? dataOwner = null);
 ```
 
 重置帧状态，供 FramePool 复用。
@@ -210,6 +221,7 @@ public void Reset(int width, int height, PixelFormat format, IFrameResource? res
 - `keyFrame`：是否关键帧。
 - `colorInfo`：色彩空间描述（可空）。
 - `rotationDegrees`：显示旋转角度（0/90/180/270）。
+- `dataOwner`：随帧释放的原生所有权（可空）。
 
 ### Dispose
 

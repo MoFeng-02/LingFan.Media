@@ -38,6 +38,10 @@ Task OpenAsync(IMediaSource source, CancellationToken ct = default);
 
 打开媒体源。支持取消。
 
+**重复打开**：实例上已有会话时，本方法先释放上一会话的全部资源再装配新会话，不要求调用方先行停止或释放。
+
+**已释放**：实例已释放时抛 `ObjectDisposedException`。
+
 **参数**
 
 - `source`：媒体源。

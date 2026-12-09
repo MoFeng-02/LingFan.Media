@@ -38,6 +38,10 @@ Task OpenAsync(IMediaSource source, CancellationToken ct = default);
 
 Open the media source. Support cancellation.
 
+**Repeated Opening**: When a session already exists on the instance, this method first releases all resources from the previous session before assembling a new session, without requiring the caller to stop or release it first.
+
+**Released**: Thrown `ObjectDisposedException` when the instance is released.
+
 **Parameters**
 
 - `source`: Media source.

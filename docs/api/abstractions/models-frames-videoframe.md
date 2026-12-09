@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoFrame.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["VideoFrame", "Width", "Height", "Format", "Resource", "Timestamp", "Duration", "KeyFrame", "ColorInfo", "RotationDegrees", "IsDisposed", "AccessMode", "TryRetain", "Release", "TryClone", "TryCopy", "Reset", "Dispose"]
+symbols: ["VideoFrame", "Width", "Height", "Format", "Resource", "Timestamp", "Duration", "KeyFrame", "ColorInfo", "RotationDegrees", "IsDisposed", "AccessMode", "DataOwner", "TryRetain", "Release", "TryClone", "TryCopy", "Reset", "Dispose"]
 lang: "en-US"
 ---
 # VideoFrame
@@ -124,6 +124,16 @@ public FrameAccessMode AccessMode { get; internal set; } = FrameAccessMode.Owned
 
 Access mode (default OwnedTransfer; TryRetain/TryClone post-SharedReference).
 
+### DataOwner
+
+```csharp
+public IDisposable? DataOwner { get; internal set; }
+```
+
+Native ownership released with the frame (can be empty).
+
+In zero-copy scenarios, it is used to pin native references such as decoder slices until frame release; Released in cascade with `Resource`.
+
 ### TryRetain
 
 ```csharp
@@ -161,7 +171,7 @@ Copy one frame (delegate resource layer TryCopy, zero branches); The product is 
 ```csharp
 public VideoFrame(int width, int height, PixelFormat format, IFrameResource resource,
     TimeSpan timestamp, TimeSpan duration, bool keyFrame, VideoColorInfo? colorInfo = null,
-    int rotationDegrees = 0);
+    int rotationDegrees = 0, IDisposable? dataOwner = null);
 ```
 
 Initialize a new instance of `VideoFrame`.
@@ -177,6 +187,7 @@ Initialize a new instance of `VideoFrame`.
 - `keyFrame`: Whether keyframes are available.
 - `colorInfo`: Color space description (can be left empty).
 - `rotationDegrees`: Display rotation angle (0/90/180/270).
+- `dataOwner`: Native ownership released with the frame (can be empty).
 
 ### Constructor
 
@@ -193,7 +204,7 @@ For use only by frame object pools. The caller must populate the actual data usi
 ```csharp
 public void Reset(int width, int height, PixelFormat format, IFrameResource? resource,
     TimeSpan timestamp, TimeSpan duration, bool keyFrame, VideoColorInfo? colorInfo = null,
-    int rotationDegrees = 0);
+    int rotationDegrees = 0, IDisposable? dataOwner = null);
 ```
 
 Resets frame state for reuse by FramePool.
@@ -210,6 +221,7 @@ Release the old resource, set the new property value, and reset IsDisposed.
 - `keyFrame`: Whether keyframes are available.
 - `colorInfo`: Color space description (can be left empty).
 - `rotationDegrees`: Display rotation angle (0/90/180/270).
+- `dataOwner`: Native ownership released with the frame (can be empty).
 
 ### Dispose
 

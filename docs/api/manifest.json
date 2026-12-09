@@ -928,7 +928,7 @@
         "VideoFrameAvailable",
         "VideoDroppedFrames"
       ],
-      "sourceHash": "a493a32b9781e481224187c6ebffd515dc201589b737255c76920a55bbb42dd2",
+      "sourceHash": "ca209049d664aad14febee9cba76d19d0003682f801068024af4b614d4cb94cd",
       "project": "abstractions"
     },
     {
@@ -2020,6 +2020,7 @@
         "RotationDegrees",
         "IsDisposed",
         "AccessMode",
+        "DataOwner",
         "TryRetain",
         "Release",
         "TryClone",
@@ -2029,7 +2030,7 @@
         "Reset",
         "Dispose"
       ],
-      "sourceHash": "a562e97297eeb380fa74c8c9b12ee671ecff8bdb6fcd1a6d8e252b0ee0fe02d0",
+      "sourceHash": "a55c4080dc269ee9cb41ebf5fba01bcc27f253a2184956946444cdeb0cde9b85",
       "project": "abstractions"
     },
     {
@@ -2831,7 +2832,7 @@
       "page": "api/abstractions/interfaces-player-imediaplayer",
       "pageZh": "zh/api/abstractions/interfaces-player-imediaplayer",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Player/IMediaPlayer.cs",
-      "sourceHash": "a493a32b9781e481224187c6ebffd515dc201589b737255c76920a55bbb42dd2",
+      "sourceHash": "ca209049d664aad14febee9cba76d19d0003682f801068024af4b614d4cb94cd",
       "project": "abstractions",
       "types": [
         "IMediaPlayer"
@@ -3041,7 +3042,7 @@
       "page": "api/abstractions/models-frames-videoframe",
       "pageZh": "zh/api/abstractions/models-frames-videoframe",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoFrame.cs",
-      "sourceHash": "a562e97297eeb380fa74c8c9b12ee671ecff8bdb6fcd1a6d8e252b0ee0fe02d0",
+      "sourceHash": "a55c4080dc269ee9cb41ebf5fba01bcc27f253a2184956946444cdeb0cde9b85",
       "project": "abstractions",
       "types": [
         "VideoFrame"
