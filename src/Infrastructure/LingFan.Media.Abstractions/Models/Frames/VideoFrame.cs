@@ -48,6 +48,10 @@ public sealed class VideoFrame : IDisposableFrame
     /// <summary>访问模式（默认 OwnedTransfer；TryRetain/TryClone 后置 SharedReference）。</summary>
     public FrameAccessMode AccessMode { get; internal set; } = FrameAccessMode.OwnedTransfer;
 
+    /// <summary>随帧一并释放的原生所有权（可空）。</summary>
+    /// <remarks>零拷贝场景下用于钉住解码器切片等原生引用直到帧释放；与 <see cref="Resource"/> 一并级联释放。</remarks>
+    public IDisposable? DataOwner { get; internal set; }
+
     /// <summary>增加一份资源引用（原子）。资源不可共享或已释放返回 false。</summary>
     public bool TryRetain()
     {
@@ -105,9 +109,10 @@ public sealed class VideoFrame : IDisposableFrame
     /// <param name="keyFrame">是否关键帧。</param>
     /// <param name="colorInfo">色彩空间描述（可空）。</param>
     /// <param name="rotationDegrees">显示旋转角度（0/90/180/270）。</param>
+    /// <param name="dataOwner">随帧释放的原生所有权（可空）。</param>
     public VideoFrame(int width, int height, PixelFormat format, IFrameResource resource,
         TimeSpan timestamp, TimeSpan duration, bool keyFrame, VideoColorInfo? colorInfo = null,
-        int rotationDegrees = 0)
+        int rotationDegrees = 0, IDisposable? dataOwner = null)
     {
         Width = width;
         Height = height;
@@ -118,6 +123,7 @@ public sealed class VideoFrame : IDisposableFrame
         KeyFrame = keyFrame;
         ColorInfo = colorInfo;
         RotationDegrees = rotationDegrees;
+        DataOwner = dataOwner;
     }
 
     /// <summary>
@@ -148,12 +154,14 @@ public sealed class VideoFrame : IDisposableFrame
     /// <param name="keyFrame">是否关键帧。</param>
     /// <param name="colorInfo">色彩空间描述（可空）。</param>
     /// <param name="rotationDegrees">显示旋转角度（0/90/180/270）。</param>
+    /// <param name="dataOwner">随帧释放的原生所有权（可空）。</param>
     public void Reset(int width, int height, PixelFormat format, IFrameResource? resource,
         TimeSpan timestamp, TimeSpan duration, bool keyFrame, VideoColorInfo? colorInfo = null,
-        int rotationDegrees = 0)
+        int rotationDegrees = 0, IDisposable? dataOwner = null)
     {
         // 释放旧 Resource（安全：SoftwareFrameResource.Dispose 检查 _disposed）
         Resource?.Dispose();
+        DataOwner?.Dispose();
 
         Width = width;
         Height = height;
@@ -164,6 +172,7 @@ public sealed class VideoFrame : IDisposableFrame
         KeyFrame = keyFrame;
         ColorInfo = colorInfo;
         RotationDegrees = rotationDegrees;
+        DataOwner = dataOwner;
         AccessMode = FrameAccessMode.OwnedTransfer;
         IsDisposed = false;
     }
@@ -176,5 +185,6 @@ public sealed class VideoFrame : IDisposableFrame
         if (IsDisposed) return;
         IsDisposed = true;
         Resource?.Dispose();
+        DataOwner?.Dispose();
     }
 }
