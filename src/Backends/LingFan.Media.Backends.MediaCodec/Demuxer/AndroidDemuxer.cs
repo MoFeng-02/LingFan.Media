@@ -36,8 +36,9 @@ internal sealed partial class AndroidDemuxer : IMediaDemuxer
     private readonly ILogger<AndroidDemuxer> _logger;
 
     private MediaExtractor? _extractor;
-    private MediaDataSource? _dataSource;   // 仅无地址流路径使用；文件/URL 为 null
+    private MediaDataSource? _dataSource;   // 受管流路径（网络源与无地址流）使用；文件与其他地址为 null
     private IMediaStream? _stream;
+    private bool _useManagedTransport;      // 网络源走受管数据源（不把地址交给系统读取器）
 
     private bool _opened;
     private bool _disposed;
@@ -80,9 +81,16 @@ internal sealed partial class AndroidDemuxer : IMediaDemuxer
         ct.ThrowIfCancellationRequested();
         _stream = stream;
 
-        // 网络流预建连：仅无地址流（MediaDataSource 桥内同步读流）需要；
-        // 文件/URL 由系统读取器按地址原生打开，流本身不被读取（预建连只会白建一条连接）。
-        if (string.IsNullOrEmpty(stream.Location))
+        // 网络地址交给系统读取器会由它自行解析与建连，绕过受管链路的 SSRF 钉扎；
+        // 网络源一律改走受管数据源，读本库已按校验目标建好的连接。
+        _useManagedTransport = !string.IsNullOrEmpty(stream.Location) && IsHttpUrl(stream.Location);
+        if (_useManagedTransport && !OperatingSystem.IsAndroidVersionAtLeast(23))
+            throw new PlatformNotSupportedException(
+                "当前 Android API < 23，MediaDataSource 不可用；网络源无法走受管链路（地址式打开会绕过 SSRF 钉扎），故拒绝打开。");
+
+        // 受管流预建连：数据源桥内同步读流，必须先建连；
+        // 文件与其他地址由系统读取器按地址打开，流本身不被读取（预建连只会白建连接）。
+        if (_useManagedTransport || string.IsNullOrEmpty(stream.Location))
             await stream.ConnectAsync(ct).ConfigureAwait(false);
 
         // 伪异步：托管同步调用卸载线程池
@@ -110,7 +118,17 @@ internal sealed partial class AndroidDemuxer : IMediaDemuxer
         try
         {
             var location = _stream!.Location;
-            if (!string.IsNullOrEmpty(location) && !LooksLikeUrl(location))
+            if (_useManagedTransport || string.IsNullOrEmpty(location))
+            {
+                // 受管数据源：读本库已按校验目标建连的流（网络源与无地址流）。
+                // SetDataSource(MediaDataSource) 为 API 23+：低版本无法桥接，诚实失败。
+                if (!OperatingSystem.IsAndroidVersionAtLeast(23))
+                    throw new PlatformNotSupportedException(
+                        "当前 Android API < 23，MediaDataSource 不可用，无法桥接受管流；请使用文件源。");
+                _dataSource = new AndroidManagedDataSource(_stream);
+                extractor.SetDataSource(_dataSource);
+            }
+            else if (!LooksLikeUrl(location))
             {
                 // 本地文件（托管 SetDataSource(FileDescriptor,long,long)）：
                 // 经 fd 直读，绕开 NDK setDataSource 的路径/URI 解析差异（部分 ROM 对裸路径返回
@@ -120,11 +138,9 @@ internal sealed partial class AndroidDemuxer : IMediaDemuxer
                 using var fis = new FileInputStream(location!);
                 extractor.SetDataSource(fis.FD!, 0, fi.Length);
             }
-            else if (!string.IsNullOrEmpty(location))
+            else
             {
-                // http(s) URL：托管原生网络读取（native 到 native，无 CFI 问题）。
-                // 透传建议打开头（默认 User-Agent/用户自定义头/Cookie）：地址式打开若丢头，
-                // 防盗链源（Referer/UA/Cookie 校验）会直接 403。无头时用无参重载。
+                // 其他 scheme（content:// 等）：按地址交给系统读取器，透传建议打开头。
                 var openHeaders = _stream!.SuggestedOpenHeaders;
                 if (openHeaders is { Count: > 0 })
                 {
@@ -134,16 +150,6 @@ internal sealed partial class AndroidDemuxer : IMediaDemuxer
                 {
                     extractor.SetDataSource(location!);
                 }
-            }
-            else
-            {
-                // 无地址流（内存/透传）：托管 MediaDataSource 桥接 IMediaStream（API 23+，走 Java 绑定）。
-                // SetDataSource(MediaDataSource) 为 API 23+：低版本无法桥接，诚实失败（文件/URL 仍可用）。
-                if (!OperatingSystem.IsAndroidVersionAtLeast(23))
-                    throw new PlatformNotSupportedException(
-                        "当前 Android API < 23，MediaDataSource 不可用，无法桥接无地址流；请使用文件/URL 源。");
-                _dataSource = new AndroidManagedDataSource(_stream);
-                extractor.SetDataSource(_dataSource);
             }
 
             // 容器级格式 -> 元数据 + 轨道解析（一次性遍历各轨 MediaFormat）
@@ -168,6 +174,11 @@ internal sealed partial class AndroidDemuxer : IMediaDemuxer
     /// <summary>判定 location 是否带 URL scheme（http(s)://、content:// 等）；本地路径无 scheme。</summary>
     private static bool LooksLikeUrl(string location)
         => location.Contains("://", StringComparison.Ordinal);
+
+    /// <summary>判定 location 是否为 http(s) 地址（此类地址必须走受管链路，不得交给系统读取器）。</summary>
+    private static bool IsHttpUrl(string location)
+        => Uri.TryCreate(location, UriKind.Absolute, out var uri)
+           && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
     /// <inheritdoc/>
     public async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken ct = default)
