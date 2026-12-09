@@ -37,15 +37,6 @@ internal static partial class MFInterop
         IntPtr pAttributes,
         out IntPtr ppSourceReader);
 
-    /// <summary>从字节流创建源读取器。</summary>
-    [LibraryImport(MfreadwriteDll)]
-    [UnconditionalSuppressMessage("Trimming", "IL2050",
-        Justification = "返回 IntPtr（非 [ComImport] 类型），使用原始 vtable P/Invoke 包装。仅 Windows 运行时使用。")]
-    internal static partial int MFCreateSourceReaderFromByteStream(
-        IntPtr pByteStream,
-        IntPtr pAttributes,
-        out IntPtr ppSourceReader);
-
     /// <summary>创建属性存储。</summary>
     [LibraryImport(MfplatDll)]
     internal static partial int MFCreateAttributes(out IntPtr ppMFAttributes, uint cInitialSize);

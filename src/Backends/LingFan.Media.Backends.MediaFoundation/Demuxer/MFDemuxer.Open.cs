@@ -37,20 +37,14 @@ internal sealed partial class MFDemuxer
         _stream = stream;
 
         // 从 IMediaStream 获取 URL（文件路径或网络 URL）
+        // MFSourceReader 需要 URL 或 IMFByteStream。
+        // 不调用 stream.ConnectAsync：MF 按地址自建连接，流本身不会被读取（预建连只会白建一条连接）。
         _url = ExtractUrl(stream);
 
         if (string.IsNullOrEmpty(_url))
         {
             throw new NotSupportedException(
                 "MediaFoundation 后端当前仅支持 URL/文件路径源。对于流式输入，请使用 FFmpeg 后端。");
-        }
-
-        // 网络地址交给 MF 会由它自行解析与建连，绕过受管链路的 SSRF 钉扎；
-        // 网络源改用受管字节流：先由本库按已校验目标建连，再把流交给 SourceReader 读取。
-        if (IsHttpUrl(_url))
-        {
-            await stream.ConnectAsync(ct).ConfigureAwait(false);
-            _managedByteStream = new MfManagedByteStream(stream);
         }
 
         // 伪异步：MFCreateSourceReaderFromURL + 轨道解析为同步 COM 调用。
@@ -125,9 +119,7 @@ internal sealed partial class MFDemuxer
             IntPtr readerPtr;
             try
             {
-                hr = _managedByteStream != null
-                    ? MFInterop.MFCreateSourceReaderFromByteStream(_managedByteStream.ComObject, readerAttributes, out readerPtr)
-                    : MFInterop.MFCreateSourceReaderFromURL(url, readerAttributes, out readerPtr);
+                hr = MFInterop.MFCreateSourceReaderFromURL(url, readerAttributes, out readerPtr);
             }
             finally
             {
@@ -137,8 +129,7 @@ internal sealed partial class MFDemuxer
             }
             if (hr < 0 || readerPtr == IntPtr.Zero)
             {
-                string via = _managedByteStream != null ? "MFCreateSourceReaderFromByteStream" : "MFCreateSourceReaderFromURL";
-                throw new InvalidOperationException($"{via} 失败: HRESULT=0x{hr:X8}");
+                throw new InvalidOperationException($"MFCreateSourceReaderFromURL 失败: HRESULT=0x{hr:X8}");
             }
             _sourceReader = readerPtr;
             // 热路径缓存 ReadSample vtable 委托（绝对槽 9 -> index 6；mfreadwrite.idl 顺序：

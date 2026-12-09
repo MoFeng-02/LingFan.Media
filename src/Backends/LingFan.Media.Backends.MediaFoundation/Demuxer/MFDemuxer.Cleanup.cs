@@ -158,10 +158,6 @@ internal sealed partial class MFDemuxer
         _readerScheduler?.Shutdown(TimeSpan.Zero);
         _readerScheduler = null;
         _readerFactory = null;
-
-        // 受管字节流须在 SourceReader 释放之后回收（SourceReader 持有它的引用）。
-        _managedByteStream?.Dispose();
-        _managedByteStream = null;
     }
 
     /// <summary>协议失败分支：一切不动，有意泄漏并告警。绝不 Release / 置 NULL / 清容器 / 关调度器。</summary>
