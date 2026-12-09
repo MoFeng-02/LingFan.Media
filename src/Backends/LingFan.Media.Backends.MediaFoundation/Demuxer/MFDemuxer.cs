@@ -40,6 +40,7 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
 
     private string? _url;
     private IMediaStream? _stream;
+    private MfManagedByteStream? _managedByteStream; // 网络源经受管字节流读取（不把地址交给 MF 网络栈）
 
     private bool _opened;
     private bool _disposed;
@@ -171,5 +172,10 @@ internal sealed partial class MFDemuxer : IMediaDemuxer
         // 勿把 stream 强转 FileStream——实际类型为 FileMediaStream，永不命中，所有文件都会返回 null。
         return stream.Location;
     }
+
+    /// <summary>判定地址是否为 http(s)（此类地址必须经受管字节流读取，不得交给 MF 网络栈）。</summary>
+    private static bool IsHttpUrl(string location)
+        => Uri.TryCreate(location, UriKind.Absolute, out var uri)
+           && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
 }
