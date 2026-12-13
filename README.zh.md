@@ -55,7 +55,7 @@
 | GPU 零拷贝 —— MediaFoundation 后端（Windows：DXVA → DXGI 纹理 → D3D11 渲染器） | **已验证** |
 | VAAPI 硬件解码（Linux，FFmpeg 后端） | **已验证** |
 | GPU 零拷贝 —— FFmpeg 后端（Linux：Vulkan，VAAPI → dma_buf） | **已验证** |
-| GPU 零拷贝 —— FFmpeg 后端（Linux：OpenGL） | 已实现；Mesa 对单平面 tiling 导入的支持面有限，不支持时自动回落 CPU 上传（画面正确） |
+| GPU 零拷贝 —— FFmpeg 后端（Linux：OpenGL） | **已验证** |
 | Linux（FFmpeg + Vulkan / OpenGL + OpenAL；LibVLC 待验证） | **已验证**（本地文件端到端） |
 | 本地播放（Android，真机：MediaCodec 硬解 + 上屏链路） | **已验证** |
 | MediaCodec 硬件解码（Android，真机） | **已验证** |
@@ -76,9 +76,16 @@
 >
 > **GPU 零拷贝：** FFmpeg 后端把解码后的帧作为 GPU 纹理直接交由 D3D11 / Vulkan / OpenGL 渲染器导入上屏，不经过 CPU 回拷。该能力已在 Windows 验证，包含混合显卡场景——此时 Vulkan 物理设备会自动对齐到 D3D11 默认适配器，确保共享纹理在同一张 GPU 上被导入。Media Foundation 后端现在也走同一条路径——经 DXGI 纹理在解码器自己的 D3D11 设备上导入。LibVLC 3.x 通过回调 API 交付 CPU 像素，同样走 CPU 拷贝；LibVLC 的真·零拷贝需要 libvlc 4.0，目前尚未采用。
 >
-> **Linux 上的硬件解码与零拷贝：** FFmpeg 后端经 VAAPI 硬解（Intel iHD 实测），导出的 dma_buf 由 Vulkan 渲染器直接导入上屏（已实测）；渲染器与解码 GPU 的厂商对齐是自动的（跨厂商导入受限于 tiling 布局的厂商私有语义，不作支持）。OpenGL 渲染器同样走 dma_buf 导入，但部分 Mesa 驱动对单平面 tiling 组合的导入支持面有限——不支持时自动回落 CPU 上传，画面始终正确。导出前统一执行 `vaSyncSurface` 栅栏，确保外部消费读到完整帧。
+> **Linux 上的硬件解码与零拷贝：** FFmpeg 后端经 VAAPI 硬解（Intel iHD 实测），导出的 dma_buf 由 Vulkan 与 OpenGL 渲染器直接导入上屏（均已实测），8-bit（NV12）与 10-bit（P010）内容都走 GPU 零拷贝；渲染器与解码 GPU 的厂商对齐是自动的（跨厂商导入受限于 tiling 布局的厂商私有语义，不作支持）。导入被驱动拒绝时自动回落 CPU 传输，画面始终正确。导出前统一执行 `vaSyncSurface` 栅栏，确保外部消费读到完整帧。
 >
 > **Android 上的硬件解码与零拷贝：** MediaCodec 后端经 Surface/AHardwareBuffer 输出（含 c2 硬件解码器优先策略），解码内容经 GLES/EGL 桥接为 AHB，由 Skia GPU 渲染器同设备直接采样上屏——真机验证通过。跨厂商设备保留 ByteBuffer CPU 路径作为回落。音频经 OpenSL ES / AAudio 输出（已实现）。
+
+## 验证设备
+
+| 平台 | 设备 | CPU | 内存 | 显卡 |
+| --- | --- | --- | --- | --- |
+| Windows | Acer Nitro AN515-45 | AMD Ryzen 7 5800H（8 核 16 线程） | 16 GB | 集显 AMD Radeon Graphics；独显 NVIDIA GeForce RTX 3060 Laptop GPU |
+| Linux | Balrog-T50(TI) | Intel Core i5-8300H（8 线程） | 8 GB | 集显 Intel UHD Graphics 630；独显 NVIDIA GeForce GTX 1050 Mobile |
 
 ## 安装
 

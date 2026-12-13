@@ -55,7 +55,7 @@ The library is further along in some areas than others. The table below marks ea
 | GPU zero-copy — MediaFoundation backend (Windows: DXVA → DXGI texture → D3D11 renderer) | **Validated** |
 | VAAPI hardware decode (Linux, FFmpeg backend) | **Validated** |
 | GPU zero-copy — FFmpeg backend (Linux: Vulkan, VAAPI → dma_buf) | **Validated** |
-| GPU zero-copy — FFmpeg backend (Linux: OpenGL) | Implemented; Mesa support for single-plane tiled imports varies, automatic fallback to CPU upload keeps the picture correct |
+| GPU zero-copy — FFmpeg backend (Linux: OpenGL) | **Validated** |
 | Linux (FFmpeg + Vulkan / OpenGL + OpenAL; LibVLC pending validation) | **Validated** (local file, end-to-end) |
 | Local playback (Android, real device: MediaCodec hardware decode + presentation chain) | **Validated** |
 | MediaCodec hardware decode (Android, real device) | **Validated** |
@@ -76,9 +76,16 @@ The library is further along in some areas than others. The table below marks ea
 >
 > **GPU zero-copy:** The FFmpeg backend presents decoded frames as GPU textures that the D3D11 / Vulkan / OpenGL renderers import directly, with no CPU round-trip. This is validated on Windows, including hybrid-GPU systems where the Vulkan physical device is automatically aligned to the D3D11 default adapter so the shared texture is imported on the same GPU. The Media Foundation backend now does the same through DXGI textures imported on the decoder's own D3D11 device. LibVLC 3.x delivers CPU pixels through its callback API, so it also uses a CPU copy; true zero-copy for LibVLC requires libvlc 4.0 and is not yet adopted.
 >
-> **Linux hardware decode & zero-copy:** The FFmpeg backend hardware-decodes through VAAPI (validated on Intel iHD), and the exported dma_buf is imported directly by the Vulkan renderer for presentation (validated). Renderer-to-decoder GPU vendor alignment is automatic — cross-vendor imports are not supported, since tiled layouts carry vendor-private semantics. The OpenGL renderer uses the same dma_buf import; some Mesa drivers have limited support for single-plane tiled combinations and fall back to CPU upload automatically, always keeping the picture correct. A `vaSyncSurface` fence is issued before export so external consumers always observe fully decoded frames.
+> **Linux hardware decode & zero-copy:** The FFmpeg backend hardware-decodes through VAAPI (validated on Intel iHD), and the exported dma_buf is imported directly by both the Vulkan and OpenGL renderers for presentation (both validated), with 8-bit (NV12) and 10-bit (P010) content both taking the GPU zero-copy path. Renderer-to-decoder GPU vendor alignment is automatic — cross-vendor imports are not supported, since tiled layouts carry vendor-private semantics. When the driver rejects an import the pipeline falls back to a CPU transfer automatically, always keeping the picture correct. A `vaSyncSurface` fence is issued before export so external consumers always observe fully decoded frames.
 >
 > **Android hardware decode & zero-copy:** The MediaCodec backend outputs through Surface/AHardwareBuffer (with a c2 hardware-decoder preference), decoded content is bridged through GLES/EGL into an AHB, and the Skia GPU renderer samples it directly on the same device — validated on real hardware. Cross-vendor devices keep a ByteBuffer CPU path as the fallback. Audio plays through OpenSL ES / AAudio (implemented).
+
+## Validated hardware
+
+| Platform | Device | CPU | Memory | Graphics |
+| --- | --- | --- | --- | --- |
+| Windows | Acer Nitro AN515-45 | AMD Ryzen 7 5800H (8 cores / 16 threads) | 16 GB | Integrated AMD Radeon Graphics; discrete NVIDIA GeForce RTX 3060 Laptop GPU |
+| Linux | Balrog-T50(TI) | Intel Core i5-8300H (8 threads) | 8 GB | Integrated Intel UHD Graphics 630; discrete NVIDIA GeForce GTX 1050 Mobile |
 
 ## Installation
 
