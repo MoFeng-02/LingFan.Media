@@ -113,13 +113,15 @@ internal sealed partial class FFmpegVideoDecoder
     /// P010(NV12 布局、16-bit 样本) CPU 解包为 BGRA32 的单一收敛点。
     /// </summary>
     /// <remarks>
-    /// <para>10-bit 值经 <see cref="Read10Bit"/> 取 16-bit 字的低 10 位（右对齐，0..1023），
+    /// <para>10-bit 值经 <see cref="ReadP010Sample"/> 取 16-bit 字的<b>高 10 位</b>（左对齐，0..1023；
+    /// P010 按 DRM_FORMAT_P010 定义把值放在高位，与右对齐的 yuv420p10 相反，二者不可共用读取函数），
     /// 再套用与 NV12 GPU 着色器 / Skia CPU 兜底
     /// 完全一致的 BT.601 全范围系数（Rv=1.402, Gu=0.344136, Gv=0.714136, Bu=1.772），
-    /// 保证 10-bit 与 8-bit 帧色彩不漂移、无静默降精度。这是「10-bit 上屏」的唯一正确入口；
-    /// 真·GPU 10-bit 零拷贝着色器（采 unorm16）留作未来增强。</para>
-    /// <para>P010 唯一来源是 FFmpeg 软解（MF 解码器硬编码只产 NV12），故解包只落在解码侧，
-    /// 渲染器永远只消费 BGRA32，三渲染器（D3D11/OpenGL/Vulkan）+ Skia 均免改。</para>
+    /// 保证 10-bit 与 8-bit 帧色彩不漂移、无静默降精度。这是 10-bit 走 CPU 传输时的唯一正确入口；
+    /// GPU 零拷贝路径由生产者按 P010 直接导入（见 <c>OpenGLGpuFrameProducer</c> / <c>VulkanGpuFrameProducer</c>）。</para>
+    /// <para>P010 来源为 FFmpeg 软解与 VAAPI 硬解的 CPU 回落（<c>av_hwframe_transfer_data</c>）；
+    /// MF 解码器硬编码只产 NV12。解包只落在解码侧，渲染器永远只消费 BGRA32，
+    /// 三渲染器（D3D11/OpenGL/Vulkan）+ Skia 均免改。</para>
     /// </remarks>
     private static unsafe SoftwareFrameResource CreateP010ToBgraResource(
         AVFrame* avFrame, int width, int height)
@@ -152,9 +154,9 @@ internal sealed partial class FFmpegVideoDecoder
             byte* dstRow = dst + (nint)y * (width * 4);
             for (int x = 0; x < width; x++)
             {
-                int yVal = Read10Bit(yRow, x, bigEndian);
-                int uVal = Read10Bit(uvRow, (x >> 1) * 2, bigEndian);
-                int vVal = Read10Bit(uvRow, (x >> 1) * 2 + 1, bigEndian);
+                int yVal = ReadP010Sample(yRow, x, bigEndian);
+                int uVal = ReadP010Sample(uvRow, (x >> 1) * 2, bigEndian);
+                int vVal = ReadP010Sample(uvRow, (x >> 1) * 2 + 1, bigEndian);
 
                 double yf = yVal / 1023.0;
                 double uf = uVal / 1023.0 - 0.5;
@@ -179,10 +181,10 @@ internal sealed partial class FFmpegVideoDecoder
     /// YUV420P10(三平面、10bit 右对齐存于 16-bit 字低 10 位) CPU 解包为 BGRA32 的单一收敛点。
     /// </summary>
     /// <remarks>
-    /// <para>与 <see cref="CreateP010ToBgraResource"/> 共用同一套 BT.601 全范围系数与
-    /// <see cref="Read10Bit"/>（取右对齐 16-bit 字的低 10 位），仅平面布局不同：Y/U/V 各自独立平面，
-    /// 色度按 2x2 子采样。ffmpeg 软解 10-bit HEVC 主流出帧即为此布局，故这是「10-bit 上屏」
-    /// 真正会被触发的主路径。</para>
+    /// <para>与 <see cref="CreateP010ToBgraResource"/> 共用同一套 BT.601 全范围系数；样本读取用
+    /// <see cref="Read10Bit"/>（取右对齐 16-bit 字的低 10 位；P010 为左对齐，用 <see cref="ReadP010Sample"/>），
+    /// 平面布局不同：Y/U/V 各自独立平面，色度按 2x2 子采样。ffmpeg 软解 10-bit HEVC 主流出帧即为此布局，
+    /// 故这是「10-bit 上屏」真正会被触发的主路径。</para>
     /// <para>渲染器永远只消费 BGRA32（资源 Format 已为 BGRA32），三渲染器 + Skia 均免改。</para>
     /// </remarks>
     private static unsafe SoftwareFrameResource CreateYuv420P10ToBgraResource(
@@ -244,11 +246,15 @@ internal sealed partial class FFmpegVideoDecoder
         return resource;
     }
 
-    /// <summary>从 16-bit 半平面读出第 <paramref name="sampleIndex"/> 个样本的 10-bit 值(0..1023)。</summary>
+    /// <summary>从右对齐 10-bit 平面（yuv420p10 等）读出第 <paramref name="sampleIndex"/> 个样本的值(0..1023)。</summary>
     /// <remarks>
-    /// 本机 ffmpeg 将 10-bit 值<b>右对齐</b>存入 16-bit 字（值位于低 10 位，高 6 位填零），
+    /// ffmpeg 的 10-bit 平面格式把值<b>右对齐</b>存入 16-bit 字（值位于低 10 位，高 6 位填零），
     /// 故直接取低 10 位即可，不要做 <c>raw &gt;&gt; 6</c>（那会把中性色度 512 错读成 8，导致满屏绿）。
+    /// P010 为左对齐（值在高位），须用 <see cref="ReadP010Sample"/>。
     /// </remarks>
+    /// <param name="plane">平面首地址。</param>
+    /// <param name="sampleIndex">样本序号（每样本 2 字节）。</param>
+    /// <param name="bigEndian">大端字节序。</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static unsafe int Read10Bit(byte* plane, int sampleIndex, bool bigEndian)
     {
@@ -257,6 +263,24 @@ internal sealed partial class FFmpegVideoDecoder
             ? (ushort)((p[0] << 8) | p[1])
             : (ushort)((p[1] << 8) | p[0]);
         return raw & 0x3FF; // 10-bit 右对齐：值位于低 10 位 => 0..1023
+    }
+
+    /// <summary>从 P010 半平面读出第 <paramref name="sampleIndex"/> 个样本的 10-bit 值(0..1023)。</summary>
+    /// <remarks>
+    /// P010（DRM_FORMAT_P010）把 10-bit 值<b>左对齐</b>存入 16-bit 字（值位于高 10 位，低 6 位填零），
+    /// 故须右移 6 位取值；按右对齐读取会把每个样本读错。
+    /// </remarks>
+    /// <param name="plane">平面首地址。</param>
+    /// <param name="sampleIndex">样本序号（每样本 2 字节）。</param>
+    /// <param name="bigEndian">大端字节序（P010BE）。</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static unsafe int ReadP010Sample(byte* plane, int sampleIndex, bool bigEndian)
+    {
+        byte* p = plane + (nint)sampleIndex * 2;
+        ushort raw = bigEndian
+            ? (ushort)((p[0] << 8) | p[1])
+            : (ushort)((p[1] << 8) | p[0]);
+        return (raw >> 6) & 0x3FF; // 10-bit 左对齐：值位于高 10 位 => 0..1023
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
