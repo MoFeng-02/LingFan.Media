@@ -133,12 +133,20 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     }
 
     /// <summary>
-    /// 在一次性命令缓冲内记录 NV12->RGBA 转换，提交并等待 GPU 完成。NV12 平面视图须于提交完成后经
+    /// 在一次性命令缓冲内记录双平面 YUV->RGBA 转换，提交并等待 GPU 完成。平面视图须于提交完成后经
     /// <see cref="VulkanNv12ToRgbaConverter.DestroyPlaneViews"/> 销毁。
     /// </summary>
-    private unsafe bool TryConvertNv12(Image nv12Image, ref (ImageView Y, ImageView UV) planeViews, Image rgbaImage, ImageView rgbaView, uint width, uint height, Format targetFormat)
+    /// <param name="nv12Image">导入的双平面源图像（8-bit NV12 或 10-bit P010）。</param>
+    /// <param name="planeViews">输出：按位深创建的 Y/UV 平面视图。</param>
+    /// <param name="rgbaImage">RGBA 目标图像。</param>
+    /// <param name="rgbaView">RGBA 目标视图。</param>
+    /// <param name="width">宽度（像素）。</param>
+    /// <param name="height">高度（像素）。</param>
+    /// <param name="targetFormat">RGBA 目标格式。</param>
+    /// <param name="tenBit">源为 10-bit（P010）时为 <see langword="true"/>，平面视图取 R16/R16G16。</param>
+    private unsafe bool TryConvertNv12(Image nv12Image, ref (ImageView Y, ImageView UV) planeViews, Image rgbaImage, ImageView rgbaView, uint width, uint height, Format targetFormat, bool tenBit)
     {
-        planeViews = _converter!.CreatePlaneViews(nv12Image);
+        planeViews = _converter!.CreatePlaneViews(nv12Image, tenBit);
 
         VulkanNative.ResetCommandBuffer(_cmdBuffer, CommandBufferResetFlags.None);
         var beginInfo = new CommandBufferBeginInfo

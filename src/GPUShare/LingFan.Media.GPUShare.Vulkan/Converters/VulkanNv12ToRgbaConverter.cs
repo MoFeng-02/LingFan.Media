@@ -104,12 +104,12 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
     /// <summary>
     /// 把 NV12 源图像转成<b>调用方提供的</b> RGBA 目标图像（同命令缓冲内记录；目标置于 <see cref="ImageLayout.TransferSrcOptimal"/>）。
     /// 用于 <c>VulkanGpuFrameProducer</c> 导入 NV12 外部纹理场景：RGBA 目标由调用方创建并拥有（交付 <c>VulkanImageResource</c>），
-    /// 转换器不缓存、不持有该目标（避免与内部离屏目标冲突）。平面视图须经 <see cref="CreatePlaneViews"/> 创建、
+    /// 转换器不缓存、不持有该目标（避免与内部离屏目标冲突）。平面视图须经 <see cref="CreatePlaneViews(Image, bool)"/> 创建、
     /// 命令提交完成后经 <see cref="DestroyPlaneViews"/> 销毁。
     /// </summary>
     /// <param name="cmd">正在记录的命令缓冲（调用方持有锁）。</param>
     /// <param name="nv12Source">NV12 VkImage。</param>
-    /// <param name="planeViews">调用方经 <see cref="CreatePlaneViews"/> 创建的 Y/UV 平面视图（提交完成后经 <see cref="DestroyPlaneViews"/> 销毁）。</param>
+    /// <param name="planeViews">调用方经 <see cref="CreatePlaneViews(Image, bool)"/> 创建的 Y/UV 平面视图（提交完成后经 <see cref="DestroyPlaneViews"/> 销毁）。</param>
     /// <param name="srcLayout">NV12 源交付布局（导入纹理传 Undefined）。</param>
     /// <param name="width">宽度（像素）。</param>
     /// <param name="height">高度（像素）。</param>

@@ -251,21 +251,43 @@ internal sealed partial class FFmpegVideoDecoder
             return TransferHardwareFrameToCpu(avFrame);
 
         var frameOwner = new SafeAVFrameHandle((nint)clone);
+        // 零拷贝成功时克隆帧所有权随纹理转移，finally 不得再释放。
+        bool ownerTransferred = false;
         try
         {
             // VAAPI 零拷贝会话级锁定：首次导出/导入失败即判定「本环境零拷贝不可用」（如 Xvfb/llvmpipe
             // 无法导入 GPU dma_buf），后续帧直接 CPU 传输——逐帧重试导出+导入只空耗并刷屏。
             if (!_vaZeroCopyUnavailable
-                && _vaApiExport.TryExportSurfaceToDmaBuf(_vaDisplay, surfaceId, out var desc) && desc is not null
-                && _gpuProducer is not null)
+                && _vaApiExport.TryExportSurfaceToDmaBuf(_vaDisplay, surfaceId, out var desc) && desc is not null)
             {
+                // 导出成功即取得 fd 所有权：此后凡不调用 TryImport 的出口，都由本方法关闭全部 fd（单一责任人）。
+                if (_gpuProducer is null)
+                {
+                    CloseExportedFds(desc);
+                    _vaZeroCopyUnavailable = true;
+                    _logger.LogWarning("VAAPI 零拷贝无匹配 GPU 生产者，本次会话回落 CPU 传输（仍为硬解）。");
+                    return TransferHardwareFrameToCpu(clone);
+                }
+
+                if (!TryResolveZeroCopyFormat(desc, out PixelFormat importFormat, out string? rejectReason))
+                {
+                    // 生产者只按 NV12 / P010 双平面语义导入：其它 fourcc 的平面布局不同，
+                    // 导入可能被驱动接受而像素语义错误，必须在此 fail-closed 回落 CPU 传输。
+                    CloseExportedFds(desc);
+                    _vaZeroCopyUnavailable = true;
+                    _logger.LogWarning(
+                        "VAAPI dma_buf 布局不可零拷贝导入（{Reason}），本次会话回落 CPU 传输（仍为硬解）。",
+                        rejectReason);
+                    return TransferHardwareFrameToCpu(clone);
+                }
+
                 var source = new GpuFrameImportSource
                 {
                     Kind = GpuFrameImportKind.LinuxDmaBufFd,
                     Handle = (nint)desc.ObjectFds![0],
                     Width = width,
                     Height = height,
-                    Format = PixelFormat.NV12,
+                    Format = importFormat,
                     DrmModifier = desc.Modifier,
                     DrmFourcc = (int)desc.DrmFourcc,
                     PlaneCount = desc.PlaneOffsets!.Length,
@@ -274,16 +296,27 @@ internal sealed partial class FFmpegVideoDecoder
                     PlanePitches = desc.PlanePitches,
                     SubresourceIndex = 0,
                     ArrayLayers = 1,
+                    // 寿命钉扎：dma_buf 导出只交出缓冲引用，不复制像素；EGLImage/GL 纹理采样的
+                    // 仍是 VA surface 的底层内存。克隆帧一旦释放，VA surface 立刻回池并被后续解码
+                    // 覆写，纹理便读到「正在被写入」的像素——表现为画面在若干个已解码帧之间来回闪。
+                    // 故克隆帧必须活到纹理 Dispose，由生产者挂接纹理寿命（契约见 GpuFrameImportSource）。
+                    LifetimeOwner = frameOwner,
                 };
+                // 所有权契约：自调用 TryImport 起转移给生产者——失败时生产者负责释放，
+                // 成功时挂接纹理寿命。故此处先置位，finally 只在「从未调用 TryImport」时释放。
+                ownerTransferred = true;
                 if (_gpuProducer.TryImport(source, out var tex) && tex is not null)
                 {
                     var frame = _framePool?.Rent() ?? new VideoFrame();
-                    frame.Reset(width, height, PixelFormat.NV12, tex, timestamp, duration, keyFrame);
+                    frame.Reset(width, height, importFormat, tex, timestamp, duration, keyFrame);
                     System.Threading.Interlocked.Increment(ref _gpuZeroCopyFrames);
                     return frame;
                 }
+                // 导入被拒：生产者已按契约释放 LifetimeOwner（clone 引用已归还），clone 不可再用；
+                // 回落须基于仍存活的源帧 avFrame 重新传输（其寿命由 DecodeCore 的 finally 管理）。
                 _vaZeroCopyUnavailable = true;
                 _logger.LogWarning("VAAPI dma_buf 导入未接受（S_OK≠被接受），本次会话回落 CPU 传输（零拷贝已锁定关闭）。");
+                return TransferHardwareFrameToCpu(avFrame);
             }
             else if (!_vaZeroCopyUnavailable)
             {
@@ -298,13 +331,88 @@ internal sealed partial class FFmpegVideoDecoder
         {
             _vaZeroCopyUnavailable = true;
             _logger.LogWarning(ex, "VAAPI 零拷贝导出/导入异常，本次会话回落 CPU 传输（零拷贝已锁定关闭）。");
-            return TransferHardwareFrameToCpu(clone);
+            // clone 可能已在失败出口被生产者释放（所有权已转移），回落一律以仍存活的 avFrame 为准。
+            return TransferHardwareFrameToCpu(avFrame);
         }
         finally
         {
-            frameOwner.Dispose(); // 释放克隆帧（av_frame_free）；dma_buf 已由 GL/VK 纹理持有独立引用
+            // 未转移所有权才在此释放克隆帧（av_frame_free）；零拷贝成功时由纹理 Dispose 释放。
+            if (!ownerTransferred)
+                frameOwner.Dispose();
         }
     }
+
+    /// <summary>
+    /// 判定本次导出的 dma_buf 能否零拷贝导入，并给出对应的像素格式（fail-closed 判据）。
+    /// </summary>
+    /// <remarks>
+    /// <para>生产者按双平面语义导入：NV12（Y 作 R8、UV 作 GR88）与 P010（Y 作 R16、UV 作 GR16；
+    /// Vulkan 为对应双平面图像格式）。导出为其它 fourcc 时平面布局不同，驱动可能接受导入而采样结果
+    /// 语义错误，故此处显式拒绝，由调用方回落 CPU 传输（仍为硬解）。</para>
+    /// </remarks>
+    /// <param name="desc">本次导出的 dma_buf 描述符。</param>
+    /// <param name="format">可导入时为本次导出的像素格式（NV12 / P010）。</param>
+    /// <param name="reason">拒绝原因（可导入时为 <see langword="null"/>），供日志诊断。</param>
+    /// <returns><see langword="true"/>=布局可零拷贝导入；<see langword="false"/>=须回落 CPU 传输。</returns>
+    private static bool TryResolveZeroCopyFormat(VaApiDmaBufDescriptor desc, out PixelFormat format, out string? reason)
+    {
+        const uint DrmFourccNv12 = 0x3231564E; // DRM_FORMAT_NV12
+        const uint DrmFourccP010 = 0x30313050; // DRM_FORMAT_P010
+        uint bytesPerSample;
+        if (desc.DrmFourcc == DrmFourccNv12)
+        {
+            format = PixelFormat.NV12;
+            bytesPerSample = 1;
+        }
+        else if (desc.DrmFourcc == DrmFourccP010)
+        {
+            format = PixelFormat.P010;
+            bytesPerSample = 2;
+        }
+        else
+        {
+            format = PixelFormat.NV12;
+            reason = $"fourcc=0x{desc.DrmFourcc:X8} 非 NV12/P010";
+            return false;
+        }
+
+        if (desc.LayerCount != 1 || desc.ObjectFds is not { Length: 1 })
+        {
+            reason = $"层数={desc.LayerCount} 对象数={desc.ObjectFds?.Length ?? 0} 非 composed 单 fd";
+            return false;
+        }
+        if (desc.PlaneOffsets is not { Length: >= 2 } || desc.PlanePitches is not { Length: >= 2 })
+        {
+            reason = "平面数不足 2";
+            return false;
+        }
+        if (desc.PlaneObjectIndices is { Length: >= 2 } planeObjects && (planeObjects[0] != 0 || planeObjects[1] != 0))
+        {
+            reason = "两平面未共享同一对象";
+            return false;
+        }
+        // 行字节数：Y 平面 = 宽 × 每样本字节；UV 平面 = 宽/2 个色度对 × 2 分量 × 每样本字节 = 宽 × 每样本字节。
+        uint rowBytes = (uint)desc.Width * bytesPerSample;
+        if (desc.PlanePitches[0] < rowBytes || desc.PlanePitches[1] < rowBytes)
+        {
+            reason = $"平面步幅 {desc.PlanePitches[0]}/{desc.PlanePitches[1]} 小于行字节数 {rowBytes}";
+            return false;
+        }
+        reason = null;
+        return true;
+    }
+
+    /// <summary>关闭一次导出产生的全部 dma_buf fd（不调用 TryImport 的出口必须调用，防 fd 泄漏）。</summary>
+    /// <param name="desc">本次导出的 dma_buf 描述符（其 fd 所有权在导出后归调用方）。</param>
+    private static void CloseExportedFds(VaApiDmaBufDescriptor desc)
+    {
+        if (desc.ObjectFds is null) return;
+        foreach (int fd in desc.ObjectFds)
+            if (fd >= 0) _ = close(fd);
+    }
+
+    [LibraryImport("libc")]
+    private static partial int close(int fd);
 
     /// <summary>
     /// 从 MediaCodec 表面模式输出的 AVFrame 创建 VideoFrame（零拷贝送显路径）。

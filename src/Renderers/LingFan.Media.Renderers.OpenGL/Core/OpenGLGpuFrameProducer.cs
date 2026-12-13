@@ -74,10 +74,14 @@ public sealed partial class OpenGLGpuFrameProducer : IGpuFrameProducer, IDisposa
         try
         {
             if (source.Handle == IntPtr.Zero)
+            {
+                source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
                 return false;
+            }
             if (source.Width <= 0 || source.Height <= 0)
             {
                 CloseUnconsumedHandle(source); // 早退出口：句柄未被消费，须关闭防泄漏（单一责任人）
+                source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
                 return false;
             }
 
@@ -88,6 +92,7 @@ public sealed partial class OpenGLGpuFrameProducer : IGpuFrameProducer, IDisposa
 
             // Android / iOS：后续端点（AHardwareBuffer / IOSurface），当前回落软解。
             CloseUnconsumedHandle(source); // 不支持端点出口：句柄未被消费，须关闭防泄漏（单一责任人）
+            source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
             return false;
         }
         catch (Exception ex)
@@ -96,6 +101,7 @@ public sealed partial class OpenGLGpuFrameProducer : IGpuFrameProducer, IDisposa
                 "OpenGL 零拷贝导入失败，回落软件解码（S_OK≠被接受：导入行为副作用未成立）。");
             texture?.Dispose();
             texture = null;
+            source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约；SafeHandle 释放幂等）
             return false;
         }
     }

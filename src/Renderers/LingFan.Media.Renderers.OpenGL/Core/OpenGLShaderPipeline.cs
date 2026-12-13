@@ -126,6 +126,32 @@ internal sealed unsafe partial class OpenGLShaderPipeline : IDisposable
 
     private static string NvFragmentSource => Bt601Shaders.NvFragmentSource;
 
+    // P010（10-bit）单通道 UV 变体：UV 平面按 R16 全宽导入（每行 = 宽/2 个色度对 × 2 样本），
+    // U/V 为相邻样本，故按色度对取两个相邻样本；Y 平面同为 R16，采样值即归一化 10-bit。
+    // BT.601 系数模板（可读真源落点 Targets/Colorimetry/Bt601FullRange.props，构建期注入生成 Bt601Shaders.NvSplitFragmentSource）
+    private const string NvSplitFragmentSourceTemplate = """
+        #version 330 core
+        in vec2 vUV;
+        out vec4 fragColor;
+        uniform sampler2D uY;
+        uniform sampler2D uUV;
+        uniform int uUVWidth;
+        void main() {
+            float y = texture(uY, vUV).r;
+            float w = float(uUVWidth);
+            // 第 n 个色度对的 U/V 位于样本序号 2n 与 2n+1；取样本中心避免线性过滤串色。
+            float pairBase = floor(vUV.x * w * 0.5) * 2.0;
+            float u = texture(uUV, vec2((pairBase + 0.5) / w, vUV.y)).r;
+            float v = texture(uUV, vec2((pairBase + 1.5) / w, vUV.y)).r;
+            float r = y + 1.402 * (v - 0.5);
+            float g = y - 0.344136 * (u - 0.5) - 0.714136 * (v - 0.5);
+            float b = y + 1.772 * (u - 0.5);
+            fragColor = vec4(clamp(r, 0.0, 1.0), clamp(g, 0.0, 1.0), clamp(b, 0.0, 1.0), 1.0);
+        }
+        """;
+
+    private static string NvSplitFragmentSource => Bt601Shaders.NvSplitFragmentSource;
+
     private readonly ILogger? _logger;
     private bool _disposed;
     private bool _initialized;
@@ -153,6 +179,10 @@ internal sealed unsafe partial class OpenGLShaderPipeline : IDisposable
     private int _nvUY;
     private int _nvUUV;
     private int _nvUSwap;
+    private uint _nvSplitProgram;
+    private int _nvSplitUY;
+    private int _nvSplitUUV;
+    private int _nvSplitUUVWidth;
 
     // 帧纹理缓存（0=Y/RGB，1=U/UV，2=V）
     private readonly uint[] _planeTextures = new uint[3];
@@ -215,7 +245,8 @@ internal sealed unsafe partial class OpenGLShaderPipeline : IDisposable
         if (_rgbProgram != 0) GLNative.DeleteProgram(_rgbProgram);
         if (_yuvProgram != 0) GLNative.DeleteProgram(_yuvProgram);
         if (_nvProgram != 0) GLNative.DeleteProgram(_nvProgram);
-        _rgbProgram = _yuvProgram = _nvProgram = 0;
+        if (_nvSplitProgram != 0) GLNative.DeleteProgram(_nvSplitProgram);
+        _rgbProgram = _yuvProgram = _nvProgram = _nvSplitProgram = 0;
         if (_vao != 0) { fixed (uint* p = &_vao) GLNative.DeleteVertexArrays(1, p); }
         if (_vbo != 0) { fixed (uint* p = &_vbo) GLNative.DeleteBuffers(1, p); }
         _vao = _vbo = 0;

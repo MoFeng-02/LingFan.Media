@@ -32,15 +32,17 @@ public static unsafe class EglDmaBufImport
     /// <summary>EGL_DMA_BUF_PLANE0_PITCH_EXT：平面 0 行距（pitch）属性键。</summary>
     public const int EglDmaBufPlane0PitchExt = 0x3274; // EGL_DMA_BUF_PLANE0_PITCH_EXT
     /// <summary>EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT：平面 0 DRM modifier 低 32 位属性键。</summary>
-    public const int EglDmaBufPlane0ModifierLoExt = 0x3275; // EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT
+    public const int EglDmaBufPlane0ModifierLoExt = 0x3443; // EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT
     /// <summary>EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT：平面 0 DRM modifier 高 32 位属性键。</summary>
-    public const int EglDmaBufPlane0ModifierHiExt = 0x3276; // EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT
+    public const int EglDmaBufPlane0ModifierHiExt = 0x3444; // EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT
     /// <summary>EGL_LINUX_DRM_FOURCC_EXT：导入属性表的 DRM fourcc 像素格式键。</summary>
     public const int EglLinuxDrmFourccExt = 0x3271;    // EGL_LINUX_DRM_FOURCC_EXT
     /// <summary>EGL_NONE：属性表结束标记。</summary>
     public const int EglNone = 0x3038;                 // EGL_NONE
-    // 注：EGL 无 "PLANE_COUNT" 键（0x3278/0x3279 实为 PLANE1_MODIFIER_LO/HI）——平面数由出现的
-    // 最高平面号属性推断；多平面导入须用 PLANE1_* 属性对，不得使用虚构计数键。
+    // 注：EGL 无 "PLANE_COUNT" 键——平面数由出现的最高平面号属性推断；多平面导入须用 PLANE1_* 属性对，
+    // 不得使用虚构计数键。0x3275-0x3277 是 PLANE1 的 FD/OFFSET/PITCH，modifier 键在 0x3443 起，
+    // 两者相差甚远：把 modifier 键写成 0x3275/0x3276 会变成「PLANE1_FD + PLANE1_OFFSET」，
+    // EGL 按双平面图像校验 fd，带 modifier 的导入恒报 EGL_BAD_ATTRIBUTE。
 
     // EGL dma_buf / OES 函数指针（Linux 调用，平台默认 ABI）；五参签名铁律见类 remarks。
     private static delegate* unmanaged<nint, nint, uint, nint, int*, nint> _eglCreateImageKHR;

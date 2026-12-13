@@ -22,6 +22,18 @@ public sealed partial class OpenGLGpuFrameProducer
             uint texY = 0, texUV = 0;
             int fd = source.Handle == IntPtr.Zero ? -1 : (int)source.Handle;
             bool currentHeld = false;
+
+            // 导入格式门控（fail-closed）：本路径按双平面语义导入——NV12（Y 作 R8、UV 作 GR88）与
+            // P010（Y 作 R16、UV 作 GR16）。其它 fourcc 平面布局不同，EGL 可能接受导入而采样结果语义错误，故显式拒绝。
+            if (!TryResolvePlaneFourcc(source, out int yFourcc, out int uvFourcc, out uint bytesPerSample, out bool uvSingleChannel, out string? rejectReason))
+            {
+                _logger?.LogWarning(
+                    "[OPENGL-ZEROCOPY] dma_buf 布局不可导入（{Reason}），回落 CPU 传输。", rejectReason);
+                CloseAllSourceFds(source);
+                source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
+                return false;
+            }
+
             try
             {
                 _glContext.EnsureCreated();
@@ -30,7 +42,8 @@ public sealed partial class OpenGLGpuFrameProducer
                 if (!EglDmaBufImport.IsEglDmaBufImportAvailable())
                 {
                     _logger?.LogWarning("[OPENGL-ZEROCOPY] EGL_EXT_image_dma_buf_import 不可用，回落软件解码。");
-                    CloseFd(fd); // 失败出口：fd 尚未被消费，须关闭防泄漏（单一责任人）
+                    CloseAllSourceFds(source); // 失败出口：fd 尚未被消费，须关闭防泄漏（单一责任人）
+                    source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
                     return false;
                 }
 
@@ -46,7 +59,8 @@ public sealed partial class OpenGLGpuFrameProducer
                 {
                     _logger?.LogWarning(
                         "[OPENGL-ZEROCOPY] 离屏显示缺 EGL_EXT_image_dma_buf_import —— 本显示不支持 dma_buf 导入，回落软件解码。");
-                    CloseFd(fd); // 失败出口：fd 尚未被消费，须关闭防泄漏（单一责任人）
+                    CloseAllSourceFds(source); // 失败出口：fd 尚未被消费，须关闭防泄漏（单一责任人）
+                    source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
                     return false;
                 }
 
@@ -55,10 +69,10 @@ public sealed partial class OpenGLGpuFrameProducer
                 bool hasModifier = source.DrmModifier != 0 && source.DrmModifier != DrmFormatModInvalid;
 
                 uint yOffset = source.PlaneOffsets?.Length > 0 ? source.PlaneOffsets[0] : 0u;
-                uint yPitch = source.PlanePitches?.Length > 0 ? source.PlanePitches[0] : (uint)source.Width;
+                uint yPitch = source.PlanePitches?.Length > 0 ? source.PlanePitches[0] : (uint)source.Width * bytesPerSample;
 
-                // Y 平面：单平面 R8（DRM_FORMAT_R8 = 0x20203852）。composed NV12 双平面共享同一 fd。
-                eglImageY = CreateDmaBufPlaneImage(display, fd, source.Width, source.Height, yOffset, yPitch, 0x20203852, hasModifier, source.DrmModifier);
+                // Y 平面：单平面（NV12 为 R8、P010 为 R16）。composed 双平面共享同一 fd。
+                eglImageY = CreateDmaBufPlaneImage(display, fd, source.Width, source.Height, yOffset, yPitch, yFourcc, hasModifier, source.DrmModifier);
                 if (eglImageY == nint.Zero && hasModifier)
                 {
                     // tiling 源（Y_TILED 等）按 linear 导入是定义性错误（数据布局不匹配 -> 马赛克）——不降级。
@@ -66,8 +80,9 @@ public sealed partial class OpenGLGpuFrameProducer
                     _logger?.LogWarning(
                         "[OPENGL-ZEROCOPY] Y 平面带 modifier 导入被拒（eglErr=0x{Err:X8}，modifier=0x{Mod:X16}）——本显示不支持该 tiling 组合，回落 CPU 传输（画面正确，无零拷贝）。",
                         EglNative.eglGetError(), source.DrmModifier);
-                    LogDisplayDmaBufModifiers(display, 0x20203852);
-                    CloseFd(fd); // 失败出口：fd 尚未被消费，须关闭防泄漏（单一责任人）
+                    LogDisplayDmaBufModifiers(display, yFourcc);
+                    CloseAllSourceFds(source); // 失败出口：fd 尚未被消费，须关闭防泄漏（单一责任人）
+                    source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
                     return false;
                 }
                 if (eglImageY == nint.Zero)
@@ -76,24 +91,30 @@ public sealed partial class OpenGLGpuFrameProducer
                         "[OPENGL-ZEROCOPY] eglCreateImageKHR(Y 平面) 失败 eglErr=0x{Err:X8} —— fourcc=0x{Fourcc:X8} modifier=0x{Mod:X16} pitch={Pitch} offset={Offset} 尺寸={W}x{H} display=0x{Dsp:X8}，回落软件解码。",
                         EglNative.eglGetError(), (uint)source.DrmFourcc, source.DrmModifier, yPitch, yOffset,
                         source.Width, source.Height, display);
-                    CloseFd(fd); // 失败出口：fd 尚未被消费，须关闭防泄漏（单一责任人）
+                    CloseAllSourceFds(source); // 失败出口：fd 尚未被消费，须关闭防泄漏（单一责任人）
+                    source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
                     return false;
                 }
 
-                // UV 平面：单平面 GR88（DRM_FORMAT_GR88 = 0x38385247），与 Y 同 fd、独立 offset/pitch、同 modifier。
-                // 注：EGL 导入为 RG8 纹理后 .rg = (U, V)，与 NV12(UV 交错) 含义一致（uSwap=0）。
+                // UV 平面：与 Y 同 fd、独立 offset/pitch、同 modifier。
+                // NV12 为交错双通道（宽/2 × 高/2）；P010 为单通道全宽（宽 × 高/2，U/V 为相邻样本，由着色器按色度对取值）。
+                int uvImageWidth = uvSingleChannel ? source.Width : source.Width / 2;
+                int uvImageHeight = source.Height / 2;
                 uint uvOffset = source.PlaneOffsets?.Length > 1 ? source.PlaneOffsets[1]
-                    : (uint)(source.Height * (source.PlanePitches?.Length > 0 ? source.PlanePitches[0] : (uint)source.Width));
-                uint uvPitch = source.PlanePitches?.Length > 1 ? source.PlanePitches[1] : (uint)source.Width;
-                eglImageUV = CreateDmaBufPlaneImage(display, fd, (int)(source.Width / 2), (int)(source.Height / 2), uvOffset, uvPitch, 0x38385247, hasModifier, source.DrmModifier);
+                    : (uint)(source.Height * (source.PlanePitches?.Length > 0 ? source.PlanePitches[0] : (uint)source.Width * bytesPerSample));
+                uint uvPitch = source.PlanePitches?.Length > 1 ? source.PlanePitches[1] : (uint)source.Width * bytesPerSample;
+                eglImageUV = CreateDmaBufPlaneImage(display, fd, uvImageWidth, uvImageHeight, uvOffset, uvPitch, uvFourcc, hasModifier, source.DrmModifier);
                 if (eglImageUV == nint.Zero)
                 {
                     _logger?.LogWarning(
-                        "[OPENGL-ZEROCOPY] eglCreateImageKHR(UV 平面) 失败 eglErr=0x{Err:X8} useModifier={UseModifier}，回落软件解码。",
-                        EglNative.eglGetError(), hasModifier);
+                        "[OPENGL-ZEROCOPY] eglCreateImageKHR(UV 平面) 失败 eglErr=0x{Err:X8} —— fourcc=0x{Fourcc:X8} modifier=0x{Mod:X16} pitch={Pitch} offset={Offset} 尺寸={W}x{H} useModifier={UseModifier}，回落软件解码。",
+                        EglNative.eglGetError(), (uint)uvFourcc, source.DrmModifier, uvPitch, uvOffset,
+                        uvImageWidth, uvImageHeight, hasModifier);
+                    LogDisplayDmaBufModifiers(display, uvFourcc);
                     // 失败出口：Y 平面 EGLImage 已建须销毁；fd 尚未被消费，须关闭防泄漏（单一责任人）
                     EglDmaBufImport.EglDestroyImageKHR(display, eglImageY);
-                    CloseFd(fd);
+                    CloseAllSourceFds(source);
+                    source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
                     return false;
                 }
 
@@ -108,13 +129,16 @@ public sealed partial class OpenGLGpuFrameProducer
                 SetDmaBufTexParams();
 
                 texture = new GLDmaBufNv12Texture(
-                    width: source.Width, height: source.Height,
+                    width: source.Width, height: source.Height, format: source.Format,
                     yTexture: texY, uvTexture: texUV,
                     eglDisplay: display, eglImageY: eglImageY, eglImageUV: eglImageUV,
-                    glContext: _glContext);
+                    glContext: _glContext,
+                    lifetimeOwner: source.LifetimeOwner,
+                    uvSingleChannel: uvSingleChannel,
+                    uvTextureWidth: uvImageWidth);
 
                 // fd 已被两个 EGLImage 导入（dma_buf 由 EGLImage 持有独立引用），关闭 fd 防泄漏（单一责任人）
-                CloseFd(fd);
+                CloseAllSourceFds(source);
                 return true;
             }
             catch
@@ -123,7 +147,8 @@ public sealed partial class OpenGLGpuFrameProducer
                 if (texUV != 0) GLNative.glDeleteTextures(1, &texUV);
                 if (eglImageY != nint.Zero) EglDmaBufImport.EglDestroyImageKHR(_glContext.OffscreenDisplay, eglImageY);
                 if (eglImageUV != nint.Zero) EglDmaBufImport.EglDestroyImageKHR(_glContext.OffscreenDisplay, eglImageUV);
-                if (fd >= 0) CloseFd(fd); // 失败出口：fd 尚未被消费，须关闭防泄漏
+                CloseAllSourceFds(source); // 失败出口：fd 尚未被消费，须关闭防泄漏
+                source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
                 throw;
             }
             finally
@@ -214,6 +239,80 @@ public sealed partial class OpenGLGpuFrameProducer
     private static void CloseFd(int fd)
     {
         if (fd >= 0) _ = close(fd);
+    }
+
+    /// <summary>关闭导入源携带的全部 dma_buf fd（以 PlaneFds 为准，含 Handle；去重防双关）。</summary>
+    /// <param name="source">解码侧交付的导入源（fd 所有权自 TryImport 调用起归本生产者）。</param>
+    private static void CloseAllSourceFds(GpuFrameImportSource source)
+    {
+        int handle = source.Handle == IntPtr.Zero ? -1 : (int)source.Handle;
+        if (source.PlaneFds is not { Length: > 0 } fds)
+        {
+            CloseFd(handle);
+            return;
+        }
+        foreach (int f in fds) CloseFd(f);
+        if (handle >= 0 && Array.IndexOf(fds, handle) < 0) CloseFd(handle);
+    }
+
+    /// <summary>解析导入源的双平面 EGL fourcc（fail-closed 判据）。</summary>
+    /// <param name="source">解码侧交付的导入源。</param>
+    /// <param name="yFourcc">Y 平面 fourcc（NV12 为 R8、P010 为 R16）。</param>
+    /// <param name="uvFourcc">UV 平面 fourcc（NV12 为 GR88、P010 为 R16 单通道全宽）。</param>
+    /// <param name="bytesPerSample">每样本字节数（NV12=1、P010=2），用于缺省步幅推算。</param>
+    /// <param name="uvSingleChannel">UV 平面是否为单通道纹理（P010：U/V 为相邻样本）。</param>
+    /// <param name="reason">拒绝原因（可导入时为 <see langword="null"/>），供日志诊断。</param>
+    /// <returns><see langword="true"/>=可按双平面导入；<see langword="false"/>=须拒绝并回落 CPU 传输。</returns>
+    private static bool TryResolvePlaneFourcc(
+        GpuFrameImportSource source, out int yFourcc, out int uvFourcc, out uint bytesPerSample,
+        out bool uvSingleChannel, out string? reason)
+    {
+        const int DrmFourccNv12 = 0x3231564E; // DRM_FORMAT_NV12
+        const int DrmFourccP010 = 0x30313050; // DRM_FORMAT_P010
+        const int DrmFormatR8 = 0x20203852;   // DRM_FORMAT_R8
+        const int DrmFormatGr88 = 0x38385247; // DRM_FORMAT_GR88
+        const int DrmFormatR16 = 0x20363152;  // DRM_FORMAT_R16
+
+        if (source.DrmFourcc == DrmFourccNv12)
+        {
+            yFourcc = DrmFormatR8;
+            uvFourcc = DrmFormatGr88;
+            bytesPerSample = 1;
+            uvSingleChannel = false;
+        }
+        else if (source.DrmFourcc == DrmFourccP010)
+        {
+            // P010 的 UV 平面按 R16 全宽导入：GR16（双通道）在部分显示上不被支持（R16 已由 Y 平面验证可用），
+            // 交错样本即相邻 texel，由着色器按色度对取值。
+            yFourcc = DrmFormatR16;
+            uvFourcc = DrmFormatR16;
+            bytesPerSample = 2;
+            uvSingleChannel = true;
+        }
+        else
+        {
+            yFourcc = 0;
+            uvFourcc = 0;
+            bytesPerSample = 0;
+            uvSingleChannel = false;
+            reason = $"fourcc=0x{(uint)source.DrmFourcc:X8} 非 NV12/P010";
+            return false;
+        }
+
+        if (source.PlaneFds is { Length: > 1 } fds)
+        {
+            int handle = source.Handle == IntPtr.Zero ? -1 : (int)source.Handle;
+            foreach (int f in fds)
+            {
+                if (f != handle)
+                {
+                    reason = "多对象非 composed（平面 fd 与主 fd 不一致）";
+                    return false;
+                }
+            }
+        }
+        reason = null;
+        return true;
     }
 
     // 单平面 R8 / 双通道 GR88 EGLImage 纹理须显式设过滤/环绕参数：默认 MIN_FILTER 为 NEAREST_MIPMAP_LINEAR

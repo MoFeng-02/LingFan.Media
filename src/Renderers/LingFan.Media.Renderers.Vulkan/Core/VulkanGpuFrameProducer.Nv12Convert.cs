@@ -26,7 +26,12 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             ? ExternalMemoryHandleTypeFlags.D3D11TextureBit
             : ExternalMemoryHandleTypeFlags.DmaBufBitExt;
 
-        // 1) 建 NV12 外部 VkImage（多平面 G8B8R82Plane420Unorm，仅采样用法）
+        // 1) 建双平面外部 VkImage（NV12 为 G8B8R82Plane420Unorm、P010 为 10-bit 双平面格式；仅采样用法）。
+        //    逐平面视图用与位深匹配的格式（8-bit R8/R8G8、10-bit R16/R16G16），故图像须带 MUTABLE_FORMAT。
+        bool tenBit = source.Format == PixelFormat.P010;
+        Format sourceFormat = tenBit
+            ? Format.G10X6B10X6R10X62Plane420Unorm3Pack16
+            : Format.G8B8R82Plane420Unorm;
         var extMem = new ExternalMemoryImageCreateInfo
         {
             SType = StructureType.ExternalMemoryImageCreateInfo,
@@ -36,7 +41,8 @@ public sealed unsafe partial class VulkanGpuFrameProducer
         {
             SType = StructureType.ImageCreateInfo,
             ImageType = ImageType.Type2D,
-            Format = Format.G8B8R82Plane420Unorm,
+            Format = sourceFormat,
+            Flags = ImageCreateFlags.CreateMutableFormatBit,
             Extent = new Extent3D((uint)source.Width, (uint)source.Height, 1),
             MipLevels = 1,
             ArrayLayers = 1,
@@ -135,7 +141,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             lock (_queueGate)
             {
                 if (!EnsureConvertResources() ||
-                    !TryConvertNv12(nv12Image, ref planeViews, rgbaImage, rgbaView, (uint)source.Width, (uint)source.Height, rgbaFormat))
+                    !TryConvertNv12(nv12Image, ref planeViews, rgbaImage, rgbaView, (uint)source.Width, (uint)source.Height, rgbaFormat, tenBit))
                 {
                     if (planeViews.Y.Handle != 0 || planeViews.UV.Handle != 0) _converter?.DestroyPlaneViews(planeViews);
                     ReleaseRgbaTarget(rgbaImage, rgbaMemory, rgbaView);

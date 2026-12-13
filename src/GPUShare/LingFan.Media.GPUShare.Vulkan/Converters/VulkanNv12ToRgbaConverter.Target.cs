@@ -15,14 +15,26 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter
     /// 为 NV12 源图像创建 Y/UV 平面视图（采样用）。调用方在命令提交完成后须经 <see cref="DestroyPlaneViews"/> 销毁，
     /// 避免与内部 <c>_planeViews</c> 缓存（仅服务长生命周期 DPB）冲突——导入纹理为瞬态，句柄值可能被复用导致陈旧条目。
     /// </summary>
+    /// <param name="nv12Source">8-bit NV12 源图像。</param>
     public (ImageView Y, ImageView UV) CreatePlaneViews(Image nv12Source)
+        => CreatePlaneViews(nv12Source, tenBit: false);
+
+    /// <summary>
+    /// 为双平面 YUV 源图像创建按位深匹配的 Y/UV 平面视图（采样用）；销毁责任同 <see cref="CreatePlaneViews(Image)"/>。
+    /// </summary>
+    /// <param name="source">双平面源图像（8-bit NV12 或 10-bit P010）。</param>
+    /// <param name="tenBit">源为 10-bit（P010）时为 <see langword="true"/>，平面视图取 R16 / R16G16。</param>
+    public (ImageView Y, ImageView UV) CreatePlaneViews(Image source, bool tenBit)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return (CreatePlaneView(nv12Source, ImageAspectFlags.Plane0BitKhr, Format.R8Unorm, 0),
-                CreatePlaneView(nv12Source, ImageAspectFlags.Plane1BitKhr, Format.R8G8Unorm, 0));
+        return tenBit
+            ? (CreatePlaneView(source, ImageAspectFlags.Plane0BitKhr, Format.R16Unorm, 0),
+               CreatePlaneView(source, ImageAspectFlags.Plane1BitKhr, Format.R16G16Unorm, 0))
+            : (CreatePlaneView(source, ImageAspectFlags.Plane0BitKhr, Format.R8Unorm, 0),
+               CreatePlaneView(source, ImageAspectFlags.Plane1BitKhr, Format.R8G8Unorm, 0));
     }
 
-    /// <summary>销毁经 <see cref="CreatePlaneViews"/> 创建的平面视图（须于命令提交完成后调用）。</summary>
+    /// <summary>销毁经 <see cref="CreatePlaneViews(Image, bool)"/> 创建的平面视图（须于命令提交完成后调用）。</summary>
     public void DestroyPlaneViews((ImageView Y, ImageView UV) pv)
     {
         if (_device.Handle == 0) return;

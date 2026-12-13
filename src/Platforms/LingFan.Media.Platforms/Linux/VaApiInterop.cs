@@ -48,7 +48,7 @@ public sealed partial class VaApiInterop : IVaApiExport
             return false;
 
         int objCount = (int)Math.Min(desc.num_objects, 4);
-        if (objCount <= 0) return false;
+        if (objCount <= 0) return false; // 未产生 fd，无可关闭
 
         var fds = new int[objCount];
         for (int i = 0; i < objCount; i++)
@@ -59,7 +59,11 @@ public sealed partial class VaApiInterop : IVaApiExport
         int layerCount = (int)Math.Min(desc.num_layers, 4);
         var layer = desc.layers[0]; // composed NV12：单层含 Y/UV 双平面
         int planeCount = (int)Math.Min(layer.num_planes, 4);
-        if (planeCount <= 0) return false;
+        if (planeCount <= 0)
+        {
+            CloseExportedFds(ref desc); // 失败出口：已导出的 fd 须关闭（接口契约：导出成功后任何失败出口不得泄漏）
+            return false;
+        }
 
         var planeObj = new uint[planeCount];
         var planeOff = new uint[planeCount];
@@ -86,6 +90,21 @@ public sealed partial class VaApiInterop : IVaApiExport
         };
         return true;
     }
+
+    /// <summary>关闭 libva 已导出的全部 dma_buf fd（导出成功后的失败出口必须调用，见 <see cref="IVaApiExport"/> 契约）。</summary>
+    /// <param name="desc">libva 填充的导出描述符（只读其已产生的 fd）。</param>
+    private static void CloseExportedFds(ref VADRMPRIMESurfaceDescriptor desc)
+    {
+        int count = (int)Math.Min(desc.num_objects, 4);
+        for (int i = 0; i < count; i++)
+        {
+            int fd = desc.objects[i].fd;
+            if (fd >= 0) _ = close(fd);
+        }
+    }
+
+    [LibraryImport("libc")]
+    private static partial int close(int fd);
 
     [LibraryImport("libva.so.2", EntryPoint = "vaExportSurfaceHandle")]
     private static partial uint vaExportSurfaceHandle(

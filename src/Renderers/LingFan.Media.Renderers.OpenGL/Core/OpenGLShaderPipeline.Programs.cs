@@ -57,6 +57,7 @@ internal sealed unsafe partial class OpenGLShaderPipeline
             uint fsRgb = CompileShader(GlFragmentShader, AdaptShaderSource(RgbFragmentSource, fragment: true));
             uint fsYuv = CompileShader(GlFragmentShader, AdaptShaderSource(YuvFragmentSource, fragment: true));
             uint fsNv = CompileShader(GlFragmentShader, AdaptShaderSource(NvFragmentSource, fragment: true));
+            uint fsNvSplit = CompileShader(GlFragmentShader, AdaptShaderSource(NvSplitFragmentSource, fragment: true));
 
             _rgbProgram = LinkProgram(vs, fsRgb, out _rgbUTex, out _rgbUIsBgra, "uTex", "uIsBgra");
             _yuvProgram = LinkProgram(vs, fsYuv, out _yuvUY, out _yuvUU, "uY", "uU");
@@ -64,10 +65,13 @@ internal sealed unsafe partial class OpenGLShaderPipeline
             _yuvUV = GLNative.GetUniformLocation(_yuvProgram, "uV");
             _nvProgram = LinkProgram(vs, fsNv, out _nvUY, out _nvUUV, "uY", "uUV");
             _nvUSwap = GLNative.GetUniformLocation(_nvProgram, "uSwap");
+            _nvSplitProgram = LinkProgram(vs, fsNvSplit, out _nvSplitUY, out _nvSplitUUV, "uY", "uUV");
+            _nvSplitUUVWidth = GLNative.GetUniformLocation(_nvSplitProgram, "uUVWidth");
 
             GLNative.DeleteShader(fsRgb);
             GLNative.DeleteShader(fsYuv);
             GLNative.DeleteShader(fsNv);
+            GLNative.DeleteShader(fsNvSplit);
         }
         finally
         {

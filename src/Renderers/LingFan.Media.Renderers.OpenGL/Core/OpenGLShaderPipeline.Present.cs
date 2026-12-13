@@ -134,7 +134,8 @@ internal sealed unsafe partial class OpenGLShaderPipeline
     }
 
     /// <summary>
-    /// Linux EGL dma_buf 零拷贝绘制：composed NV12（Y=R8 / UV=GR88 双 GL 纹理）经 NV12 shader 采样上屏（零 CPU 回读）。
+    /// Linux EGL dma_buf 零拷贝绘制：composed 双平面经半平面 shader 采样上屏（零 CPU 回读）。
+    /// NV12 为 Y(R8) / UV(GR88) 交错双通道；P010 为 Y(R16) / UV(R16 全宽单通道，U/V 为相邻样本)。
     /// </summary>
     private void PresentDmaBufNv12(GLDmaBufNv12Texture nvTex, int dstWidth, int dstHeight, AspectRatioMode mode)
     {
@@ -149,11 +150,22 @@ internal sealed unsafe partial class OpenGLShaderPipeline
         GLNative.glViewport(vx, dstHeight - vy - vh, vw, vh);
         GLNative.BindVertexArray(_vao);
 
-        // Y 平面（R8）-> unit0；UV 平面（GR88）-> unit1；NV12 半平面 shader（uSwap=0：U=R、V=G）
-        GLNative.UseProgram(_nvProgram);
-        BindPlane(0, nvTex.YTexture, _nvUY);
-        BindPlane(1, nvTex.UVTexture, _nvUUV);
-        GLNative.Uniform1i(_nvUSwap, 0);
+        if (nvTex.UvSingleChannel)
+        {
+            // P010：UV 平面为单通道全宽纹理，着色器按色度对取相邻两个样本。
+            GLNative.UseProgram(_nvSplitProgram);
+            BindPlane(0, nvTex.YTexture, _nvSplitUY);
+            BindPlane(1, nvTex.UVTexture, _nvSplitUUV);
+            GLNative.Uniform1i(_nvSplitUUVWidth, nvTex.UvTextureWidth);
+        }
+        else
+        {
+            // Y 平面（R8）-> unit0；UV 平面（GR88）-> unit1；NV12 半平面 shader（uSwap=0：U=R、V=G）
+            GLNative.UseProgram(_nvProgram);
+            BindPlane(0, nvTex.YTexture, _nvUY);
+            BindPlane(1, nvTex.UVTexture, _nvUUV);
+            GLNative.Uniform1i(_nvUSwap, 0);
+        }
         GLNative.glDrawArrays(GlTriangleStrip, 0, 4);
     }
 

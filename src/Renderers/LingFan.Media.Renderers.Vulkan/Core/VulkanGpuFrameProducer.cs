@@ -111,9 +111,9 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
             if (OperatingSystem.IsAndroid() && source.Kind == GpuFrameImportKind.AndroidHardwareBuffer)
                 return TryImportAndroidAHardwareBuffer(source, out texture);
 
-            // NV12 外部纹理（VAAPI·Android NV12 / D3D11VA NV12 共享句柄）：导入为 NV12 VkImage
-            // -> GPU 内转 RGBA（零 CPU 拷贝）-> 交付 RGBA VulkanImageResource。须先于 RGBA 分支。
-            if (source.Format == PixelFormat.NV12)
+            // 双平面 YUV 外部纹理（VAAPI·Android NV12/P010 / D3D11VA NV12 共享句柄）：导入为对应位深的
+            // 双平面 VkImage -> GPU 内转 RGBA（零 CPU 拷贝）-> 交付 RGBA VulkanImageResource。须先于 RGBA 分支。
+            if (source.Format is PixelFormat.NV12 or PixelFormat.P010)
                 return TryImportNv12(source, out texture);
 
             if (OperatingSystem.IsWindows() && source.Kind == GpuFrameImportKind.D3D11SharedHandle)
