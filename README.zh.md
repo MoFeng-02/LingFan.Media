@@ -97,11 +97,11 @@ macOS 链路在 **x86_64 macOS 26.x 虚拟机**上完成端到端验证，工具
 
 说明：.NET 10.0.405 默认绑定的 Apple 工作负载（27.2）要求 Xcode 27.2，而 Xcode 27.x 仅支持 arm64；Intel 虚拟机上以 Xcode 26.6 搭配 .NET SDK 10.0.303 及其配套 Apple 工作负载构建。
 
-**已验证**：`LingFan.Media.MauiProbe` 的 Mac Catalyst（`net10.0-maccatalyst`、`maccatalyst-x64`）目标在 macOS 本机原生编译通过，以 `MetalRendererFactory` 上屏；H.264 经 VideoToolbox 硬解，解码帧以 IOSurface 承载的 GPU 纹理直接由 Metal 采样（全部为 GPU 零拷贝帧，无 CPU 软拷贝）；音频经 CoreAudio（AudioUnit DefaultOutput）输出并参与主时钟同步；本地 MP4 播放到自然结束。
+**已验证**：`LingFan.Media.MauiProbe` 的 Mac Catalyst（`net10.0-maccatalyst`、`maccatalyst-x64`）目标在 macOS 本机原生编译通过，以 `MetalRendererFactory` 上屏；H.264 经 VideoToolbox 解码（优先硬件解码，必要时按下方说明自动回落软件解码），解码帧以 IOSurface 承载的 GPU 纹理直接由 Metal 采样（全部为 GPU 零拷贝帧，无 CPU 软拷贝）；音频经 CoreAudio（AudioUnit DefaultOutput）输出并参与主时钟同步；本地 MP4 播放到自然结束。
 
 **未验证**：iOS 真机 / 模拟器运行、`.ipa` 打包与签名；原生 macOS 宿主（AppKit）的 MAUI 路径；Apple Silicon（arm64）；macOS 上的 FFmpeg / LibVLC 后端；网络源。
 
-**已知问题**：在虚拟化 GPU 环境下，Mac Catalyst 探针偶发短暂画面变暗（重复运行未稳定复现），根因待查；不影响播放完成与音频输出。
+**已知问题（虚拟化 GPU 上的硬件解码）**：在 x86_64 测试虚拟机的虚拟化 GPU 上，VideoToolbox 硬件解码偶尔会输出亮度平面全为零的帧（只余色度残影），且只发生在解码输出的 IOSurface 被 Metal 当作纹理采样时；同样的链路改为 CPU 拷贝交付或 VideoToolbox 软件解码时均不出现。Apple 视频解码器因此会在交付硬件解码的 GPU 零拷贝帧之前抽检亮度平面：检出亮度全零的帧时将其丢弃而不显示，并重建不带硬件加速的 VideoToolbox 会话、从当前 GOP 的关键帧重放以恢复参考帧，本会话随后改用软件解码。发生切换的会话中 `IVideoDecoder.IsHardwareAccelerated` 报告 `false`，未出现空帧的会话保持硬件解码。该行为已在虚拟机上验证；真实 Apple GPU 上是否出现尚未验证。播放完成与音频输出不受影响。
 
 ## 验证设备
 

@@ -35,6 +35,7 @@ Registration itself performs no platform check, so the call is safe in shared co
 ## Design notes
 
 - **Apple support is on hold.** The implementation exists but has not been validated on real hardware. Treat macOS and iOS as unverified for now.
+- **Hardware decode with automatic software fallback.** Hardware-decoded frames delivered as GPU textures are checked for an all-zero luma plane before delivery. On a virtualized GPU where the hardware decoder intermittently produces such empty frames, the frame is dropped and the session switches to software decoding by replaying the current GOP from its keyframe. `IVideoDecoder.IsHardwareAccelerated` reports `false` for a session after it has fallen back.
 - **Zero-copy through `IGpuFrameProducer`.** The backend hands surfaces to a renderer-side producer through a neutral contract, so the backend never references a renderer assembly.
 - **AOT compatible.** Objective-C interop is explicit, no reflection.
 
