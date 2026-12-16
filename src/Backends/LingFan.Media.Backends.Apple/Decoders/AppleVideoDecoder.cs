@@ -20,8 +20,11 @@ namespace LingFan.Media.Backends.Apple.Decoders;
 /// <c>VTDecompressionSessionDecodeFrame</c> 返回前同步触发（Apple 文档保证），故热路径返回
 /// <see cref="ValueTask.FromResult{TResult}"/>，无伪异步。</para>
 /// <para><b>仅 Apple 可用</b>：非 Apple 运行时 <see cref="Initialize"/> 抛 <see cref="PlatformNotSupportedException"/>。</para>
-/// <para><b>分部划分</b>：Session 分部管解码会话构建，Decode 分部管解码通路（喂入/同步回调/软件帧拷贝），Reorder 分部管呈现序重排
-/// （VideoToolbox 按解码序回调，含 B 帧时帧 PTS 非单调）。本文件为契约入口与生命周期。</para>
+/// <para><b>硬件解码防护</b>：硬件解码 + GPU 零拷贝交付前抽检亮度平面，发现亮度全零的空缓冲即丢弃该帧，
+/// 并在当前会话内回落软件解码、从最近关键帧重放重建参考帧（见 Fallback 分部）。</para>
+/// <para><b>分部划分</b>：Session 分部管解码会话构建与替换，Decode 分部管解码通路（喂入/同步回调/软件帧拷贝），
+/// Reorder 分部管呈现序重排（VideoToolbox 按解码序回调，含 B 帧时帧 PTS 非单调），Fallback 分部管空亮度帧防护与软件回落。
+/// 本文件为契约入口与生命周期。</para>
 /// </remarks>
 [UnconditionalSuppressMessage("Trimming", "IL2050",
     Justification = "无 [ComImport]，使用原始 [LibraryImport] P/Invoke，不会被裁剪器移除。仅 Apple 运行时使用。")]
@@ -90,9 +93,8 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     public VideoCodec Codec => _codecType;
 
     /// <inheritdoc/>
-    // VideoToolbox 本身是硬件解码器（Apple 媒体引擎）；零拷贝激活时交付 GPU 纹理帧报 true。
-    // 软拷贝路径（CPU 回读）报 false——高复杂度内容正确触发「可能无法实时」告警，不假绿。
-    public bool IsHardwareAccelerated => _zeroCopyActive;
+    // 仅当会话实际使用硬件解码器且帧以 GPU 纹理交付时报 true；软件解码（含回落）与 CPU 软拷贝交付均报 false。
+    public bool IsHardwareAccelerated => _zeroCopyActive && _usingHardwareDecoder;
 
     /// <inheritdoc/>
     public void Initialize(VideoCodec codec, VideoSettings settings)
@@ -170,10 +172,17 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
         _pendingInput.Clear();
         _pendingFrames.Clear();
         ClearReorder();
+        ResetGopCache();
     }
 
     private VideoFrame? ReadOutput()
-        => _pendingFrames.Count > 0 ? _pendingFrames.Dequeue() : null;
+    {
+        if (_pendingFrames.Count == 0) return null;
+        VideoFrame frame = _pendingFrames.Dequeue();
+        _lastDeliveredPts = frame.Timestamp;
+        _lastDeliveredDuration = frame.Duration;
+        return frame;
+    }
 
     private void EnsureInitialized()
     {
@@ -213,9 +222,13 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
         DrainAndDispose(_pendingInput);
         DrainAndDispose(_pendingFrames);
         ClearReorder();
+        _gopPackets = null;
+        _gopBytes = 0;
 
         if (_zeroCopyActive || _cpuFrames > 0)
             _logger.LogInformation("[APPLE-VID] 出帧统计: GPU零拷贝={Gpu} CPU软拷贝={Cpu}", _gpuFrames, _cpuFrames);
+        if (_blankFrameCount > 0)
+            _logger.LogInformation("[APPLE-VID] 硬件解码空亮度帧丢弃={Blank} 软件回落={Fallback}", _blankFrameCount, _softwareFallbackActive);
 
         if (_session != nint.Zero)
         {

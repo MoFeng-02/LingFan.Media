@@ -40,4 +40,8 @@ public static unsafe partial class AppleRuntime
     /// <summary>VideoToolbox：<c>VTDecompressionSessionInvalidate</c>——使会话失效（停止回调；随后仍须 CFRelease 平衡创建引用）。</summary>
     [LibraryImport("VideoToolbox", EntryPoint = "VTDecompressionSessionInvalidate")]
     public static partial void VTDecompressionSessionInvalidate(nint session);
+
+    /// <summary>VideoToolbox：<c>VTSessionCopyProperty</c>——读取会话属性（返回值 +1 自有，调用方 CFRelease）。</summary>
+    [LibraryImport("VideoToolbox", EntryPoint = "VTSessionCopyProperty")]
+    public static partial int VTSessionCopyProperty(nint session, nint propertyKey, nint allocator, out nint propertyValueOut);
 }

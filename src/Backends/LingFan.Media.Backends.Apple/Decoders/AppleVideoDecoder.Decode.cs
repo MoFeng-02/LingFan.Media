@@ -23,6 +23,7 @@ internal sealed unsafe partial class AppleVideoDecoder
                 pkt.Dispose();
             }
         }
+        if (_fallbackPending) ApplySoftwareFallback();
     }
 
     private void DecodeOne(MediaPacket pkt)
@@ -34,12 +35,24 @@ internal sealed unsafe partial class AppleVideoDecoder
             return;
         }
 
-        // 同步解码：回调在 DecodeFrame 内触发，借实例字段把当前包时间戳带给回调
-        _currentPts = pkt.Timestamp;
-        _currentDur = pkt.Duration;
-        _currentKey = pkt.KeyFrame;
-
         byte[] data = pkt.Data.ToArray();
+        if (data.Length == 0) return;
+        CacheGopPacket(data, pkt.Timestamp, pkt.Duration, pkt.KeyFrame);
+        DecodeBytesCore(data, pkt.Timestamp, pkt.Duration, pkt.KeyFrame);
+    }
+
+    /// <summary>把一帧长度前缀压缩样本经 CMBlockBuffer/CMSampleBuffer 送入当前 VT 会话同步解码。</summary>
+    /// <param name="data">压缩样本数据（长度前缀 NAL）。</param>
+    /// <param name="timestamp">呈现时间戳。</param>
+    /// <param name="duration">帧时长。</param>
+    /// <param name="keyFrame">是否为关键帧（随 sourceFrameRefCon 回传）。</param>
+    private void DecodeBytesCore(byte[] data, TimeSpan timestamp, TimeSpan duration, bool keyFrame)
+    {
+        // 同步解码：回调在 DecodeFrame 内触发，借实例字段把当前包时间戳带给回调
+        _currentPts = timestamp;
+        _currentDur = duration;
+        _currentKey = keyFrame;
+
         int total = data.Length;
         if (total == 0) return;
 
@@ -55,11 +68,11 @@ internal sealed unsafe partial class AppleVideoDecoder
             {
                 var timing = new AppleRuntime.CMSampleTimingInfo
                 {
-                    duration = AppleRuntime.CMTime.FromTicks(pkt.Duration.Ticks),
-                    presentationTimeStamp = AppleRuntime.CMTime.FromTicks(pkt.Timestamp.Ticks),
+                    duration = AppleRuntime.CMTime.FromTicks(duration.Ticks),
+                    presentationTimeStamp = AppleRuntime.CMTime.FromTicks(timestamp.Ticks),
                     // 诊断档 DTS=1：填 PTS 同值（无 B 帧素材两者本就相等），排除 Invalid DTS 校验路径
                     decodeTimeStamp = s_diagDts
-                        ? AppleRuntime.CMTime.FromTicks(pkt.Timestamp.Ticks)
+                        ? AppleRuntime.CMTime.FromTicks(timestamp.Ticks)
                         : AppleRuntime.CMTime.Invalid(),
                 };
                 long size = total;
@@ -82,7 +95,7 @@ internal sealed unsafe partial class AppleVideoDecoder
                     uint flags = s_diagAsync ? AppleRuntime.kVTDecodeFrame_EnableAsynchronousDecompression : 0u;
                     // sourceFrameRefCon 只回传该包是否关键帧：解码器可能延迟若干包才吐出一帧，
                     // 回调到达时的 _currentKey 属于当前喂入的包，不是产出该帧的包。
-                    nint refCon = pkt.KeyFrame ? (nint)1 : nint.Zero;
+                    nint refCon = keyFrame ? (nint)1 : nint.Zero;
                     _ = AppleRuntime.VTDecompressionSessionDecodeFrame(_session, sbuf, flags, refCon, nint.Zero);
                     if (s_diagAsync)
                     {
@@ -148,6 +161,18 @@ internal sealed unsafe partial class AppleVideoDecoder
             key = sourceFrameRefCon != nint.Zero;
             if ((cmDur.flags & 1u) != 0 && cmDur.timescale > 0)
                 dur = TimeSpan.FromSeconds(cmDur.ToSeconds());
+        }
+
+        // 软件回落重放：已交付过的帧不重复交付（水位随 ReadOutput 推进）。
+        if (_softwareFallbackActive && pts <= _lastDeliveredPts) return;
+
+        // 硬件解码输出在部分虚拟化显卡上会偶发空亮度帧（亮度平面全零、色度残影）：
+        // 交付前抽检，命中即丢弃该帧并触发本会话软件解码回落。
+        if (_zeroCopyActive && _usingHardwareDecoder && IsBlankLumaFrame(imageBuffer))
+        {
+            _blankFrameCount++;
+            _fallbackPending = true;
+            return;
         }
 
         VideoFrame? frame = null;
