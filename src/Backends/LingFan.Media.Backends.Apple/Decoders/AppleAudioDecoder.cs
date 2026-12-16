@@ -68,9 +68,9 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_initialized) throw new InvalidOperationException("AppleAudioDecoder 已初始化，不可重复 Initialize。");
 
-        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS())
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())
             throw new PlatformNotSupportedException(
-                "Apple 音频解码器仅支持 Apple 运行时（macOS / iOS）。请使用 FFmpeg 作为跨平台后端。");
+                "Apple 音频解码器仅支持 Apple 运行时（macOS / iOS / Mac Catalyst）。请使用 FFmpeg 作为跨平台后端。");
 
         _codecType = codec;
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -139,16 +139,20 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
         }
         _converter = conv;
 
-        // 设置 magic cookie（AAC 的 AudioSpecificConfig；MP3 通常为空跳过）
+        // 设置 magic cookie（AAC 的 AudioSpecificConfig；MP3 通常为空跳过）。
+        // AudioToolbox 的 kAudioConverterDecompressionMagicCookie 要求 ES_Descriptor 形态，
+        // 裸 ASC 会被拒绝（'fmt?'）；此处统一封装为 ES_Descriptor 后再设置。
         var cookie = settings.CodecConfiguration;
         if (cookie.Length > 0)
         {
-            var cspan = cookie.Span;
-            fixed (byte* pc = cspan)
+            byte[] raw = codec == AudioCodec.AAC
+                ? EnsureAacEsdsCookie(cookie.Span)
+                : cookie.ToArray();
+            fixed (byte* pc = raw)
             {
                 int setSt = AppleRuntime.AudioConverterSetProperty(
                     _converter, AppleRuntime.kAudioConverterDecompressionMagicCookie,
-                    (uint)cspan.Length, (nint)pc);
+                    (uint)raw.Length, (nint)pc);
                 if (setSt != AppleRuntime.noErr)
                     _logger.LogWarning("[APPLE-AUD] 设置 magic cookie 失败 (status={Status})，解码可能异常", setSt);
             }

@@ -20,6 +20,54 @@ internal sealed unsafe partial class AppleAudioDecoder
         return ot is > 0 and < 31 ? ot : AppleRuntime.kMPEG4Object_AAC_LC;
     }
 
+    /// <summary>
+    /// 把裸 AudioSpecificConfig 包装成 AudioConverter 接受的 AAC magic cookie（ES_Descriptor，tag 0x03 起）。
+    /// </summary>
+    /// <remarks>
+    /// AudioToolbox 的 <c>kAudioConverterDecompressionMagicCookie</c> 只接受完整 ES_Descriptor 形态；
+    /// 直接传裸 ASC 会被拒绝（'fmt?'）。调用方已持有 esds 形态时原样透传，不重复包装。
+    /// </remarks>
+    /// <param name="cookie">裸 AudioSpecificConfig 或已封装 cookie。</param>
+    /// <returns>ES_Descriptor 形态的 cookie 字节。</returns>
+    internal static byte[] EnsureAacEsdsCookie(ReadOnlySpan<byte> cookie)
+    {
+        if (cookie.Length == 0) return Array.Empty<byte>();
+        // 已封装：无 FullBox 前缀的 ES_Descriptor（0x03）原样可用。
+        if (cookie[0] == 0x03) return cookie.ToArray();
+        // 带 4 字节 FullBox 前缀的 esds：去掉前缀后取 ES_Descriptor。
+        if (cookie.Length > 5 && cookie[0] == 0 && cookie[4] == 0x03) return cookie.Slice(4).ToArray();
+
+        var dsi = new List<byte>(5 + cookie.Length);
+        dsi.Add(0x05);
+        AppendDescriptorLength(dsi, cookie.Length);
+        dsi.AddRange(cookie);
+
+        // DecoderConfigDescriptor body：objectType 0x40（MPEG-4 audio）、streamType 0x15（audio）、
+        // bufferSizeDB 3 字节、maxBitrate/avgBitrate 各 4 字节，随后 DecoderSpecificInfo。
+        var dcd = new List<byte>(13 + dsi.Count);
+        dcd.Add(0x40);
+        dcd.Add(0x15);
+        dcd.AddRange(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+        dcd.AddRange(dsi);
+
+        var es = new List<byte>(4 + dcd.Count);
+        es.Add(0x03);
+        AppendDescriptorLength(es, 3 + 1 + 4 + dcd.Count);
+        es.AddRange(new byte[] { 0x00, 0x01, 0x00 }); // ES_ID + flags
+        es.Add(0x04);
+        AppendDescriptorLength(es, dcd.Count);
+        es.AddRange(dcd);
+        return es.ToArray();
+    }
+
+    private static void AppendDescriptorLength(List<byte> dst, int length)
+    {
+        dst.Add((byte)(0x80 | ((length >> 21) & 0x7F)));
+        dst.Add((byte)(0x80 | ((length >> 14) & 0x7F)));
+        dst.Add((byte)(0x80 | ((length >> 7) & 0x7F)));
+        dst.Add((byte)(length & 0x7F));
+    }
+
     private static bool TryParseAacAudioSpecificConfig(ReadOnlyMemory<byte> asc, out int sampleRate, out int channels)
     {
         sampleRate = 0;

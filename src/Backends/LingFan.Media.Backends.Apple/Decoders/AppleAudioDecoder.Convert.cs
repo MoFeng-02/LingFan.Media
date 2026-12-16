@@ -72,6 +72,9 @@ internal sealed unsafe partial class AppleAudioDecoder
         _pd.mDataByteSize = (uint)total;
         _pd.mVariableFramesInPacket = (uint)_framesPerPacket;
 
+        byte[] pcm = Array.Empty<byte>();
+        int totalFrames = 0;
+
         nint refCon = GCHandle.ToIntPtr(_gcHandle);
         fixed (byte* pIn = data)
         fixed (AppleRuntime.AudioStreamPacketDescription* pPd = &_pd)
@@ -80,63 +83,84 @@ internal sealed unsafe partial class AppleAudioDecoder
         {
             _inputPtr = (nint)pIn;
             _pdPtr = (nint)pPd;
-            while (true)
-            {
-                pList->mNumberBuffers = 1;
-                pList->mBuffers.mNumberChannels = (uint)_outputChannels;
-                pList->mBuffers.mData = (nint)pOut;
-                pList->mBuffers.mDataByteSize = (uint)_outCapacity;
-
-                int req = _outCapacity / _bytesPerOutputPacket;
-                int outPackets = req;
-                _ = AppleRuntime.AudioConverterFillComplexBuffer(
-                    _converter, _inputProcPtr, refCon, ref outPackets, (nint)pList, nint.Zero);
-                if (outPackets <= 0) break;
-
-                int producedBytes = outPackets * _bytesPerOutputPacket; // F32 字节数
-                int frameCount = outPackets;
-                var pcm = new byte[frameCount * _outputChannels * 2];  // S16 交付
-                ConvertF32ToS16(new ReadOnlySpan<byte>(pOut, producedBytes), pcm);
-                _pendingFrames.Enqueue(new AudioFrame(
-                    pcm, _outputSampleRate, _outputChannels, SampleFormat.S16,
-                    pkt.Timestamp, TimeSpan.Zero, frameCount));
-
-                if (!_inputHasData) break; // 当前包已耗尽且输出排空
-            }
+            totalFrames = PumpConverted(pOut, pList, refCon, ref pcm, totalFrames);
         }
         _inputHasData = false;
+
+        EnqueueDecoded(pcm, totalFrames, pkt.Timestamp);
+    }
+
+    /// <summary>
+    /// 连续从转换器取出本次输入可产出的全部 PCM（F32 交错），转为 S16 追加到 <paramref name="pcm"/>。
+    /// </summary>
+    /// <param name="pOut">转换器输出缓冲（F32 交错）。</param>
+    /// <param name="pList">输出 AudioBufferList（调用方 fixed 块内有效）。</param>
+    /// <param name="refCon">输入回调上下文（解码器 this 的 GCHandle）。</param>
+    /// <param name="pcm">S16 累积缓冲；容量不足时按需扩容。</param>
+    /// <param name="totalFrames">已累积的输出帧数（每帧含全部声道）。</param>
+    /// <returns>累计的输出帧数。</returns>
+    private int PumpConverted(byte* pOut, AppleRuntime.AudioBufferList* pList, nint refCon,
+        ref byte[] pcm, int totalFrames)
+    {
+        while (true)
+        {
+            pList->mNumberBuffers = 1;
+            pList->mBuffers.mNumberChannels = (uint)_outputChannels;
+            pList->mBuffers.mData = (nint)pOut;
+            pList->mBuffers.mDataByteSize = (uint)_outCapacity;
+
+            // ioOutputDataPacketSize 是本次期望的输出包数上限；输出 ASBD 的 mFramesPerPacket=1。
+            // 上限取单包解码帧数：请求大于单个输入包可解出的帧数时，转换器在首个包之后会返回 0 个输出包。
+            int outPackets = Math.Min(_outCapacity / _bytesPerOutputPacket, _framesPerPacket);
+            int fillSt = AppleRuntime.AudioConverterFillComplexBuffer(
+                _converter, _inputProcPtr, refCon, ref outPackets, (nint)pList, nint.Zero);
+            if (fillSt != AppleRuntime.noErr || outPackets <= 0) break;
+
+            int frameBytes = _outputChannels * 2;                   // 每帧 S16 字节数（交错全声道）
+            int producedBytes = outPackets * _bytesPerOutputPacket; // F32 字节数
+            int needed = (totalFrames + outPackets) * frameBytes;
+            if (pcm.Length < needed)
+                Array.Resize(ref pcm, Math.Max(needed, pcm.Length * 2));
+
+            ConvertF32ToS16(new ReadOnlySpan<byte>(pOut, producedBytes),
+                pcm.AsSpan(totalFrames * frameBytes, outPackets * frameBytes));
+            totalFrames += outPackets;
+            // 本次调用已取得压缩包（_inputHasData 由 InputProc 置 false）：本包可解出的帧已随本次输出返回，
+            // 不再追加一次会得到 0 个输出包的拉取，否则转换器后续输入不再产出。
+            if (!_inputHasData) break;
+        }
+        return totalFrames;
+    }
+
+    /// <summary>把一次解码（或排空）产出的 PCM 封装为单个音频帧入队；无产出时不入队。</summary>
+    /// <param name="pcm">S16 交错 PCM 缓冲。</param>
+    /// <param name="totalFrames">有效输出帧数（每帧含全部声道）。</param>
+    /// <param name="timestamp">该批 PCM 的呈现时间戳。</param>
+    private void EnqueueDecoded(byte[] pcm, int totalFrames, TimeSpan timestamp)
+    {
+        if (totalFrames <= 0 || _outputChannels <= 0 || _outputSampleRate <= 0) return;
+        int byteLength = totalFrames * _outputChannels * 2;
+        if (byteLength > pcm.Length) return;
+        TimeSpan duration = TimeSpan.FromSeconds((double)totalFrames / _outputSampleRate);
+        _pendingFrames.Enqueue(new AudioFrame(
+            pcm.AsMemory(0, byteLength), _outputSampleRate, _outputChannels, SampleFormat.S16,
+            timestamp, duration, totalFrames));
     }
 
     private void DrainConverter()
     {
         if (_converter == nint.Zero) return;
         _inputHasData = false;
+
+        byte[] pcm = Array.Empty<byte>();
+        int totalFrames = 0;
         nint refCon = GCHandle.ToIntPtr(_gcHandle);
         fixed (byte* pOut = _outBuffer)
         fixed (AppleRuntime.AudioBufferList* pList = &_outList)
         {
-            while (true)
-            {
-                pList->mNumberBuffers = 1;
-                pList->mBuffers.mNumberChannels = (uint)_outputChannels;
-                pList->mBuffers.mData = (nint)pOut;
-                pList->mBuffers.mDataByteSize = (uint)_outCapacity;
-
-                int req = _outCapacity / _bytesPerOutputPacket;
-                int outPackets = req;
-                _ = AppleRuntime.AudioConverterFillComplexBuffer(
-                    _converter, _inputProcPtr, refCon, ref outPackets, (nint)pList, nint.Zero);
-                if (outPackets <= 0) break;
-
-                int producedBytes = outPackets * _bytesPerOutputPacket;
-                int frameCount = outPackets;
-                var pcm = new byte[frameCount * _outputChannels * 2];
-                ConvertF32ToS16(new ReadOnlySpan<byte>(pOut, producedBytes), pcm);
-                _pendingFrames.Enqueue(new AudioFrame(
-                    pcm, _outputSampleRate, _outputChannels, SampleFormat.S16,
-                    TimeSpan.Zero, TimeSpan.Zero, frameCount));
-            }
+            totalFrames = PumpConverted(pOut, pList, refCon, ref pcm, totalFrames);
         }
+        EnqueueDecoded(pcm, totalFrames, TimeSpan.Zero);
     }
 
     /// <remarks>UnmanagedCallersOnly 回调内任何托管异常穿透原生边界即 SIGABRT——全体 try/catch 兜底。</remarks>

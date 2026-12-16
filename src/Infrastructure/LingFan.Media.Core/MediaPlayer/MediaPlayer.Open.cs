@@ -43,13 +43,10 @@ public sealed partial class MediaPlayer
             _clock = new MediaClock();
             _frameQueue = new FrameQueue(_options.VideoFrameQueueCapacity);
             _sampleQueue = new SampleQueue(_options.AudioSampleQueueCapacity);
-            _synchronizer = new Synchronizer(_clock);
             // LINGFAN_CLOCK_AUDIO_POS=1 时：用音频设备真实播放游标驱动视频主时钟，
-            // 取代批提交内逐帧 SyncTo 的突发锯齿。闭包延后读取 _audioOutput（此时尚未 Create，调用时已就绪）。
+            // 取代批提交内逐帧 SyncTo 的突发锯齿。同步器在输出创建并初始化后建立（见第 6 步之后）。
             // 无音频输出装配（纯视频组 / 音频输出工厂缺席）时不启用：provider 恒返 Zero 会冻结主时钟，走系统时钟。
             _useAudioPlaybackClock = ClockTuning.UseAudioPlaybackClock && _audioOutputFactory != null;
-            if (_useAudioPlaybackClock)
-                _synchronizer.SetMasterClockProvider(() => _audioOutput?.GetPlaybackPositionDirect() ?? TimeSpan.Zero);
             _bufferManager = new BufferManager(_demuxer, _loggerFactory.CreateLogger<BufferManager>());
 
             // 读取线程故障上报：缓冲读取异常（网络中断/读超时/容器损坏）-> 错误事件 + Error 状态。
@@ -190,6 +187,14 @@ public sealed partial class MediaPlayer
                 if (_audioDecoder.OutputSampleRate > 0 && _audioDecoder.OutputChannels > 0)
                     _audioOutput.Initialize(_audioDecoder.OutputSampleRate, _audioDecoder.OutputChannels);
             }
+
+            // 同步器依赖输出已初始化后的缓冲延迟：提交进度（帧末端）比可闻位置超前在途缓冲量，
+            // 主时钟须扣除该延迟才与实际听到的位置一致（输出未打开时 Latency 为零，按无延迟处理）。
+            // 真实播放游标模式下游标本身已是可闻位置，不再叠加缓冲延迟。
+            TimeSpan syncLatency = _useAudioPlaybackClock ? TimeSpan.Zero : _audioOutput?.Latency ?? TimeSpan.Zero;
+            _synchronizer = new Synchronizer(_clock, syncLatency);
+            if (_useAudioPlaybackClock)
+                _synchronizer.SetMasterClockProvider(() => _audioOutput?.GetPlaybackPositionDirect() ?? TimeSpan.Zero);
 
             // 7. 设置轨道索引
             _bufferManager.SetTrackIndices(videoTrack?.Index ?? -1, audioTrack?.Index ?? -1);
