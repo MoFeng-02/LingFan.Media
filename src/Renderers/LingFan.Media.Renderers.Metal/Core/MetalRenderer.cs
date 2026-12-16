@@ -8,14 +8,14 @@ using Microsoft.Extensions.Logging;
 namespace LingFan.Media.Renderers.Metal;
 
 /// <summary>
-/// Metal 视频渲染器（macOS / iOS：CAMetalLayer + CoreAnimation，MTLDevice + 运行时编译 MSL）。
+/// Metal 视频渲染器（macOS / iOS / Mac Catalyst：CAMetalLayer + CoreAnimation，MTLDevice + 运行时编译 MSL）。
 /// </summary>
 /// <remarks>
-/// <para><b>跨平台边界</b>：本渲染器仅覆盖 <b>Apple</b>（macOS / iOS）。其余平台由各自后端覆盖：
+/// <para><b>跨平台边界</b>：本渲染器仅覆盖 <b>Apple</b>（macOS / iOS / Mac Catalyst）。其余平台由各自后端覆盖：
 /// Windows 用 D3D11；Linux 用 Vulkan 或 OpenGL 桌面；Android 用 OpenGL ES 或 Vulkan。</para>
 /// <para><see cref="Attach"/> 对非 Apple 平台抛 <see cref="PlatformNotSupportedException"/> 并指明替代后端。
-/// 句柄契约：<see cref="RenderHandleType.Surface"/>（宿主提供的 CAMetalLayer*，macOS/iOS 均支持）或
-/// <see cref="RenderHandleType.Pointer"/>（macOS NSView*，自动创建并挂载 CAMetalLayer）；iOS 的 Pointer(UIView) 路径因
+/// 句柄契约：<see cref="RenderHandleType.Surface"/>（宿主提供的 CAMetalLayer*，macOS/iOS/Mac Catalyst 均支持）或
+/// <see cref="RenderHandleType.Pointer"/>（macOS NSView*，自动创建并挂载 CAMetalLayer）；iOS / Mac Catalyst 的 Pointer(UIView) 路径因
 /// CGRect 结构传参的跨架构 ABI 风险，要求宿主以 Surface 传递 CAMetalLayer。</para>
 /// <para><b>契约与线程模型</b>：</para>
 /// <list type="bullet">
@@ -156,15 +156,15 @@ public sealed partial class MetalRenderer : IVideoRenderer
         AppleRuntime.objc_msgSend(ca0, AppleRuntime.Sel("setTexture:"), targetTexture);
         AppleRuntime.objc_msgSend(ca0, AppleRuntime.Sel("setLoadAction:"), MetalConstants.LoadActionClear);
         AppleRuntime.MTLClearColor cc = new() { Red = 0, Green = 0, Blue = 0, Alpha = 1 };
-        AppleRuntime.objc_msgSend(ca0, AppleRuntime.Sel("setClearColor:"), ref cc);
+        AppleRuntime.objc_msgSend(ca0, AppleRuntime.Sel("setClearColor:"), cc);
         AppleRuntime.objc_msgSend(ca0, AppleRuntime.Sel("setStoreAction:"), MetalConstants.StoreActionStore);
 
-        nint cb = AppleRuntime.objc_msgSend(_context!.Queue, AppleRuntime.Sel("newCommandBuffer"));
+        nint cb = AppleRuntime.objc_msgSend(_context!.Queue, AppleRuntime.Sel("commandBuffer"));
         nint enc = AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("renderCommandEncoderWithDescriptor:"), rpDesc);
         AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("endEncoding"));
         AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("presentDrawable:"), drawable);
         AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("commit"));
-        AppleRuntime.objc_release(cb); // newCommandBuffer 返回 +1；commit 后由命令队列接管，释放本类持有的 +1
+        // commandBuffer 返回 autoreleased 对象（由调用方 autorelease 池回收）；不在此处 release。
     }
 
     /// <inheritdoc />

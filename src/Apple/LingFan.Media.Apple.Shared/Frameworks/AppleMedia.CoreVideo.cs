@@ -65,4 +65,13 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("CoreVideo", EntryPoint = "CVPixelBufferGetIOSurface")]
     public static partial nint CVPixelBufferGetIOSurface(nint pixelBuffer);
 
+    /// <summary>CoreVideo：<c>CVPixelBufferCreateWithIOSurface</c>——把已有 IOSurface 包装为 CVPixelBuffer（不复制存储，返回 +1 自有对象，调用方 CFRelease）。</summary>
+    /// <param name="allocator">CFAllocator（kCFAllocatorDefault 传 Zero）。</param>
+    /// <param name="ioSurface">IOSurfaceRef（借入；创建的像素缓冲内部 retain）。</param>
+    /// <param name="pixelBufferAttributes">像素缓冲属性字典（可空传 Zero，像素格式与尺寸取自 IOSurface）。</param>
+    /// <param name="pixelBuffer">输出 CVPixelBufferRef（+1，调用方 CFRelease）。</param>
+    /// <returns>CVReturn（0 = 成功）。</returns>
+    [LibraryImport("CoreVideo", EntryPoint = "CVPixelBufferCreateWithIOSurface")]
+    public static partial int CVPixelBufferCreateWithIOSurface(nint allocator, nint ioSurface, nint pixelBufferAttributes, out nint pixelBuffer);
+
 }

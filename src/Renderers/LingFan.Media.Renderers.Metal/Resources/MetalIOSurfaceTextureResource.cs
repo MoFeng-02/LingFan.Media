@@ -24,6 +24,7 @@ namespace LingFan.Media.Renderers.Metal;
 public sealed class MetalIOSurfaceTextureResource : IGpuTextureResource
 {
     private readonly nint _ioSurface;      // 自有 +1（CFRetain）
+    private readonly nint _pixelBuffer;    // 自有 +1（由 IOSurface 包装出的 CVPixelBuffer，CVMetalTextureCache 的源图像）
     private readonly nint _cvTexY;         // CVMetalTextureRef 平面0（+1）
     private readonly nint _cvTexUv;        // CVMetalTextureRef 平面1（+1；单平面为 Zero）
     private readonly nint _texY;           // MTLTexture* 平面0（objc_retain +1）
@@ -55,6 +56,11 @@ public sealed class MetalIOSurfaceTextureResource : IGpuTextureResource
     public nint ChromaTextureHandle => _texUv;
 
     /// <summary>构造并导入 IOSurface 为 Metal 纹理（零拷贝）；任一步失败抛异常并回收已得引用。</summary>
+    /// <remarks>
+    /// <c>CVMetalTextureCacheCreateTextureFromImage</c> 的 sourceImage 参数必须是 CVImageBuffer（CVPixelBuffer），
+    /// 不能直接传 IOSurfaceRef；本构造先用 <c>CVPixelBufferCreateWithIOSurface</c> 把 IOSurface 包装成
+    /// CVPixelBuffer（不复制像素存储），再按平面建纹理。
+    /// </remarks>
     /// <param name="device">MTLDevice*（借入）。</param>
     /// <param name="queue">MTLCommandQueue*（借入，回读命令提交用）。</param>
     /// <param name="cache">CVMetalTextureCacheRef（借入，生产者持有）。</param>
@@ -64,7 +70,7 @@ public sealed class MetalIOSurfaceTextureResource : IGpuTextureResource
     /// <param name="format">像素格式（NV12 或 BGRA32）。</param>
     /// <param name="lifetimeOwner">帧存储钉扎所有者（可空；本资源 Dispose 时一并释放）。</param>
     /// <exception cref="NotSupportedException">格式不支持。</exception>
-    /// <exception cref="InvalidOperationException">IOSurface 纹理创建失败（调用方回落软解）。</exception>
+    /// <exception cref="InvalidOperationException">IOSurface 包装或纹理创建失败（调用方回落软解）。</exception>
     public MetalIOSurfaceTextureResource(nint device, nint queue, nint cache, nint ioSurface,
         int width, int height, PixelFormat format, IDisposable? lifetimeOwner = null)
     {
@@ -79,14 +85,20 @@ public sealed class MetalIOSurfaceTextureResource : IGpuTextureResource
         Format = format;
         try
         {
+            int wrapSt = AppleRuntime.CVPixelBufferCreateWithIOSurface(
+                nint.Zero, _ioSurface, nint.Zero, out _pixelBuffer);
+            if (wrapSt != AppleRuntime.noErr || _pixelBuffer == nint.Zero)
+                throw new InvalidOperationException(
+                    $"CVPixelBufferCreateWithIOSurface 失败 (status={wrapSt})，无法把 IOSurface 包装为 CVPixelBuffer。");
+
             if (format == PixelFormat.NV12)
             {
-                _cvTexY = CreatePlane(cache, _ioSurface, MetalConstants.R8Unorm, width, height, 0);
-                _cvTexUv = CreatePlane(cache, _ioSurface, MetalConstants.RG8Unorm, (width + 1) / 2, (height + 1) / 2, 1);
+                _cvTexY = CreatePlane(cache, _pixelBuffer, MetalConstants.R8Unorm, width, height, 0);
+                _cvTexUv = CreatePlane(cache, _pixelBuffer, MetalConstants.RG8Unorm, (width + 1) / 2, (height + 1) / 2, 1);
             }
             else
             {
-                _cvTexY = CreatePlane(cache, _ioSurface, MetalConstants.BGRA8Unorm, width, height, 0);
+                _cvTexY = CreatePlane(cache, _pixelBuffer, MetalConstants.BGRA8Unorm, width, height, 0);
                 _cvTexUv = nint.Zero;
             }
             _texY = AppleRuntime.objc_retain(AppleRuntime.CVMetalTextureGetTexture(_cvTexY));
@@ -104,10 +116,12 @@ public sealed class MetalIOSurfaceTextureResource : IGpuTextureResource
         }
     }
 
-    private static nint CreatePlane(nint cache, nint surface, nuint pixelFormat, int w, int h, nuint plane)
+    private static nint CreatePlane(nint cache, nint pixelBuffer, nuint pixelFormat, int w, int h, nuint plane)
     {
+        // allocator 必须是默认分配器：CoreVideo 内部用该分配器创建映射元数据，
+        // 传 kCFAllocatorNull 会使内部字典插入收到 NULL 并中止进程。
         int st = AppleRuntime.CVMetalTextureCacheCreateTextureFromImage(
-            AppleRuntime.kCFAllocatorNull, cache, surface, nint.Zero,
+            nint.Zero, cache, pixelBuffer, nint.Zero,
             pixelFormat, (nuint)w, (nuint)h, plane, out nint cvTex);
         if (st != AppleRuntime.noErr || cvTex == nint.Zero)
             throw new InvalidOperationException($"CVMetalTextureCacheCreateTextureFromImage 失败 (status={st}, plane={plane})。");
@@ -168,9 +182,9 @@ public sealed class MetalIOSurfaceTextureResource : IGpuTextureResource
                 int U = uvData[ci], V = uvData[ci + 1];
                 int c = Y - 16, d = U - 128, e = V - 128;
                 int o = (y * w + x) * 4;
-                bgra[o] = Clamp((298 * c + 409 * e + 128) >> 8);      // B
+                bgra[o] = Clamp((298 * c + 516 * d + 128) >> 8);      // B（U 分量）
                 bgra[o + 1] = Clamp((298 * c - 100 * d - 208 * e + 128) >> 8); // G
-                bgra[o + 2] = Clamp((298 * c + 516 * d + 128) >> 8);  // R
+                bgra[o + 2] = Clamp((298 * c + 409 * e + 128) >> 8);  // R（V 分量）
                 bgra[o + 3] = 255;
             }
         }
@@ -193,17 +207,17 @@ public sealed class MetalIOSurfaceTextureResource : IGpuTextureResource
             if (staging == nint.Zero)
                 throw new InvalidOperationException("回读中转纹理创建失败。");
 
-            cb = AppleRuntime.objc_msgSend(_queue, AppleRuntime.Sel("newCommandBuffer"));
+            cb = AppleRuntime.objc_msgSend(_queue, AppleRuntime.Sel("commandBuffer"));
             if (cb == nint.Zero)
                 throw new InvalidOperationException("回读命令缓冲创建失败。");
             nint blit = AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("blitCommandEncoder"));
             // copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:
-            // 结构传参（MTLOrigin/MTLSize 各 24 字节 >16 走指针）——经专用重载以 ref 传递。
+            // 结构参数（MTLOrigin/MTLSize 各 24 字节）按值传递。
             var origin = new AppleRuntime.MTLOrigin { X = 0, Y = 0, Z = 0 };
             var size = new AppleRuntime.MTLSize { Width = (nuint)w, Height = (nuint)h, Depth = 1 };
             AppleRuntime.objc_msgSendBlitCopy(blit, AppleRuntime.Sel(
                 "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:"),
-                srcTex, (nuint)0, (nuint)0, ref origin, ref size, staging, (nuint)0, (nuint)0, ref origin);
+                srcTex, (nuint)0, (nuint)0, origin, size, staging, (nuint)0, (nuint)0, origin);
             AppleRuntime.objc_msgSend(blit, AppleRuntime.Sel("endEncoding"));
             AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("commit"));
             AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("waitUntilCompleted")); // 诊断回读：同步等待属明确口径（非热路径）
@@ -216,12 +230,12 @@ public sealed class MetalIOSurfaceTextureResource : IGpuTextureResource
                     Width = (nuint)w, Height = (nuint)h, Depth = 1,
                 };
                 AppleRuntime.objc_msgSendGetBytes(staging, AppleRuntime.Sel("getBytes:bytesPerRow:fromRegion:mipmapLevel:"),
-                    (nint)p, (nuint)(w * bpp), ref region, (nuint)0);
+                    (nint)p, (nuint)(w * bpp), region, (nuint)0);
             }
         }
         finally
         {
-            if (cb != nint.Zero) AppleRuntime.objc_release(cb);
+            // cb 返回 autoreleased 对象（由本方法池回收）；staging 由 newTextureWithDescriptor 返回 +1，须手工释放。
             if (staging != nint.Zero) AppleRuntime.objc_release(staging);
             AppleRuntime.objc_autoreleasePoolPop(pool);
         }
@@ -243,6 +257,7 @@ public sealed class MetalIOSurfaceTextureResource : IGpuTextureResource
         if (_texY != nint.Zero) AppleRuntime.objc_release(_texY);
         if (_cvTexUv != nint.Zero) AppleRuntime.CFRelease(_cvTexUv);
         if (_cvTexY != nint.Zero) AppleRuntime.CFRelease(_cvTexY);
+        if (_pixelBuffer != nint.Zero) AppleRuntime.CFRelease(_pixelBuffer);
         if (_ioSurface != nint.Zero) AppleRuntime.CFRelease(_ioSurface);
         _lifetimeOwner?.Dispose();
     }

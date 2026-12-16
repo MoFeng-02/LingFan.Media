@@ -192,7 +192,7 @@ internal sealed unsafe partial class MetalShaderPipeline
                 region.Y = (nuint)row;
                 fixed (byte* dp = rgba)
                     AppleRuntime.objc_msgSendReplaceRegion(tex, AppleRuntime.Sel("replaceRegion:mipmapLevel:withBytes:bytesPerRow:"),
-                        ref region, (nuint)0, (nint)dp, (nuint)(w * 4));
+                        region, (nuint)0, (nint)dp, (nuint)(w * 4));
             }
         }
         else
@@ -201,7 +201,7 @@ internal sealed unsafe partial class MetalShaderPipeline
             {
                 region.Y = (nuint)row;
                 AppleRuntime.objc_msgSendReplaceRegion(tex, AppleRuntime.Sel("replaceRegion:mipmapLevel:withBytes:bytesPerRow:"),
-                    ref region, (nuint)0, (nint)(basePtr + row * stride), (nuint)stride);
+                    region, (nuint)0, (nint)(basePtr + row * stride), (nuint)stride);
             }
         }
     }

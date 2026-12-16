@@ -19,7 +19,7 @@ public static unsafe partial class AppleAvFoundation
     {
         diag = null;
         // AVFoundation 惰性注册兜底：确保框架镜像已加载（Foundation 已由 AppleRuntime 静态构造预载）。
-        if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS())
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() || OperatingSystem.IsMacCatalyst())
         {
             NativeLibrary.TryLoad(
                 "/System/Library/Frameworks/AVFoundation.framework/AVFoundation",

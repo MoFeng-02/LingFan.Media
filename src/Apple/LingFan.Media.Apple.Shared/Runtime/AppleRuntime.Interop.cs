@@ -37,10 +37,10 @@ public static unsafe partial class AppleRuntime
     public static partial int CVMetalTextureCacheCreate(nint allocator, nint cacheAttributes,
         nint metalDevice, nint textureAttributes, out nint cacheOut);
 
-    /// <summary>CVMetalTextureCacheCreateTextureFromImage——把 IOSurface 的一个平面零拷贝映射为 MTLTexture。</summary>
-    /// <param name="allocator">CFAllocator（kCFAllocatorNull 表示不复制存储）。</param>
+    /// <summary>CVMetalTextureCacheCreateTextureFromImage——把 CVPixelBuffer 的一个平面零拷贝映射为 MTLTexture。</summary>
+    /// <param name="allocator">CFAllocator（kCFAllocatorDefault 传 Zero；不得传 kCFAllocatorNull，CoreVideo 内部需用该分配器分配映射元数据，空分配器会使其失败并中止进程）。</param>
     /// <param name="textureCache">CVMetalTextureCacheRef。</param>
-    /// <param name="sourceImage">CVImageBufferRef（IOSurfaceRef 兼容传入）。</param>
+    /// <param name="sourceImage">CVImageBufferRef（必须是真正的 CVPixelBufferRef；裸 IOSurfaceRef 返回 kCVReturnInvalidArgument，须先用 CVPixelBufferCreateWithIOSurface 包装）。</param>
     /// <param name="textureAttributes">纹理属性字典（可空传 Zero）。</param>
     /// <param name="pixelFormat">MTLPixelFormat（平面0 NV12=R8Unorm，平面1=RG8Unorm）。</param>
     /// <param name="width">该平面宽（像素）。</param>

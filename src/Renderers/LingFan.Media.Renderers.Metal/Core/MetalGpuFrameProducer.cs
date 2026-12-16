@@ -69,7 +69,7 @@ public sealed class MetalGpuFrameProducer : IGpuFrameProducer, IGpuDeviceContext
     public bool IsImportSupported(GpuFrameImportKind kind)
     {
         if (kind != GpuFrameImportKind.IOSurface) return false;
-        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS()) return false;
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst()) return false;
         return EnsureDevice();
     }
 
@@ -142,7 +142,7 @@ public sealed class MetalGpuFrameProducer : IGpuFrameProducer, IGpuDeviceContext
         {
             if (_disposed) return false;
             if (_initialized) return true;
-            if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS()) return false;
+            if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst()) return false;
 
             nint pool = AppleRuntime.objc_autoreleasePoolPush();
             try

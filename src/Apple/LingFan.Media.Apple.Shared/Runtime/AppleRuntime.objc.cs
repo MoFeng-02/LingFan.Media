@@ -69,32 +69,36 @@ public static unsafe partial class AppleRuntime
     public static partial nint objc_msgSend(nint receiver, nint selector, nuint arg0, nuint arg1, nuint arg2);
 
     /// <summary>
-    /// replaceRegion:mipmapLevel:withBytes:bytesPerRow:——MTLRegion（&gt;16 字节）按 ref/指针传递 + 3xNSUInteger。
+    /// replaceRegion:mipmapLevel:withBytes:bytesPerRow:——MTLRegion（48 字节）按值传递 + 3xNSUInteger。
     /// </summary>
     /// <remarks>独立方法名（非 objc_msgSend 重载）：避免与 texture2DDescriptor 的 6 参数值重载（nuint,nuint,nuint,byte）
     /// 在重载解析时因 nint/nuint/byte 互隐式转换而产生歧义。EntryPoint 仍为原生 objc_msgSend。</remarks>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
-    public static partial nint objc_msgSendReplaceRegion(nint receiver, nint selector, ref MTLRegion region, nuint level, nint bytes, nuint bytesPerRow);
+    public static partial nint objc_msgSendReplaceRegion(nint receiver, nint selector, MTLRegion region, nuint level, nint bytes, nuint bytesPerRow);
 
-    /// <summary>MTLClearColor（&gt;16 字节，按 ref/指针传递）（setClearColor:）。</summary>
+    /// <summary>MTLClearColor（32 字节）按值传递（setClearColor:）。</summary>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
-    public static partial nint objc_msgSend(nint receiver, nint selector, ref MTLClearColor clearColor);
+    public static partial nint objc_msgSend(nint receiver, nint selector, MTLClearColor clearColor);
 
     /// <summary>
     /// copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:
-    /// ——blit 拷贝（MTLOrigin 24 字节 / MTLSize 24 字节，均 &gt;16 字节按 ref/指针传递）。
+    /// ——blit 拷贝。MTLOrigin（24 字节）与 MTLSize（24 字节）在小端 x86_64 上经栈按值传递；arm64 上前两个结构可经寄存器。
     /// </summary>
-    /// <remarks>独立方法名避免重载歧义（同 objc_msgSendReplaceRegion 的写法）。EntryPoint 仍为原生 objc_msgSend。</remarks>
+    /// <remarks>
+    /// 结构参数必须<b>按值</b>声明（Origin/Size 值传）：x86_64 的 Apple 变体 objc_msgSend 会按寄存器负载自适应切换
+    /// 到 objc_msgSend_stret / 普通入口；<c>ref</c> 会变成额外一级指针参数并打乱整个调用，必须按值传递。
+    /// 独立方法名避免重载歧义（同 objc_msgSendReplaceRegion 的写法）。EntryPoint 仍为原生 objc_msgSend。
+    /// </remarks>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSendBlitCopy(nint receiver, nint selector,
-        nint srcTexture, nuint srcSlice, nuint srcLevel, ref MTLOrigin srcOrigin, ref MTLSize srcSize,
-        nint dstTexture, nuint dstSlice, nuint dstLevel, ref MTLOrigin dstOrigin);
+        nint srcTexture, nuint srcSlice, nuint srcLevel, MTLOrigin srcOrigin, MTLSize srcSize,
+        nint dstTexture, nuint dstSlice, nuint dstLevel, MTLOrigin dstOrigin);
 
-    /// <summary>getBytes:bytesPerRow:fromRegion:mipmapLevel:——纹理像素读出（MTLRegion 48 字节按 ref 传递）。</summary>
-    /// <remarks>独立方法名避免重载歧义。EntryPoint 仍为原生 objc_msgSend。</remarks>
+    /// <summary>getBytes:bytesPerRow:fromRegion:mipmapLevel:——纹理像素读出（MTLRegion 48 字节按值传递）。</summary>
+    /// <remarks>独立方法名避免重载歧义。结构参数按值传递（同 blit 拷贝的 ABI 口径）。EntryPoint 仍为原生 objc_msgSend。</remarks>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSendGetBytes(nint receiver, nint selector,
-        nint bytes, nuint bytesPerRow, ref MTLRegion region, nuint level);
+        nint bytes, nuint bytesPerRow, MTLRegion region, nuint level);
 
     /// <summary>
     /// texture2DDescriptorWithPixelFormat:width:height:mipmapped:——创建 2D 纹理描述符（autoreleased）。

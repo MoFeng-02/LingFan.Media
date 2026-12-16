@@ -39,11 +39,11 @@ public sealed partial class MetalRenderer
                     $"渲染目标尺寸无效：{target.Width}x{target.Height}。", nameof(target));
             }
 
-            // Metal 渲染器仅覆盖 Apple（macOS / iOS）。其余平台 fail-fast 指明替代后端。
-            if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS())
+            // Metal 渲染器仅覆盖 Apple（macOS / iOS / Mac Catalyst）。其余平台 fail-fast 指明替代后端。
+            if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())
             {
                 throw new PlatformNotSupportedException(
-                    "Metal 渲染器仅支持 Apple 平台（macOS / iOS）。" +
+                    "Metal 渲染器仅支持 Apple 平台（macOS / iOS / Mac Catalyst）。" +
                     "Windows 请使用 D3D11 渲染器；Linux 请使用 Vulkan 或 OpenGL 桌面渲染器；Android 请使用 OpenGL ES 渲染器。");
             }
 
@@ -76,11 +76,11 @@ public sealed partial class MetalRenderer
                 $"Metal 渲染器仅支持 {nameof(RenderHandleType.Surface)}（CAMetalLayer*）或 {nameof(RenderHandleType.Pointer)}（macOS NSView*），收到 {target.HandleType}。");
         }
 
-        // macOS NSView*：创建 CAMetalLayer 并挂载；iOS Pointer(UIView) 因 CGRect 结构传参跨架构风险要求 Surface。
+        // macOS NSView*：创建 CAMetalLayer 并挂载；iOS / Mac Catalyst 的 Pointer(UIView) 因 CGRect 结构传参跨架构风险要求 Surface。
         if (!OperatingSystem.IsMacOS())
         {
             throw new PlatformNotSupportedException(
-                "Metal 渲染器在 iOS 上须以 RenderHandleType.Surface 传递 CAMetalLayer*（宿主负责尺寸与挂载）；Pointer(UIView) 路径仅 macOS 支持。");
+                "Metal 渲染器在 iOS / Mac Catalyst 上须以 RenderHandleType.Surface 传递 CAMetalLayer*（宿主负责尺寸与挂载）；Pointer(UIView) 路径仅 macOS 支持。");
         }
         if (target.NativeHandle is not nint view || view == nint.Zero)
         {

@@ -114,21 +114,50 @@ public static unsafe partial class AppleRuntime
     /// 经 objc_msgSend 取得 CMTime 按值返回的属性（如 <c>[asset duration]</c>）。
     /// </summary>
     /// <remarks>
-    /// <b>arm64 ABI 关键</b>：Apple arm64 对 &gt;16 字节非 HFA 结构返回<b>不使用</b>标准 AAPCS64 的 x8 间接结果寄存器，
-    /// 而是把结果指针作为<b>最后一个参数</b>经普通寄存器传递（objc_msgSend_stret 语义并入统一入口）。
-    /// 按标准 ABI 声明 out 首参（x8 传址）会使原生侧读垃圾指针写入 -> SIGSEGV。
-    /// x86_64 macOS 同样走 stret 末参约定（System V 的内存返回类经首参，但 Apple 变体统一为末参——
-    /// 本仓 Apple 目标仅 arm64 runner 与 Apple Silicon 真机，按 arm64 约定声明）。
+    /// <b>ABI 关键</b>：两种架构的取值约定不同。
+    /// arm64 把结果指针作为<b>最后一个参数</b>经普通寄存器传递（objc_msgSend_stret 语义并入统一入口），
+    /// 按标准 AAPCS64 的 x8 传址会导致结果指针错位。
+    /// x86_64 对大于 16 字节的结构返回必须走 <c>objc_msgSend_stret</c>，结果指针是<b>第一个参数</b>；
+    /// 普通 objc_msgSend 会按错位的寄存器解释返回值。按进程架构分派到对应入口。
     /// </remarks>
-    [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
-    public static partial void objc_msgSend_CMTime(nint receiver, nint selector, out CMTime result);
+    /// <param name="receiver">objc 对象。</param>
+    /// <param name="selector">选择器。</param>
+    /// <param name="result">输出时间。</param>
+    public static void objc_msgSend_CMTime(nint receiver, nint selector, out CMTime result)
+    {
+        if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
+            objc_msgSend_stret_CMTime(out result, receiver, selector);
+        else
+            objc_msgSend_arm64_CMTime(receiver, selector, out result);
+    }
 
-    /// <summary>经 objc_msgSend 取得 CMTimeRange 按值返回的属性（如 [track timeRange]，48 字节，末参指针取回）。</summary>
+    /// <summary>x86_64：CMTime 经 objc_msgSend_stret 返回（结果指针首参）。</summary>
+    [LibraryImport("libobjc", EntryPoint = "objc_msgSend_stret")]
+    private static partial void objc_msgSend_stret_CMTime(out CMTime result, nint receiver, nint selector);
+
+    /// <summary>arm64：CMTime 经 objc_msgSend 返回（结果指针末参）。</summary>
+    [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
+    private static partial void objc_msgSend_arm64_CMTime(nint receiver, nint selector, out CMTime result);
+
+    /// <summary>经 objc_msgSend 取得 CMTimeRange 按值返回的属性（如 [track timeRange]，48 字节）。</summary>
     /// <param name="receiver">objc 对象。</param>
     /// <param name="selector">选择器。</param>
     /// <param name="result">输出时间区间。</param>
+    public static void objc_msgSend_CMTimeRange(nint receiver, nint selector, out CMTimeRange result)
+    {
+        if (RuntimeInformation.ProcessArchitecture == Architecture.X64)
+            objc_msgSend_stret_CMTimeRange(out result, receiver, selector);
+        else
+            objc_msgSend_arm64_CMTimeRange(receiver, selector, out result);
+    }
+
+    /// <summary>x86_64：CMTimeRange 经 objc_msgSend_stret 返回（结果指针首参）。</summary>
+    [LibraryImport("libobjc", EntryPoint = "objc_msgSend_stret")]
+    private static partial void objc_msgSend_stret_CMTimeRange(out CMTimeRange result, nint receiver, nint selector);
+
+    /// <summary>arm64：CMTimeRange 经 objc_msgSend 返回（结果指针末参）。</summary>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
-    public static partial void objc_msgSend_CMTimeRange(nint receiver, nint selector, out CMTimeRange result);
+    private static partial void objc_msgSend_arm64_CMTimeRange(nint receiver, nint selector, out CMTimeRange result);
 
     /// <summary>setTimeRange: —— CMTimeRange（48 字节，按隐藏指针传参）经 <c>ref</c> 传递。</summary>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]

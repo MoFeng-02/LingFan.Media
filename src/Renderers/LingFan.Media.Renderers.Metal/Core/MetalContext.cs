@@ -21,7 +21,7 @@ namespace LingFan.Media.Renderers.Metal;
 /// <see cref="AppleRuntime.objc_release"/> 一次即平衡。
 /// layer 为宿主借入对象，经 <see cref="AppleRuntime.objc_retain"/> 取得本层 +1，<see cref="Dispose"/> 释放；
 /// 宿主视图（NSView/UIView）仍强引用它，本层释放只解除自己的引用。</para>
-/// <para><b>跨平台</b>：仅在 <see cref="OperatingSystem.IsMacOS"/> / <see cref="OperatingSystem.IsIOS"/> 下被构造；
+/// <para><b>跨平台</b>：仅在 <see cref="OperatingSystem.IsMacOS"/> / <see cref="OperatingSystem.IsIOS"/> / <see cref="OperatingSystem.IsMacCatalyst"/> 下被构造；
 /// 构造前由 <see cref="MetalRenderer.Attach"/> 守卫，非 Apple 平台永不被实例化。</para>
 /// </remarks>
 internal sealed class MetalContext : IDisposable

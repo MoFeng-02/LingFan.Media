@@ -25,7 +25,7 @@ namespace LingFan.Media.Apple.Shared;
 /// <c>nint</c> 表示 id/指针，避免 <c>nint</c>/<c>nuint</c> 隐式转换导致的重载歧义。</para>
 /// <para><b>跨平台守卫</b>：经 <see cref="NativeLibrary.SetDllImportResolver"/> 把中性库名重定向到 Apple framework 全路径；
 /// 非 Apple 平台（Windows / Linux / Android）返回 <see cref="nint.Zero"/>（加载失败，fail-fast）。
-/// 渲染器 <see cref="OperatingSystem.IsMacOS"/> / <see cref="OperatingSystem.IsIOS"/> 守卫，
+/// 渲染器 <see cref="OperatingSystem.IsMacOS"/> / <see cref="OperatingSystem.IsIOS"/> / <see cref="OperatingSystem.IsMacCatalyst"/> 守卫，
 /// 非 Apple 永不触发任何原生符号解析，故非 Apple 平台可编译、可安全加载程序集，仅运行期在 Apple 平台真正调用。</para>
 /// <para><b>对象所有权（手动 retain/release，无 ARC）</b>：<c>alloc</c> / <c>new*</c> / <c>MTLCreateSystemDefaultDevice</c> 等方法按 Cocoa 规则返回
 /// <b>+1（已属调用方所有）</b>，调用方仅需在生命周期结束时调用<b>一次</b> <see cref="objc_release"/> 即可平衡——<b>切勿再额外 objc_retain</b>
@@ -47,7 +47,7 @@ public static unsafe partial class AppleRuntime
         NativeLibrary.SetDllImportResolver(typeof(AppleRuntime).Assembly, ResolveLoader);
 
         // 确保 Foundation 已加载——NSString 等类由 Foundation 定义，纯 .NET 进程可能尚未加载。
-        if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS())
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() || OperatingSystem.IsMacCatalyst())
         {
             NativeLibrary.TryLoad(
                 "/System/Library/Frameworks/Foundation.framework/Foundation",
