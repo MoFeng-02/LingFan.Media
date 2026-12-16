@@ -80,7 +80,10 @@ internal sealed unsafe partial class AppleVideoDecoder
                     // 默认 flags=0：回调在返回前同步触发（Apple 文档保证）。
                     // 诊断档 ASYNC=1：异步标志 + 逐帧排空（保持「调用返回时帧已就绪」语义，走会话异步内部路径）。
                     uint flags = s_diagAsync ? AppleRuntime.kVTDecodeFrame_EnableAsynchronousDecompression : 0u;
-                    _ = AppleRuntime.VTDecompressionSessionDecodeFrame(_session, sbuf, flags, nint.Zero, nint.Zero);
+                    // sourceFrameRefCon 只回传该包是否关键帧：解码器可能延迟若干包才吐出一帧，
+                    // 回调到达时的 _currentKey 属于当前喂入的包，不是产出该帧的包。
+                    nint refCon = pkt.KeyFrame ? (nint)1 : nint.Zero;
+                    _ = AppleRuntime.VTDecompressionSessionDecodeFrame(_session, sbuf, flags, refCon, nint.Zero);
                     if (s_diagAsync)
                     {
                         int wst = AppleRuntime.VTDecompressionSessionWaitForAsynchronousFrames(_session);
@@ -102,13 +105,13 @@ internal sealed unsafe partial class AppleVideoDecoder
     /// <remarks>UnmanagedCallersOnly 回调内任何托管异常穿透原生边界即 SIGABRT——全体 try/catch 兜底。</remarks>
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static void OnDecompressed(nint refCon, nint sourceFrameRefCon, int status, uint infoFlags,
-        nint imageBuffer, nint ptsPtr, nint durPtr)
+        nint imageBuffer, AppleRuntime.CMTime pts, AppleRuntime.CMTime dur)
     {
         try
         {
             if (refCon == nint.Zero) return;
             var dec = GCHandle.FromIntPtr(refCon).Target as AppleVideoDecoder;
-            dec?.OnFrameDecoded(status, imageBuffer);
+            dec?.OnFrameDecoded(sourceFrameRefCon, status, imageBuffer, pts, dur);
         }
         catch (Exception)
         {
@@ -116,7 +119,8 @@ internal sealed unsafe partial class AppleVideoDecoder
         }
     }
 
-    private void OnFrameDecoded(int status, nint imageBuffer)
+    private void OnFrameDecoded(nint sourceFrameRefCon, int status, nint imageBuffer,
+        AppleRuntime.CMTime cmPts, AppleRuntime.CMTime cmDur)
     {
         // imageBuffer 是 session 借出的引用（回调期间有效）：软拷贝后丢弃；
         // 零拷贝路径须 CFRetain 取得自有引用（钉住解码池缓冲，随帧资源生命周期释放）。
@@ -133,16 +137,29 @@ internal sealed unsafe partial class AppleVideoDecoder
             return;
         }
 
+        // 回调参数是产出帧自身的呈现时间戳与时长，异步档下与当前喂入包的 _currentPts 可能不同；
+        // 取回调值，缺失时才回退到喂入包的时间信息。
+        TimeSpan pts = _currentPts;
+        TimeSpan dur = _currentDur;
+        bool key = _currentKey;
+        if ((cmPts.flags & 1u) != 0 && cmPts.timescale > 0)
+        {
+            pts = TimeSpan.FromSeconds(cmPts.ToSeconds());
+            key = sourceFrameRefCon != nint.Zero;
+            if ((cmDur.flags & 1u) != 0 && cmDur.timescale > 0)
+                dur = TimeSpan.FromSeconds(cmDur.ToSeconds());
+        }
+
         VideoFrame? frame = null;
         if (_zeroCopyActive)
-            frame = TryZeroCopyFrame(imageBuffer);
-        frame ??= CopyToSoftwareFrame(imageBuffer);
+            frame = TryZeroCopyFrame(imageBuffer, pts, dur, key);
+        frame ??= CopyToSoftwareFrame(imageBuffer, pts, dur, key);
 
         if (frame is not null)
         {
-            if (frame.Resource is GPUShare.Apple.CVPixelBufferResource) Interlocked.Increment(ref _gpuFrames);
+            if (frame.Resource is IGpuTextureResource) Interlocked.Increment(ref _gpuFrames);
             else Interlocked.Increment(ref _cpuFrames);
-            _pendingFrames.Enqueue(frame);
+            PushFrameOrdered(frame);
         }
     }
 
@@ -150,7 +167,7 @@ internal sealed unsafe partial class AppleVideoDecoder
     /// 零拷贝出帧：retain CVPixelBuffer -> 中立帧资源钉扎 -> 经 IGpuFrameProducer 导入 IOSurface。
     /// 任一步失败返回 null（调用方回落软拷贝）；失败路径已得引用在此回收，不泄漏。
     /// </summary>
-    private VideoFrame? TryZeroCopyFrame(nint imageBuffer)
+    private VideoFrame? TryZeroCopyFrame(nint imageBuffer, TimeSpan pts, TimeSpan dur, bool key)
     {
         nint ioSurface = AppleRuntime.CVPixelBufferGetIOSurface(imageBuffer);
         if (ioSurface == nint.Zero) return null; // 非 IOSurface-backed（属性字典未生效等），回落
@@ -183,14 +200,14 @@ internal sealed unsafe partial class AppleVideoDecoder
         };
         if (_gpuProducer!.TryImport(source, out var gpuTex) && gpuTex is not null)
         {
-            return new VideoFrame(w, h, pf, gpuTex, _currentPts, _currentDur, _currentKey);
+            return new VideoFrame(w, h, pf, gpuTex, pts, dur, key);
         }
 
         // TryImport 失败契约：生产者已释放 LifetimeOwner，此处不得再释放
         return null;
     }
 
-    private VideoFrame? CopyToSoftwareFrame(nint imageBuffer)
+    private VideoFrame? CopyToSoftwareFrame(nint imageBuffer, TimeSpan pts, TimeSpan dur, bool key)
     {
         uint fmt = AppleRuntime.CVPixelBufferGetPixelFormatType(imageBuffer);
         int w = (int)AppleRuntime.CVPixelBufferGetWidth(imageBuffer);
@@ -222,7 +239,7 @@ internal sealed unsafe partial class AppleVideoDecoder
                 for (int r = 0; r < h / 2; r++)
                     new ReadOnlySpan<byte>((void*)(uvPtr + r * uvStride), w).CopyTo(dst.Slice(ySize + r * w, w));
 
-                return new VideoFrame(w, h, PixelFormat.NV12, res, _currentPts, _currentDur, _currentKey);
+                return new VideoFrame(w, h, PixelFormat.NV12, res, pts, dur, key);
             }
 
             if (fmt == AppleRuntime.kCVPixelFormatType_32BGRA)
@@ -235,7 +252,7 @@ internal sealed unsafe partial class AppleVideoDecoder
                 for (int r = 0; r < h; r++)
                     new ReadOnlySpan<byte>((void*)(basePtr + r * stride), w * 4).CopyTo(dst.Slice(r * w * 4, w * 4));
 
-                return new VideoFrame(w, h, PixelFormat.BGRA32, res, _currentPts, _currentDur, _currentKey);
+                return new VideoFrame(w, h, PixelFormat.BGRA32, res, pts, dur, key);
             }
 
             _logger.LogWarning("[APPLE-VID] 不支持的 CVPixelBuffer 像素格式 0x{Format:X}，丢弃帧", fmt);

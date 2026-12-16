@@ -20,7 +20,8 @@ namespace LingFan.Media.Backends.Apple.Decoders;
 /// <c>VTDecompressionSessionDecodeFrame</c> 返回前同步触发（Apple 文档保证），故热路径返回
 /// <see cref="ValueTask.FromResult{TResult}"/>，无伪异步。</para>
 /// <para><b>仅 Apple 可用</b>：非 Apple 运行时 <see cref="Initialize"/> 抛 <see cref="PlatformNotSupportedException"/>。</para>
-/// <para><b>分部划分</b>：Decode 分部管解码通路（喂入/同步回调/软件帧拷贝）。本文件为会话构建、契约入口与生命周期。</para>
+/// <para><b>分部划分</b>：Session 分部管解码会话构建，Decode 分部管解码通路（喂入/同步回调/软件帧拷贝），Reorder 分部管呈现序重排
+/// （VideoToolbox 按解码序回调，含 B 帧时帧 PTS 非单调）。本文件为契约入口与生命周期。</para>
 /// </remarks>
 [UnconditionalSuppressMessage("Trimming", "IL2050",
     Justification = "无 [ComImport]，使用原始 [LibraryImport] P/Invoke，不会被裁剪器移除。仅 Apple 运行时使用。")]
@@ -99,9 +100,9 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_initialized) throw new InvalidOperationException("AppleVideoDecoder 已初始化，不可重复 Initialize。");
 
-        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS())
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())
             throw new PlatformNotSupportedException(
-                "Apple 视频解码器仅支持 Apple 运行时（macOS / iOS）。请使用 FFmpeg 作为跨平台后端。");
+                "Apple 视频解码器仅支持 Apple 运行时（macOS / iOS / Mac Catalyst）。请使用 FFmpeg 作为跨平台后端。");
 
         // 零拷贝预检（能力自报）：选项开启且 Metal 生产者声明支持 IOSurface 导入才启用；
         // 否则回落软拷贝并打印告警（明确行为，非假绿）。逐帧导入失败仍单帧回落。
@@ -127,101 +128,6 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
         _initialized = true;
         _logger.LogInformation("[APPLE-VID] 初始化完成: {Codec}, SPS={Sps} PPS={Pps} VPS={Vps}, NAL长度={Nal}, 零拷贝={ZeroCopy}",
             codec, cfg.Sps.Count, cfg.Pps.Count, cfg.Vps.Count, cfg.NalLengthSize, _zeroCopyActive);
-    }
-
-    private void BuildSession(AvcConfig cfg, bool isHevc)
-    {
-        // 参数集顺序：H264=[SPS,PPS]；HEVC=[VPS,SPS,PPS]
-        var allSets = isHevc
-            ? cfg.Vps.Concat(cfg.Sps).Concat(cfg.Pps).ToList()
-            : cfg.Sps.Concat(cfg.Pps).ToList();
-
-        var handles = new GCHandle[allSets.Count];
-        var ptrs = new nint[allSets.Count];
-        var sizes = new nuint[allSets.Count];
-        try
-        {
-            for (int i = 0; i < allSets.Count; i++)
-            {
-                handles[i] = GCHandle.Alloc(allSets[i], GCHandleType.Pinned);
-                ptrs[i] = handles[i].AddrOfPinnedObject();
-                sizes[i] = (nuint)allSets[i].Length;
-            }
-
-            nint fmtDesc;
-            fixed (nint* pp = ptrs)
-            fixed (nuint* ps = sizes)
-            {
-                // allocator 传 Zero（kCFAllocatorDefault）：kCFAllocatorNull 是「不分配内存」分配器，
-                // 用于 Create 系 API 会致内部分配失败（kCMBaseObjectError_AllocationFailed）。
-                int st = isHevc
-                    ? AppleRuntime.CMVideoFormatDescriptionCreateFromHEVCParameterSets(
-                        nint.Zero, (nuint)allSets.Count, (nint)pp, (nint)ps,
-                        cfg.NalLengthSize, nint.Zero, out fmtDesc)
-                    : AppleRuntime.CMVideoFormatDescriptionCreateFromH264ParameterSets(
-                        nint.Zero, (nuint)allSets.Count, (nint)pp, (nint)ps,
-                        cfg.NalLengthSize, out fmtDesc);
-                if (st != AppleRuntime.noErr || fmtDesc == nint.Zero)
-                    throw new NotSupportedException(
-                        $"[APPLE-VID] CMVideoFormatDescription 创建失败 (status={st}, sets={allSets.Count}, " +
-                        $"sps={cfg.Sps.Count}, pps={cfg.Pps.Count}, vps={cfg.Vps.Count}, nalLen={cfg.NalLengthSize}, " +
-                        $"sps0Len={cfg.Sps.FirstOrDefault()?.Length ?? 0}, sps0Head={(cfg.Sps.Count > 0 && cfg.Sps[0].Length > 0 ? cfg.Sps[0][0] : -1)})。");
-            }
-
-            _formatDescription = fmtDesc;
-
-            // 目标像素格式：NV12（VideoToolbox 默认）。零拷贝激活时要求 IOSurface-backed 输出
-            // （IOSurfaceProperties 空字典），软拷贝路径不需要。
-            nint destAttrs = AppleAvFoundation.CreatePixelBufferAttributes(
-                AppleRuntime.kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, iosurface: _zeroCopyActive,
-                width: _settings.Width ?? 0, height: _settings.Height ?? 0, explicitSize: s_diagPoolSize);
-            if (s_diagPoolSize)
-                Console.WriteLine($"[VT-DIAG] pool-size 档: {_settings.Width}x{_settings.Height}");
-
-            _gcHandle = GCHandle.Alloc(this);
-            var cb = new AppleRuntime.VTDecompressionOutputCallbackRecord
-            {
-                decompressionOutputCallback =
-                    (nint)(delegate* unmanaged[Cdecl]<nint, nint, int, uint, nint, nint, nint, void>)&OnDecompressed,
-                decompressionOutputRefCon = GCHandle.ToIntPtr(_gcHandle),
-            };
-
-            int vst;
-            unsafe
-            {
-                // 诊断档 FORCE_SW=1：会话规格禁用硬件加速解码器（kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder=false）
-                nint spec = nint.Zero;
-                if (s_diagForceSw)
-                {
-                    nint pool2 = AppleRuntime.objc_autoreleasePoolPush();
-                    nint d = AppleRuntime.objc_msgSend(AppleRuntime.Class("NSMutableDictionary"), AppleRuntime.Sel("alloc"));
-                    d = AppleRuntime.objc_msgSend(d, AppleRuntime.Sel("init")); // +1 自有，池弹出不影响
-                    nint k = AppleRuntime.MakeNSString("EnableHardwareAcceleratedVideoDecoder");
-                    nint v = AppleRuntime.objc_msgSend(AppleRuntime.Class("NSNumber"), AppleRuntime.Sel("numberWithBool:"), (byte)0);
-                    AppleRuntime.objc_msgSend(d, AppleRuntime.Sel("setObject:forKey:"), v, k);
-                    AppleRuntime.objc_autoreleasePoolPop(pool2);
-                    spec = d;
-                    Console.WriteLine("[VT-DIAG] force-sw 档: 禁用硬件加速解码器");
-                }
-                var cp = &cb;
-                // 诊断档 NO_CALLBACK=1：不注册输出回调（outputCallback=NULL 合法；解码照常但无帧输出）。
-                nint cbPtr = s_diagNoCallback ? nint.Zero : (nint)cp;
-                if (s_diagNoCallback) Console.WriteLine("[VT-DIAG] no-callback 档: 会话不注册输出回调");
-                vst = AppleRuntime.VTDecompressionSessionCreate(
-                    nint.Zero, fmtDesc, spec, destAttrs, cbPtr, out _session); // allocator=Default（Null 分配器不分配内存，Create 系必失败）
-                if (spec != nint.Zero) AppleRuntime.CFRelease(spec);
-            }
-
-            AppleRuntime.CFRelease(destAttrs); // session 已按需在内部 retain
-
-            if (vst != AppleRuntime.noErr || _session == nint.Zero)
-                throw new NotSupportedException($"[APPLE-VID] VTDecompressionSession 创建失败 (status={vst})。");
-        }
-        finally
-        {
-            foreach (var h in handles)
-                if (h.IsAllocated) h.Free();
-        }
     }
 
     /// <inheritdoc/>
@@ -251,6 +157,7 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
         EnsureInitialized();
 
         FeedAndDecode(); // 排空剩余输入（同步解码下通常已空）
+        FlushReorder(force: true); // 流末不再有新帧到达，重排缓冲里的尾帧按序全部交出
         return new ValueTask<VideoFrame?>(ReadOutput());
     }
 
@@ -262,6 +169,7 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
         DrainAndDispose(_pendingFrames);
         _pendingInput.Clear();
         _pendingFrames.Clear();
+        ClearReorder();
     }
 
     private VideoFrame? ReadOutput()
@@ -304,6 +212,7 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     {
         DrainAndDispose(_pendingInput);
         DrainAndDispose(_pendingFrames);
+        ClearReorder();
 
         if (_zeroCopyActive || _cpuFrames > 0)
             _logger.LogInformation("[APPLE-VID] 出帧统计: GPU零拷贝={Gpu} CPU软拷贝={Cpu}", _gpuFrames, _cpuFrames);
