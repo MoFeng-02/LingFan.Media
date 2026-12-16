@@ -4,7 +4,7 @@ using LingFan.Media.Outputs.AppleAudioUnit;
 namespace LingFan.Media.Outputs.CoreAudio;
 
 /// <summary>
-/// CoreAudio 音频输出（macOS），平台扩展。
+/// CoreAudio 音频输出（macOS / Mac Catalyst），平台扩展。
 /// </summary>
 /// <remarks>
 /// <para>职责：通过 AudioToolbox AudioUnit（kAudioUnitSubType_DefaultOutput）播放交错 S16 PCM，
@@ -23,9 +23,10 @@ namespace LingFan.Media.Outputs.CoreAudio;
 /// <para><b>音量</b>：软件增益（S16 样本缩放），与 AAudio 一致。</para>
 /// <para><b>所有权</b>：Submit 不接管帧所有权、不 Dispose 帧，调用方负责 Return 到 FramePool 或 Dispose。</para>
 /// <para><b>AOT 兼容</b>：sealed 类；纯 C API LibraryImport + <c>[UnmanagedCallersOnly]</c> 回调，零 COM、零反射、零 Obj-C 运行时。</para>
-/// <para><b>平台边界</b>：仅 macOS 有效；非 macOS 调用抛 <see cref="PlatformNotSupportedException"/>。编译期跨平台可编译。</para>
+/// <para><b>平台边界</b>：仅 macOS / Mac Catalyst 有效；其余平台调用抛 <see cref="PlatformNotSupportedException"/>。编译期跨平台可编译。</para>
 /// </remarks>
 [SupportedOSPlatform("macos")]
+[SupportedOSPlatform("maccatalyst")]
 public sealed class CoreAudioOutput : IAudioOutput
 {
     private readonly AudioUnitEngine _engine = new(AudioUnitEngine.SubTypeDefaultOutput, "CoreAudio");
@@ -34,7 +35,7 @@ public sealed class CoreAudioOutput : IAudioOutput
     public Task InitializeAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        ThrowIfNotMacOS();
+        ThrowIfNotSupported();
         _engine.MarkReady();
         return Task.CompletedTask; // 契约方法：无真实 I/O await，非伪异步
     }
@@ -42,7 +43,7 @@ public sealed class CoreAudioOutput : IAudioOutput
     /// <inheritdoc/>
     public void Initialize(int sampleRate, int channels)
     {
-        ThrowIfNotMacOS();
+        ThrowIfNotSupported();
         _engine.Initialize(sampleRate, channels);
     }
 
@@ -81,9 +82,9 @@ public sealed class CoreAudioOutput : IAudioOutput
         return ValueTask.CompletedTask; // 契约方法：无 I/O 可 await，非伪异步
     }
 
-    private static void ThrowIfNotMacOS()
+    private static void ThrowIfNotSupported()
     {
-        if (!OperatingSystem.IsMacOS())
-            throw new PlatformNotSupportedException("CoreAudio 输出仅支持 macOS。");
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsMacCatalyst())
+            throw new PlatformNotSupportedException("CoreAudio 输出仅支持 macOS 与 Mac Catalyst。");
     }
 }

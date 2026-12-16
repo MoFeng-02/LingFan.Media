@@ -3,11 +3,11 @@ using System.Runtime.Versioning;
 namespace LingFan.Media.Outputs.AppleAudioUnit;
 
 /// <summary>
-/// Apple AudioUnit 共用播放引擎（macOS DefaultOutput / iOS RemoteIO），平台扩展。
+/// Apple AudioUnit 共用播放引擎（macOS / Mac Catalyst DefaultOutput、iOS RemoteIO），平台扩展。
 /// </summary>
 /// <remarks>
 /// <para>职责：通过 AudioToolbox AudioUnit v2 C API 播放交错 S16 PCM。
-/// <c>CoreAudioOutput</c>（macOS，kAudioUnitSubType_DefaultOutput）与
+/// <c>CoreAudioOutput</c>（macOS / Mac Catalyst，kAudioUnitSubType_DefaultOutput）与
 /// <c>AvAudioEngineOutput</c>（iOS，kAudioUnitSubType_RemoteIO）共用本引擎
 /// （走 RemoteIO 共用 AudioUnit 路径，不走 Obj-C AVAudioEngine 封装）。</para>
 /// <para><b>数据模型</b>：AudioUnit 为拉模式——注册 <c>AURenderCallback</c>，CoreAudio 实时线程回调拉取 PCM；
@@ -20,12 +20,13 @@ namespace LingFan.Media.Outputs.AppleAudioUnit;
 /// <para><b>播放位置</b>：渲染回调累计已消费数据帧数（<see cref="Interlocked"/>），换算时间。</para>
 /// <para><b>AOT 兼容</b>：sealed 类；纯 C API 直接 <c>LibraryImport</c> AudioToolbox.framework；
 /// 渲染回调用 <c>[UnmanagedCallersOnly]</c> 静态方法 + <c>GCHandle</c> refCon，零反射、零动态代码、零 Obj-C 运行时依赖。</para>
-/// <para><b>平台边界</b>：仅 macOS / iOS 有效；平台守卫由外层包装类负责。编译期跨平台可编译。</para>
+/// <para><b>平台边界</b>：仅 macOS / iOS / Mac Catalyst 有效；平台守卫由外层包装类负责。编译期跨平台可编译。</para>
 /// <para><b>分部划分</b>：Ring 分部管数据通路（Submit 背压/渲染回调/软件增益）；Native 分部管结构体布局与 P/Invoke。
 /// 本文件为 AudioUnit 生命周期与播放控制。</para>
 /// </remarks>
 [SupportedOSPlatform("macos")]
 [SupportedOSPlatform("ios")]
+[SupportedOSPlatform("maccatalyst")]
 public sealed unsafe partial class AudioUnitEngine : IDisposable
 {
     // AudioUnit 常量（AudioToolbox/AUComponent.h，FourCC）

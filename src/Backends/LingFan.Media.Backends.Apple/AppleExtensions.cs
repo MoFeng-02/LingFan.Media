@@ -12,7 +12,7 @@ namespace LingFan.Media.Backends.Apple;
 /// <para>注册的是工厂（Singleton），不是实例！Demuxer/Decoder 是 Session 级对象，由工厂 Create() 每次新建。</para>
 /// <para>AppleBackend 作为 Singleton 是安全的——只持有选项与平台能力标记（无 Apple 原生全局状态需要释放）。</para>
 /// <para><b>仅 Apple 可用</b>：AppleBackend 构造时不做平台检查（允许 DI 注册），
-/// 实际平台检查在 demuxer.OpenAsync / decoder.Initialize 内执行（<see cref="OperatingSystem.IsMacOS"/> / <see cref="OperatingSystem.IsIOS"/>）。</para>
+/// 实际平台检查在 demuxer.OpenAsync / decoder.Initialize 内执行（<see cref="OperatingSystem.IsMacOS"/> / <see cref="OperatingSystem.IsIOS"/> / <see cref="OperatingSystem.IsMacCatalyst"/>）。</para>
 /// <para>此方法为同步配置（config 分类），无 I/O。</para>
 /// <para>依赖倒置：本后端只依赖 Abstractions 契约（IMediaDemuxerFactory / IVideoDecoderFactory /
 /// IAudioDecoderFactory / IGpuFrameProducer），绝不引用任何 Renderers 程序集。零拷贝经

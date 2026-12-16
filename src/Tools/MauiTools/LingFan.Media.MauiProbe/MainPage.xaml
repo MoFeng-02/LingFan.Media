@@ -7,8 +7,8 @@
 
     <Grid RowDefinitions="*,Auto" Padding="12" RowSpacing="10">
 
-        <!-- 被测控件：Win2D CanvasControl 作为平台视图，帧在同一 D3D11 设备上被 D2D 直接采样绘制。
-             不创建子窗口、不挖孔，控件本身就是一块普通布局元素。 -->
+        <!-- 被测控件：平台视图（Windows Win2D CanvasControl / Android TextureView / Apple CAMetalLayer 后备 UIView）
+             承载帧，不创建独立窗口、不挖孔，控件本身就是一块普通布局元素。 -->
         <Border Grid.Row="0"
                 Stroke="{AppThemeBinding Light=#33000000, Dark=#33FFFFFF}"
                 StrokeThickness="1"

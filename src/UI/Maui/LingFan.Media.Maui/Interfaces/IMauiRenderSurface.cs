@@ -12,16 +12,20 @@ namespace LingFan.Media.Maui;
 /// 「渲染器里堆满 <c>if (handle is XxxView)</c>」的平台分支，直接违反
 /// 「适配器无状态、能力自报，渲染器骨架零句柄/API 分支」的上屏边界原则。</para>
 /// <para><b>分工</b>：控件负责「拿到自己平台上的那块画布」（Windows 上是 Win2D <c>CanvasControl</c>，
-/// Android 上是 <c>TextureView</c>），渲染器负责「把 <see cref="VideoFrame"/> 变成这块画布能画的内容并提交」。
+/// Android 上是 <c>TextureView</c>，Apple 上是 <c>CAMetalLayer</c> 后备的 <c>UIView</c>），
+/// 渲染器负责「把 <see cref="VideoFrame"/> 变成这块画布能画的内容并提交」。
 /// 两者之间只交换本契约与 <see cref="VideoFrame"/>，不交换任何平台类型。</para>
-/// <para><b>两条上屏通道（由渲染器按 <see cref="HandleType"/> 自选）</b>：</para>
+/// <para><b>三条上屏通道（由渲染器按 <see cref="HandleType"/> 自选）</b>：</para>
 /// <list type="bullet">
 /// <item><b>画布通道</b>（<see cref="HandleType"/> = <see cref="RenderHandleType.None"/>）：渲染器经
 /// <see cref="Canvas"/> 拿平台画布对象，把帧画进该对象的绘制面（Windows Win2D 走这条）。</item>
 /// <item><b>原生窗口通道</b>（<see cref="HandleType"/> = <see cref="RenderHandleType.Pointer"/>）：渲染器经
 /// <see cref="NativeHandle"/> 拿 <c>ANativeWindow*</c>，建立 EGL 窗口表面后自行交换缓冲（Android GLES 走这条）。</item>
+/// <item><b>表面通道</b>（<see cref="HandleType"/> = <see cref="RenderHandleType.Surface"/>）：渲染器经
+/// <see cref="NativeHandle"/> 拿宿主提供的 <c>CAMetalLayer*</c>，直接向图层提交可绘制层并上屏
+/// （Apple iOS / Mac Catalyst 的 Metal 渲染器走这条）。</item>
 /// </list>
-/// <para>两条通道都<b>不挖孔</b>：画布与原生窗口都是 View 树内的普通合成内容，其它控件可自由叠加。</para>
+/// <para>三条通道都<b>不挖孔</b>：画布、原生窗口与 Metal 图层都是视图树内的普通合成内容，其它控件可自由叠加。</para>
 /// <para><b>线程模型</b>：<see cref="Canvas"/>、<see cref="NativeHandle"/>、
 /// <see cref="IRenderTargetRedrawRequest.RequestRedraw"/> 均须在
 /// UI 线程调用；渲染器不得跨线程持有 <see cref="Canvas"/>（平台控件只在 UI 线程有效）。
@@ -72,10 +76,12 @@ public interface IMauiRenderSurface : IRenderTargetRedrawRequest
     RenderHandleType HandleType { get; }
 
     /// <summary>
-    /// 原生窗口句柄（<see cref="HandleType"/> 为 <see cref="RenderHandleType.Pointer"/> 时有效）。
+    /// 原生句柄（<see cref="HandleType"/> 为 <see cref="RenderHandleType.Pointer"/> 或
+    /// <see cref="RenderHandleType.Surface"/> 时有效）。
     /// </summary>
     /// <remarks>
-    /// Android 上承载 <c>ANativeWindow*</c>（由 <c>TextureView.SurfaceTexture</c> 派生）。
+    /// Android 上承载 <c>ANativeWindow*</c>（由 <c>TextureView.SurfaceTexture</c> 派生）；
+    /// Apple 上承载 <c>CAMetalLayer*</c>（由平台视图的后备图层提供）。
     /// <see cref="HandleType"/> 为 <see cref="RenderHandleType.None"/> 时返回 0，渲染器不得读取。
     /// 所有权归平台视图：渲染器只在 <c>Attach</c> 期间借用，不得释放。
     /// </remarks>

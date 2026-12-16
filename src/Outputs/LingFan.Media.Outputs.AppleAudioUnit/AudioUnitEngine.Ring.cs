@@ -11,6 +11,7 @@ namespace LingFan.Media.Outputs.AppleAudioUnit;
 /// </summary>
 [SupportedOSPlatform("macos")]
 [SupportedOSPlatform("ios")]
+[SupportedOSPlatform("maccatalyst")]
 public sealed unsafe partial class AudioUnitEngine
 {
     // 环形缓冲（托管，回调与 Submit 经 _gate 同步）

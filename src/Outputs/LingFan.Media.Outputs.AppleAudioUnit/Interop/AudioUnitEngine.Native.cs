@@ -4,10 +4,11 @@ using System.Runtime.Versioning;
 namespace LingFan.Media.Outputs.AppleAudioUnit;
 
 /// <summary>
-/// AudioToolbox 原生互操作分部：结构体布局与 AudioUnit v2 C API P/Invoke（macOS/iOS 同路径）。
+/// AudioToolbox 原生互操作分部：结构体布局与 AudioUnit v2 C API P/Invoke（macOS/iOS/Mac Catalyst 同路径）。
 /// </summary>
 [SupportedOSPlatform("macos")]
 [SupportedOSPlatform("ios")]
+[SupportedOSPlatform("maccatalyst")]
 public sealed unsafe partial class AudioUnitEngine
 {
     private const string AudioToolboxLibrary = "/System/Library/Frameworks/AudioToolbox.framework/AudioToolbox";

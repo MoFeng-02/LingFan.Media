@@ -8,7 +8,7 @@ namespace LingFan.Media.Renderers.Metal;
 /// <remarks>
 /// <para>使用模式：<code>services.AddLingFanMedia().AddMetalRenderer()</code></para>
 /// <para>注册 <see cref="MetalRendererFactory"/> 为 Singleton。
-/// 工厂 <c>Create()</c> 返回的 <see cref="MetalRenderer"/> 为 Apple（macOS / iOS）Metal 上屏后端，
+/// 工厂 <c>Create()</c> 返回的 <see cref="MetalRenderer"/> 为 Apple（macOS / iOS / Mac Catalyst）Metal 上屏后端，
 /// 支持 YUV 转 RGB、RGB 直通与软帧 GPU 缩放（MSL 运行期编译）。</para>
 /// <para>此方法为同步配置（config 分类），无 I/O。</para>
 /// <para><b>DI 模式（与 D3D11 / Vulkan / 桌面 OpenGL / OpenGL ES 一致）</b>：先以具体类型 <see cref="MetalRendererFactory"/> 为单一真源注册 Singleton，
@@ -35,6 +35,19 @@ public static class MetalExtensions
     /// <param name="builder">媒体构建器。</param>
     /// <returns>构建器（链式调用）。</returns>
     public static MediaBuilder AddMetalRenderer(this MediaBuilder builder)
+        => builder.AddMetalRenderer(selectDefaultRenderer: true);
+
+    /// <summary>
+    /// 注册 Metal 渲染器（macOS / iOS / Mac Catalyst：Apple 上屏后端）。
+    /// </summary>
+    /// <param name="builder">媒体构建器。</param>
+    /// <param name="selectDefaultRenderer">
+    /// 是否在 <see cref="MediaOptions.EnableAutoBackendSelection"/> 为 true 且
+    /// <see cref="MediaOptions.DefaultVideoRenderer"/> 为空时把 Metal 设为默认渲染器。
+    /// 由 UI 控件宿主按绘制面建链的场景传 false（控件不读该选项）。
+    /// </param>
+    /// <returns>构建器（链式调用）。</returns>
+    public static MediaBuilder AddMetalRenderer(this MediaBuilder builder, bool selectDefaultRenderer)
     {
         ArgumentNullException.ThrowIfNull(builder);
 
@@ -47,7 +60,7 @@ public static class MetalExtensions
 
         // 零拷贝生产者 + 设备上下文（仅 Apple 运行时注册；构造不触碰原生，设备延迟到首次预检/导入）。
         // 双契约同源单例：解码器经 IGpuFrameProducer.TryImport 导入 IOSurface，经 IGpuDeviceContext 查询设备。
-        if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS())
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() || OperatingSystem.IsMacCatalyst())
         {
             builder.Services.AddSingleton<MetalGpuFrameProducer>();
             builder.Services.AddSingleton<IGpuFrameProducer>(sp => sp.GetRequiredService<MetalGpuFrameProducer>());
@@ -56,7 +69,9 @@ public static class MetalExtensions
 
         // 自动选择：仅当 DefaultVideoRenderer 尚为空时设 Metal 为默认（先到先得）。
         // Apple 宿主先 AddVulkanRenderer 则 Vulkan 抢默认、Metal 兜底；非 Apple 桌面后端先抢默认。
-        if (builder.Options.EnableAutoBackendSelection && builder.Options.DefaultVideoRenderer is null)
+        if (selectDefaultRenderer
+            && builder.Options.EnableAutoBackendSelection
+            && builder.Options.DefaultVideoRenderer is null)
         {
             builder.Options.DefaultVideoRenderer = typeof(MetalRendererFactory);
         }

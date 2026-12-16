@@ -8,7 +8,7 @@ global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.DependencyInjection.Extensions;
 // 原生互操作命名空间（LibraryImport / Marshal / StructLayout / GCHandle / UnmanagedCallersOnly）
 global using System.Runtime.InteropServices;
-// 平台标注命名空间（OperatingSystem.IsMacOS / IsIOS）
+// 平台标注命名空间（OperatingSystem.IsMacOS / IsIOS / IsMacCatalyst）
 global using System.Runtime.Versioning;
 // 代码分析抑制命名空间（DoesNotReturn / MaybeNull 等）
 global using System.Diagnostics.CodeAnalysis;

@@ -14,6 +14,13 @@ using LingFan.Media.Renderers.D3D11;
 using LingFan.Media.Backends.MediaCodec;
 using LingFan.Media.Renderers.OpenGLES;
 using LingFan.Media.Outputs.OpenSLES;
+#elif IOS || MACCATALYST
+using LingFan.Media.Backends.Apple;
+#if IOS
+using LingFan.Media.Outputs.AVAudioEngine;
+#elif MACCATALYST
+using LingFan.Media.Outputs.CoreAudio;
+#endif
 #endif
 
 namespace LingFan.Media.MauiProbe;
@@ -22,7 +29,7 @@ namespace LingFan.Media.MauiProbe;
 /// 探针应用入口：装配 MAUI 控件 handler + 媒体管线 + 平台硬解/渲染链路。
 /// </summary>
 /// <remarks>
-/// <para><b>两条平台链路，目标同一个：帧不落 CPU 就上屏。</b></para>
+/// <para><b>三条平台链路，目标同一个：帧不落 CPU 就上屏。</b></para>
 /// <para><b>Windows</b>：<c>AddD3D11Renderer()</c> 先把共享 <c>ID3D11Device</c> 注册为
 /// <c>IGpuDeviceContext</c>，<c>AddMauiVideoRenderer()</c> 再把该上下文交给 Win2D 渲染器——
 /// 于是「解码产出纹理的设备」与「D2D 绘制设备的来源」是同一个设备，
@@ -36,7 +43,13 @@ namespace LingFan.Media.MauiProbe;
 /// 普通 2D 纹理后直接采样绘制到 <c>TextureView</c> 的 <c>ANativeWindow</c>。
 /// 全程 GPU，不经 CPU。AHB 零拷贝需要 <c>EnableHardwareZeroCopy = true</c> 才会产出
 /// AHardwareBuffer 帧（默认 false 是保守策略：拿不到零拷贝时退软解，不虚报成功）。</para>
-/// <para><b>探针只验视频上屏</b>：音频用静默输出，避免声音与音频设备依赖干扰结论。</para>
+/// <para><b>Apple（iOS / Mac Catalyst）</b>：<c>AddApple()</c> 提供 AVAssetReader 解封装与
+/// VideoToolbox / AudioConverter 解码；<c>AddMauiVideoRenderer()</c> 在 Apple 上注册 Metal 渲染器
+/// （CAMetalLayer 上屏）与 IOSurface 零拷贝生产者，解码帧经 <c>IGpuFrameProducer</c> 导入为 MTLTexture
+/// 后由渲染器直接采样提交。iOS 用 RemoteIO AudioUnit（<c>AddAvAudioEngineOutput</c>），
+/// Mac Catalyst 用 DefaultOutput AudioUnit（<c>AddCoreAudioOutput</c>）。</para>
+/// <para><b>音频输出按平台选</b>：Windows 用静默输出；Android 用 OpenSL ES；Apple 用真实
+/// AudioUnit 输出（iOS RemoteIO / Mac Catalyst DefaultOutput）。</para>
 /// </remarks>
 public static class MauiProgram
 {
@@ -86,11 +99,17 @@ public static class MauiProgram
         });
 
         media.AddOpenGLESRenderer();
+#elif IOS || MACCATALYST
+        media.AddApple();
 #endif
 
         media.AddMauiVideoRenderer();
 #if ANDROID
         media.AddOpenSlesOutput();
+#elif IOS
+        media.AddAvAudioEngineOutput();
+#elif MACCATALYST
+        media.AddCoreAudioOutput();
 #else
         media.AddSilentAudioOutput();
 #endif

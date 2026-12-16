@@ -106,6 +106,19 @@
 		<ProjectReference Include="..\..\..\Outputs\LingFan.Media.Outputs.OpenSles\LingFan.Media.Outputs.OpenSles.csproj" />
 	</ItemGroup>
 
+	<!-- Apple（iOS / Mac Catalyst）：Apple 后端（AVAssetReader + VideoToolbox / AudioConverter）与 Metal 渲染器
+	     （CAMetalLayer 上屏 + IOSurface 零拷贝）；Mac Catalyst 用 CoreAudio DefaultOutput。 -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
+		<ProjectReference Include="..\..\..\Backends\LingFan.Media.Backends.Apple\LingFan.Media.Backends.Apple.csproj" />
+		<ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.Metal\LingFan.Media.Renderers.Metal.csproj" />
+		<ProjectReference Include="..\..\..\Outputs\LingFan.Media.Outputs.CoreAudio\LingFan.Media.Outputs.CoreAudio.csproj" />
+	</ItemGroup>
+
+	<!-- iOS 音频走 RemoteIO AudioUnit（AVAudioEngine 注册面）。 -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+		<ProjectReference Include="..\..\..\Outputs\LingFan.Media.Outputs.AvAudioEngine\LingFan.Media.Outputs.AvAudioEngine.csproj" />
+	</ItemGroup>
+
 	<!-- 测试素材随输出：Windows 直接放输出目录（文件系统路径可直接播）。 -->
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
 		<None Include="..\..\..\..\Resources\Video\sample.mp4" Link="Resources\Video\sample.mp4" CopyToOutputDirectory="PreserveNewest" />
@@ -115,6 +128,12 @@
 	     运行时先解到缓存目录再交给播放器。 -->
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
 		<MauiAsset Include="..\..\..\..\Resources\Video\sample.mp4" Link="Resources\Video\sample.mp4" LogicalName="Resources/Video/sample.mp4" />
+	</ItemGroup>
+
+	<!-- Apple 素材同样打进应用包：包内路径不可直接传给播放器（见页面里的解包到缓存逻辑）。
+	     应用包根目录不能有名为 Resources 的顶层目录（保留名，打包直接报错），所以包内路径用 Video/sample.mp4。 -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
+		<MauiAsset Include="..\..\..\..\Resources\Video\sample.mp4" Link="Video/sample.mp4" LogicalName="Video/sample.mp4" />
 	</ItemGroup>
 
 	<!-- 原生 ffmpeg 共享库：与 HeadfulPlaybackProbe 同一套复制规则（含去版本号别名，

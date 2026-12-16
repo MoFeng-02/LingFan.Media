@@ -10,7 +10,7 @@ namespace LingFan.Media.Backends.Apple;
 /// 原生可用性探测延迟到 <see cref="IsSupportedAsync"/> 或实际 Open/Initialize 时执行：
 /// 注册一个后端不等于马上要它的 native 库。</para>
 /// <para><b>仅 Apple 可用</b>：实际平台检查在 demuxer.OpenAsync / decoder.Initialize 内执行
-/// （<see cref="OperatingSystem.IsMacOS"/> / <see cref="OperatingSystem.IsIOS"/>），非 Apple 直接抛
+/// （<see cref="OperatingSystem.IsMacOS"/> / <see cref="OperatingSystem.IsIOS"/> / <see cref="OperatingSystem.IsMacCatalyst"/>），非 Apple 直接抛
 /// <see cref="PlatformNotSupportedException"/>。</para>
 /// </remarks>
 public sealed class AppleBackend
@@ -33,14 +33,14 @@ public sealed class AppleBackend
     /// 探测当前运行时是否可承载 Apple 后端。
     /// </summary>
     /// <remarks>
-    /// <para>接口契约：仅做平台判定（<see cref="OperatingSystem.IsMacOS"/> || <see cref="OperatingSystem.IsIOS"/>），
+    /// <para>接口契约：仅做平台判定（<see cref="OperatingSystem.IsMacOS"/> || <see cref="OperatingSystem.IsIOS"/> || <see cref="OperatingSystem.IsMacCatalyst"/>），
     /// 无真实 I/O await 时返回 <see cref="Task.FromResult{TResult}"/>（非伪异步）。</para>
     /// <para>AVFoundation/VideoToolbox 在 Apple 运行时必然在场；非 Apple 平台直接判否。</para>
     /// </remarks>
     public Task<bool> IsSupportedAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        bool supported = OperatingSystem.IsMacOS() || OperatingSystem.IsIOS();
+        bool supported = OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() || OperatingSystem.IsMacCatalyst();
         if (!supported)
             _logger.LogDebug("[APPLE] 当前运行时非 Apple 平台，Apple 后端不可用");
         return Task.FromResult(supported);

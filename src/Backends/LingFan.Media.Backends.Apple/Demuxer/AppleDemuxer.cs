@@ -90,9 +90,9 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
         if (_opened)
             throw new InvalidOperationException("AppleDemuxer 实例已打开，不可重复打开；请新建实例。");
 
-        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS())
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())
             throw new PlatformNotSupportedException(
-                "Apple 解封装器仅支持 Apple 运行时（macOS / iOS）。请使用 FFmpeg 作为跨平台后端。");
+                "Apple 解封装器仅支持 Apple 运行时（macOS / iOS / Mac Catalyst）。请使用 FFmpeg 作为跨平台后端。");
 
         string? location = stream.Location;
         if (string.IsNullOrEmpty(location))

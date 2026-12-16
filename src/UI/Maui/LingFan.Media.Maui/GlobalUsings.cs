@@ -18,6 +18,8 @@ global using LingFan.Media.Composition;
 // handler 与控件的业务代码完全平台无关：平台差异收敛到平台实现，共享代码零平台分支。
 #if ANDROID
 global using MauiVideoPlatformView = LingFan.Media.Maui.Platforms.Android.MauiVideoPlatformView;
+#elif IOS || MACCATALYST
+global using MauiVideoPlatformView = LingFan.Media.Maui.Platforms.Apple.MauiVideoPlatformView;
 #else
 global using MauiVideoPlatformView = LingFan.Media.Maui.Platforms.Windows.MauiVideoPlatformView;
 #endif

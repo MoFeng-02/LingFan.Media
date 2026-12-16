@@ -12,6 +12,10 @@
 		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
 		<TargetFrameworks Condition="'$(EnableAndroidTargets)' == 'true'">$(TargetFrameworks);net10.0-android</TargetFrameworks>
 		<TargetFrameworks Condition="'$(EnableAppleTargets)' == 'true'">$(TargetFrameworks);net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
+		<!-- Windows 交叉构建 Apple 库目标时，库 TFM 的默认平台版本是 26.0（需 26.0 SDK 包），
+		     与当前 workload 实际安装的 26.4 SDK 包不一致；显式对齐 26.4，避免因缺 26.0 SDK 包报 NETSDK1147。
+		     仅在 Windows 宿主生效：macOS 宿主上的 workload 版本集合由本机决定，沿用其默认平台版本即可。 -->
+		<TargetPlatformVersion Condition="$([MSBuild]::IsOSPlatform('windows')) and ($([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst')">26.4</TargetPlatformVersion>
 
 		<UseMaui>true</UseMaui>
 		<SingleProject>true</SingleProject>
@@ -55,6 +59,21 @@
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
 		<ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.OpenGLES\LingFan.Media.Renderers.OpenGLES.csproj" />
 		<ProjectReference Include="..\..\..\Platforms\LingFan.Media.Platforms\LingFan.Media.Platforms.csproj" />
+	</ItemGroup>
+
+	<!-- Apple 专属依赖：Metal 渲染器（CAMetalLayer 上屏 + IOSurface 零拷贝生产者）。 -->
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
+		<ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.Metal\LingFan.Media.Renderers.Metal.csproj" />
+	</ItemGroup>
+
+	<!-- iOS 与 Mac Catalyst 共用的 Apple 平台实现放在裸 Apple/ 目录里：Platforms/ 下的目录由 MAUI SingleProject
+	     按单一 TFM 裁剪（非当前平台的目录整目录剔除），无法让同一份 UIKit 代码同时进入两个 Apple TFM。
+	     默认排除、仅在 Apple TFM 显式编入：非 Apple TFM 看不到任何 UIKit 类型，项目也能在 Windows/Android 宿主正常构建。 -->
+	<ItemGroup>
+		<Compile Remove="Apple\**\*.cs" />
+	</ItemGroup>
+	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios' or $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">
+		<Compile Include="Apple\**\*.cs" />
 	</ItemGroup>
 
 </Project>

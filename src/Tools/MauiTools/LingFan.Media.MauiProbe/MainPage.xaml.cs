@@ -7,14 +7,15 @@ using Microsoft.Extensions.Logging;
 namespace LingFan.Media.MauiProbe;
 
 /// <summary>
-/// 零拷贝上屏探针页：把 FFmpeg 硬解帧经 MAUI <c>VideoView</c>（Win2D 画布）直出。
+/// 零拷贝上屏探针页：把平台硬解帧经 MAUI <c>VideoView</c> 直出
+/// （Windows Win2D 画布 / Android GLES / Apple Metal）。
 /// </summary>
 /// <remarks>
 /// <para><b>探针要回答的问题</b>：MAUI 控件内能否做到「0 拷贝 + 无空域 + 控件级直出」。
 /// 判定依据不是「有没有画面」，而是日志与计数里出现：</para>
 /// <list type="number">
-/// <item><description>渲染器链最终选中 <c>Win2DVideoRendererFactory</c>（而非回退）；</description></item>
-/// <item><description>帧走 <c>ConvertGpuFrame</c>（硬解纹理转 D2D 位图），而不是 CPU 缓冲兜底；</description></item>
+/// <item><description>渲染器链最终选中平台专属渲染器工厂（如 <c>Win2DVideoRendererFactory</c>、<c>MetalRendererFactory</c>），而非回退；</description></item>
+/// <item><description>帧走零拷贝 GPU 路径（硬解纹理直接导入/采样），而不是 CPU 缓冲兜底；</description></item>
 /// <item><description>连续无 <c>Unhealthy</c>，帧计数持续增长。</description></item>
 /// </list>
 /// <para><b>为什么由页面持 IServiceProvider 并显式赋给控件</b>：MAUI 控件不是 DI 构造的，
@@ -216,15 +217,21 @@ public partial class MainPage : ContentPage
     /// </summary>
     /// <returns>可直接交给 <c>FileMediaSource</c> 的文件系统路径。</returns>
     /// <remarks>
-    /// <para><b>两个平台的素材位置不同</b>：Windows 的素材随构建复制到输出目录，文件系统路径直接可播；
-    /// Android 的素材是 APK 资产（<c>MauiAsset</c>），APK 内没有可读的文件系统路径，
-    /// 必须先经 <c>FileSystem.OpenAppPackageFileAsync</c> 解到缓存目录。</para>
+    /// <para><b>平台素材位置不同</b>：Windows 的素材随构建复制到输出目录，文件系统路径直接可播；
+    /// Android 与 Apple（iOS / Mac Catalyst）的素材是应用包资产（<c>MauiAsset</c>），包内没有可读的文件系统路径，
+    /// 必须先经 <c>FileSystem.OpenAppPackageFileAsync</c> 解到缓存目录。
+    /// Android 按工程里的 Link 路径放在 <c>Resources/Video/sample.mp4</c>；
+    /// Apple 应用包根目录不允许名为 <c>Resources</c> 的顶层目录，包内路径是 <c>Video/sample.mp4</c>。</para>
     /// <para>解析失败返回空串，由调用方如实报「找不到素材」，不做静默兜底。</para>
     /// </remarks>
     private static async Task<string> ResolveSamplePathAsync()
     {
+#if ANDROID || IOS || MACCATALYST
 #if ANDROID
         const string assetName = "Resources/Video/sample.mp4";
+#else
+        const string assetName = "Video/sample.mp4";
+#endif
         string target = Path.Combine(FileSystem.CacheDirectory, "sample.mp4");
 
         try

@@ -13,7 +13,8 @@ public sealed partial class VideoView
     // 控件不是窗口、不是原生纹理：它是「合成树里的一个元素」，句柄语义由 IMauiRenderSurface 承载。
     // 因此 Type 取 Custom（既非 Window 也非 Texture），句柄类型完全委派给平台视图——
     // Windows 平台视图报 None（渲染器经 Canvas 画进合成表面），
-    // Android 平台视图报 Pointer（渲染器经 ANativeWindow* 建 EGL 窗口表面）。
+    // Android 平台视图报 Pointer（渲染器经 ANativeWindow* 建 EGL 窗口表面），
+    // Apple 平台视图报 Surface（渲染器经 CAMetalLayer* 直接上屏）。
     // 这样「平台差异」只存在于平台实现里，本类不含任何平台分支。
 
     /// <inheritdoc/>
@@ -24,14 +25,16 @@ public sealed partial class VideoView
 
     /// <inheritdoc/>
     /// <remarks>
-    /// <see cref="RenderHandleType.Pointer"/> 时返回平台视图的 <c>ANativeWindow*</c>（装箱为 <see cref="IntPtr"/>）；
+    /// <see cref="RenderHandleType.Pointer"/> 时返回平台视图的原生窗口指针（Android 为 <c>ANativeWindow*</c>，装箱为 <see cref="IntPtr"/>）；
+    /// <see cref="RenderHandleType.Surface"/> 时返回平台视图提供的表面指针（Apple 为 <c>CAMetalLayer*</c>）；
     /// 其余情况返回控件自身——渲染器走画布通道时本就不读它，返回 <c>this</c> 能让「误读句柄」立刻暴露
     /// （<c>is IntPtr</c> 判假时 Attach 抛异常），而不是拿到一个看起来合法的 0。
     /// </remarks>
-    object IRenderTarget.NativeHandle =>
-        _platformSurface is { HandleType: RenderHandleType.Pointer } surface
-            ? surface.NativeHandle
-            : this;
+    object IRenderTarget.NativeHandle => _platformSurface switch
+    {
+        { HandleType: RenderHandleType.Pointer or RenderHandleType.Surface } surface => surface.NativeHandle,
+        _ => this,
+    };
 
     /// <inheritdoc/>
     int IRenderTarget.Width => PixelWidth;
