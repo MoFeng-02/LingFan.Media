@@ -61,7 +61,7 @@ picture is still correct, only the copy path differs.
 |---|---|---|
 | Windows | Media Foundation | Available |
 | Android | MediaCodec | Available (validated on device) |
-| Apple (macOS / iOS) | VideoToolbox / AudioToolbox | On hold — no Apple hardware available; not yet validated |
+| Apple (macOS / iOS) | VideoToolbox / AudioToolbox | macOS: available (Mac Catalyst validated on x86_64 VM); iOS: implemented, pending real-device validation |
 | Linux | None native | Uses FFmpeg with VAAPI hardware decode |
 
 ## Not implemented

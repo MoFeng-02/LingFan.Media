@@ -22,8 +22,8 @@ components present, not yet complete; **Not available** = no implementation.
 | Windows | Validated | Media Foundation, FFmpeg, LibVLC | D3D11, Vulkan, OpenGL | WASAPI | FFmpeg → D3D11 / Vulkan validated; OpenGL implemented; Media Foundation → DXGI shared texture → D3D11 validated (software decode falls back to CPU frames) |
 | Linux | Validated | FFmpeg (VAAPI), LibVLC (implemented) | Vulkan, OpenGL | OpenAL | VAAPI → dma-buf → Vulkan validated (Intel iHD); OpenGL falls back to CPU upload where driver import is limited |
 | Android | Validated (on device) | MediaCodec (hardware `c2` preferred) | Skia GPU via GLES / EGL bridge | OpenSL ES, AAudio | MediaCodec → Surface / AHardwareBuffer → GLES/EGL → Skia same-device sampling; ByteBuffer CPU fallback retained |
-| macOS | Partial | AVFoundation (partial) | Metal (partial) | AVAudioEngine (partial) | Not yet validated |
-| iOS | Partial | AVFoundation (partial) | Metal (partial) | AVAudioEngine (partial) | Not yet validated |
+| macOS | Validated (Mac Catalyst, VM) | Apple (VideoToolbox / AudioToolbox), FFmpeg, LibVLC | Metal (validated via Mac Catalyst) | CoreAudio (validated), AVAudioEngine / AudioUnit | VideoToolbox → IOSurface → Metal validated on x86_64 VM |
+| iOS | Implemented, pending device | Apple (implemented) | Metal (implemented) | AVAudioEngine / AudioUnit (implemented) | Implemented, not yet run-validated |
 
 WebRTC and GStreamer are explicitly out of scope (see [Backends](/guide/backends)).
 
@@ -73,9 +73,15 @@ flowchart LR
 
 ## Apple (macOS / iOS)
 
-AVFoundation decoding, Metal rendering and AVAudioEngine output are partially
-implemented. Full validation is pending hardware availability; treat these
-platforms as partial until then.
+On macOS, the Apple backend (AVFoundation demuxing, VideoToolbox hardware decode,
+AudioToolbox decode), the Metal renderer and CoreAudio output are validated
+end-to-end through the Mac Catalyst MAUI probe on an x86_64 macOS 26.x virtual
+machine with Xcode 26.6 and .NET SDK 10.0.303 (with its matching Apple workloads:
+Apple SDK 26.5.10315, MAUI 10.0.20).
+Native macOS hosts, Apple Silicon and the FFmpeg / LibVLC backends on macOS are
+not yet validated. iOS uses the same Apple backend and Metal renderer with
+AVAudioEngine / AudioUnit output; it is implemented but not yet run-validated on
+a device or simulator.
 
 ## Choosing components for a target
 
@@ -86,6 +92,8 @@ Register the renderer and audio output that match the platform:
 | Windows | `AddD3D11Renderer()` (or Vulkan / OpenGL) | `AddWasapiOutput()` |
 | Linux | `AddVulkanRenderer()` or `AddOpenGLRenderer()` | `AddOpenALOutput()` |
 | Android | Skia GPU presenter (UI layer) | OpenSL ES / AAudio output |
+| macOS (Mac Catalyst) | Metal renderer (registered by `AddMauiVideoRenderer()`) | CoreAudio (`AddCoreAudioOutput()`) |
+| iOS | Metal renderer (registered by `AddMauiVideoRenderer()`) | AVAudioEngine / AudioUnit (`AddAvAudioEngineOutput()`) |
 
 The decoding backend (`AddFFmpeg()`, `AddMediaFoundation()`, `AddVLCNative()`,
 MediaCodec) is chosen independently of the renderer; see [Backends](/guide/backends).

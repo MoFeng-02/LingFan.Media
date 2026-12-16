@@ -10,7 +10,7 @@
 
 > **注：** 本库与传统媒体基础设施有出入与不同。一两句话解释不清，请参考源码。
 
-> 状态：本库基于 **.NET 10** 活跃开发中。**Windows、Linux、Android** 均为已实测的支持目标——Windows 走 MediaFoundation / FFmpeg / LibVLC 后端；Linux 走 FFmpeg 后端（VAAPI 硬解 + Vulkan / OpenGL 渲染器，OpenAL 音频，已实测），LibVLC 后端在 Linux 已实现但尚未验证；Android 已真机实测（MediaCodec 硬解 + AHB 零拷贝上屏链路）；**macOS / iOS 暂缓——缺设备，暂时无法实现与测试，请等待**（见[平台与后端状态](#平台与后端状态)）。它尚不是一个功能完备、覆盖所有平台的媒体框架——但整体设计是为了在不破坏公开 API 的前提下逐步走到那里。**本地文件与网络源均已在 Windows 上端到端验证**：网络播放、Range 定位与播放中定位均对支持 `Accept-Ranges` 的 HTTP 源实测，每次都播到自然结束且零丢帧。
+> 状态：本库基于 **.NET 10** 活跃开发中。**Windows、Linux、Android** 均为已实测的支持目标——Windows 走 MediaFoundation / FFmpeg / LibVLC 后端；Linux 走 FFmpeg 后端（VAAPI 硬解 + Vulkan / OpenGL 渲染器，OpenAL 音频，已实测），LibVLC 后端在 Linux 已实现但尚未验证；Android 已真机实测（MediaCodec 硬解 + AHB 零拷贝上屏链路）；**macOS 已在 x86_64 虚拟机上验证 Mac Catalyst 链路**（Apple 后端 VideoToolbox 硬解 + Metal 渲染器零拷贝上屏 + CoreAudio 音频输出，MAUI 探针本地文件端到端播放）；**iOS 暂缓——缺真机设备，尚未运行验证**（见[平台与后端状态](#平台与后端状态)）。它尚不是一个功能完备、覆盖所有平台的媒体框架——但整体设计是为了在不破坏公开 API 的前提下逐步走到那里。**本地文件与网络源均已在 Windows 上端到端验证**：网络播放、Range 定位与播放中定位均对支持 `Accept-Ranges` 的 HTTP 源实测，每次都播到自然结束且零丢帧。
 
 ## 为什么再写一层媒体抽象
 
@@ -27,7 +27,8 @@
 | **Windows** | 已支持（已实测） | MediaFoundation（原生、可硬件解码）、FFmpeg、LibVLC |
 | **Linux** | 已支持（已实测：FFmpeg——VAAPI 硬解 + Vulkan / OpenGL 渲染器 + OpenAL 音频；LibVLC 后端待验证） | FFmpeg、LibVLC |
 | **Android** | 已支持（真机实测：MediaCodec 硬解 + AHB 零拷贝上屏链路；OpenSL ES / AAudio 音频已实现） | MediaCodec、FFmpeg、LibVLC |
-| **macOS / iOS** | **暂缓——缺设备，暂时无法实现与测试，请等待**（Metal 渲染器、AVAudioEngine / AudioUnit 音频等已部分实现，待有设备后继续） | FFmpeg、LibVLC |
+| **macOS** | 已支持 Mac Catalyst（在 x86_64 macOS 虚拟机上实测：Apple 后端（VideoToolbox 硬解 + AudioToolbox 解码）+ Metal 渲染器零拷贝上屏 + CoreAudio 音频输出；MAUI 探针本地文件端到端播放。原生 macOS 宿主、FFmpeg / LibVLC 后端与 Apple Silicon 尚未验证） | Apple、FFmpeg、LibVLC |
+| **iOS** | 已实现，待真机验证（Apple 后端、Metal 渲染器、AVAudioEngine 音频；尚未在真机或模拟器运行） | Apple、FFmpeg、LibVLC |
 
 所有后端共享同一套可插拔模型，因此无论选中哪个引擎，`IMediaPlayer` 的接口形态都一致。后端选择在运行时依据你注册的内容解析。
 
@@ -37,7 +38,7 @@
 
 本库各能力的完成度并不一致。下表按能力逐一标明：是否已端到端验证、已实现但尚未运行时验证、正在验证、在路线图内，或明确不在范围。
 
-**成熟度进程：** V1 Windows（已验证） → 多后端（已验证） → Linux（已验证：FFmpeg + VAAPI 硬解 + Vulkan 零拷贝 + OpenAL） → Android（真机验证） → macOS / iOS（暂缓：缺设备，请等待）。WebRTC 与 GStreamer 不在范围内。
+**成熟度进程：** V1 Windows（已验证） → 多后端（已验证） → Linux（已验证：FFmpeg + VAAPI 硬解 + Vulkan 零拷贝 + OpenAL） → Android（真机验证） → macOS（x86_64 虚拟机验证 Mac Catalyst 链路：Apple 后端 + Metal 渲染器 + CoreAudio） → iOS（已实现，待真机验证）。WebRTC 与 GStreamer 不在范围内。
 
 | 能力 | 状态 |
 | --- | --- |
@@ -65,7 +66,10 @@
 | OpenGL 渲染器（FFmpeg 零拷贝路径，Windows） | 已实现 |
 | 网络源（`NetworkMediaSource` + SSRF） | **已在 Windows 验证**（对支持 `Accept-Ranges` 的 HTTP 源，端到端） |
 | 流式播放 + HTTP Range 播放中定位 | **已在 Windows 验证**（播到自然结束，零丢帧） |
-| macOS / iOS | **暂缓（缺设备）**——Metal 渲染器、AVAudioEngine / AudioUnit 音频等已部分实现，待有设备后继续实现与测试 |
+| macOS（Mac Catalyst：Apple 后端 + Metal 渲染器 + CoreAudio 输出，MAUI 探针） | **已验证**（x86_64 macOS 虚拟机，本地文件端到端） |
+| GPU 零拷贝 —— Apple 后端（VideoToolbox 硬解 → IOSurface → Metal 直接采样） | **已验证**（macOS x86_64 虚拟机，Mac Catalyst 探针） |
+| CoreAudio 音频输出（macOS / Mac Catalyst） | **已验证**（Mac Catalyst 探针；原生 macOS 宿主未单独验证） |
+| iOS（Apple 后端 + Metal 渲染器 + AVAudioEngine 输出） | 已实现，待真机验证（缺设备） |
 | WebRTC / GStreamer | 不在范围 |
 
 > 已验证的 Windows 路径在本地文件上实测了核心抽象、渲染、音频输出与无头帧投递。网络源也已在 Windows 上验证（含基于 DNS-pinning 的 SSRF 防护）：播放、Range 定位与播放中定位均对支持 `Accept-Ranges` 的 HTTP 源实测，每次都播到自然结束且零丢帧。
@@ -80,12 +84,32 @@
 >
 > **Android 上的硬件解码与零拷贝：** MediaCodec 后端经 Surface/AHardwareBuffer 输出（含 c2 硬件解码器优先策略），解码内容经 GLES/EGL 桥接为 AHB，由 Skia GPU 渲染器同设备直接采样上屏——真机验证通过。跨厂商设备保留 ByteBuffer CPU 路径作为回落。音频经 OpenSL ES / AAudio 输出（已实现）。
 
+### macOS 验证环境与范围
+
+macOS 链路在 **x86_64 macOS 26.x 虚拟机**上完成端到端验证，工具链：
+
+| 组件 | 版本 / 说明 |
+| --- | --- |
+| macOS | 26.x（x86_64 虚拟机） |
+| Xcode | 26.6（含 iOS 26.5 SDK、Metal 工具链） |
+| .NET SDK | 10.0.303 |
+| 工作负载 | 与 .NET SDK 10.0.303 配套的 `maui-maccatalyst`、`maui-ios`（Apple SDK 26.5.10315、MAUI 10.0.20） |
+
+说明：.NET 10.0.405 默认绑定的 Apple 工作负载（27.2）要求 Xcode 27.2，而 Xcode 27.x 仅支持 arm64；Intel 虚拟机上以 Xcode 26.6 搭配 .NET SDK 10.0.303 及其配套 Apple 工作负载构建。
+
+**已验证**：`LingFan.Media.MauiProbe` 的 Mac Catalyst（`net10.0-maccatalyst`、`maccatalyst-x64`）目标在 macOS 本机原生编译通过，以 `MetalRendererFactory` 上屏；H.264 经 VideoToolbox 硬解，解码帧以 IOSurface 承载的 GPU 纹理直接由 Metal 采样（全部为 GPU 零拷贝帧，无 CPU 软拷贝）；音频经 CoreAudio（AudioUnit DefaultOutput）输出并参与主时钟同步；本地 MP4 播放到自然结束。
+
+**未验证**：iOS 真机 / 模拟器运行、`.ipa` 打包与签名；原生 macOS 宿主（AppKit）的 MAUI 路径；Apple Silicon（arm64）；macOS 上的 FFmpeg / LibVLC 后端；网络源。
+
+**已知问题**：在虚拟化 GPU 环境下，Mac Catalyst 探针偶发短暂画面变暗（重复运行未稳定复现），根因待查；不影响播放完成与音频输出。
+
 ## 验证设备
 
 | 平台 | 设备 | CPU | 内存 | 显卡 |
 | --- | --- | --- | --- | --- |
 | Windows | Acer Nitro AN515-45 | AMD Ryzen 7 5800H（8 核 16 线程） | 16 GB | 集显 AMD Radeon Graphics；独显 NVIDIA GeForce RTX 3060 Laptop GPU |
 | Linux | Balrog-T50(TI) | Intel Core i5-8300H（8 线程） | 8 GB | 集显 Intel UHD Graphics 630；独显 NVIDIA GeForce GTX 1050 Mobile |
+| macOS | macOS 虚拟机（x86_64） | x86_64 虚拟 CPU | 8 GB | 虚拟化 GPU（支持 Metal）；虚拟音频输出 |
 
 ## 安装
 

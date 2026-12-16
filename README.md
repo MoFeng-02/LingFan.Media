@@ -10,7 +10,7 @@
 
 > **Note:** This is not a conventional media infrastructure layer. It differs from one in ways a short description cannot capture — refer to the source code for the specifics.
 
-> Status: The library is actively developed on **.NET 10**. **Windows, Linux, and Android** are supported, tested targets — Windows through the MediaFoundation / FFmpeg / LibVLC backends; Linux through the FFmpeg backend (VAAPI hardware decode + Vulkan / OpenGL renderers, OpenAL audio, tested), with the LibVLC backend implemented there but not yet validated; Android is validated on real devices (MediaCodec hardware decode + AHB zero-copy presentation); **macOS / iOS are on hold — no hardware is available, so implementation and testing cannot proceed for now (please wait)** (see [Platform & backend status](#platform--backend-status)). It is not yet a feature-complete, every-platform media framework — the design is built to get there without breaking the public surface. **Local-file and network sources are both validated end-to-end on Windows**: network playback, range-based seeking and mid-playback seeking were exercised against an HTTP source with `Accept-Ranges` support, playing to natural end with zero dropped frames.
+> Status: The library is actively developed on **.NET 10**. **Windows, Linux, and Android** are supported, tested targets — Windows through the MediaFoundation / FFmpeg / LibVLC backends; Linux through the FFmpeg backend (VAAPI hardware decode + Vulkan / OpenGL renderers, OpenAL audio, tested), with the LibVLC backend implemented there but not yet validated; Android is validated on real devices (MediaCodec hardware decode + AHB zero-copy presentation); **macOS is validated on an x86_64 virtual machine for the Mac Catalyst chain** (Apple backend with VideoToolbox hardware decode + Metal renderer zero-copy presentation + CoreAudio audio output, local-file end-to-end playback through the MAUI probe); **iOS is on hold — no real device is available, so it has not been run-validated yet** (see [Platform & backend status](#platform--backend-status)). It is not yet a feature-complete, every-platform media framework — the design is built to get there without breaking the public surface. **Local-file and network sources are both validated end-to-end on Windows**: network playback, range-based seeking and mid-playback seeking were exercised against an HTTP source with `Accept-Ranges` support, playing to natural end with zero dropped frames.
 
 ## Why another media layer
 
@@ -27,7 +27,8 @@
 | **Windows** | Supported (tested) | MediaFoundation (native, hardware-decode capable), FFmpeg, LibVLC |
 | **Linux** | Supported (tested: FFmpeg — VAAPI hardware decode + Vulkan / OpenGL renderers + OpenAL audio; LibVLC backend pending validation) | FFmpeg, LibVLC |
 | **Android** | Supported (real-device tested: MediaCodec hardware decode + AHB zero-copy presentation; OpenSL ES / AAudio audio implemented) | MediaCodec, FFmpeg, LibVLC |
-| **macOS / iOS** | **On hold — no hardware available; implementation and testing cannot proceed for now (please wait).** Partial work exists (Metal renderer, AVAudioEngine / AudioUnit audio) and will resume once hardware is available | FFmpeg, LibVLC |
+| **macOS** | Supported for Mac Catalyst (validated on an x86_64 macOS virtual machine: Apple backend (VideoToolbox hardware decode + AudioToolbox decode) + Metal renderer zero-copy presentation + CoreAudio audio output; local-file end-to-end playback through the MAUI probe. Native macOS hosts, FFmpeg / LibVLC backends and Apple Silicon are not yet validated) | Apple, FFmpeg, LibVLC |
+| **iOS** | Implemented, pending real-device validation (Apple backend, Metal renderer, AVAudioEngine audio; not yet run on a device or simulator) | Apple, FFmpeg, LibVLC |
 
 Backends share one pluggable model, so the same `IMediaPlayer` surface works regardless of which engine is selected. The backend selection is resolved at runtime based on what you registered.
 
@@ -37,7 +38,7 @@ Backends share one pluggable model, so the same `IMediaPlayer` surface works reg
 
 The library is further along in some areas than others. The table below marks each capability as validated end-to-end, implemented but not yet runtime-validated, under active validation, on the roadmap, or explicitly out of scope.
 
-**Maturity journey:** V1 Windows (validated) → multi-backend (validated) → Linux (validated: FFmpeg + VAAPI hardware decode + Vulkan zero-copy + OpenAL) → Android (real-device validated) → macOS / iOS (on hold: no hardware — please wait). WebRTC and GStreamer are out of scope.
+**Maturity journey:** V1 Windows (validated) → multi-backend (validated) → Linux (validated: FFmpeg + VAAPI hardware decode + Vulkan zero-copy + OpenAL) → Android (real-device validated) → macOS (Mac Catalyst chain validated on an x86_64 virtual machine: Apple backend + Metal renderer + CoreAudio) → iOS (implemented, pending real-device validation). WebRTC and GStreamer are out of scope.
 
 | Capability | Status |
 | --- | --- |
@@ -65,7 +66,10 @@ The library is further along in some areas than others. The table below marks ea
 | OpenGL renderer (FFmpeg zero-copy path, Windows) | Implemented |
 | Network sources (`NetworkMediaSource` + SSRF) | **Validated on Windows** (HTTP source with `Accept-Ranges`, end-to-end) |
 | Streaming playback + mid-playback seeking over HTTP range | **Validated on Windows** (played to natural end, zero dropped frames) |
-| macOS / iOS | **On hold (no hardware)** — Metal renderer, AVAudioEngine / AudioUnit audio partially implemented; work resumes once hardware is available |
+| macOS (Mac Catalyst: Apple backend + Metal renderer + CoreAudio output, MAUI probe) | **Validated** (x86_64 macOS virtual machine, local file end-to-end) |
+| GPU zero-copy — Apple backend (VideoToolbox hardware decode → IOSurface → direct Metal sampling) | **Validated** (x86_64 macOS virtual machine, Mac Catalyst probe) |
+| CoreAudio audio output (macOS / Mac Catalyst) | **Validated** (Mac Catalyst probe; native macOS hosts not separately validated) |
+| iOS (Apple backend + Metal renderer + AVAudioEngine output) | Implemented, pending real-device validation (no device available) |
 | WebRTC / GStreamer | Out of scope |
 
 > The validated Windows path exercises the core abstraction, rendering, audio output, and headless frame delivery on a local file. Network sources are validated on Windows too (including DNS-pinning SSRF protection): playback, range-based seeking and mid-playback seeking were exercised against an HTTP source that supports `Accept-Ranges`, each run playing to its natural end with zero dropped frames.
@@ -80,12 +84,32 @@ The library is further along in some areas than others. The table below marks ea
 >
 > **Android hardware decode & zero-copy:** The MediaCodec backend outputs through Surface/AHardwareBuffer (with a c2 hardware-decoder preference), decoded content is bridged through GLES/EGL into an AHB, and the Skia GPU renderer samples it directly on the same device — validated on real hardware. Cross-vendor devices keep a ByteBuffer CPU path as the fallback. Audio plays through OpenSL ES / AAudio (implemented).
 
+### macOS validation environment & scope
+
+The macOS chain was validated end-to-end on an **x86_64 macOS 26.x virtual machine** with this toolchain:
+
+| Component | Version / notes |
+| --- | --- |
+| macOS | 26.x (x86_64 virtual machine) |
+| Xcode | 26.6 (iOS 26.5 SDK, Metal toolchain) |
+| .NET SDK | 10.0.303 |
+| Workloads | `maui-maccatalyst`, `maui-ios` paired with .NET SDK 10.0.303 (Apple SDK 26.5.10315, MAUI 10.0.20) |
+
+Note: the Apple workloads (27.2) bound by .NET 10.0.405 by default require Xcode 27.2, and Xcode 27.x is arm64-only; on the Intel virtual machine the build uses Xcode 26.6 with .NET SDK 10.0.303 and its matching Apple workloads.
+
+**Validated:** the Mac Catalyst (`net10.0-maccatalyst`, `maccatalyst-x64`) target of `LingFan.Media.MauiProbe` builds natively on macOS and presents through `MetalRendererFactory`; H.264 is hardware-decoded by VideoToolbox and the decoded frames are sampled directly by Metal as IOSurface-backed GPU textures (all frames take the GPU zero-copy path, no CPU software copy); audio plays through CoreAudio (AudioUnit DefaultOutput) and drives the master clock; a local MP4 plays to its natural end.
+
+**Not yet validated:** iOS device / simulator runs and `.ipa` packaging or signing; native macOS (AppKit) hosts with MAUI; Apple Silicon (arm64); the FFmpeg / LibVLC backends on macOS; network sources.
+
+**Known issue:** on the virtualized GPU, the Mac Catalyst probe occasionally shows a brief dimmed picture (not reliably reproducible across runs); the root cause is under investigation. Playback completion and audio output are unaffected.
+
 ## Validated hardware
 
 | Platform | Device | CPU | Memory | Graphics |
 | --- | --- | --- | --- | --- |
 | Windows | Acer Nitro AN515-45 | AMD Ryzen 7 5800H (8 cores / 16 threads) | 16 GB | Integrated AMD Radeon Graphics; discrete NVIDIA GeForce RTX 3060 Laptop GPU |
 | Linux | Balrog-T50(TI) | Intel Core i5-8300H (8 threads) | 8 GB | Integrated Intel UHD Graphics 630; discrete NVIDIA GeForce GTX 1050 Mobile |
+| macOS | macOS virtual machine (x86_64) | x86_64 virtual CPU | 8 GB | Virtualized GPU (Metal-capable); virtual audio output |
 
 ## Installation
 

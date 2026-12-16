@@ -1,7 +1,7 @@
 ---
 title: MAUI Integration
-sources: ["src/UI/Maui/LingFan.Media.Maui/LingFan.Media.Maui.csproj", "src/UI/Maui/LingFan.Media.Maui/Extensions/MauiAppBuilderExtensions.cs", "src/UI/Maui/LingFan.Media.Maui/Properties/XmlnsDefinitions.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.RendererChain.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.Surface.cs", "src/UI/Maui/LingFan.Media.Maui/Handlers/VideoViewHandler.cs", "src/UI/Maui/LingFan.Media.Maui/Interfaces/IMauiRenderSurface.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Present.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Gpu.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Android/MauiVideoPlatformView.cs"]
-symbols: ["VideoView", "VideoViewHandler", "IMauiRenderSurface", "MauiXaml", "Win2DVideoRenderer", "Win2DVideoRendererFactory", "OpenGLESRenderer", "OpenGLESRendererFactory", "IVideoRendererFactory", "IVideoRenderer", "IGpuDeviceContext", "IGpuTextureResource", "SoftwareFrameResource", "IMediaPlayer", "MediaBuilder", "AspectRatioMode", "RenderHandleType", "IRenderTarget", "IRendererHealth", "GPUApiType"]
+sources: ["src/UI/Maui/LingFan.Media.Maui/LingFan.Media.Maui.csproj", "src/UI/Maui/LingFan.Media.Maui/Extensions/MauiAppBuilderExtensions.cs", "src/UI/Maui/LingFan.Media.Maui/Properties/XmlnsDefinitions.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.RendererChain.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.Surface.cs", "src/UI/Maui/LingFan.Media.Maui/Handlers/VideoViewHandler.cs", "src/UI/Maui/LingFan.Media.Maui/Interfaces/IMauiRenderSurface.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Present.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Gpu.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Android/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Apple/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Apple/VideoViewHandler.Apple.cs", "src/Renderers/LingFan.Media.Renderers.Metal/Extensions/MetalExtensions.cs", "src/Backends/LingFan.Media.Backends.Apple/AppleExtensions.cs", "src/Backends/LingFan.Media.Backends.Apple/AppleOptions.cs", "src/Outputs/LingFan.Media.Outputs.CoreAudio/CoreAudioExtensions.cs", "src/Outputs/LingFan.Media.Outputs.AvAudioEngine/AvAudioEngineExtensions.cs"]
+symbols: ["VideoView", "VideoViewHandler", "IMauiRenderSurface", "MauiXaml", "Win2DVideoRenderer", "Win2DVideoRendererFactory", "OpenGLESRenderer", "OpenGLESRendererFactory", "IVideoRendererFactory", "IVideoRenderer", "IGpuDeviceContext", "IGpuTextureResource", "SoftwareFrameResource", "IMediaPlayer", "MediaBuilder", "AspectRatioMode", "RenderHandleType", "IRenderTarget", "IRendererHealth", "GPUApiType", "MetalRenderer", "MetalRendererFactory", "AppleOptions", "EnableVideoToolboxZeroCopy"]
 lang: en
 ---
 
@@ -12,10 +12,11 @@ renders into its own drawing surface, so it never creates a child window and
 never punches a hole through the page — any XAML element can sit above or
 below the video.
 
-Two platforms are implemented: **Windows** (Win2D canvas channel) and
-**Android** (native window channel). Every other target throws
-`PlatformNotSupportedException` from `AddMauiVideoRenderer()` rather than
-registering a factory that would silently do nothing.
+Four platform targets are implemented: **Windows** (Win2D canvas channel),
+**Android** (native window channel), and **iOS / Mac Catalyst** (Metal surface
+channel). Every other target throws `PlatformNotSupportedException` from
+`AddMauiVideoRenderer()` rather than registering a factory that would silently
+do nothing.
 
 ## Register
 
@@ -65,6 +66,24 @@ builder.Services.AddLingFanMedia()
         .AddMauiVideoRenderer()
         .AddOpenSlesOutput();
 ```
+
+On iOS and Mac Catalyst the Apple backend supplies the AVAssetReader demuxer
+and the VideoToolbox / AudioConverter decoders. `AddMauiVideoRenderer()`
+registers the Metal renderer together with the IOSurface zero-copy producer
+and device context, so the host does not call `AddMetalRenderer()` separately:
+
+```csharp
+builder.Services.AddLingFanMedia()
+        .AddApple()
+        .AddMauiVideoRenderer()
+        .AddCoreAudioOutput();      // Mac Catalyst; on iOS use AddAvAudioEngineOutput()
+```
+
+Hardware zero-copy is on by default (`EnableVideoToolboxZeroCopy` in
+`AppleOptions`): decoded frames arrive as IOSurface-backed GPU textures and
+are sampled directly by the Metal renderer, with software frames as the
+fallback. Audio uses `AddAvAudioEngineOutput()` (RemoteIO AudioUnit) on iOS
+and `AddCoreAudioOutput()` (DefaultOutput AudioUnit) on Mac Catalyst.
 
 ## Inject the service provider
 
@@ -134,11 +153,11 @@ The control subscribes to the same frame channel a headless consumer uses.
 There is no second delivery path: `PresentFrame` hands each frame to the
 active renderer, and the renderer decides how to put it on screen.
 
-| | Windows | Android |
-| --- | --- | --- |
-| Platform surface | Win2D `CanvasControl` | `TextureView` |
-| Reported handle type | `RenderHandleType.None` | `RenderHandleType.Pointer` |
-| Renderer | `Win2DVideoRenderer` | `OpenGLESRenderer` |
+| | Windows | Android | iOS / Mac Catalyst |
+| --- | --- | --- | --- |
+| Platform surface | Win2D `CanvasControl` | `TextureView` | `UIView` backed by `CAMetalLayer` |
+| Reported handle type | `RenderHandleType.None` | `RenderHandleType.Pointer` | `RenderHandleType.Surface` |
+| Renderer | `Win2DVideoRenderer` | `OpenGLESRenderer` | `MetalRenderer` |
 
 **Windows.** The renderer attaches a `CanvasDevice` built from the decoder's
 own D3D11 device to the control's canvas. A hardware frame (D3D11 NV12) is
@@ -161,6 +180,17 @@ Hardware zero-copy on Android requires the decoder to produce hardware buffer
 frames, which is opt-in on the MediaCodec backend
 (`EnableHardwareZeroCopy`). With it off, frames stay in system memory and the
 renderer uploads them.
+
+**iOS / Mac Catalyst.** The platform view is a `UIView` whose backing layer is
+a `CAMetalLayer`; it reports that layer's native pointer as
+`RenderHandleType.Surface`. The Metal renderer sets the drawable size on
+attach, samples GPU-frame textures imported from IOSurface directly in its
+shader, and presents each frame through `CAMetalLayer`. `AddApple()` registers
+the AVAssetReader demuxer and the VideoToolbox / AudioConverter decoders;
+`EnableVideoToolboxZeroCopy` (on by default) lets decoded frames arrive as
+IOSurface-backed GPU textures instead of CPU copies, with software frames as
+the fallback. Audio output is `AddAvAudioEngineOutput()` (RemoteIO AudioUnit)
+on iOS and `AddCoreAudioOutput()` (DefaultOutput AudioUnit) on Mac Catalyst.
 
 ## Renderer fallback chain
 

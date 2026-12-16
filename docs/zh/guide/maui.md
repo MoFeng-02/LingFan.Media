@@ -1,7 +1,7 @@
 ---
 title: MAUI 集成
-sources: ["src/UI/Maui/LingFan.Media.Maui/LingFan.Media.Maui.csproj", "src/UI/Maui/LingFan.Media.Maui/Extensions/MauiAppBuilderExtensions.cs", "src/UI/Maui/LingFan.Media.Maui/Properties/XmlnsDefinitions.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.RendererChain.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.Surface.cs", "src/UI/Maui/LingFan.Media.Maui/Handlers/VideoViewHandler.cs", "src/UI/Maui/LingFan.Media.Maui/Interfaces/IMauiRenderSurface.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Present.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Gpu.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Android/MauiVideoPlatformView.cs"]
-symbols: ["VideoView", "VideoViewHandler", "IMauiRenderSurface", "MauiXaml", "Win2DVideoRenderer", "Win2DVideoRendererFactory", "OpenGLESRenderer", "OpenGLESRendererFactory", "IVideoRendererFactory", "IVideoRenderer", "IGpuDeviceContext", "IGpuTextureResource", "SoftwareFrameResource", "IMediaPlayer", "MediaBuilder", "AspectRatioMode", "RenderHandleType", "IRenderTarget", "IRendererHealth", "GPUApiType"]
+sources: ["src/UI/Maui/LingFan.Media.Maui/LingFan.Media.Maui.csproj", "src/UI/Maui/LingFan.Media.Maui/Extensions/MauiAppBuilderExtensions.cs", "src/UI/Maui/LingFan.Media.Maui/Properties/XmlnsDefinitions.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.RendererChain.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.Surface.cs", "src/UI/Maui/LingFan.Media.Maui/Handlers/VideoViewHandler.cs", "src/UI/Maui/LingFan.Media.Maui/Interfaces/IMauiRenderSurface.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Present.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Gpu.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Android/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Apple/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Apple/VideoViewHandler.Apple.cs", "src/Renderers/LingFan.Media.Renderers.Metal/Extensions/MetalExtensions.cs", "src/Backends/LingFan.Media.Backends.Apple/AppleExtensions.cs", "src/Backends/LingFan.Media.Backends.Apple/AppleOptions.cs", "src/Outputs/LingFan.Media.Outputs.CoreAudio/CoreAudioExtensions.cs", "src/Outputs/LingFan.Media.Outputs.AvAudioEngine/AvAudioEngineExtensions.cs"]
+symbols: ["VideoView", "VideoViewHandler", "IMauiRenderSurface", "MauiXaml", "Win2DVideoRenderer", "Win2DVideoRendererFactory", "OpenGLESRenderer", "OpenGLESRendererFactory", "IVideoRendererFactory", "IVideoRenderer", "IGpuDeviceContext", "IGpuTextureResource", "SoftwareFrameResource", "IMediaPlayer", "MediaBuilder", "AspectRatioMode", "RenderHandleType", "IRenderTarget", "IRendererHealth", "GPUApiType", "MetalRenderer", "MetalRendererFactory", "AppleOptions", "EnableVideoToolboxZeroCopy"]
 lang: zh
 ---
 
@@ -10,7 +10,8 @@ lang: zh
 `LingFan.Media.Maui` 把视频控件放进 .NET MAUI 应用。控件渲染到自己的绘制面上，
 不创建子窗口、不在页面上挖孔——任何 XAML 元素都可以叠在视频上方或下方。
 
-已实现两个平台：**Windows**（Win2D 画布通道）与 **Android**（原生窗口通道）。
+已实现四个平台目标：**Windows**（Win2D 画布通道）、**Android**（原生窗口通道），
+以及 **iOS / Mac Catalyst**（Metal 表面通道）。
 其余目标平台在 `AddMauiVideoRenderer()` 处抛 `PlatformNotSupportedException`，
 而不是注册一个什么也不做的工厂。
 
@@ -59,6 +60,22 @@ builder.Services.AddLingFanMedia()
         .AddMauiVideoRenderer()
         .AddOpenSlesOutput();
 ```
+
+在 iOS 与 Mac Catalyst 上，Apple 后端提供 AVAssetReader 解封装与
+VideoToolbox / AudioConverter 解码。`AddMauiVideoRenderer()` 一并注册 Metal 渲染器、
+IOSurface 零拷贝生产者与设备上下文，宿主无需再单独调用 `AddMetalRenderer()`：
+
+```csharp
+builder.Services.AddLingFanMedia()
+        .AddApple()
+        .AddMauiVideoRenderer()
+        .AddCoreAudioOutput();      // Mac Catalyst；iOS 用 AddAvAudioEngineOutput()
+```
+
+硬件零拷贝默认开启（`AppleOptions` 上的 `EnableVideoToolboxZeroCopy`）：
+解码帧以 IOSurface 承载的 GPU 纹理交付，由 Metal 渲染器直接采样；软件帧作为回退。
+音频输出在 iOS 用 `AddAvAudioEngineOutput()`（RemoteIO AudioUnit），
+在 Mac Catalyst 用 `AddCoreAudioOutput()`（DefaultOutput AudioUnit）。
 
 ## 注入服务容器
 
@@ -120,11 +137,11 @@ await player.PlayAsync();
 控件订阅的是无头消费者使用的同一条帧通道，不存在第二条投递路径：`PresentFrame`
 把帧交给当前渲染器，由渲染器决定如何上屏。
 
-| | Windows | Android |
-| --- | --- | --- |
-| 平台表面 | Win2D `CanvasControl` | `TextureView` |
-| 上报的句柄类型 | `RenderHandleType.None` | `RenderHandleType.Pointer` |
-| 渲染器 | `Win2DVideoRenderer` | `OpenGLESRenderer` |
+| | Windows | Android | iOS / Mac Catalyst |
+| --- | --- | --- | --- |
+| 平台表面 | Win2D `CanvasControl` | `TextureView` | 以 `CAMetalLayer` 为后备图层的 `UIView` |
+| 上报的句柄类型 | `RenderHandleType.None` | `RenderHandleType.Pointer` | `RenderHandleType.Surface` |
+| 渲染器 | `Win2DVideoRenderer` | `OpenGLESRenderer` | `MetalRenderer` |
 
 **Windows。** 渲染器把由解码器自身 D3D11 设备构建的 `CanvasDevice` 交给控件画布。
 硬解帧（D3D11 NV12）先经 `VideoProcessorBlt` 在 GPU 内转成 BGRA，再不经 CPU 回读包成
@@ -140,6 +157,15 @@ EGL 窗口表面。硬件缓冲帧经 `eglCreateImageKHR` 导入后在着色器�
 
 Android 上的硬件零拷贝要求解码器产出硬件缓冲帧，该能力在 MediaCodec 后端是显式开启的
 （`EnableHardwareZeroCopy`）。不开启时帧留在系统内存，由渲染器上传。
+
+**iOS / Mac Catalyst。** 平台视图是以 `CAMetalLayer` 为后备图层的 `UIView`，
+把该图层的原生指针作为 `RenderHandleType.Surface` 上报。Metal 渲染器在 Attach 时
+设置 drawable 尺寸，在着色器里直接采样由 IOSurface 导入的 GPU 纹理帧，并每帧经
+`CAMetalLayer` 呈现。`AddApple()` 注册 AVAssetReader 解封装与 VideoToolbox /
+AudioConverter 解码器；`EnableVideoToolboxZeroCopy` 默认开启，让解码帧以 IOSurface
+承载的 GPU 纹理交付而不是 CPU 拷贝，软件帧路径作为回退。音频输出在 iOS 是
+`AddAvAudioEngineOutput()`（RemoteIO AudioUnit），在 Mac Catalyst 是
+`AddCoreAudioOutput()`（DefaultOutput AudioUnit）。
 
 ## 渲染器回退链
 
