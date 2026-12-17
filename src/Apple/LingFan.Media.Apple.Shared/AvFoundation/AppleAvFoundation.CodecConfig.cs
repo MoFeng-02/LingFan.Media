@@ -152,20 +152,6 @@ public static unsafe partial class AppleAvFoundation
         return Array.Empty<byte>();
     }
 
-    /// <summary>
-    /// 读 descriptor 的扩展长度编码（每字节低 7 位累积，0x80 续位，最多 4 字节），off 推进到 body 起点。
-    /// 注意：长度值本身不参与定位（body 终点由下一 descriptor 的 tag 边界决定），仅消费长度字节。
-    /// </summary>
-    private static bool SkipDescLength(byte[] d, ref int off)
-    {
-        for (int i = 0; i < 4 && off < d.Length; i++)
-        {
-            byte b = d[off++];
-            if ((b & 0x80) == 0) return true;
-        }
-        return false;
-    }
-
     /// <summary>读 descriptor 扩展长度并返回长度值（off 推进到 body 起点）；失败返回 -1。</summary>
     private static int ReadDescLength(byte[] d, ref int off)
     {

@@ -99,8 +99,7 @@ public static unsafe partial class AppleAvFoundation
         header[16] = 0xFC | 1; // chromaFormatIdc = 1（4:2:0）
         header[17] = 0xF8 | 0; // bitDepthLumaMinus8 = 0
         header[18] = 0xF8 | 0; // bitDepthChromaMinus8 = 0
-        header[21] = 0x0F;     // constantFrameRate=0 numTemporalLayers=1 temporalIdNested=0 lengthSizeMinusOne=3 即 0b00_001_0_11? 见下
-        // 正确位布局：constantFrameRate(2b)=0 | numTemporalLayers(3b)=1 | temporalIdNested(1b)=1 | lengthSizeMinusOne(2b)=3
+        // 位布局：constantFrameRate(2b)=0 | numTemporalLayers(3b)=1 | temporalIdNested(1b)=1 | lengthSizeMinusOne(2b)=3
         header[21] = (0 << 6) | (1 << 3) | (1 << 2) | 3;
         int arrays = (vps.Count > 0 ? 1 : 0) + 1 + 1;
         header[22] = (byte)arrays;
