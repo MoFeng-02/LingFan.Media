@@ -134,10 +134,23 @@ void ResetPlaybackClock() { }
 /// <summary>当前输出延迟。</summary>
 TimeSpan Latency { get; }
 
-/// <summary>输出音量 (0.0~1.0)。</summary>
-float Volume { get; set; }
+/// <summary>
+/// 当前真实在途延迟：已提交但尚未被设备消费的音频时长（含设备自身处理延迟，若可测）。
+/// 与 <see cref="Latency"/>（容量/固定估算，装配期一次性读取）不同，本属性随播放实时变化——
+/// 起播缓冲未满与收尾缓冲排空阶段显著小于容量值，主时钟按它校准可消除收尾段视频提前/音频拖尾。
+/// 默认实现返回 <see cref="Latency"/>（无法测量在途量的后端保持固定估算口径）。
+/// </summary>
+TimeSpan CurrentLatency => Latency;
 ```
 
 Ended-&gt;Playing) Master clock reset to zero: Before the audio is played for this playback Start, `GetPlaybackPositionDirect`
 It should return 0 to avoid using the clock anchor from the previous playback, which could cause the first frame of replay to be misjudged as expired and discarded.
 Default null implementation (no master clock backend required); WASAPI is rewritten as true disarmament logic.
+
+### Volume
+
+```csharp
+float Volume { get; set; }
+```
+
+Output volume (0.0~1.0).

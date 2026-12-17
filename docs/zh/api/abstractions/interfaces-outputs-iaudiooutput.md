@@ -134,10 +134,23 @@ void ResetPlaybackClock() { }
 /// <summary>当前输出延迟。</summary>
 TimeSpan Latency { get; }
 
-/// <summary>输出音量 (0.0~1.0)。</summary>
-float Volume { get; set; }
+/// <summary>
+/// 当前真实在途延迟：已提交但尚未被设备消费的音频时长（含设备自身处理延迟，若可测）。
+/// 与 <see cref="Latency"/>（容量/固定估算，装配期一次性读取）不同，本属性随播放实时变化——
+/// 起播缓冲未满与收尾缓冲排空阶段显著小于容量值，主时钟按它校准可消除收尾段视频提前/音频拖尾。
+/// 默认实现返回 <see cref="Latency"/>（无法测量在途量的后端保持固定估算口径）。
+/// </summary>
+TimeSpan CurrentLatency => Latency;
 ```
 
 重播（Ended-&gt;Playing）主时钟归零：音频尚未为本遍播放 Start 前，`GetPlaybackPositionDirect`
 应返回 0，避免沿用上一遍播放的时钟锚点导致重播首帧被错判为过期而丢弃。
 默认空实现（无主时钟后端无需处理）；WASAPI 重写为真正的去武装逻辑。
+
+### Volume
+
+```csharp
+float Volume { get; set; }
+```
+
+输出音量 (0.0~1.0)。

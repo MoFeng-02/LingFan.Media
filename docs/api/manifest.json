@@ -513,9 +513,10 @@
         "GetPlaybackPositionDirect",
         "ResetPlaybackClock",
         "Latency",
+        "Latency",
         "Volume"
       ],
-      "sourceHash": "5b90734ed2975204015aecc8184171ae513131de17fc9934174aec64ea8a5dec",
+      "sourceHash": "72710ab93ba22c35257b10f9734fbf008a183073f02644a6dedd3e04436064c0",
       "project": "abstractions"
     },
     {
@@ -2782,7 +2783,7 @@
       "page": "api/abstractions/interfaces-outputs-iaudiooutput",
       "pageZh": "zh/api/abstractions/interfaces-outputs-iaudiooutput",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Outputs/IAudioOutput.cs",
-      "sourceHash": "5b90734ed2975204015aecc8184171ae513131de17fc9934174aec64ea8a5dec",
+      "sourceHash": "72710ab93ba22c35257b10f9734fbf008a183073f02644a6dedd3e04436064c0",
       "project": "abstractions",
       "types": [
         "IAudioOutput"

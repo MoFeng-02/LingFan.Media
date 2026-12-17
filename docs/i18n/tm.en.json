@@ -1256,6 +1256,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "2d703169ef6b831835d5ff63964e2a1d0a787a54": {
+      "src": "输出音量 (0.0~1.0)。",
+      "dst": "Output volume (0.0~1.0).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "2d7bab7e344d5cb9f2a68fd5d213887e1accabe0": {
       "src": "音频已开始流动时结束的任务。",
       "dst": "Task ended when audio has started flowing.",
