@@ -106,8 +106,10 @@ public static unsafe partial class AppleRuntime
     /// <summary>
     /// 为指定消费程序集注册 Apple framework 解析器（幂等）。
     /// </summary>
-    /// <remarks>每个经 [LibraryImport] 调用 Apple 原生符号的程序集（Metal / Backends.Apple / Platforms）须各自注册，
-    /// 因为 P/Invoke 解析按调用程序集进行。</remarks>
+    /// <remarks>仅当消费程序集自身声明了指向中性库名（libobjc / CoreMedia 等）的 [LibraryImport] 时才需要注册——
+    /// P/Invoke 解析按声明所在程序集进行。当前全部中性库名绑定集中在 Apple.Shared 内（本类静态构造已注册），
+    /// 其他程序集经本层公开方法间接调用或用框架全路径直连，无需各自注册；
+    /// 未来若在其他程序集新增中性库名绑定，须在该程序集初始化时调用本方法。</remarks>
     /// <param name="assembly">消费程序集。</param>
     public static void EnsureResolverRegistered(Assembly assembly)
     {
