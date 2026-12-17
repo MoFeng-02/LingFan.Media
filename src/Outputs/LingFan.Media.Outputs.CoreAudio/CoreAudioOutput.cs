@@ -51,6 +51,10 @@ public sealed class CoreAudioOutput : IAudioOutput
     public void Submit(AudioFrame frame) => _engine.Submit(frame);
 
     /// <inheritdoc/>
+    /// <remarks>起播预填充（与 WASAPI 同构）：首段真实 PCM 入缓冲达标后设备自动 Start，无起播静默窗。</remarks>
+    public ValueTask BeginStreamingAsync(CancellationToken ct) => _engine.BeginStreaming(ct);
+
+    /// <inheritdoc/>
     public void Pause() => _engine.Pause();
 
     /// <inheritdoc/>

@@ -22,7 +22,8 @@ namespace LingFan.Media.Outputs.AppleAudioUnit;
 /// 渲染回调用 <c>[UnmanagedCallersOnly]</c> 静态方法 + <c>GCHandle</c> refCon，零反射、零动态代码、零 Obj-C 运行时依赖。</para>
 /// <para><b>平台边界</b>：仅 macOS / iOS / Mac Catalyst 有效；平台守卫由外层包装类负责。编译期跨平台可编译。</para>
 /// <para><b>分部划分</b>：Ring 分部管数据通路（Submit 背压/渲染回调/软件增益）；Clock 分部管播放游标与延迟查询；
-/// Native 分部管结构体布局与 P/Invoke。本文件为 AudioUnit 生命周期与播放控制。</para>
+/// Preroll 分部管起播预填充（与 WASAPI preroll 同构）；Native 分部管结构体布局与 P/Invoke。
+/// 本文件为 AudioUnit 生命周期与播放控制。</para>
 /// </remarks>
 [SupportedOSPlatform("macos")]
 [SupportedOSPlatform("ios")]
@@ -153,14 +154,11 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
             if (status != NoErr)
                 throw new InvalidOperationException($"AudioUnitSetProperty(SetRenderCallback) 失败，OSStatus={status}。");
 
-            // 5. 初始化并启动
+            // 5. 初始化（不启动：起播走 BeginStreaming 预填充，首段真实 PCM 入缓冲后再 Start，
+            //    与 WASAPI preroll 同构——设备启动即抓取真实数据，无起播静默窗）
             status = AudioUnitInitialize(_audioUnit);
             if (status != NoErr)
                 throw new InvalidOperationException($"AudioUnitInitialize 失败，OSStatus={status}。");
-
-            status = AudioOutputUnitStart(_audioUnit);
-            if (status != NoErr)
-                throw new InvalidOperationException($"AudioOutputUnitStart 失败，OSStatus={status}。");
 
             // 设备处理延迟（秒，Global scope 只读）：渲染回调消费后数据仍在设备段在途，
             // CurrentLatency 叠加它才是完整可闻延迟。读失败不致命（按 0 计，仅少扣设备段）。

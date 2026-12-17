@@ -90,6 +90,8 @@ public sealed unsafe partial class AudioUnitEngine
                 offset += toWrite;
             }
         }
+        // 起播预填充：首段真实 PCM 达标即自动 Start（幂等；非 preroll 期空转）
+        TryStartPreroll();
     }
 
     /// <summary>渲染回调（CoreAudio 实时线程）：从环形缓冲拉取 PCM，不足补零静音。</summary>
