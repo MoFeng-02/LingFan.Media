@@ -74,31 +74,34 @@ public static unsafe partial class AppleAvFoundation
         }
     }
 
-    /// <summary>取得资产时长（[asset duration]，CMTime 24 字节结构经末参指针取回）。</summary>
+    /// <summary>取得资产时长（[asset duration]，CMTime 24 字节结构经架构对应入口取回）。</summary>
     /// <remarks>AVURLAsset 的 duration 为异步加载属性：同步访问可能返回 invalid（0/0）。
-    /// 先经 loadValuesAsynchronouslyForKeys 同步等待加载（信号量阻塞，诊断/打开路径可接受），
-    /// 或改用轨道 timeRange 兜底（轨道时长同步可得）。</remarks>
+    /// 兜底遍历全部轨道取 timeRange.duration 的最大值（轨道时长同步可得；首轨可能是短音频/字幕轨）。</remarks>
     public static AppleRuntime.CMTime GetAssetDuration(nint asset)
     {
         AppleRuntime.objc_msgSend_CMTime(asset, AppleRuntime.Sel("duration"), out var t);
         if (t.timescale != 0) return t;
 
-        // duration 未加载：取首条轨道 timeRange.duration（同步属性，无需异步加载）
+        // duration 未加载：取全部轨道 timeRange.duration 的最大值（同步属性，无需异步加载）
         nint tracks = AppleRuntime.objc_msgSend(asset, AppleRuntime.Sel("tracks"));
-        if (tracks != nint.Zero)
+        if (tracks == nint.Zero) return t;
+        nint count = AppleRuntime.objc_msgSend(tracks, AppleRuntime.Sel("count"));
+        double bestSeconds = 0;
+        AppleRuntime.CMTime best = t;
+        for (nuint i = 0; i < (nuint)count; i++)
         {
-            nint count = AppleRuntime.objc_msgSend(tracks, AppleRuntime.Sel("count"));
-            if (count != 0)
+            nint track = AppleRuntime.objc_msgSend(tracks, AppleRuntime.Sel("objectAtIndex:"), i);
+            if (track == nint.Zero) continue;
+            AppleRuntime.objc_msgSend_CMTimeRange(track, AppleRuntime.Sel("timeRange"), out var range);
+            if (range.Duration.timescale <= 0) continue;
+            double seconds = range.Duration.ToSeconds();
+            if (seconds > bestSeconds)
             {
-                nint track = AppleRuntime.objc_msgSend(tracks, AppleRuntime.Sel("objectAtIndex:"), (nuint)0);
-                if (track != nint.Zero)
-                {
-                    AppleRuntime.objc_msgSend_CMTimeRange(track, AppleRuntime.Sel("timeRange"), out var range);
-                    if (range.Duration.timescale != 0) return range.Duration;
-                }
+                bestSeconds = seconds;
+                best = range.Duration;
             }
         }
-        return t;
+        return best;
     }
 
     /// <summary>取得资产轨道数组（[asset tracks]，retained 供池外使用）。</summary>

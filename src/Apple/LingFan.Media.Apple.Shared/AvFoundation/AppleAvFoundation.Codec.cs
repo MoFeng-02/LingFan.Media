@@ -98,7 +98,7 @@ public static unsafe partial class AppleAvFoundation
     /// <summary>
     /// 判定压缩样本是否非同步帧（非关键帧）。
     /// 路径：CMSampleBufferGetSampleAttachmentsArray(sbuf, 0) -> 首 CFDictionary ->
-    /// 含 kCMSampleAttachmentKey_NotSync 即非关键帧（与 Mozilla / FFmpeg 判定一致）。
+    /// kCMSampleAttachmentKey_NotSync 的 CFBoolean 值（键缺失或值为 false 均为同步帧，官方口径）。
     /// 无附件数组时保守返回 <see langword="true"/>（视为非关键帧）。
     /// </summary>
     public static bool IsNotSyncSample(nint sampleBuffer)
@@ -114,6 +114,8 @@ public static unsafe partial class AppleAvFoundation
         nint notSyncKey = GetCoreMediaStringConstant("kCMSampleAttachmentKey_NotSync");
         if (notSyncKey == nint.Zero) return true;
 
-        return AppleRuntime.CFDictionaryContainsKey(dict, notSyncKey) != 0;
+        // NotSync 是 CFBoolean：键存在但值为 false 同样表示同步帧，只查键存在会误判。
+        nint value = AppleRuntime.CFDictionaryGetValue(dict, notSyncKey);
+        return value != nint.Zero && AppleRuntime.CFBooleanGetValue(value) != 0;
     }
 }

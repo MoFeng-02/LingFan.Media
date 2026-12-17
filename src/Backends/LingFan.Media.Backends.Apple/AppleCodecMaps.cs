@@ -20,6 +20,7 @@ internal static class AppleCodecMaps
     private const uint kCMVideoCodecType_H264Alt = 0x61766333u; // 'avc3'
     private const uint kCMVideoCodecType_HEVC = 0x68766331u; // 'hvc1'
     private const uint kCMVideoCodecType_HEVCAlt = 0x68766333u; // 'hvc3'
+    private const uint kCMVideoCodecType_HEVCInBand = 0x68657631u; // 'hev1'（参数集在样本内）
     private const uint kCMVideoCodecType_AV1 = 0x61763031u; // 'av01'
     private const uint kCMVideoCodecType_VP9 = 0x76703039u; // 'vp09'
     private const uint kCMVideoCodecType_MPEG4Video = 0x6D703476u; // 'mp4v'
@@ -30,7 +31,7 @@ internal static class AppleCodecMaps
         => fourChar switch
         {
             kCMVideoCodecType_H264 or kCMVideoCodecType_H264Alt => VideoCodec.H264,
-            kCMVideoCodecType_HEVC or kCMVideoCodecType_HEVCAlt => VideoCodec.H265,
+            kCMVideoCodecType_HEVC or kCMVideoCodecType_HEVCAlt or kCMVideoCodecType_HEVCInBand => VideoCodec.H265,
             kCMVideoCodecType_AV1 => VideoCodec.AV1,
             kCMVideoCodecType_VP9 => VideoCodec.VP9,
             kCMVideoCodecType_MPEG4Video or kCMVideoCodecType_MPEG4VideoAlt => VideoCodec.MPEG4,

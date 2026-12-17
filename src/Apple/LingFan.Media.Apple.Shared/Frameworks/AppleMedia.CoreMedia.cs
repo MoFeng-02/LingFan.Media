@@ -86,6 +86,16 @@ public static unsafe partial class AppleRuntime
     public static partial int CMBlockBufferGetDataPointer(
         nint blockBuffer, nuint offset, out nuint lengthAtOffset, out nuint totalLength, out nint dataPointer);
 
+    /// <summary>CoreMedia：<c>CMBlockBufferCopyDataBytes</c>——把数据块指定区间拷贝到调用方缓冲（非连续块的安全读取路径，+0 拷贝无所有权转移）。</summary>
+    /// <param name="theSourceBuffer">源 CMBlockBufferRef。</param>
+    /// <param name="offsetToData">源内起始偏移。</param>
+    /// <param name="dataLength">拷贝字节数。</param>
+    /// <param name="destination">目标缓冲指针（调用方保证容量 ≥ dataLength）。</param>
+    /// <returns>OSStatus（0 = 成功）。</returns>
+    [LibraryImport("CoreMedia", EntryPoint = "CMBlockBufferCopyDataBytes")]
+    public static partial int CMBlockBufferCopyDataBytes(
+        nint theSourceBuffer, nuint offsetToData, nuint dataLength, nint destination);
+
     /// <summary>CoreMedia：<c>CMBlockBufferCreateWithMemoryBlock</c>——以外部内存创建数据块（+1；memoryBlock 所有权由 flags/kCFAllocatorNull 约定）。</summary>
     [LibraryImport("CoreMedia", EntryPoint = "CMBlockBufferCreateWithMemoryBlock")]
     public static partial int CMBlockBufferCreateWithMemoryBlock(

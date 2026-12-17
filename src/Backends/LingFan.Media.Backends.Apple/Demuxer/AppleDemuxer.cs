@@ -146,6 +146,10 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
             nint sbuf = AppleAvFoundation.CopyNextSampleBuffer(o.Output);
             if (sbuf == nint.Zero)
             {
+                // nil 不总是流末：reader 失败（文件损坏/网络断）也返回 nil，必须区分，
+                // 否则读取失败被误报为自然播完。
+                if (AppleAvFoundation.AssetReaderStatus(_reader) == AppleRuntime.AVAssetReaderStatusFailed)
+                    throw new InvalidOperationException("[APPLE-DEMUX] AVAssetReader 读取失败（资产损坏或 I/O 错误）。");
                 o.Eof = true;
                 continue;
             }
@@ -156,12 +160,30 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
                 nint dataBuffer = AppleRuntime.CMSampleBufferGetDataBuffer(sbuf);
                 if (dataBuffer == nint.Zero) continue;
 
-                AppleRuntime.CMBlockBufferGetDataPointer(
-                    dataBuffer, 0, out _, out nuint totalLength, out nint dataPtr);
-                if (dataPtr == nint.Zero || totalLength == 0) continue;
+                int gpSt = AppleRuntime.CMBlockBufferGetDataPointer(
+                    dataBuffer, 0, out nuint lengthAtOffset, out nuint totalLength, out nint dataPtr);
+                if (gpSt != AppleRuntime.noErr || dataPtr == nint.Zero || totalLength == 0) continue;
 
                 var data = new byte[(int)totalLength];
-                Marshal.Copy(dataPtr, data, 0, (int)totalLength);
+                if (lengthAtOffset >= totalLength)
+                {
+                    // 连续块：指针处可访问全部数据，直接拷贝
+                    Marshal.Copy(dataPtr, data, 0, (int)totalLength);
+                }
+                else
+                {
+                    // 非连续块（子块引用拼接）：指针处只有 lengthAtOffset 字节可访问，
+                    // 按 totalLength 直拷会越界读原生堆；必须经 CopyDataBytes 拷出连续副本。
+                    unsafe
+                    {
+                        fixed (byte* pDst = data)
+                        {
+                            int cpSt = AppleRuntime.CMBlockBufferCopyDataBytes(
+                                dataBuffer, 0, totalLength, (nint)pDst);
+                            if (cpSt != AppleRuntime.noErr) continue;
+                        }
+                    }
+                }
 
                 double pts = AppleRuntime.CMSampleBufferGetPresentationTimeStamp(sbuf).ToSeconds();
                 double dur = AppleRuntime.CMSampleBufferGetDuration(sbuf).ToSeconds();
