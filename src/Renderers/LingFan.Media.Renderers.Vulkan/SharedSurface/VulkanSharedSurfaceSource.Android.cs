@@ -18,13 +18,14 @@ namespace LingFan.Media.Renderers.Vulkan;
 /// <list type="bullet">
 /// <item>生产者（本源）写完后 signal <c>ConsumerWait</c> 信号量（消费方据此等待「内容就绪」）；</item>
 /// <item>消费方采样完成后 signal <c>ConsumerSignal</c> 信号量（生产者据此等待「表面已归还，可覆写」）；</item>
-/// <item>生产者每帧以<b>有限超时（16ms，与 D3D11 keyed mutex 超时对称）</b>等待 <c>ConsumerSignal</c> 后再写，
-/// 超时即丢帧——绝不无限阻塞管线线程。两信号量均经外部句柄导出，消费方导入一次长期使用。</item>
+/// <item>生产者每帧等待 <c>ConsumerSignal</c>（消费方归还表面）后再写，写完后 signal <c>ConsumerWait</c>；
+/// 提交入队后以 16ms 分片等待该次提交完成，未完成时继续等待并记握手等待日志——提交后的帧不丢弃
+/// （提交已消费 <c>ConsumerSignal</c>，丢帧会断掉握手链）。两信号量均经外部句柄导出，消费方导入一次长期使用。</item>
 /// </list>
 /// <para><b>握手初始化</b>：二进制信号量默认未信号。生产者首帧须等待 <c>ConsumerSignal</c>，故创建时以一次
 /// signal-only 提交将其初始化为信号态，避免首帧永久阻塞。</para>
 /// <para><b>异步策略</b>：<see cref="TryWriteFrame"/> 同步（native 分类）——GPU 命令提交无真实 I/O await，
-/// 补 async 即伪异步；且用<b>有限超时</b> Fence 等待，超时即丢帧，绝不阻塞管线线程。</para>
+/// 补 async 即伪异步；Fence 以 16ms 分片等待提交完成，未完成时继续等待（不丢提交后的帧）。</para>
 /// <para><b>线程</b>：由管线线程调用；共享 Vulkan 设备已开启多线程保护（见 <see cref="VulkanRendererFactory"/>），
 /// 信号量握手负责与 Avalonia 合成线程的跨线程同步。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，裸 vtable 互操作，无反射。</para>

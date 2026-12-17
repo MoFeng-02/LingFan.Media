@@ -58,6 +58,7 @@ internal sealed partial class CompositionVideoRenderer
         _interop = null;
         _handleType = null;
         _lastVersion = 0;
+        StopDiagTimer();
     }
 
     /// <inheritdoc/>

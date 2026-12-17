@@ -23,7 +23,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         }
         try
         {
-            _pipeline!.PresentOffscreen(sw, _commandBuffer, (0, 0, w, h), (0f, 0f, 1f, 1f));
+            // Linux opaque fd 导入：合成器按图像内存自下而上取行，写入须抵消着色器的预翻转（flipY=false）。
+            _pipeline!.PresentOffscreen(sw, _commandBuffer, (0, 0, w, h), (0f, 0f, 1f, 1f), flipY: !_isPosixFdImport);
 
             // Android：软帧已渲进 plain 内部 _convertImage（离屏 RenderPass FinalLayout=ColorAttachmentOptimal），
             // 拷进 AHB 离屏 _sharedImage（仅 TRANSFER_DST，导出交合成器）。
@@ -40,28 +41,49 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
     }
 
     /// <summary>
-    /// Android 稳健层：把已渲染进 plain 内部 <c>_convertImage</c> 的帧经 vkCmdCopyImage 拷进 AHB 离屏
-    /// <c>_sharedImage</c>（仅 TRANSFER_DST，导出交合成器）。<c>_sharedImage</c> 为 AHB 支持内存，
+    /// 把已渲染进 plain 内部 <c>_convertImage</c> 的帧经 vkCmdCopyImage 拷进离屏
+    /// <c>_sharedImage</c>（仅 TRANSFER_DST，导出交合成器）。<c>_sharedImage</c> 为 AHB 支持内存时，
     /// 直接作 color attachment 在 Mali 上触发 GROUP_ERROR_FATAL / DEVICE_LOST，故一律经内部图中转。
     /// 软帧路径 srcLayout=ColorAttachmentOptimal（离屏 RenderPass FinalLayout）；AHB 路径 srcLayout=TransferSrcOptimal
     /// （转换器 Convert 末态）。<c>_sharedImage</c> 首帧由 Undefined 转入 TransferDstOptimal，后续帧保持
     /// TransferDstOptimal（由 <c>_sharedCopyReady</c> 追踪，跨命令缓冲持久）。
     /// </summary>
+    /// <param name="cmd">正在记录的命令缓冲。</param>
+    /// <param name="srcLayout">源图像当前布局。</param>
+    /// <param name="w">帧宽。</param>
+    /// <param name="h">帧高。</param>
     private void CopyToSharedImage(CommandBuffer cmd, ImageLayout srcLayout, int w, int h)
+        => CopyToSharedImage(cmd, _convertImage, srcLayout,
+            AccessFlags.ColorAttachmentWriteBit, PipelineStageFlags.ColorAttachmentOutputBit, w, h);
+
+    /// <summary>
+    /// 把指定源图像经 vkCmdCopyImage 拷进共享离屏 <c>_sharedImage</c>（布局与槽位语义见无参源重载）。
+    /// </summary>
+    /// <param name="cmd">正在记录的命令缓冲。</param>
+    /// <param name="srcImage">源图像（内部转换图或解码侧交付的 GPU 纹理帧图像）。</param>
+    /// <param name="srcLayout">源图像当前布局（已是 TransferSrcOptimal 时跳过源屏障）。</param>
+    /// <param name="srcAccess">源屏障的源访问掩码（源布局需转换时使用）。</param>
+    /// <param name="srcStage">源屏障的源阶段（源布局需转换时使用）。</param>
+    /// <param name="w">帧宽。</param>
+    /// <param name="h">帧高。</param>
+    /// <param name="flipY">为 <see langword="true"/> 时垂直翻转写入（改用 vkCmdBlitImage，目标 y 自 h-1 递减到 0）。</param>
+    private void CopyToSharedImage(
+        CommandBuffer cmd, Image srcImage, ImageLayout srcLayout,
+        AccessFlags srcAccess, PipelineStageFlags srcStage, int w, int h, bool flipY = false)
     {
-        // 1) _convertImage -> TransferSrcOptimal（软帧路径需转；AHB 路径已是，跳过）。
+        // 1) 源图像 -> TransferSrcOptimal（软帧路径需转；转换器/生产者交付态已是，跳过）。
         if (srcLayout != ImageLayout.TransferSrcOptimal)
         {
             ImageMemoryBarrier srcBarrier = new()
             {
                 SType = StructureType.ImageMemoryBarrier,
-                SrcAccessMask = AccessFlags.ColorAttachmentWriteBit,
+                SrcAccessMask = srcAccess,
                 DstAccessMask = AccessFlags.TransferReadBit,
                 OldLayout = srcLayout,
                 NewLayout = ImageLayout.TransferSrcOptimal,
                 SrcQueueFamilyIndex = ~0u,
                 DstQueueFamilyIndex = ~0u,
-                Image = _convertImage,
+                Image = srcImage,
                 SubresourceRange = new ImageSubresourceRange
                 {
                     AspectMask = ImageAspectFlags.ColorBit,
@@ -71,7 +93,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
                     LayerCount = 1,
                 },
             };
-            VulkanNative.CmdPipelineBarrier(cmd, PipelineStageFlags.ColorAttachmentOutputBit,
+            VulkanNative.CmdPipelineBarrier(cmd, srcStage,
                 PipelineStageFlags.TransferBit, 0, 0, null, 0, null, 1, &srcBarrier);
         }
 
@@ -108,29 +130,59 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         VulkanNative.CmdPipelineBarrier(cmd, dstSrcStage,
             PipelineStageFlags.TransferBit, 0, 0, null, 0, null, 1, &dstBarrier);
 
-        // 3) vkCmdCopyImage：_convertImage(TransferSrcOptimal) -> _sharedImage(TransferDstOptimal)。
-        ImageCopy region = new()
+        // 3) srcImage(TransferSrcOptimal) -> _sharedImage(TransferDstOptimal)：
+        //    默认整幅 vkCmdCopyImage；flipY 时改用 vkCmdBlitImage 并把目标 y 自 h-1 递减到 0（垂直翻转）。
+        if (flipY)
         {
-            SrcSubresource = new ImageSubresourceLayers
+            ImageBlit blit = new()
             {
-                AspectMask = ImageAspectFlags.ColorBit,
-                MipLevel = 0,
-                BaseArrayLayer = 0,
-                LayerCount = 1,
-            },
-            SrcOffset = new Offset3D(0, 0, 0),
-            DstSubresource = new ImageSubresourceLayers
+                SrcSubresource = new ImageSubresourceLayers
+                {
+                    AspectMask = ImageAspectFlags.ColorBit,
+                    MipLevel = 0,
+                    BaseArrayLayer = 0,
+                    LayerCount = 1,
+                },
+                DstSubresource = new ImageSubresourceLayers
+                {
+                    AspectMask = ImageAspectFlags.ColorBit,
+                    MipLevel = 0,
+                    BaseArrayLayer = 0,
+                    LayerCount = 1,
+                },
+            };
+            blit.SrcOffsets[0] = new Offset3D(0, 0, 0);
+            blit.SrcOffsets[1] = new Offset3D(w, h, 1);
+            blit.DstOffsets[0] = new Offset3D(0, h - 1, 0);
+            blit.DstOffsets[1] = new Offset3D(w, 0, 1);
+            VulkanNative.CmdBlitImage(cmd, srcImage, ImageLayout.TransferSrcOptimal,
+                _sharedImages[_sharedActive], ImageLayout.TransferDstOptimal, 1, &blit, Filter.Nearest);
+        }
+        else
+        {
+            ImageCopy region = new()
             {
-                AspectMask = ImageAspectFlags.ColorBit,
-                MipLevel = 0,
-                BaseArrayLayer = 0,
-                LayerCount = 1,
-            },
-            DstOffset = new Offset3D(0, 0, 0),
-            Extent = new Extent3D((uint)w, (uint)h, 1),
-        };
-        VulkanNative.CmdCopyImage(cmd, _convertImage, ImageLayout.TransferSrcOptimal,
-            _sharedImages[_sharedActive], ImageLayout.TransferDstOptimal, 1, &region);
+                SrcSubresource = new ImageSubresourceLayers
+                {
+                    AspectMask = ImageAspectFlags.ColorBit,
+                    MipLevel = 0,
+                    BaseArrayLayer = 0,
+                    LayerCount = 1,
+                },
+                SrcOffset = new Offset3D(0, 0, 0),
+                DstSubresource = new ImageSubresourceLayers
+                {
+                    AspectMask = ImageAspectFlags.ColorBit,
+                    MipLevel = 0,
+                    BaseArrayLayer = 0,
+                    LayerCount = 1,
+                },
+                DstOffset = new Offset3D(0, 0, 0),
+                Extent = new Extent3D((uint)w, (uint)h, 1),
+            };
+            VulkanNative.CmdCopyImage(cmd, srcImage, ImageLayout.TransferSrcOptimal,
+                _sharedImages[_sharedActive], ImageLayout.TransferDstOptimal, 1, &region);
+        }
 
         // 4) Android（VulkanNativeImage->Skia 直采样）：交付前把 _sharedImage 转入
         //    ShaderReadOnlyOptimal 并使拷贝写入对后续采样可见（dstStage 覆盖片元/计算着色器读取）。

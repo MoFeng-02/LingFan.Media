@@ -20,8 +20,9 @@ namespace LingFan.Media.Renderers.Vulkan;
 /// <list type="bullet">
 /// <item>生产者（本源）写完后 signal <c>ConsumerWait</c> 信号量（消费方据此等待「内容就绪」）；</item>
 /// <item>消费方采样完成后 signal <c>ConsumerSignal</c> 信号量（生产者据此等待「表面已归还，可覆写」）；</item>
-/// <item>生产者每帧以<b>有限超时（16ms，与 D3D11 keyed mutex 超时对称）</b>等待 <c>ConsumerSignal</c> 后再写，
-/// 超时即丢帧——绝不无限阻塞管线线程。两信号量均经外部句柄导出，消费方导入一次长期使用。</item>
+/// <item>生产者每帧等待 <c>ConsumerSignal</c>（消费方归还表面）后再写，写完后 signal <c>ConsumerWait</c>；
+/// 提交入队后以 16ms 分片等待该次提交完成，未完成时继续等待并记握手等待日志——提交后的帧不丢弃
+/// （提交已消费 <c>ConsumerSignal</c>，丢帧会断掉握手链）。两信号量均经外部句柄导出，消费方导入一次长期使用。</item>
 /// </list>
 /// <para><b>同步模型（None，Android 默认 VulkanNativeImage 形态）</b>：生产与消费共用同一 VkDevice、同一图形队列，
 /// 同队列提交天然按提交序串行，无需跨端信号量/keyed mutex 握手；交付前生产者以 fence 等待拷贝完成，
@@ -29,7 +30,7 @@ namespace LingFan.Media.Renderers.Vulkan;
 /// <para><b>握手初始化（Semaphores 形态）</b>：二进制信号量默认未信号。生产者首帧须等待 <c>ConsumerSignal</c>，故创建时以一次
 /// signal-only 提交将其初始化为信号态，避免首帧永久阻塞。</para>
 /// <para><b>异步策略</b>：<see cref="TryWriteFrame"/> 同步（native 分类）——GPU 命令提交无真实 I/O await，
-/// 补 async 即伪异步；且用<b>有限超时</b> Fence 等待，超时即丢帧，绝不阻塞管线线程。</para>
+/// 补 async 即伪异步；Fence 以 16ms 分片等待提交完成，未完成时继续等待（不丢提交后的帧）。</para>
 /// <para><b>线程</b>：由管线线程调用；共享 Vulkan 设备已开启多线程保护（见 <see cref="VulkanRendererFactory"/>），
 /// 信号量握手负责与 Avalonia 合成线程的跨线程同步。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，裸 vtable 互操作，无反射。</para>
@@ -53,6 +54,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
     private readonly SharedGpuHandleKind? _handleKindOverride;
     private readonly Format _surfaceVkFormat;
     private readonly SharedGpuSurfaceFormat _surfaceFormatEnum;
+    // Linux 的 opaque fd 导入：合成器按 R8G8B8A8 采样且按图像内存自下而上取行（写入须翻转）。
+    private readonly bool _isPosixFdImport;
     private readonly SharedGpuSyncMode _syncMode;
     private readonly SharedGpuHandleKind _handleKind;
     private readonly SharedGpuSemaphoreKind _semaphoreKind;
@@ -71,6 +74,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
     private CommandPool _commandPool;
     private CommandBuffer _commandBuffer;
     private Fence _frameFence;
+    // 握手等待次数（提交已入队但消费方尚未归还表面，单次 16ms 等待超时的累计次数，仅诊断限频用）。
+    private long _handshakeWaits;
 
     // 可外部导出离屏图像（尺寸变化时重建；_version 随之递增）。
     // VulkanNativeImage 形态（Android 同 device 直采样）双缓冲（2 槽轮换写入/交付）：Skia Ganesh 对【同一 VkImage 句柄】
@@ -156,9 +161,11 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
         _isAndroid = OperatingSystem.IsAndroid();
         // Android 共享离屏与整条 RGBA 链路统一用 R8G8B8A8：与合成器导入侧 VulkanOpaquePosixFileDescriptor
         // 的 R8G8B8A8UNorm 严格一致（OPAQUE_FD 跨进程不携带格式元数据，须生产者/消费者约定相同 RGBA 排列）。
-        // 其余平台保持 B8G8R8A8（与桌面合成器约定一致）。
-        _surfaceVkFormat = _isAndroid ? Format.R8G8B8A8Unorm : Format.B8G8R8A8Unorm;
-        _surfaceFormatEnum = _isAndroid ? SharedGpuSurfaceFormat.R8G8B8A8UNorm : SharedGpuSurfaceFormat.B8G8R8A8UNorm;
+        // Linux 同为 opaque fd 导入，约定相同；Windows/Apple 保持 B8G8R8A8（与桌面合成器约定一致）。
+        // 另：Linux 合成器按图像内存自下而上采样，两条写入路径（GPU 纹理帧拷贝 / 软帧渲染）都须垂直翻转。
+        _isPosixFdImport = !_isAndroid && !_isWindows && !_isApple;
+        _surfaceVkFormat = (_isAndroid || _isPosixFdImport) ? Format.R8G8B8A8Unorm : Format.B8G8R8A8Unorm;
+        _surfaceFormatEnum = (_isAndroid || _isPosixFdImport) ? SharedGpuSurfaceFormat.R8G8B8A8UNorm : SharedGpuSurfaceFormat.B8G8R8A8UNorm;
 
         if (_isWindows)
         {

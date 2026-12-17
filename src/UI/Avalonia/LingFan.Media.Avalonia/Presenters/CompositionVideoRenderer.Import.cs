@@ -16,6 +16,9 @@ namespace LingFan.Media.Avalonia;
 // 字段与核心编排（ctor/Attach/Present/PresentUi/Dispose）在主文件；DirectComposition GPU 互操作导入与表面布局。
 internal sealed partial class CompositionVideoRenderer
 {
+    // 本次解析是否跳过了探针写入自检（信号量模型恒跳过；供解析段如实打印结论）。
+    private bool _selfTestSkipped;
+
     // 把生产者描述符携带的 SharedGpuSurfaceFormat 映射到合成器导入所需的 PlatformGraphicsExternalImageFormat。
     // Android 零拷贝路径生产者用 R8G8B8A8（AHB 唯一等价格式，B8G8R8A8 无 AHB 等价），须对应 R8G8B8A8UNorm，
     // 否则合成器以 BGRA 采样会致通道互换；Windows/Linux 仍走 B8G8R8A8UNorm（与 D3D/Vulkan 约定一致）。
@@ -176,6 +179,17 @@ internal sealed partial class CompositionVideoRenderer
     /// <returns>自检通过返回 <see langword="true"/>；任一环节失败返回 <see langword="false"/>。</returns>
     private bool SelfTestImport()
     {
+        // 信号量模型的握手由「写入一帧 → 消费方采样后归还」闭环：探针帧只导入不上屏，消费方永不归还，
+        // 下一帧会永久卡在提交等待里（Vulkan 信号量等待没有超时）。故信号量模型不做探针写入，
+        // 导入能力由首个真实帧验证（导入失败仍走健康回退链）。
+        if (_source!.SyncMode == SharedGpuSyncMode.Semaphores)
+        {
+            _selfTestSkipped = true;
+            _logger.LogInformation(
+                "CompositionVideoRenderer 信号量模型不做探针写入自检（探针帧不上屏会卡死握手），导入能力由首个真实帧验证。");
+            return true;
+        }
+
         // 探针资源：VideoFrame / SoftwareFrameResource 仅实现 IDisposableFrame（非 System.IDisposable），
         // 故手动 new + finally 释放；导入图像为 IAsyncDisposable，与文件既有 _imported?.DisposeAsync() 一致。
         SoftwareFrameResource? probe = null;

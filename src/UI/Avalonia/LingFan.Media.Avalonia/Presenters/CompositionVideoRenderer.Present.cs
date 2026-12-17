@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
@@ -20,8 +21,13 @@ internal sealed partial class CompositionVideoRenderer
     /// <inheritdoc/>
     public void Present(VideoFrame frame)
     {
+        EnsureDiagTimer();
+        DiagPresentEnter();
+
         if (_disposed || _source is null || _interop is null || _drawingSurface is null || _handleType is null)
         {
+            DiagDropped(0, "渲染器未就绪");
+            DiagPresentExit(0, false);
             PostNoteSkip();
             return;
         }
@@ -30,8 +36,25 @@ internal sealed partial class CompositionVideoRenderer
         //    必须在 frame 仍存活时（本线程，Emit 的 ReturnFrame 之前）完成——共享纹理内容被固化拷贝，
         //    与解码帧纹理解耦，故后续封送到 UI 线程导入时 frame 是否已释放均安全。
         //    共享 D3D11 设备已开启多线程保护，跨线程调用安全。
-        if (!_source.TryWriteFrame(frame, out var desc) || !desc.IsValid)
+        //    诊断：finally 里解除「管线线程未返回」标记——TryWriteFrame 阻塞时该标记保持置位，
+        //    看门狗据此与共享表面源侧的写入停摆诊断对上同一帧。
+        long seq = 0;
+        bool written = false;
+        SharedGpuSurfaceDescriptor desc = default;
+        try
         {
+            written = _source.TryWriteFrame(frame, out desc) && desc.IsValid;
+            if (written)
+                seq = desc.WriteSequence;
+        }
+        finally
+        {
+            DiagPresentExit(seq, written);
+        }
+
+        if (!written)
+        {
+            DiagDropped(0, "生产侧写入失败");
             PostNoteSkip();
             return;
         }
@@ -41,15 +64,23 @@ internal sealed partial class CompositionVideoRenderer
         //    连续呈现失败即触发回退 Skia。
         //    desc 为值类型，拷贝后跨线程安全传递到 UI 线程。
         var d = desc;
-        Dispatcher.UIThread.Post(() => { _ = PresentUi(d); });
+        long writeQpc = Stopwatch.GetTimestamp();
+        Dispatcher.UIThread.Post(() => { _ = PresentUi(d, writeQpc); });
     }
 
     /// <summary>在 UI（Compositor 拥有者）线程执行共享纹理导入与上屏。</summary>
-    private async Task PresentUi(SharedGpuSurfaceDescriptor desc)
+    /// <param name="desc">共享表面描述符（携带生产者写入序号，供诊断关联）。</param>
+    /// <param name="writeQpc">生产侧写入完成时刻（用于统计封送到 UI 线程的延迟）。</param>
+    private async Task PresentUi(SharedGpuSurfaceDescriptor desc, long writeQpc)
     {
+        long seq = desc.WriteSequence;
+
         // Detach 后可能有挂起的封送调用：字段已被 DetachCore 置空，直接退出避免触碰已释放对象。
+        // 生产侧此时已写入本帧却无人上屏，握手不会归还——必须显式可见。
         if (_disposed || _source is null || _interop is null || _compositor is null || _drawingSurface is null || _handleType is null)
         {
+            _logger.LogWarning("CompositionVideoRenderer 上屏前渲染器已释放，生产侧已写入的帧={Seq} 不会归还握手。", seq);
+            DiagDropped(seq, "上屏前渲染器已释放");
             PostNoteSkip();
             return;
         }
@@ -69,6 +100,7 @@ internal sealed partial class CompositionVideoRenderer
                 var fresh = await ImportFreshAsync(desc).ConfigureAwait(true);
                 if (fresh is null)
                 {
+                    DiagDropped(seq, "每帧重导失败");
                     PostNoteSkip();
                     return;
                 }
@@ -80,7 +112,10 @@ internal sealed partial class CompositionVideoRenderer
             else
             {
                 if (!await EnsureInteropAndImportAsync(desc).ConfigureAwait(true))
+                {
+                    DiagDropped(seq, "导入失败");
                     return;
+                }
                 imported = _imported!;
             }
 
@@ -90,7 +125,8 @@ internal sealed partial class CompositionVideoRenderer
                 var sem = _source.Semaphores;
                 if (sem is not { IsValid: true })
                 {
-                    _logger.LogWarning("CompositionVideoRenderer Semaphores 模型但信号量无效，跳过本帧。");
+                    _logger.LogWarning("CompositionVideoRenderer Semaphores 模型但信号量无效，跳过本帧（帧={Seq}）。", seq);
+                    DiagDropped(seq, "信号量无效");
                     PostNoteSkip();
                     return;
                 }
@@ -99,14 +135,18 @@ internal sealed partial class CompositionVideoRenderer
                 _signalSem = _interop.ImportSemaphore(new PlatformHandle(sem.Value.ConsumerSignalHandle, semType));
                 if (_waitSem is null || _signalSem is null)
                 {
-                    _logger.LogWarning("CompositionVideoRenderer 信号量导入失败（句柄类型={SemType}），跳过本帧。", semType);
+                    _logger.LogWarning("CompositionVideoRenderer 信号量导入失败（句柄类型={SemType}），跳过本帧（帧={Seq}）。", semType, seq);
                     _waitSem?.DisposeAsync();
                     _signalSem?.DisposeAsync();
                     _waitSem = null;
                     _signalSem = null;
+                    DiagDropped(seq, "信号量导入失败");
                     PostNoteSkip();
                     return;
                 }
+                _logger.LogInformation(
+                    "CompositionVideoRenderer 信号量已导入（句柄类型={SemType}，ConsumerWait/ConsumerSignal 各一），按信号量握手上屏。",
+                    semType);
             }
 
             // 帧尺寸变化或首次呈现时，按 VideoView.Stretch 重新计算子视觉目标尺寸与偏移。
@@ -129,6 +169,8 @@ internal sealed partial class CompositionVideoRenderer
             _surfaceVisual!.Opacity = 1;
 
             // 按源的同步模型选择提交方式：各后端只用自己 API 的原生机制，互不跨界、不伪造句柄。
+            DiagSubmitted(seq, writeQpc);
+            long submitQpc = Stopwatch.GetTimestamp();
             Task present = _source.SyncMode == SharedGpuSyncMode.Semaphores && _waitSem is not null && _signalSem is not null
                 ? _drawingSurface.UpdateWithSemaphoresAsync(imported, _waitSem, _signalSem)
                 : _source.SyncMode == SharedGpuSyncMode.None
@@ -150,21 +192,26 @@ internal sealed partial class CompositionVideoRenderer
                     // 把 AggregateException 展开记录，使合成器对导入 AHB/OPAQUE_FD 图像的
                     // 真实拒绝原因可见（静默吞掉异常会让「UpdateAsync 为何失败」无从定位）。
                     if (t.Exception is { } ex)
-                        _logger.LogError(ex, "CompositionVideoRenderer UpdateAsync 上屏失败（帧跳过，累计将触发回退）。HandleType={HandleType} Version={Version}",
-                            _handleType, _lastVersion);
+                        _logger.LogError(ex, "CompositionVideoRenderer UpdateAsync 上屏失败（帧={Seq}，帧跳过，累计将触发回退）。HandleType={HandleType} Version={Version}",
+                            seq, _handleType, _lastVersion);
                     // Android 路径每帧重新解析 interop+重导（ImportFreshAsync），故此处无需置 _interopStale；
                     // 下一帧会自动以当前 RenderInterface.Value 重新导入。仅记一次跳过，连续达阈值即触发回退。
+                    DiagCompleted(seq, submitQpc, ok: false, "上屏任务失败");
                     PostNoteSkip();
                 }
                 else
+                {
+                    DiagCompleted(seq, submitQpc, ok: true, null);
                     NoteSuccess();
+                }
             }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
         catch (Exception ex)
         {
             // 单帧提交异常（如跨设备导入失败）吞掉，不打断管线线程；下一帧重试。
             // 用 Warning 而非 Trace：跨设备纹理导入失败是「无空域上屏空白」的首要嫌疑，必须可见以便诊断。
-            _logger.LogWarning(ex, "CompositionVideoRenderer 提交帧失败（跳过本帧）。");
+            _logger.LogWarning(ex, "CompositionVideoRenderer 提交帧失败（跳过本帧，帧={Seq}）。", seq);
+            DiagDropped(seq, "提交异常");
             PostNoteSkip();
         }
     }

@@ -109,6 +109,12 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
 
         // 握手初始化：以一次 signal-only 提交把 ConsumerSignal 置为信号态，
         // 否则生产者首帧等待 ConsumerSignal 将永久阻塞。
+        SignalConsumerReleaseBootstrap();
+    }
+
+    /// <summary>以一次 signal-only 提交把 ConsumerSignal 置为信号态（握手引导与重新置位共用）。</summary>
+    private void SignalConsumerReleaseBootstrap()
+    {
         Semaphore bootstrapSem = _consumerSignalSem;
         SubmitInfo bootstrap = new()
         {

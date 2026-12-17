@@ -105,6 +105,11 @@ public enum SharedGpuSurfaceFormat
 /// <param name="NativeImageUsage">图像 <c>VkImageUsageFlags</c> 数值（须含 Sampled 位）。</param>
 /// <param name="NativeImageTiling">图像 <c>VkImageTiling</c> 数值（Optimal）。</param>
 /// <param name="RotationDegrees">显示旋转（度，0/90/180/270，来自容器元数据）；共享图像像素本身不旋转，消费端须按此角度旋转呈现。</param>
+/// <param name="WriteSequence">
+/// 生产者侧的单调写入序号（每调用一次 <see cref="ISharedGpuSurfaceSource.TryWriteFrame"/> 递增一次），仅供诊断关联：
+/// 消费方把它原样打进上屏日志，即可与生产者侧的写入/停摆诊断（同一序号）逐帧对应。纯诊断字段，不参与任何分发或校验判据；
+/// 生产者未上报时为 0，消费方须容忍 0（表示「无序号可关联」，不得据此判定帧无效）。
+/// </param>
 /// <remarks>
 /// <para><b>纯数据</b>：不持有所有权，不可释放——底层纹理/内存生命周期归产出它的 <see cref="ISharedGpuSurfaceSource"/> 管理。</para>
 /// <para><b>字段语义表（按 <see cref="Kind"/> 分派，唯一约定）</b>：</para>
@@ -140,7 +145,8 @@ public readonly record struct SharedGpuSurfaceDescriptor(
     uint NativeQueueFamilyIndex = 0,
     uint NativeImageUsage = 0,
     uint NativeImageTiling = 0,
-    int RotationDegrees = 0)
+    int RotationDegrees = 0,
+    long WriteSequence = 0)
 {
     /// <summary>句柄是否有效（非空且尺寸为正）。</summary>
     /// <remarks>

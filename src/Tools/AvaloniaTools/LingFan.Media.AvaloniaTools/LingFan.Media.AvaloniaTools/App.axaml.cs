@@ -12,7 +12,9 @@ using LingFan.Media.Backends.VLCNative;
 using LingFan.Media.Composition;
 using LingFan.Media.Extensions;
 using LingFan.Media.Outputs.Wasapi;
+using LingFan.Media.Outputs.OpenAL;
 using LingFan.Media.Outputs.OpenSLES;
+using LingFan.Media.Platforms.Linux;
 using LingFan.Media.Renderers.D3D11;
 using LingFan.Media.Renderers.Vulkan;
 using Microsoft.Extensions.DependencyInjection;
@@ -81,6 +83,19 @@ public partial class App : Application
                 .AddFFmpeg()
                 .AddD3D11Renderer()
                 .AddWasapiOutput();
+        }
+        if (OperatingSystem.IsLinux())
+        {
+            // Linux：FFmpeg（VAAPI 硬解）+ VAAPI dma_buf 零拷贝导出 + OpenAL 音频；
+            // 渲染走上面已注册的 Vulkan / Composition / Skia 链。
+            builder
+                .AddFFmpeg(o =>
+                {
+                    o.FFmpegLibraryPath = AppContext.BaseDirectory;
+                    o.HardwareAcceleration = true;
+                })
+                .AddOpenALOutput();
+            services.AddVaApi();
         }
         // 平台后端注册钩子：仅平台可用（如 Android 的 MediaCodec）的后端由平台入口直接引用并在此注入，
         // 共享层不引用这些后端，避免跨 TFM 传递解析落到桩实现。桌面/iOS/浏览器端未设置则为无操作。

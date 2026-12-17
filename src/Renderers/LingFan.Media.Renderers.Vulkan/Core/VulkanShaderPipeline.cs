@@ -101,7 +101,8 @@ internal sealed unsafe partial class VulkanShaderPipeline : IDisposable
         (float U0, float V0, float U1, float V1) srcCrop,
         Buffer stagingBuffer,
         void* stagingMapped,
-        ulong stagingBufferSize)
+        ulong stagingBufferSize,
+        bool flipY = true)
     {
         int w = sw.Width, h = sw.Height;
         EnsurePlaneImages(w, h, sw.Format);
@@ -172,8 +173,9 @@ internal sealed unsafe partial class VulkanShaderPipeline : IDisposable
         int isBgra = 0;
 
         // 正高度 viewport 把 NDC y=+1 映射到 framebuffer 底部，导致画面上下颠倒；
-        // 在顶点着色器里预翻转纹理 V 坐标，使最终呈现直立。
-        int flipY = 1;
+        // 在片段着色器里预翻转纹理 V 坐标，使最终呈现直立。
+        // 目标为离屏共享表面且消费方按图像内存自下而上取行时（Linux opaque fd 导入）传 false 抵消此翻转。
+        int flipYFlag = flipY ? 1 : 0;
 
         PushConstants pc = new();
         pc.SrcCrop[0] = srcCrop.U0;
@@ -182,7 +184,7 @@ internal sealed unsafe partial class VulkanShaderPipeline : IDisposable
         pc.SrcCrop[3] = srcCrop.V1;
         pc.Format = shaderFormat;
         pc.IsBgra = isBgra;
-        pc.FlipY = flipY;
+        pc.FlipY = flipYFlag;
         pc.Pad = 0;
 
         VulkanNative.CmdPushConstants(cmd, _pipelineLayout,

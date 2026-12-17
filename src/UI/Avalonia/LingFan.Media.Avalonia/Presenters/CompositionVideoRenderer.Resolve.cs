@@ -175,7 +175,9 @@ internal sealed partial class CompositionVideoRenderer
         _handleType = handleType;
 
         _logger.LogInformation(
-            "CompositionVideoRenderer 导入自检通过，启用零拷贝上屏路径（句柄类型={HandleType}）。",
+            _selfTestSkipped
+                ? "CompositionVideoRenderer 零拷贝上屏路径已启用（句柄类型={HandleType}；信号量模型未做探针写入自检）。"
+                : "CompositionVideoRenderer 导入自检通过，启用零拷贝上屏路径（句柄类型={HandleType}）。",
             _handleType);
     }
 }

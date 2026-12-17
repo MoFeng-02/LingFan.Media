@@ -28,7 +28,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         {
             // 契约（ISharedGpuSurfaceSource.TryWriteFrame）：失败返回 false 属正常降级路径，
             // 不应抛异常打断管线。原生/托管异常一律在此收拢为丢帧。
-            _logger.LogWarning(ex, "[VULKAN-SHARED] 写入共享表面失败，丢弃本帧。");
+            _logger.LogWarning(ex, "[VULKAN-SHARED] 写入共享表面失败，丢弃本帧（帧={Seq}）。", Volatile.Read(ref _writeSeq));
             descriptor = default;
             return false;
         }
@@ -46,7 +46,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             return false;
         if (frame.Resource is null)
             return false;
-        Interlocked.Increment(ref _writeSeq);
+        long writeSeq = Interlocked.Increment(ref _writeSeq);
 
         // 每帧重置 AHB 自提交标志（仅 Android AHB 零拷贝路径在 TryRecordAhbConversion 内部分步自提交后置位）。
         _ahbSelfSubmitted = false;
@@ -83,6 +83,22 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             MarkStage("AhbConvert.Record");
             recorded = TryRecordAhbConversion(ahb, w, h);
         }
+        else if (frame.Resource is VulkanImageResource gpuFrame)
+        {
+            // GPU 纹理帧（Linux VAAPI→dma_buf→Vulkan 零拷贝等）：GPU 内拷进共享离屏表面，无 CPU 像素拷贝。
+            if (!_announcedGpuFrame)
+            {
+                _announcedGpuFrame = true;
+                _logger.LogInformation("[VULKAN-SHARED] 路径锁定=ZERO-COPY(GPU 纹理→共享表面) — GPU 出帧，无 CPU 像素拷贝。");
+            }
+            path = "ZERO-COPY(GPU纹理→共享表面)";
+            w = gpuFrame.Width;
+            h = gpuFrame.Height;
+            MarkStage("EnsureSharedSurface");
+            EnsureSharedSurface(w, h);
+            MarkStage("GpuFrameCopy.Record");
+            recorded = TryRecordGpuFrameCopy(gpuFrame, w, h);
+        }
         else if (frame.Resource is SoftwareFrameResource sw)
         {
             // 软帧路径：YUV 平面经 CPU 上传 + YUV->RGB shader 写入共享离屏表面（仍 GPU 上屏，但非真零拷贝——
@@ -113,7 +129,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         // 命令缓冲不归公共提交段管理，跳过 EndCommandBuffer/QueueSubmit/WaitForFences，直接导出描述符。
         if (!_ahbSelfSubmitted)
         {
-            // 公共提交段：EndCommandBuffer -> QueueSubmit（可选信号量握手）-> 有限超时 WaitForFences。
+            // 公共提交段：EndCommandBuffer -> QueueSubmit（可选信号量握手）-> 分片等待提交完成（WaitForFences）。
             MarkStage("Submit.EndCommandBuffer");
             Result result = VulkanNative.EndCommandBuffer(_commandBuffer);
             if (result != Result.Success)
@@ -155,13 +171,17 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
                 return false;
             }
 
-            // 有限超时等待 GPU 完成（与 D3D11 16ms keyed mutex 超时对称）——超时=消费方未归还 -> 丢帧。
+            // 以 16ms 分片等待 GPU 完成（与 D3D11 keyed mutex 超时对称）——超时=消费方未归还，
+            // 但提交一旦入队就不得再丢弃本帧：提交已消费 ConsumerSignal（消费方上一帧的归还），
+            // 只有把本帧描述符交给消费方，它才会在采样后再次 signal ConsumerSignal；丢帧会让握手断链，
+            // 后续提交永远等不到放行信号。故超时仅表示「消费方尚未归还表面」，继续等待直到本帧提交完成。
+            // 有限超时只用于让看门狗与日志有机会报告仍在等待，不是放弃本帧的判据。
             MarkStage("Submit.WaitForFences");
             Result waitR = VulkanNative.WaitForFences(_device, 1, &fence, 1u, WriteWaitTimeoutNs);
-            if (waitR == Result.Timeout)
+            while (waitR == Result.Timeout)
             {
-                _logger.LogTrace("Vulkan 共享表面等待消费方归还超时，跳过本帧。");
-                return false;
+                LogHandshakeWait();
+                waitR = VulkanNative.WaitForFences(_device, 1, &fence, 1u, WriteWaitTimeoutNs);
             }
             if (waitR != Result.Success)
             {
@@ -216,7 +236,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
                 NativeQueueFamilyIndex: _queueFamilyIndex,
                 NativeImageUsage: (uint)_sharedUsage,
                 NativeImageTiling: (uint)ImageTiling.Optimal,
-                RotationDegrees: frame.RotationDegrees);
+                RotationDegrees: frame.RotationDegrees,
+                WriteSequence: writeSeq);
             return true;
         }
 
@@ -229,7 +250,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             _syncMode,
             _sharedMemorySize,
             0,
-            RotationDegrees: frame.RotationDegrees);
+            RotationDegrees: frame.RotationDegrees,
+            WriteSequence: writeSeq);
         return true;
     }
 

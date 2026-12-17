@@ -15,6 +15,17 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         Volatile.Write(ref _lastStageQpc, System.Diagnostics.Stopwatch.GetTimestamp());
     }
 
+    /// <summary>
+    /// 记录一次握手等待（消费方未在 16ms 内归还共享表面，本帧继续等待而不丢弃）。
+    /// 首次与每 FrameLogInterval 次记一条 Information，其余静默——呈现线程为实时线程，逐帧写日志会放大卡顿。
+    /// </summary>
+    private void LogHandshakeWait()
+    {
+        long n = Interlocked.Increment(ref _handshakeWaits);
+        if (n == 1 || (n % FrameLogInterval) == 0)
+            _logger.LogInformation("[VULKAN-SHARED] 握手等待（消费方未在 16ms 内归还表面，继续等待本次提交完成），帧={Seq} 累计={N}。", Volatile.Read(ref _writeSeq), n);
+    }
+
     /// <summary>懒启动停摆看门狗定时器（首次写入时创建，Dispose 时停止）。</summary>
     private void EnsureStallTimer()
     {

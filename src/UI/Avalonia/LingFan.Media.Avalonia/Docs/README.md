@@ -36,6 +36,24 @@ services.AddLingFanMedia()
         .AddSkiaPresenter();     // keeps the CPU fallback in the chain
 ```
 
+On Linux X11, configure Avalonia's renderer to use Vulkan as well when the composition path is backed by `AddVulkanRenderer()`. Avalonia defaults to GLX there and imports the Vulkan-exported shared surface through `GL_EXT_semaphore`; with some Mesa DRI3 setups that cross-API handshake can stall the compositor thread. Selecting Vulkan first keeps the producer and the compositor on the same API, with GLX and software kept as fallbacks:
+
+```csharp
+AppBuilder.Configure<App>()
+    .UsePlatformDetect()
+    .With(new X11PlatformOptions
+    {
+        RenderingMode = new[]
+        {
+            X11RenderingMode.Vulkan,
+            X11RenderingMode.Glx,
+            X11RenderingMode.Software,
+        },
+    });
+```
+
+`X11PlatformOptions` and `X11RenderingMode` are in the `Avalonia` namespace (`Avalonia.X11` assembly). When the types are not visible through `Avalonia.Desktop` alone, add a direct `Avalonia.X11` package reference to the desktop host project.
+
 Then in XAML:
 
 ```xml
