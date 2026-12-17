@@ -41,6 +41,9 @@ public sealed unsafe partial class AudioUnitEngine
 
         ReadOnlySpan<byte> src = frame.Data.Span[..byteLength];
 
+        // 本遍播放锚点：首个提交帧的媒体 PTS（Flush/重播后复位，下一帧重新锚定）
+        Interlocked.CompareExchange(ref _anchorMediaTicks, frame.Timestamp.Ticks, long.MinValue);
+
         if (_volume >= 0.999f)
         {
             WriteToRing(src);

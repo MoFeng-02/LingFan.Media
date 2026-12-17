@@ -62,6 +62,9 @@ public sealed class AvAudioEngineOutput : IAudioOutput
     public void Flush() => _engine.Flush();
 
     /// <inheritdoc/>
+    public void ResetPlaybackClock() => _engine.ResetPlaybackClock();
+
+    /// <inheritdoc/>
     public TimeSpan GetPlaybackPosition() => _engine.GetPlaybackPosition();
 
     /// <inheritdoc/>
