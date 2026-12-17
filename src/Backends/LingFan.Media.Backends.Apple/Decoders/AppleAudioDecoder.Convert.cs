@@ -34,6 +34,7 @@ internal sealed unsafe partial class AppleAudioDecoder
     private int _inputLength;
     private AppleRuntime.AudioStreamPacketDescription _pd; // 单包描述（fixed 块内被引用）
     private nint _pdPtr;
+    private long _drainAnchorTicks;      // 最近输入包的末端时间（排空尾帧的 PTS 锚点）
 
     private void FeedAndDecode()
     {
@@ -86,6 +87,10 @@ internal sealed unsafe partial class AppleAudioDecoder
             totalFrames = PumpConverted(pOut, pList, refCon, ref pcm, totalFrames);
         }
         _inputHasData = false;
+
+        // 记录本包末端时间：转换器可能把部分 PCM 留到后续拉取/排空，尾帧以此为锚
+        long endTicks = pkt.Timestamp.Ticks + pkt.Duration.Ticks;
+        if (endTicks > _drainAnchorTicks) _drainAnchorTicks = endTicks;
 
         EnqueueDecoded(pcm, totalFrames, pkt.Timestamp);
     }
@@ -160,7 +165,9 @@ internal sealed unsafe partial class AppleAudioDecoder
         {
             totalFrames = PumpConverted(pOut, pList, refCon, ref pcm, totalFrames);
         }
-        EnqueueDecoded(pcm, totalFrames, TimeSpan.Zero);
+        // 排空帧是最近输入包遗留的尾段 PCM：以该包末端时间为锚（无输入历史时退回 Zero）
+        var anchor = _drainAnchorTicks > 0 ? TimeSpan.FromTicks(_drainAnchorTicks) : TimeSpan.Zero;
+        EnqueueDecoded(pcm, totalFrames, anchor);
     }
 
     /// <remarks>UnmanagedCallersOnly 回调内任何托管异常穿透原生边界即 SIGABRT——全体 try/catch 兜底。</remarks>

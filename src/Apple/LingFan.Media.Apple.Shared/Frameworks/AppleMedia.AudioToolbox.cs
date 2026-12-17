@@ -123,6 +123,12 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("AudioToolbox", EntryPoint = "AudioConverterDispose")]
     public static partial int AudioConverterDispose(nint converter);
 
+    /// <summary>AudioToolbox：<c>AudioConverterReset</c>——冲刷转换器内部缓冲（源流不连续/seek 后必须调用）。</summary>
+    /// <param name="converter">AudioConverterRef。</param>
+    /// <returns>OSStatus（0=成功）。</returns>
+    [LibraryImport("AudioToolbox", EntryPoint = "AudioConverterReset")]
+    public static partial int AudioConverterReset(nint converter);
+
     /// <summary>AudioToolbox：<c>AudioConverterFillComplexBuffer</c>——拉取转换后 PCM（inputProc 为 AudioConverterComplexInputDataProc：OSStatus (*)(converter, *ioNumberDataPackets, *ioData(AudioBufferList), **outDataPacketDescription, userData)，以 delegate* unmanaged 经 nint 传入）。</summary>
     [LibraryImport("AudioToolbox", EntryPoint = "AudioConverterFillComplexBuffer")]
     public static partial int AudioConverterFillComplexBuffer(

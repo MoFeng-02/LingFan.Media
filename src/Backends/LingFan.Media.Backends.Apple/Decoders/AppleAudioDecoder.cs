@@ -87,6 +87,11 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
             throw new NotSupportedException(
                 $"[APPLE-AUD] 当前仅支持 AAC / MP3，收到 {codec}（Opus/FLAC/AC3 待扩展）。");
 
+        // 输入 ASBD 的 mFormatFlags：AAC 填 AudioObjectType（由 ASC 首字节解析，异常回落 LC=2）；MP3 无对象类型填 0。
+        uint inFlags = codec == AudioCodec.AAC
+            ? AacObjectTypeFromCookie(settings.CodecConfiguration)
+            : 0;
+
         // 解析输出采样率/声道：AAC 由 AudioSpecificConfig 直接得出；MP3 占位 0（转换器按输入推导，首包回填）
         DetermineOutputFormat(codec, settings);
         // 兜底：ASC 解析失败时用解封装层实测的源参数（AudioTrackInfo 经 AudioSettings 透传）
@@ -98,7 +103,7 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
         var inAsbd = new AppleRuntime.AudioStreamBasicDescription
         {
             mFormatID = inFmt,
-            mFormatFlags = 0,
+            mFormatFlags = inFlags,
             mBytesPerPacket = 0,
             mFramesPerPacket = (uint)(codec == AudioCodec.AAC ? 1024 : 0),
             mBytesPerFrame = 0,
@@ -232,6 +237,9 @@ internal sealed unsafe partial class AppleAudioDecoder : IAudioDecoder
         _pendingInput.Clear();
         _pendingFrames.Clear();
         _inputHasData = false;
+        _drainAnchorTicks = 0;
+        // 流不连续（seek）必须冲刷转换器内部缓冲，否则旧位置残留 PCM 串入新位置
+        AppleRuntime.AudioConverterReset(_converter);
     }
 
     private AudioFrame? ReadOutput()
