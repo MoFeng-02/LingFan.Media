@@ -195,6 +195,10 @@ public sealed partial class MediaPlayer
             _synchronizer = new Synchronizer(_clock, syncLatency);
             if (_useAudioPlaybackClock)
                 _synchronizer.SetMasterClockProvider(() => _audioOutput?.GetPlaybackPositionDirect() ?? TimeSpan.Zero);
+            else if (_audioOutput != null)
+                // 提交进度模式：按真实在途延迟逐次校准（起播未满/收尾排空阶段在途量小于容量估算，
+                // 固定值会使主时钟在这些阶段落后真实可闻位置）；DIM 后端返回固定 Latency，行为不变。
+                _synchronizer.SetLatencyProvider(() => _audioOutput.CurrentLatency);
 
             // 7. 设置轨道索引
             _bufferManager.SetTrackIndices(videoTrack?.Index ?? -1, audioTrack?.Index ?? -1);

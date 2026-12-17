@@ -13,6 +13,7 @@ public sealed class Synchronizer
 {
     private readonly IMediaClock _clock;
     private readonly TimeSpan _audioLatency;
+    private Func<TimeSpan>? _latencyProvider;
     private bool _realTimeSync = true;
 
     // 音画同步：视频帧「提前多少调用 Present」= 渲染后端真实「Present->上屏」延迟，
@@ -77,6 +78,29 @@ public sealed class Synchronizer
     }
 
     /// <summary>
+    /// 设置实时延迟源（可选）。设置后提交进度校准按每次调用取真实在途延迟，
+    /// 替代构造期的固定 <c>audioLatency</c>——起播缓冲未满与收尾排空阶段在途量显著小于容量估算，
+    /// 固定值会使主时钟在这些阶段落后真实可闻位置（视频提前呈现、收尾音频拖尾）。
+    /// 传入 <c>null</c> 恢复固定延迟口径。真实播放游标模式（<see cref="SetMasterClockProvider"/>）不受影响。
+    /// </summary>
+    /// <param name="provider">返回当前真实在途延迟（通常为 IAudioOutput.CurrentLatency）。</param>
+    public void SetLatencyProvider(Func<TimeSpan>? provider) => _latencyProvider = provider;
+
+    /// <summary>当前生效的音频延迟：实时延迟源优先，未设置或非法值（负数）回落固定估算。</summary>
+    private TimeSpan EffectiveLatency
+    {
+        get
+        {
+            var p = _latencyProvider;
+            if (p is null) return _audioLatency;
+            TimeSpan v = p();
+            // 防御：负读数不采信（设备属性读失败等），回落固定估算；
+            // 在途量合法地可超过容量估算（设备自身处理延迟叠加），不设上限
+            return v >= TimeSpan.Zero ? v : _audioLatency;
+        }
+    }
+
+    /// <summary>
     /// 音频帧提交通知，更新主时钟。
     /// </summary>
     /// <param name="frame">已提交的音频帧。</param>
@@ -93,7 +117,7 @@ public sealed class Synchronizer
             return;
 
         // 以音频帧的结束时间戳减去输出延迟，校准到"实际听到"的时间点
-        _clock.SyncTo(frame.Timestamp + frame.Duration - _audioLatency);
+        _clock.SyncTo(frame.Timestamp + frame.Duration - EffectiveLatency);
     }
 
     /// <summary>

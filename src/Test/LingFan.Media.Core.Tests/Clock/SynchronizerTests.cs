@@ -197,4 +197,72 @@ public sealed class SynchronizerTests
 
         sync.CurrentMasterTime.Should().Be(TimeSpan.FromSeconds(3));
     }
+
+    /// <summary>设置实时延迟源后，提交校准按源取值而非构造期固定延迟（收尾排空阶段在途量小于容量估算）。</summary>
+    [Fact]
+    public void OnAudioFrameSubmitted_WithLatencyProvider_UsesLiveLatency()
+    {
+        IMediaClock clock = Substitute.For<IMediaClock>();
+        clock.Position.Returns(TimeSpan.Zero);
+        clock.DropThreshold.Returns(TimeSpan.FromMilliseconds(200));
+        var sync = new Synchronizer(clock, audioLatency: TimeSpan.FromMilliseconds(500));
+        sync.SetLatencyProvider(() => TimeSpan.FromMilliseconds(80));
+        var frame = new AudioFrame(new byte[16], 48000, 2, SampleFormat.S16,
+            TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(20), 960);
+
+        sync.OnAudioFrameSubmitted(frame);
+
+        // 结束时间 2.020s 减去实时在途 80ms（若仍用固定 500ms 会得 1.520s）
+        clock.Received(1).SyncTo(TimeSpan.FromMilliseconds(1940));
+    }
+
+    /// <summary>实时延迟源返回负值（设备读数异常）时回落固定延迟，不得把时钟推前。</summary>
+    [Fact]
+    public void OnAudioFrameSubmitted_NegativeLiveLatency_FallsBackToFixed()
+    {
+        IMediaClock clock = Substitute.For<IMediaClock>();
+        clock.Position.Returns(TimeSpan.Zero);
+        clock.DropThreshold.Returns(TimeSpan.FromMilliseconds(200));
+        var sync = new Synchronizer(clock, audioLatency: TimeSpan.FromMilliseconds(30));
+        sync.SetLatencyProvider(() => TimeSpan.FromMilliseconds(-5));
+        var frame = new AudioFrame(new byte[16], 48000, 2, SampleFormat.S16,
+            TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(20), 960);
+
+        sync.OnAudioFrameSubmitted(frame);
+
+        clock.Received(1).SyncTo(TimeSpan.FromMilliseconds(1990));
+    }
+
+    /// <summary>传 null 应恢复固定延迟口径。</summary>
+    [Fact]
+    public void SetLatencyProvider_Null_RestoresFixedLatency()
+    {
+        IMediaClock clock = Substitute.For<IMediaClock>();
+        clock.Position.Returns(TimeSpan.Zero);
+        clock.DropThreshold.Returns(TimeSpan.FromMilliseconds(200));
+        var sync = new Synchronizer(clock, audioLatency: TimeSpan.FromMilliseconds(30));
+        sync.SetLatencyProvider(() => TimeSpan.FromMilliseconds(80));
+        sync.SetLatencyProvider(null);
+        var frame = new AudioFrame(new byte[16], 48000, 2, SampleFormat.S16,
+            TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(20), 960);
+
+        sync.OnAudioFrameSubmitted(frame);
+
+        clock.Received(1).SyncTo(TimeSpan.FromMilliseconds(1990));
+    }
+
+    /// <summary>真实播放游标模式下实时延迟源不参与校准（游标本身已是可闻位置，提交旁路）。</summary>
+    [Fact]
+    public void OnAudioFrameSubmitted_MasterProviderWinsOverLatencyProvider()
+    {
+        var (sync, clock) = CreateAt(TimeSpan.Zero);
+        sync.SetMasterClockProvider(() => TimeSpan.Zero);
+        sync.SetLatencyProvider(() => TimeSpan.FromMilliseconds(80));
+        var frame = new AudioFrame(new byte[16], 48000, 2, SampleFormat.S16,
+            TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(20), 960);
+
+        sync.OnAudioFrameSubmitted(frame);
+
+        clock.DidNotReceive().SyncTo(Arg.Any<TimeSpan>());
+    }
 }
