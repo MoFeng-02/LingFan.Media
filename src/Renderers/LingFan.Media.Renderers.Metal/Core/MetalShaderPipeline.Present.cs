@@ -54,24 +54,22 @@ internal sealed unsafe partial class MetalShaderPipeline
                     int bpp = 4;
                     int stride = sw.Stride > 0 ? sw.Stride : w * bpp;
                     nuint pf = sw.Format == PixelFormat.BGRA32 ? MetalConstants.BGRA8Unorm : MetalConstants.RGBA8Unorm;
-                    nint tex = CreatePlaneTexture(w, h, pf);
+                    nint tex = GetPlaneTexture(0, w, h, pf);
                     UploadPlane(tex, w, h, bpp, stride, sw.Format, basePtr);
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setRenderPipelineState:"), _rgbPipeline);
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setFragmentTexture:atIndex:"), tex, (nuint)0);
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("drawPrimitives:vertexStart:vertexCount:"), MetalConstants.PrimitiveTypeTriangleStrip, (nuint)0, (nuint)4);
-                    AppleRuntime.objc_release(tex);
                     break;
                 }
 
                 case PixelFormat.RGB24:
                 {
                     int stride = sw.Stride > 0 ? sw.Stride : w * 3;
-                    nint tex = CreatePlaneTexture(w, h, MetalConstants.RGBA8Unorm);
+                    nint tex = GetPlaneTexture(0, w, h, MetalConstants.RGBA8Unorm);
                     UploadPlane(tex, w, h, 3, stride, PixelFormat.RGB24, basePtr);
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setRenderPipelineState:"), _rgbPipeline);
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setFragmentTexture:atIndex:"), tex, (nuint)0);
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("drawPrimitives:vertexStart:vertexCount:"), MetalConstants.PrimitiveTypeTriangleStrip, (nuint)0, (nuint)4);
-                    AppleRuntime.objc_release(tex);
                     break;
                 }
 
@@ -87,9 +85,9 @@ internal sealed unsafe partial class MetalShaderPipeline
                     };
                     int ySize = w * h;
                     int cSize = cw * ch;
-                    nint ty = CreatePlaneTexture(w, h, MetalConstants.R8Unorm);
-                    nint tu = CreatePlaneTexture(cw, ch, MetalConstants.R8Unorm);
-                    nint tv = CreatePlaneTexture(cw, ch, MetalConstants.R8Unorm);
+                    nint ty = GetPlaneTexture(0, w, h, MetalConstants.R8Unorm);
+                    nint tu = GetPlaneTexture(1, cw, ch, MetalConstants.R8Unorm);
+                    nint tv = GetPlaneTexture(2, cw, ch, MetalConstants.R8Unorm);
                     UploadPlane(ty, w, h, 1, w, sw.Format, basePtr);
                     UploadPlane(tu, cw, ch, 1, cw, sw.Format, basePtr + ySize);
                     UploadPlane(tv, cw, ch, 1, cw, sw.Format, basePtr + ySize + cSize);
@@ -98,9 +96,6 @@ internal sealed unsafe partial class MetalShaderPipeline
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setFragmentTexture:atIndex:"), tu, (nuint)1);
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setFragmentTexture:atIndex:"), tv, (nuint)2);
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("drawPrimitives:vertexStart:vertexCount:"), MetalConstants.PrimitiveTypeTriangleStrip, (nuint)0, (nuint)4);
-                    AppleRuntime.objc_release(ty);
-                    AppleRuntime.objc_release(tu);
-                    AppleRuntime.objc_release(tv);
                     break;
                 }
 
@@ -110,8 +105,8 @@ internal sealed unsafe partial class MetalShaderPipeline
                     int uvW = (w + 1) / 2;
                     int uvH = (h + 1) / 2;
                     int ySize = w * h;
-                    nint ty = CreatePlaneTexture(w, h, MetalConstants.R8Unorm);
-                    nint tuv = CreatePlaneTexture(uvW, uvH, MetalConstants.RG8Unorm);
+                    nint ty = GetPlaneTexture(0, w, h, MetalConstants.R8Unorm);
+                    nint tuv = GetPlaneTexture(1, uvW, uvH, MetalConstants.RG8Unorm);
                     UploadPlane(ty, w, h, 1, w, sw.Format, basePtr);
                     UploadPlane(tuv, uvW, uvH, 2, uvW * 2, sw.Format, basePtr + ySize);
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setRenderPipelineState:"), _nvPipeline);
@@ -121,8 +116,6 @@ internal sealed unsafe partial class MetalShaderPipeline
                     int* fp = &swap;
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setFragmentBytes:length:atIndex:"), (nint)fp, (nuint)4, (nuint)0);
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("drawPrimitives:vertexStart:vertexCount:"), MetalConstants.PrimitiveTypeTriangleStrip, (nuint)0, (nuint)4);
-                    AppleRuntime.objc_release(ty);
-                    AppleRuntime.objc_release(tuv);
                     break;
                 }
 

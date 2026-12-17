@@ -106,6 +106,7 @@ internal sealed unsafe partial class MetalShaderPipeline : IDisposable
         if (_yuvPipeline != nint.Zero) { AppleRuntime.objc_release(_yuvPipeline); _yuvPipeline = nint.Zero; }
         if (_nvPipeline != nint.Zero) { AppleRuntime.objc_release(_nvPipeline); _nvPipeline = nint.Zero; }
         if (_library != nint.Zero) { AppleRuntime.objc_release(_library); _library = nint.Zero; }
+        ReleasePlaneTextureCache();
         _logger?.LogDebug("Metal Shader 管线已释放");
     }
 }

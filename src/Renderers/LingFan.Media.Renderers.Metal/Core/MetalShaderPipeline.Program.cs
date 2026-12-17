@@ -162,13 +162,53 @@ internal sealed unsafe partial class MetalShaderPipeline
 
     // 纹理管理
 
+    // 软帧源纹理缓存：每槽按自身尺寸/格式命中复用（多平面尺寸不同，键必须逐槽独立）。
+    // 每帧新建纹理的分配与驱动开销在 CPU 回退路径上显著；软帧路径单线程（渲染器 _gate 内），
+    // 上传经 replaceRegion 同步拷入驱动 staging，复用不依赖上一帧 GPU 采样完成。Dispose 统一释放。
+    private readonly nint[] _swTex = new nint[3];
+    private readonly int[] _swTexW = new int[3];
+    private readonly int[] _swTexH = new int[3];
+    private readonly nuint[] _swTexFmt = new nuint[3];
+
+    /// <summary>取软帧源纹理：槽位尺寸/格式一致直接复用，否则重建并替换该槽（旧纹理即时释放）。</summary>
+    /// <param name="slot">缓存槽位（0/1/2，对应主平面/Y、U、V）。</param>
+    /// <param name="w">纹理宽（像素）。</param>
+    /// <param name="h">纹理高（像素）。</param>
+    /// <param name="pixelFormat">Metal 像素格式。</param>
+    private nint GetPlaneTexture(int slot, int w, int h, nuint pixelFormat)
+    {
+        nint cached = _swTex[slot];
+        if (cached != nint.Zero && _swTexW[slot] == w && _swTexH[slot] == h && _swTexFmt[slot] == pixelFormat)
+            return cached;
+        if (cached != nint.Zero) AppleRuntime.objc_release(cached);
+        cached = CreatePlaneTexture(w, h, pixelFormat);
+        _swTex[slot] = cached;
+        _swTexW[slot] = w;
+        _swTexH[slot] = h;
+        _swTexFmt[slot] = pixelFormat;
+        return cached;
+    }
+
+    /// <summary>释放软帧源纹理缓存（管线释放时调用）。</summary>
+    private void ReleasePlaneTextureCache()
+    {
+        for (int i = 0; i < _swTex.Length; i++)
+        {
+            if (_swTex[i] != nint.Zero)
+            {
+                AppleRuntime.objc_release(_swTex[i]);
+                _swTex[i] = nint.Zero;
+            }
+        }
+    }
+
     private nint CreatePlaneTexture(int w, int h, nuint pixelFormat)
     {
         nint td = AppleRuntime.objc_msgSend(AppleRuntime.Class("MTLTextureDescriptor"),
             AppleRuntime.Sel("texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
             pixelFormat, (nuint)w, (nuint)h, (byte)0);
         nint tex = AppleRuntime.objc_msgSend(_device, AppleRuntime.Sel("newTextureWithDescriptor:"), td);
-        // newTextureWithDescriptor: 返回 +1（本方法所有），调用方 Present 内 objc_release 一次即平衡。
+        // newTextureWithDescriptor: 返回 +1（归缓存槽所有），槽替换或管线 Dispose 时释放。
         return tex;
     }
 
