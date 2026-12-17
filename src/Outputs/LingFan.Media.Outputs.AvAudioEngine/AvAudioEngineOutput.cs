@@ -71,6 +71,9 @@ public sealed class AvAudioEngineOutput : IAudioOutput
     public TimeSpan Latency => _engine.Latency;
 
     /// <inheritdoc/>
+    public TimeSpan CurrentLatency => _engine.CurrentLatency;
+
+    /// <inheritdoc/>
     public float Volume
     {
         get => _engine.Volume;

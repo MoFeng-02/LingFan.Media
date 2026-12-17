@@ -80,6 +80,10 @@ public sealed unsafe partial class AudioUnitEngine
     private static partial int AudioUnitSetPropertyCallback(IntPtr inUnit, uint inId, uint inScope, uint inElement,
         ref AURenderCallbackStruct inData, uint inDataSize);
 
+    [LibraryImport(AudioToolboxLibrary, EntryPoint = "AudioUnitGetProperty")]
+    private static partial int AudioUnitGetPropertyLatency(IntPtr inUnit, uint inId, uint inScope, uint inElement,
+        out double outLatency, ref uint ioDataSize);
+
     [LibraryImport(AudioToolboxLibrary)]
     private static partial int AudioUnitInitialize(IntPtr inUnit);
 

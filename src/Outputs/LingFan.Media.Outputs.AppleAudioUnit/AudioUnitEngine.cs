@@ -21,8 +21,8 @@ namespace LingFan.Media.Outputs.AppleAudioUnit;
 /// <para><b>AOT 兼容</b>：sealed 类；纯 C API 直接 <c>LibraryImport</c> AudioToolbox.framework；
 /// 渲染回调用 <c>[UnmanagedCallersOnly]</c> 静态方法 + <c>GCHandle</c> refCon，零反射、零动态代码、零 Obj-C 运行时依赖。</para>
 /// <para><b>平台边界</b>：仅 macOS / iOS / Mac Catalyst 有效；平台守卫由外层包装类负责。编译期跨平台可编译。</para>
-/// <para><b>分部划分</b>：Ring 分部管数据通路（Submit 背压/渲染回调/软件增益）；Native 分部管结构体布局与 P/Invoke。
-/// 本文件为 AudioUnit 生命周期与播放控制。</para>
+/// <para><b>分部划分</b>：Ring 分部管数据通路（Submit 背压/渲染回调/软件增益）；Clock 分部管播放游标与延迟查询；
+/// Native 分部管结构体布局与 P/Invoke。本文件为 AudioUnit 生命周期与播放控制。</para>
 /// </remarks>
 [SupportedOSPlatform("macos")]
 [SupportedOSPlatform("ios")]
@@ -40,8 +40,10 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
     private const uint FormatLinearPcm = 0x6C70636D;     // kAudioFormatLinearPCM 'lpcm'
     private const uint FlagsSignedIntPacked = 0x4 | 0x8; // kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked
     private const uint PropertyStreamFormat = 8;         // kAudioUnitProperty_StreamFormat
+    private const uint PropertyLatency = 12;             // kAudioUnitProperty_Latency（Float64 秒，Global 只读）
     private const uint PropertySetRenderCallback = 23;   // kAudioUnitProperty_SetRenderCallback
     private const uint ScopeInput = 1;                   // kAudioUnitScope_Input
+    private const uint ScopeGlobal = 0;                  // kAudioUnitScope_Global
     private const int NoErr = 0;
 
     /// <summary>环形缓冲容量（毫秒）。</summary>
@@ -63,6 +65,7 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
     private float _volume = 1.0f;
     private long _framesRendered; // 渲染回调累计消费的数据帧数（Interlocked；Flush/重播归零）
     private long _anchorMediaTicks = long.MinValue; // 本遍播放首帧媒体 PTS 锚点（long.MinValue=尚无提交）
+    private double _deviceLatencySeconds; // 设备处理延迟（kAudioUnitProperty_Latency，Initialize 时读取；读失败为 0）
 
     /// <param name="componentSubType"><see cref="SubTypeDefaultOutput"/>（macOS）或 <see cref="SubTypeRemoteIO"/>（iOS）。</param>
     /// <param name="displayName">错误消息前缀（如 "CoreAudio" / "AVAudioEngine(RemoteIO)"）。</param>
@@ -159,6 +162,13 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
             if (status != NoErr)
                 throw new InvalidOperationException($"AudioOutputUnitStart 失败，OSStatus={status}。");
 
+            // 设备处理延迟（秒，Global scope 只读）：渲染回调消费后数据仍在设备段在途，
+            // CurrentLatency 叠加它才是完整可闻延迟。读失败不致命（按 0 计，仅少扣设备段）。
+            uint latSize = sizeof(double);
+            if (AudioUnitGetPropertyLatency(_audioUnit, PropertyLatency, ScopeGlobal, 0,
+                    out double lat, ref latSize) == NoErr && lat >= 0 && lat < 5)
+                _deviceLatencySeconds = lat;
+
             _initialized = true;
         }
         catch
@@ -195,35 +205,6 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
             Interlocked.Exchange(ref _framesRendered, 0);
             Interlocked.Exchange(ref _anchorMediaTicks, long.MinValue);
             Monitor.PulseAll(_gate);
-        }
-    }
-
-    /// <summary>重播（Ended-&gt;Playing）主时钟归零：仅重置记账，不动设备状态（残留尾音由设备自然放完）。</summary>
-    public void ResetPlaybackClock()
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        Interlocked.Exchange(ref _framesRendered, 0);
-        Interlocked.Exchange(ref _anchorMediaTicks, long.MinValue);
-    }
-
-    /// <summary>播放位置：本遍播放首帧媒体 PTS 锚点 + 渲染回调已消费帧数换算时长（同步、纯内存）。</summary>
-    public TimeSpan GetPlaybackPosition()
-    {
-        if (!_initialized || _sampleRate <= 0) return TimeSpan.Zero;
-        long anchor = Interlocked.Read(ref _anchorMediaTicks);
-        if (anchor == long.MinValue) return TimeSpan.Zero; // 尚无音频提交：主时钟保持 0
-        long frames = Interlocked.Read(ref _framesRendered);
-        long consumedTicks = (long)(frames * (double)TimeSpan.TicksPerSecond / _sampleRate);
-        return TimeSpan.FromTicks(anchor + consumedTicks);
-    }
-
-    /// <summary>延迟估算：环形缓冲容量时长（同步、纯内存）。</summary>
-    public TimeSpan Latency
-    {
-        get
-        {
-            if (!_initialized || _sampleRate <= 0 || _bytesPerFrame <= 0) return TimeSpan.Zero;
-            return TimeSpan.FromSeconds((double)(_ring.Length / _bytesPerFrame) / _sampleRate);
         }
     }
 
