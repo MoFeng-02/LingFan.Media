@@ -150,6 +150,7 @@ internal sealed partial class D3D11ShaderPipeline : IDisposable
     private ID3D11Texture2D? _gpuStagingTexture;
     private int _gpuCachedWidth;
     private int _gpuCachedHeight;
+    private Format _gpuCachedFormat;
 
     /// <summary>
     /// 初始化 <see cref="D3D11ShaderPipeline"/> 的新实例（Shader 延迟编译，首帧才付编译成本）。
@@ -165,7 +166,7 @@ internal sealed partial class D3D11ShaderPipeline : IDisposable
     /// <summary>判断像素格式是否为本管线支持的 YUV 格式。</summary>
     internal static bool IsYuvFormat(PixelFormat format) => format is
         PixelFormat.YUV420P or PixelFormat.YUV422P or PixelFormat.YUV444P or
-        PixelFormat.NV12 or PixelFormat.NV21;
+        PixelFormat.NV12 or PixelFormat.NV21 or PixelFormat.P010;
 
     /// <summary>
     /// 按 <see cref="AspectRatioMode"/> 计算软帧/硬解帧到目标（top-left 原点）的视口矩形。

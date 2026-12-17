@@ -42,6 +42,16 @@ public sealed partial class D3D11Nv12ToRgbaConverter
         try
         {
             inputTexDesc = D3D11Interop.GetTexture2DDesc(nv12TexturePtr);
+
+            // 源表面格式门控：本转换器按双平面语义处理 NV12（8-bit）与 P010（10-bit），
+            // 中转纹理与源格式一致；其它格式一律拒绝，由调用方回落。
+            if (inputTexDesc.Format != D3D11Interop.FormatNv12 && inputTexDesc.Format != D3D11Interop.FormatP010)
+            {
+                failure = new NotSupportedException(
+                    $"不支持的硬解表面格式（DXGI 格式值={inputTexDesc.Format}），仅支持 NV12 / P010。");
+                return false;
+            }
+
             EnsureProcessor((int)inputTexDesc.Width, (int)inputTexDesc.Height, width, height);
 
             // 1. 创建 RGBA 输出纹理（RenderTarget + 共享，供渲染器跨 API 导入）。
@@ -75,19 +85,19 @@ public sealed partial class D3D11Nv12ToRgbaConverter
             bool acquired = false;
             try
             {
-                // VP 输入使用普通 NV12 纹理（绕过 DECODER 绑定 + 数组纹理的驱动限制）：
-                // 1) 确保普通 NV12 中转纹理（ArraySize=1, BindFlags=0, MiscFlags=0）存在。
-                EnsureSingleNv12((int)inputTexDesc.Width, (int)inputTexDesc.Height);
+                // VP 输入使用普通双平面中转纹理（绕过 DECODER 绑定 + 数组纹理的驱动限制）：
+                // 1) 确保中转纹理（ArraySize=1, BindFlags=0, MiscFlags=0，格式随源表面）存在。
+                EnsureSingleIntermediate((int)inputTexDesc.Width, (int)inputTexDesc.Height, inputTexDesc.Format);
 
                 // 2) 把 ffmpeg 硬解切片的两个平面（Y + UV）拷到普通纹理。
-                // NV12 Texture2DArray 的子资源布局：Y 面 sub=S，UV 面 sub=S+ArraySize（MipLevels=1 时）。
+                // 双平面 Texture2DArray 的子资源布局：Y 面 sub=S，UV 面 sub=S+ArraySize（MipLevels=1 时）。
                 uint srcArraySize = inputTexDesc.ArraySize;
                 // Y 面：解码器切片 subresourceIndex -> 普通 sub 0
                 D3D11Interop.CopySubresourceRegion(
-                    _contextPtr, _singleNv12Ptr, 0, 0, 0, 0, nv12TexturePtr, (uint)subresourceIndex, IntPtr.Zero);
+                    _contextPtr, _singleIntermediatePtr, 0, 0, 0, 0, nv12TexturePtr, (uint)subresourceIndex, IntPtr.Zero);
                 // UV 面：解码器切片 subresourceIndex+ArraySize -> 普通 sub 1
                 D3D11Interop.CopySubresourceRegion(
-                    _contextPtr, _singleNv12Ptr, 1, 0, 0, 0, nv12TexturePtr,
+                    _contextPtr, _singleIntermediatePtr, 1, 0, 0, 0, nv12TexturePtr,
                     (uint)subresourceIndex + srcArraySize, IntPtr.Zero);
 
                 // 3) 在普通 NV12 纹理上建 VP 输入视图（ArraySlice=0，因为普通纹理 ArraySize=1）。
@@ -98,7 +108,7 @@ public sealed partial class D3D11Nv12ToRgbaConverter
                     MipSlice = 0,
                     ArraySlice = 0, // 普通纹理，只有 1 个切片
                 };
-                inputView = D3D11Interop.CreateVideoProcessorInputView(_videoDevicePtr, _singleNv12Ptr, _enumeratorPtr, inputDesc);
+                inputView = D3D11Interop.CreateVideoProcessorInputView(_videoDevicePtr, _singleIntermediatePtr, _enumeratorPtr, inputDesc);
 
                 var outputDesc = new D3D11VideoProcessorOutputViewDesc
                 {

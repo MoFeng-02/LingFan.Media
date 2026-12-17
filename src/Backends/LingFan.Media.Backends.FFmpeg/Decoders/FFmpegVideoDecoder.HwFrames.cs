@@ -13,6 +13,40 @@ namespace LingFan.Media.Backends.FFmpeg.Decoders;
 // 字段与核心编排（ctor/Initialize/DecodeCore/FlushCore/Reset/Dispose）在主文件；硬解/软帧路径与平台初始化。
 internal sealed partial class FFmpegVideoDecoder
 {
+    // D3D11VA 硬解表面的像素格式（NV12 / P010）：首次读取后缓存（同一解码会话的表面格式恒定）。
+    private PixelFormat? _d3d11SurfaceFormat;
+
+    /// <summary>读取 D3D11VA 硬解纹理的像素格式（NV12 / P010）；格式不可识别或不受支持时返回 <see langword="null"/>。</summary>
+    /// <remarks>
+    /// 10-bit 内容的 D3D11VA 表面是 P010，8-bit 是 NV12；两者都由渲染器与转换器按各自位深走 GPU 路径。
+    /// 返回 <see langword="null"/> 时调用方回落 CPU 传输（仅作回退）。
+    /// </remarks>
+    /// <param name="texturePtr">D3D11VA 输出的 ID3D11Texture2D COM 指针（只读查询，不改变引用计数）。</param>
+    /// <returns>表面像素格式；不可识别或不受支持时为 <see langword="null"/>。</returns>
+    private PixelFormat? GetD3D11SurfaceFormat(IntPtr texturePtr)
+    {
+        if (_d3d11SurfaceFormat.HasValue) return _d3d11SurfaceFormat;
+
+        PixelFormat? format = null;
+        try
+        {
+            var desc = LingFan.Media.GPUShare.D3D11.D3D11Interop.GetTexture2DDesc(texturePtr);
+            if (desc.Format == LingFan.Media.GPUShare.D3D11.D3D11Interop.FormatNv12)
+                format = PixelFormat.NV12;
+            else if (desc.Format == LingFan.Media.GPUShare.D3D11.D3D11Interop.FormatP010)
+                format = PixelFormat.P010;
+        }
+        catch
+        {
+            format = null; // 读不到描述时按不可用处理
+        }
+
+        _d3d11SurfaceFormat = format;
+        if (format is null)
+            _logger.LogWarning("D3D11VA 硬解表面格式不可识别或不受支持，本次会话回落 CPU 传输（仍为硬解）。");
+        return format;
+    }
+
     /// <summary>
     /// av_frame_clone 引用计数共享原生 buffer，避免整帧拷贝。
     /// </summary>
@@ -89,6 +123,11 @@ internal sealed partial class FFmpegVideoDecoder
         if (texturePtr == IntPtr.Zero)
             throw new InvalidOperationException("D3D11VA 帧纹理指针为空");
 
+        // 表面格式（NV12 / P010）由纹理自报；不可识别时回落 CPU 传输（仅作回退）。
+        PixelFormat? surfaceFormat = GetD3D11SurfaceFormat(texturePtr);
+        if (surfaceFormat is null)
+            return TransferHardwareFrameToCpu(avFrame);
+
         // 切片保活：av_frame_clone = av_frame_alloc + av_frame_ref，对 buf[0]（池内切片）引用计数 +1。
         //    不拷贝任何显存，纯引用计数操作，零拷贝语义不变。
         AVFrame* clone = FF.av_frame_clone(avFrame);
@@ -97,12 +136,13 @@ internal sealed partial class FFmpegVideoDecoder
 
         var frameOwner = new SafeAVFrameHandle((IntPtr)clone);
 
-        // D3D11VA 标准输出 NV12 格式（构造失败时由构造函数负责释放 frameOwner，不泄漏）
+        // 表面格式随帧透传（NV12 / P010），渲染器按位深选择平面纹理与采样路径
+        // （构造失败时由构造函数负责释放 frameOwner，不泄漏）
         var resource = new D3D11HardwareFrameResource(
-            texturePtr, width, height, PixelFormat.NV12, subresourceIndex, frameOwner);
+            texturePtr, width, height, surfaceFormat.Value, subresourceIndex, frameOwner);
 
         var frame = _framePool?.Rent() ?? new VideoFrame();
-        frame.Reset(width, height, PixelFormat.NV12, resource, timestamp, duration: duration, keyFrame);
+        frame.Reset(width, height, surfaceFormat.Value, resource, timestamp, duration: duration, keyFrame);
         System.Threading.Interlocked.Increment(ref _gpuZeroCopyFrames);
         return frame;
     }
@@ -123,8 +163,9 @@ internal sealed partial class FFmpegVideoDecoder
         IntPtr texturePtr = (IntPtr)avFrame->data[0];
         int subresourceIndex = (int)(IntPtr)avFrame->data[1];
 
-        // 解码侧零拷贝统一路径：ffmpeg NV12 硬解帧经 VideoProcessorBlt 转 RGBA32，
+        // 解码侧零拷贝统一路径：ffmpeg 双平面硬解帧（NV12 / P010）经 VideoProcessorBlt 转 RGBA32，
         // 导出共享 BGRA 句柄由生产者（Vulkan/GL/D3D11）导入零拷贝（全程 GPU 内、无 CPU 回读）。
+        // 转换器按源纹理格式自报位深；转换被拒时回落 CPU 传输（仅作回退）。
         if (texturePtr != IntPtr.Zero && _nv12ToRgbaConverter is not null)
         {
             try
@@ -178,8 +219,7 @@ internal sealed partial class FFmpegVideoDecoder
             }
         }
 
-        // 回落：硬解帧 -> CPU（av_hwframe_transfer_data），计入 CPU 拷贝。
-        System.Threading.Interlocked.Increment(ref _cpuFallbackFrames);
+        // 回落：硬解帧 -> CPU（av_hwframe_transfer_data）；CPU 拷贝计数由 TransferHardwareFrameToCpu 内部计入。
         return TransferHardwareFrameToCpu(avFrame);
     }
 

@@ -97,6 +97,9 @@ public static unsafe partial class D3D11Interop
     /// <summary>NV12 双平面格式值（DXGI_FORMAT_NV12 = 103；注意 41 是 NV11，勿混用）。</summary>
     public const uint FormatNv12 = 103;
 
+    /// <summary>P010 双平面 10-bit 格式值（DXGI_FORMAT_P010 = 104）。</summary>
+    public const uint FormatP010 = 104;
+
     /// <summary>视频处理器格式支持标志：输入。</summary>
     public const uint VideoProcessorFormatInput = 0x1;
 

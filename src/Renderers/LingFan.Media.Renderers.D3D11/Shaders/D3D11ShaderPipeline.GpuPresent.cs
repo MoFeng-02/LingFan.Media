@@ -38,24 +38,31 @@ internal sealed partial class D3D11ShaderPipeline
         ArgumentNullException.ThrowIfNull(rtv);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        // 源表面格式自报：NV12（8-bit）或 P010（10-bit）；平面纹理与 staging 随位深选择，
+        // 着色器按归一化值采样，两种位深共用同一 PS。
+        bool tenBit = srcTexture.Description.Format == Format.P010;
+        int bytesPerSample = tenBit ? 2 : 1;
+
         EnsureShaders();
-        EnsureFrameTextures(srcWidth, srcHeight, PixelFormat.NV12);
-        EnsureGpuStagingTexture(srcWidth, srcHeight);
+        EnsureFrameTextures(srcWidth, srcHeight, tenBit ? PixelFormat.P010 : PixelFormat.NV12);
+        EnsureGpuStagingTexture(srcWidth, srcHeight, tenBit ? Format.P010 : Format.NV12);
 
         // 1. CopySubresourceRegion 从 DXVA 纹理拷贝到 staging
         _context.CopySubresourceRegion(
             _gpuStagingTexture!, 0u, 0u, 0u, 0u,
             srcTexture, (uint)subresourceIndex, null);
 
-        // 2. Map 读取 Y + UV 数据并上传到 R8/R8G8 SRV 纹理
+        // 2. Map 读取 Y + UV 数据并上传到平面 SRV 纹理（R8/R8G8 或 R16/R16G16）
         var mapped = _context.Map(_gpuStagingTexture!, 0u, MapMode.Read, Vortice.Direct3D11.MapFlags.None);
         byte[]? yData = null, uvData = null;
         try
         {
-            int ySize = srcWidth * srcHeight;
+            int yRowBytes = srcWidth * bytesPerSample;
+            int ySize = yRowBytes * srcHeight;
             int uvW = (srcWidth + 1) / 2;
             int uvH = (srcHeight + 1) / 2;
-            int uvSize = uvW * uvH * 2;
+            int uvRowBytes = uvW * 2 * bytesPerSample;
+            int uvSize = uvRowBytes * uvH;
             int rowPitch = (int)mapped.RowPitch;
 
             // 使用 ArrayPool 租借内存，避免每帧 new byte[] 的 GC 压力（60fps）
@@ -66,11 +73,11 @@ internal sealed partial class D3D11ShaderPipeline
                 byte* src = (byte*)mapped.DataPointer;
                 for (int y = 0; y < srcHeight; y++)
                 {
-                    new ReadOnlySpan<byte>(src + y * rowPitch, srcWidth)
-                        .CopyTo(new Span<byte>(yData, y * srcWidth, srcWidth));
+                    new ReadOnlySpan<byte>(src + y * rowPitch, yRowBytes)
+                        .CopyTo(new Span<byte>(yData, y * yRowBytes, yRowBytes));
                 }
             }
-            _context.UpdateSubresource<byte>(yData.AsSpan(0, ySize), _planeTextures[0]!, 0u, (uint)srcWidth, 0u, null);
+            _context.UpdateSubresource<byte>(yData.AsSpan(0, ySize), _planeTextures[0]!, 0u, (uint)yRowBytes, 0u, null);
 
             unsafe
             {
@@ -78,11 +85,11 @@ internal sealed partial class D3D11ShaderPipeline
                 int uvRowPitch = (int)mapped.RowPitch; // UV 行距与 Y 相同
                 for (int y = 0; y < uvH; y++)
                 {
-                    new ReadOnlySpan<byte>(src + y * uvRowPitch, uvW * 2)
-                        .CopyTo(new Span<byte>(uvData, y * uvW * 2, uvW * 2));
+                    new ReadOnlySpan<byte>(src + y * uvRowPitch, uvRowBytes)
+                        .CopyTo(new Span<byte>(uvData, y * uvRowBytes, uvRowBytes));
                 }
             }
-            _context.UpdateSubresource<byte>(uvData.AsSpan(0, uvSize), _planeTextures[1]!, 0u, (uint)(uvW * 2), 0u, null);
+            _context.UpdateSubresource<byte>(uvData.AsSpan(0, uvSize), _planeTextures[1]!, 0u, (uint)uvRowBytes, 0u, null);
         }
         finally
         {

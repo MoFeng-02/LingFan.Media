@@ -93,10 +93,10 @@ public sealed partial class D3D11Nv12ToRgbaConverter : IDisposable
             _stagingPtr = IntPtr.Zero;
         }
 
-        if (_singleNv12Ptr != IntPtr.Zero)
+        if (_singleIntermediatePtr != IntPtr.Zero)
         {
-            D3D11Interop.Release(_singleNv12Ptr);
-            _singleNv12Ptr = IntPtr.Zero;
+            D3D11Interop.Release(_singleIntermediatePtr);
+            _singleIntermediatePtr = IntPtr.Zero;
         }
 
         if (_videoContextPtr != IntPtr.Zero)

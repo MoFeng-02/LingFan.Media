@@ -47,6 +47,13 @@ internal sealed partial class D3D11ShaderPipeline
                 CreatePlane(1, (width + 1) / 2, (height + 1) / 2, Format.R8G8_UNorm);
                 break;
 
+            case PixelFormat.P010:
+                // 10-bit 半平面：每样本 16-bit（值在高位），平面纹理取 R16 / R16G16，
+                // 着色器按归一化值采样，与 8-bit 半平面共用同一 PS。
+                CreatePlane(0, width, height, Format.R16_UNorm);
+                CreatePlane(1, (width + 1) / 2, (height + 1) / 2, Format.R16G16_UNorm);
+                break;
+
             default:
                 throw new NotSupportedException($"D3D11 Shader 管线不支持像素格式 {format}。");
         }
