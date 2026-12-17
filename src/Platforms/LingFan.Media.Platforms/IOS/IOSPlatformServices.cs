@@ -21,10 +21,13 @@ public sealed class IOSPlatformServices : IPlatformServices
     public OSPlatform Platform => OSPlatform.Create("iOS");
 
     /// <inheritdoc/>
-    public bool SupportsHardwareDecode => true;
+    /// <remarks>能力指本工厂接缝自身：iOS 硬解由 Apple 后端（VideoToolbox）提供，
+    /// 本接缝未实现硬解工厂，自报 false（能力自报与行为一致，不假绿）。</remarks>
+    public bool SupportsHardwareDecode => false;
 
     /// <inheritdoc/>
-    public bool SupportsGPUInterop => true;
+    /// <remarks>本接缝未实现 GPU 上下文工厂，自报 false；IOSurface 零拷贝由 Apple 后端与 Metal 渲染器承担。</remarks>
+    public bool SupportsGPUInterop => false;
 
     /// <inheritdoc/>
     public IVideoDecoder? CreateHardwareDecoder(VideoCodec codec)
