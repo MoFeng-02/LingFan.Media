@@ -28,6 +28,9 @@ public sealed class NoOpAudioOutput : IAudioOutput, IRealtimePacedOutput
     private bool _anchored;
     private long _submittedSamples;
     private int _sampleRate;
+    // 本遍播放首帧媒体 PTS 锚点（long.MinValue=尚无提交）：GetPlaybackPosition 以此为基准，
+    // 使真实播放游标模式下定位/重播后主时钟随新位置回退（节流仍按墙钟锚点，两者职责分离）。
+    private long _anchorMediaTicks = long.MinValue;
     // 暂停窗口补偿：暂停期间墙钟继续走，恢复后把锚点后移暂停时长，
     // 否则恢复瞬间节流目标已落后墙钟一个暂停窗口，音频以追赶速度连续提交（主时钟前跳、视频整批误判落后）。
     private DateTime _pauseStartWall;
@@ -38,6 +41,7 @@ public sealed class NoOpAudioOutput : IAudioOutput, IRealtimePacedOutput
     {
         _sampleRate = sampleRate;
         Interlocked.Exchange(ref _submittedSamples, 0);
+        Interlocked.Exchange(ref _anchorMediaTicks, long.MinValue);
         _anchored = false;
     }
 
@@ -52,14 +56,21 @@ public sealed class NoOpAudioOutput : IAudioOutput, IRealtimePacedOutput
     public void Submit(AudioFrame frame)
     {
         // 最快模式：不实时节流，瞬时返回，尽快处理完（转码 / 离线 ML）。
+        // 媒体锚点仍须记录：真实播放游标模式按 GetPlaybackPosition 判定收尾。
         if (!_paceRealTime)
+        {
+            Interlocked.CompareExchange(ref _anchorMediaTicks, frame.Timestamp.Ticks, long.MinValue);
             return;
+        }
 
         // 兜底：若初始化时采样率未就绪（如 AAC 在 avcodec_open2 后 ctx->sample_rate 仍为 0，
         // 解码器 OutputSampleRate 透传为 0），改用帧自带的采样率（解码后 avFrame->sample_rate 恒正确）
         // 做实时背压；否则已播放时长恒为 0，节流不生效，音频瞬间提交完毕并把主时钟推到片尾。
         if (_sampleRate <= 0 && frame.SampleRate > 0)
             _sampleRate = frame.SampleRate;
+
+        // 媒体锚点：本遍首帧的媒体 PTS（Flush/重播后复位，下一帧重新锚定）
+        Interlocked.CompareExchange(ref _anchorMediaTicks, frame.Timestamp.Ticks, long.MinValue);
 
         // 锚定首帧：记录「首帧在此墙钟时刻开始消费」，后续以「累计提交采样数 / 采样率」推算真实播放进度。
         // MF 解封装/解码器给出的帧 Timestamp/Duration 可能不可靠（全 0 或基于压缩包大小），以它为锚点会使节流延时恒为非正数；
@@ -71,6 +82,8 @@ public sealed class NoOpAudioOutput : IAudioOutput, IRealtimePacedOutput
             _anchorWall = DateTime.UtcNow;
             _pausedAccum = TimeSpan.Zero;
             Interlocked.Exchange(ref _submittedSamples, 0);
+            // 首帧即本遍起点：计入其采样数，游标覆盖完整媒体时长（含首帧），流末收尾门控可达
+            Interlocked.Add(ref _submittedSamples, frame.FrameCount);
             return;
         }
 
@@ -107,18 +120,33 @@ public sealed class NoOpAudioOutput : IAudioOutput, IRealtimePacedOutput
         _anchored = false;
         _pausedAccum = TimeSpan.Zero;
         Interlocked.Exchange(ref _submittedSamples, 0);
+        Interlocked.Exchange(ref _anchorMediaTicks, long.MinValue);
+    }
+
+    /// <inheritdoc />
+    public void ResetPlaybackClock()
+    {
+        Interlocked.Exchange(ref _submittedSamples, 0);
+        Interlocked.Exchange(ref _anchorMediaTicks, long.MinValue);
+        _anchored = false;
+        _pausedAccum = TimeSpan.Zero;
     }
 
     /// <inheritdoc />
     public TimeSpan GetPlaybackPosition()
     {
-        // 与 Submit 的实时节奏同源：已提交采样数 除以 采样率 = 本次播放已推进的时长。
-        // 返回常量零会让把它当主时钟源的播放器主时钟永不推进（位置恒 0、画面靠停摆降级出帧）。
+        // 与 Submit 的实时节奏同源：本遍首帧媒体 PTS + 已提交采样数/采样率 = 当前播放位置。
+        // 返回常量零会让把它当主时钟源的播放器主时钟永不推进（位置恒 0、画面靠停摆降级出帧）；
+        // 不带媒体锚点则定位后游标不回退，真实播放游标模式的收尾门控永远到不了新位置的片尾。
         var sampleRate = _sampleRate;
         if (sampleRate <= 0)
             return TimeSpan.Zero;
+        long anchor = Interlocked.Read(ref _anchorMediaTicks);
+        if (anchor == long.MinValue)
+            return TimeSpan.Zero;
 
-        return TimeSpan.FromSeconds((double)Interlocked.Read(ref _submittedSamples) / sampleRate);
+        long consumedTicks = (long)(Interlocked.Read(ref _submittedSamples) * (double)TimeSpan.TicksPerSecond / sampleRate);
+        return TimeSpan.FromTicks(anchor + consumedTicks);
     }
 
     /// <inheritdoc />
