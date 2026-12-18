@@ -1,0 +1,71 @@
+<Project>
+
+  <!-- ============================================================
+       ProjectDataBuild 兼容垫片（共享构建逻辑，进程内 MSBuild，零宿主专属依赖）
+       由 Directory.Build.props 经 CustomAfterMicrosoftCommonTargets 与
+       CustomAfterMicrosoftCommonCrossTargetingTargets 双链注入。
+
+       背景：VS18 / .NET 11 SDK 的语言服务以 ProjectDataBuild 目标刷新每个工程的
+       项目数据（.lscache，供 IntelliSense）。官方实现随 SDK 11.0.101+ 分发
+       （sdk/<ver>/ProjectData/Microsoft.NET.ProjectData.targets）；本仓 global.json
+       钉 10.0.4xx 无此机制，IDE 调用即报 MSB4057。
+
+       解法：进程内任务枚举 dotnet 安装目录下的 sdk/ 找官方 targets（多候选、高版本优先），
+       找到则以「注入钩子指向官方文件」重入本工程执行官方 ProjectDataBuild
+       （重入评估时官方定义同名目标，本垫片不再介入）；找不到则空操作兜底
+       （IDE 不报错，仅缓存不生成）。不复制 SDK 文件入库，不写死绝对路径。
+
+       防重入：重入子构建带 _LfmProjectDataOfficialHook 标记；SDK 11+ 原生导入
+       官方实现时 _ProjectDataTaskAssembly 非空，本垫片目标不定义（官方胜出）。
+       ============================================================ -->
+
+  <PropertyGroup>
+    <!-- dotnet 根：MSBuildBinPath 即当前 sdk/<ver>，上溯两级。
+         不能用 Exists('$(MSBuildBinPath)\Microsoft.Common.targets') 判定——
+         新 SDK 里该路径是 ImportAfter 容器目录，文件探测恒假。 -->
+    <_LfmDotnetRoot Condition="'$(_LfmDotnetRoot)' == '' And '$(MSBuildBinPath)' != ''">$([System.IO.Path]::GetFullPath('$(MSBuildBinPath)\..\..'))</_LfmDotnetRoot>
+    <_LfmDotnetRoot Condition="'$(_LfmDotnetRoot)' == '' And '$(DOTNET_HOST_PATH)' != ''">$([System.IO.Path]::GetDirectoryName($(DOTNET_HOST_PATH)))</_LfmDotnetRoot>
+  </PropertyGroup>
+
+  <!-- 进程内查找任务：sdk/ 版本目录降序，取首个含官方 ProjectData targets 者。 -->
+  <UsingTask TaskName="LfmFindOfficialProjectData" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <DotnetRoot ParameterType="System.String" Required="true" />
+      <OfficialTargets ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+OfficialTargets = "";
+var sdkDir = Path.Combine(DotnetRoot, "sdk");
+if (Directory.Exists(sdkDir))
+{
+    // 版本目录按名降序（高版本优先）；存在性以官方 targets 文件为准。
+    foreach (var dir in Directory.GetDirectories(sdkDir).OrderByDescending(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase))
+    {
+        var candidate = Path.Combine(dir, "ProjectData", "Microsoft.NET.ProjectData.targets");
+        if (File.Exists(candidate)) { OfficialTargets = candidate; break; }
+    }
+}
+]]></Code>
+    </Task>
+  </UsingTask>
+
+  <!-- 垫片目标：仅在官方实现未被原生导入且非重入子构建时定义。
+       找到官方文件则以钩子替换重入（外层 CrossTargeting 钩子一并替换，
+       多目标工程由官方外层目标 DispatchToInnerBuilds 分发，全局属性随子构建传递）；
+       找不到则空操作（消除 MSB4057）。 -->
+  <Target Name="ProjectDataBuild"
+          Condition="'$(_ProjectDataTaskAssembly)' == '' And '$(_LfmProjectDataOfficialHook)' != 'true'">
+    <LfmFindOfficialProjectData DotnetRoot="$(_LfmDotnetRoot)" Condition="'$(_LfmDotnetRoot)' != ''">
+      <Output TaskParameter="OfficialTargets" PropertyName="_LfmOfficialProjectDataTargets" />
+    </LfmFindOfficialProjectData>
+    <MSBuild Projects="$(MSBuildProjectFullPath)"
+             Targets="ProjectDataBuild"
+             Properties="CustomAfterMicrosoftCommonTargets=$(_LfmOfficialProjectDataTargets);CustomAfterMicrosoftCommonCrossTargetingTargets=$(_LfmOfficialProjectDataTargets);_LfmProjectDataOfficialHook=true;DesignTimeBuild=true;SkipCompilerExecution=true;ProvideCommandLineArgs=true"
+             Condition="'$(_LfmOfficialProjectDataTargets)' != ''" />
+  </Target>
+
+</Project>

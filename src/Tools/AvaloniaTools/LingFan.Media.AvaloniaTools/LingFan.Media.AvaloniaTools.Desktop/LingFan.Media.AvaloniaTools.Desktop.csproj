@@ -13,11 +13,11 @@
 	</PropertyGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+		<PackageReference Include="Avalonia.Desktop" />
 		<!-- X11 平台选项（X11PlatformOptions / X11RenderingMode）定义在此程序集，仅 Avalonia.Desktop
 		     传递引用时编译期不可见；Linux 宿主需要显式指定渲染后端时直接引用。 -->
-		<PackageReference Include="Avalonia.X11" Version="12.1.6" />
-		<PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+		<PackageReference Include="Avalonia.X11" />
+		<PackageReference Include="VideoLAN.LibVLC.Windows" />
 	</ItemGroup>
 
 	<ItemGroup>

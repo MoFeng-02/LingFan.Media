@@ -536,4 +536,17 @@ ThirdParty/
 /src/Tools/OpenHarmonyTools/hap/oh-package-lock.json5
 /src/Tools/OpenHarmonyTools/hap/entry/oh-package-lock.json5
 /src/Tools/OpenHarmonyTools/hap/entry/src/main/resources/rawfile/
+# AwAUI 探针 HAP 构建产物与 NativeAOT 暂存 so（构建期产物不入库，由 publish 重新生成）
+/src/Tools/AwAUIProbe/App/entry/libs/
+/src/Tools/AwAUIProbe/App/entry/build/
+/src/Tools/AwAUIProbe/App/entry/.cxx/
+/src/Tools/AwAUIProbe/App/entry/oh_modules/
+/src/Tools/AwAUIProbe/App/build/
+/src/Tools/AwAUIProbe/App/.hvigor/
+/src/Tools/AwAUIProbe/App/oh_modules/
+/src/Tools/AwAUIProbe/App/oh-package-lock.json5
+/src/Tools/AwAUIProbe/App/entry/oh-package-lock.json5
+/src/Tools/AwAUIProbe/App/entry/src/main/resources/rawfile/
+# 编辑器本地配置（不入库）
+/.vscode/
 /Agents

@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <!-- 中性 Vulkan 原生绑定（自建零反射 AOT 友好层，复用 Silk.NET 纯数据定义）；仅作数据类型复用，不依赖其运行时绑定。 -->
-    <PackageReference Include="Silk.NET.Vulkan" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.Vulkan" />
   </ItemGroup>
 
   <ItemGroup>

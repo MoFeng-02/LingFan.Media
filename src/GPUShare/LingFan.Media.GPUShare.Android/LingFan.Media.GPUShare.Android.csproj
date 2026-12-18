@@ -8,6 +8,9 @@
     <!-- 承重墙：空 TargetFramework 覆写 Directory.Build.props 的单值 net10.0，多目标（TargetFrameworks）才会生效——勿删。 -->
     <TargetFramework></TargetFramework>
     <TargetFrameworks>net10.0;net10.0-android</TargetFrameworks>
+    <!-- 非 Android RID 的交叉发布（如 OpenHarmony NativeAOT 的 linux-musl-x64）只取 net10.0 资产：
+         android 资产在外来 RID 下会请求不存在的 Mono 运行时包（NU1102）。 -->
+    <TargetFrameworks Condition="'$(RuntimeIdentifier)' != '' and !$(RuntimeIdentifier.StartsWith('android'))">net10.0</TargetFrameworks>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>true</IsPackable>
   </PropertyGroup>
