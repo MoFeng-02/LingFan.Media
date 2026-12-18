@@ -36,7 +36,8 @@ public readonly record struct SharedGpuSurfaceDescriptor(
     uint NativeQueueFamilyIndex = 0,
     uint NativeImageUsage = 0,
     uint NativeImageTiling = 0,
-    int RotationDegrees = 0)
+    int RotationDegrees = 0,
+    long WriteSequence = 0)
 ```
 
 ## Remarks

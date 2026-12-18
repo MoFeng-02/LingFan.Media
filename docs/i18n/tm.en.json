@@ -26,6 +26,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "0176a7c6d4b4c3686cfc47f497a115d78288763a": {
+      "src": "生产者侧的单调写入序号（每调用一次 <see cref=\"ISharedGpuSurfaceSource.TryWriteFrame\"/> 递增一次），仅供诊断关联：\n消费方把它原样打进上屏日志，即可与生产者侧的写入/停摆诊断（同一序号）逐帧对应。纯诊断字段，不参与任何分发或校验判据；\n生产者未上报时为 0，消费方须容忍 0（表示「无序号可关联」，不得据此判定帧无效）。",
+      "dst": "Producer-side monotone write sequence number (increments once with each call <see cref=\"ISharedGpuSurfaceSource.TryWriteFrame\"/>), for diagnostic association only:\nThe consumer inputs it as is into the upload log, allowing it to correspond frame by frame to the producer's write/stop diagnostics (same serial number). Pure diagnostic fields, do not participate in any distribution or validation criteria;\nIf the producer does not report it, it is 0; the consumer must tolerate 0 (meaning \"no sequence number can be associated,\" and frames cannot be considered invalid based on this).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "01957d75e5e93aaf6ab09b13cbd17b0eabf7ae00": {
       "src": "视频解码器接口。",
       "dst": "Video decoder interface.",

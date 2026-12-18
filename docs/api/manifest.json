@@ -1679,7 +1679,7 @@
         "GlTexture",
         "LinuxDmaBufFd"
       ],
-      "sourceHash": "db3d8eeebf8dcd405c71e88eef1237554a06027fb86147c314161002c46612c1",
+      "sourceHash": "8489434aa1acab8c65001423d7f8ea480d73da0bf4e3b1b8270ae0720d261ec0",
       "project": "abstractions"
     },
     {
@@ -1722,7 +1722,7 @@
         "B8G8R8A8UNorm",
         "R8G8B8A8UNorm"
       ],
-      "sourceHash": "db3d8eeebf8dcd405c71e88eef1237554a06027fb86147c314161002c46612c1",
+      "sourceHash": "8489434aa1acab8c65001423d7f8ea480d73da0bf4e3b1b8270ae0720d261ec0",
       "project": "abstractions"
     },
     {
@@ -1822,7 +1822,7 @@
       "members": [
         "0"
       ],
-      "sourceHash": "db3d8eeebf8dcd405c71e88eef1237554a06027fb86147c314161002c46612c1",
+      "sourceHash": "8489434aa1acab8c65001423d7f8ea480d73da0bf4e3b1b8270ae0720d261ec0",
       "project": "abstractions"
     },
     {
@@ -3073,7 +3073,7 @@
       "page": "api/abstractions/models-gpu-sharedgpusurfacedescriptor",
       "pageZh": "zh/api/abstractions/models-gpu-sharedgpusurfacedescriptor",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Gpu/SharedGpuSurfaceDescriptor.cs",
-      "sourceHash": "db3d8eeebf8dcd405c71e88eef1237554a06027fb86147c314161002c46612c1",
+      "sourceHash": "8489434aa1acab8c65001423d7f8ea480d73da0bf4e3b1b8270ae0720d261ec0",
       "project": "abstractions",
       "types": [
         "SharedGpuHandleKind",
