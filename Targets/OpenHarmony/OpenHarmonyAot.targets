@@ -1,0 +1,91 @@
+<Project>
+
+  <!-- ============================================================
+       OpenHarmony NativeAOT 交叉链接（共享构建逻辑，进程内 MSBuild，零宿主脚本依赖）
+       由需要产出 OHOS 共享库的探针/宿主工程显式 Import 启用：
+         <Import Project="...\Targets\OpenHarmony\OpenHarmonyAot.targets" />
+       前置属性（工程内设置）：
+         PublishAot=true; NativeLib=Shared; SelfContained=true;
+         RuntimeIdentifier=linux-musl-x64（模拟器）或 linux-musl-arm64（真机）;
+         OhosNdkRoot=<OpenHarmony NDK 根（含 sysroot 与 llvm）>
+       做法：借用官方 linux-musl RuntimePack/ILCompiler，把链接目标三元组换成
+       *-linux-ohos 并指向 NDK sysroot；不依赖任何第三方运行时包。
+       注意：构建前须把 $(OhosNdkRoot)\llvm\bin 加入 PATH（clang++/lld 探测）。
+       ============================================================ -->
+
+  <PropertyGroup>
+    <!-- Windows 上交叉编译 linux-musl 的官方 MSBuild 检查在此场景是误报（链接器已显式指定）。 -->
+    <DisableUnsupportedError>true</DisableUnsupportedError>
+    <SysRoot>$(OhosNdkRoot)\sysroot</SysRoot>
+    <CppCompilerAndLinker>clang++.exe</CppCompilerAndLinker>
+    <ObjCopyName>llvm-objcopy.exe</ObjCopyName>
+    <LinkerFlavor>lld</LinkerFlavor>
+    <!-- NDK lld 未编入 zlib：压缩调试段会失败，关闭。 -->
+    <CompressSymbols>false</CompressSymbols>
+    <!-- OHOS 无系统 ICU 数据：固定不变全球化。 -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- OHOS 无 GSS/Kerberos：用托管 NTLM 实现，避免 System.Net.Security.Native 的
+         NetSecurityNative_* 原生符号进入产物（动态链接期找不到即 dlopen 失败）。
+         经 RuntimeHostConfigurationOption 直达 ILC（feature/knob 双通道）。 -->
+    <IlcExportUnmanagedEntrypoints>true</IlcExportUnmanagedEntrypoints>
+    <!-- ABI 三元组按 RID 推导（x64 模拟器 / arm64 真机）。 -->
+    <OhosTargetTriple Condition="'$(RuntimeIdentifier)' == 'linux-musl-x64'">x86_64-linux-ohos</OhosTargetTriple>
+    <OhosTargetTriple Condition="'$(RuntimeIdentifier)' == 'linux-musl-arm64'">aarch64-linux-ohos</OhosTargetTriple>
+    <OhosMuslTriple Condition="'$(RuntimeIdentifier)' == 'linux-musl-x64'">x86_64-linux-musl</OhosMuslTriple>
+    <OhosMuslTriple Condition="'$(RuntimeIdentifier)' == 'linux-musl-arm64'">aarch64-linux-musl</OhosMuslTriple>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Net.Security.UseManagedNtlm" Value="true" Trim="true" />
+  </ItemGroup>
+
+  <!-- 链接目标改写：musl 三元组换 ohos，库搜索路径指向 NDK sysroot，soname 带 lib 前缀
+       （鸿蒙 dlopen 按 lib<name>.so 查找）。 -->
+  <Target Name="OhosCrossCompileLink" AfterTargets="SetupOSSpecificProps" BeforeTargets="LinkNative">
+    <Error Condition="'$(OhosTargetTriple)' == ''"
+           Text="OpenHarmonyAot.targets 仅支持 linux-musl-x64 / linux-musl-arm64 RID（当前 $(RuntimeIdentifier)）。" />
+    <Error Condition="'$(OhosNdkRoot)' == '' Or !Exists('$(OhosNdkRoot)\sysroot')"
+           Text="OhosNdkRoot 未设置或不含 sysroot：$(OhosNdkRoot)" />
+    <ItemGroup>
+      <LinkerArg Remove="--target=$(OhosMuslTriple)" />
+      <LinkerArg Include="--target=$(OhosTargetTriple)" />
+      <LinkerArg Include="-L&quot;$(SysRoot)\usr\lib\$(OhosTargetTriple)&quot;" />
+      <LinkerArg Include="-L&quot;$(SysRoot)\usr\lib&quot;" />
+      <LinkerArg Include="-Wl,-soname,lib$(AssemblyName).so" />
+    </ItemGroup>
+  </Target>
+
+  <!-- OpenHarmony 无 GSS 后端：移除官方 RuntimePack 里的 System.Net.Security.Native，
+       否则链接期找不到 krb5/gss 符号。同时把重复的 UseManagedNtlm 配置收敛为 true
+       （SDK 按目标平台注入的 false 会让 ILC 保留 NetSecurityNative_* 直接 P/Invoke，
+       产物 dlopen 时因符号缺失失败）。须在 WriteIlcRspFileForCompilation 之前改项，
+       rsp 写出后再改已来不及。 -->
+  <Target Name="OhosRemoveUnavailableNativeLibs" BeforeTargets="WriteIlcRspFileForCompilation">
+    <ItemGroup>
+      <NetCoreAppNativeLibrary Remove="System.Net.Security.Native" />
+      <DirectPInvoke Remove="System.Net.Security.Native" />
+      <NativeLibrary Remove="$(IlcFrameworkNativePath)libSystem.Net.Security.Native.a" />
+      <LinkerArg Remove="$(IlcFrameworkNativePath)libSystem.Net.Security.Native.a" />
+      <RuntimeHostConfigurationOption Remove="System.Net.Security.UseManagedNtlm" />
+      <RuntimeHostConfigurationOption Include="System.Net.Security.UseManagedNtlm" Value="true" Trim="true" />
+    </ItemGroup>
+  </Target>
+
+  <!-- 真机 seccomp 拦截（可选）：OhosSeccompFixSource 指向待链入的 C 源（如 syscall 拦截对象），
+       以 NDK clang 按目标三元组编译成对象文件后加入最终链接。
+       HarmonyOS 真机应用沙箱会以 SIGSYS 拒绝白名单外的系统调用探测，模拟器不触发但无副作用。
+       编译命令只依赖 PATH 中的 clang（发布前须把 $(OhosNdkRoot)\llvm\bin 加入 PATH）。 -->
+  <Target Name="OhosCompileSeccompFix" BeforeTargets="LinkNative" DependsOnTargets="OhosCrossCompileLink"
+          Condition="'$(OhosSeccompFixSource)' != ''"
+          Inputs="$(OhosSeccompFixSource)" Outputs="$(IntermediateOutputPath)ohos_seccompfix.$(RuntimeIdentifier).o">
+    <Exec Command="clang --target=$(OhosTargetTriple) --sysroot=&quot;$(SysRoot)&quot; -fPIC -O2 -fno-stack-protector -ffreestanding -c &quot;$(OhosSeccompFixSource)&quot; -o &quot;$(IntermediateOutputPath)ohos_seccompfix.$(RuntimeIdentifier).o&quot;" />
+  </Target>
+
+  <Target Name="OhosLinkSeccompFix" BeforeTargets="LinkNative" DependsOnTargets="OhosCompileSeccompFix"
+          Condition="'$(OhosSeccompFixSource)' != ''">
+    <ItemGroup>
+      <LinkerArg Include="$(IntermediateOutputPath)ohos_seccompfix.$(RuntimeIdentifier).o" />
+    </ItemGroup>
+  </Target>
+
+</Project>

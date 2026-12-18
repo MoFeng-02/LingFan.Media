@@ -1,0 +1,51 @@
+{
+  "app": {
+    // 运行 `awaui harmony sign-init` 自动生成签名模板、开发证书脚本并填充下方 signingConfigs：
+    // "signingConfigs": [
+    //   {
+    //     "name": "default",
+    //     "type": "HarmonyOS",
+    //     "material": {
+    //       "certpath": "../signing/debug.cer",
+    //       "storePassword": "REPLACE_WITH_STORE_PASSWORD",
+    //       "keyAlias": "debugKey",
+    //       "keyPassword": "REPLACE_WITH_KEY_PASSWORD",
+    //       "profile": "../signing/debug.p7b",
+    //       "signAlg": "SHA256withECDSA",
+    //       "storeFile": "../signing/debug.p12"
+    //     }
+    //   }
+    // ],
+    "signingConfigs": [],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "compatibleSdkVersion": "5.0.0(12)",
+        "runtimeOS": "HarmonyOS"
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug"
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ]
+}

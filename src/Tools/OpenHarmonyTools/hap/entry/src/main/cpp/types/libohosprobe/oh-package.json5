@@ -1,0 +1,9 @@
+{
+  "name": "libohosprobe.so",
+  "version": "1.0.0",
+  "description": "LingFan OpenHarmony decode probe NAPI module.",
+  "main": "",
+  "author": "",
+  "license": "",
+  "dependencies": {}
+}

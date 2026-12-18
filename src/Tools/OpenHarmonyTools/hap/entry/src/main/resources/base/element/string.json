@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "LingFan OpenHarmony decode probe"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "LingFan OpenHarmony decode probe"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "LingFan Decode Probe"
+    }
+  ]
+}

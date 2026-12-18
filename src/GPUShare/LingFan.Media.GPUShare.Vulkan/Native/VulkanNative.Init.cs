@@ -85,6 +85,9 @@ public static unsafe partial class VulkanNative
             _getPhysicalDeviceSurfaceCapabilitiesKHR = (delegate* unmanaged[Stdcall]<PhysicalDevice, SurfaceKHR, SurfaceCapabilitiesKHR*, Result>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
             _getPhysicalDeviceSurfaceFormatsKHR = (delegate* unmanaged[Stdcall]<PhysicalDevice, SurfaceKHR, uint*, SurfaceFormatKHR*, Result>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceSurfaceFormatsKHR");
             _getPhysicalDeviceSurfacePresentModesKHR = (delegate* unmanaged[Stdcall]<PhysicalDevice, SurfaceKHR, uint*, int*, Result>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceSurfacePresentModesKHR");
+            // OpenHarmony 平台表面（VK_OHOS_surface）：vkCreateSurfaceOHOS 与队列族呈现支持查询
+            _createSurfaceOHOS = (delegate* unmanaged[Stdcall]<Instance, SurfaceCreateInfoOHOS*, AllocationCallbacks*, SurfaceKHR*, Result>)vkGetInstanceProcAddr(h, "vkCreateSurfaceOHOS");
+            _getPhysicalDeviceSurfaceSupportKHR = (delegate* unmanaged[Stdcall]<PhysicalDevice, SurfaceKHR, uint, uint*, Result>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceSurfaceSupportKHR");
             // 设备能力查询（UUID/LUID 对齐、设备扩展枚举）
             _getPhysicalDeviceProperties2 = (delegate* unmanaged[Stdcall]<PhysicalDevice, PhysicalDeviceProperties2*, Result>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceProperties2");
             // 实例级设备特性查询（Vulkan 1.1 core；首参 VkPhysicalDevice 须 vkGetInstanceProcAddr 解析）：

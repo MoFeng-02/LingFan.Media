@@ -1,0 +1,11 @@
+{
+  "name": "entry",
+  "version": "1.0.0",
+  "description": "LingFan OpenHarmony decode probe entry.",
+  "main": "",
+  "author": "",
+  "license": "",
+  "dependencies": {
+    "libohosprobe.so": "file:./src/main/cpp/types/libohosprobe"
+  }
+}
