@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Outputs.OHAudio 输出后端的单元测试工程。
+       测的是平台无关部分：声道布局映射、平台门控（桌面 fail-closed）与工厂新建语义。
+       真实 OHAudio 渲染链路（回调拉取/时钟/延迟）归 OpenHarmony 解码探针，不在此重复。 -->
+  <PropertyGroup>
+    <!-- MTP（Microsoft.Testing.Platform）要求测试工程是可执行程序 -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="coverlet.MTP" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Outputs\LingFan.Media.Outputs.OHAudio\LingFan.Media.Outputs.OHAudio.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>
