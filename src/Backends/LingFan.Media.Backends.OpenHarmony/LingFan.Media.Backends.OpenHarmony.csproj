@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!--
+      OpenHarmony 后端（AVSource/AVDemuxer 解封装 + AVCodec Buffer 模式音视频解码）仅 OpenHarmony 运行时可用。
+      不设 SupportedOSPlatform：NativeAOT 交叉产物的 RID 仍是 linux-musl-*，OSPlatform 无法表达 OHOS；
+      平台门控由 OpenHarmonyRuntime.IsOpenHarmony（libc 符号探测，结果缓存）在
+      demuxer.OpenAsync / decoder.Initialize 内执行（与 Apple 后端运行时门控同思路，开箱即用：注册不触原生媒体库）。
+    -->
+    <!-- 帧 buffer 指针拷贝 + 原生互操作需要 unsafe -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 实现全为 internal：单元测试需直接构造映射/结构验证语义，按仓内既有先例开 IVT。 -->
+    <InternalsVisibleTo Include="LingFan.Media.Backends.OpenHarmony.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Composition\LingFan.Media.Composition.csproj" />
+  </ItemGroup>
+
+</Project>
