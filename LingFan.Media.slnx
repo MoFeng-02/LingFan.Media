@@ -18,6 +18,7 @@
     <Project Path="src/Backends/LingFan.Media.Backends.FFmpeg/LingFan.Media.Backends.FFmpeg.csproj" />
     <Project Path="src/Backends/LingFan.Media.Backends.MediaCodec/LingFan.Media.Backends.MediaCodec.csproj" />
     <Project Path="src/Backends/LingFan.Media.Backends.MediaFoundation/LingFan.Media.Backends.MediaFoundation.csproj" />
+    <Project Path="src/Backends/LingFan.Media.Backends.OpenHarmony/LingFan.Media.Backends.OpenHarmony.csproj" />
     <Project Path="src/Backends/LingFan.Media.Backends.VLCNative/LingFan.Media.Backends.VLCNative.csproj" />
   </Folder>
   <Folder Name="/Presenters/">
@@ -38,6 +39,7 @@
     <Project Path="src/Outputs/LingFan.Media.Outputs.OpenAL/LingFan.Media.Outputs.OpenAL.csproj" />
     <Project Path="src/Outputs/LingFan.Media.Outputs.AAudio/LingFan.Media.Outputs.AAudio.csproj" />
     <Project Path="src/Outputs/LingFan.Media.Outputs.OpenSles/LingFan.Media.Outputs.OpenSles.csproj" />
+    <Project Path="src/Outputs/LingFan.Media.Outputs.OHAudio/LingFan.Media.Outputs.OHAudio.csproj" />
     <Project Path="src/Outputs/LingFan.Media.Outputs.AppleAudioUnit/LingFan.Media.Outputs.AppleAudioUnit.csproj" />
     <Project Path="src/Outputs/LingFan.Media.Outputs.CoreAudio/LingFan.Media.Outputs.CoreAudio.csproj" />
     <Project Path="src/Outputs/LingFan.Media.Outputs.AvAudioEngine/LingFan.Media.Outputs.AvAudioEngine.csproj" />
@@ -84,6 +86,12 @@
     <Project Path="src/Tools/Mp4DemuxProbe/Mp4DemuxProbe.csproj" />
     <Project Path="src/Tools/MfByteStreamProbe/MfByteStreamProbe.csproj" />
   </Folder>
+  <Folder Name="/Tools/OpenHarmonyTools/">
+    <Project Path="src/Tools/OpenHarmonyTools/OpenHarmonyDecodeProbe/OpenHarmonyDecodeProbe.csproj" />
+  </Folder>
+  <Folder Name="/Tools/AwAUIProbe/">
+    <Project Path="src/Tools/AwAUIProbe/Native/AwAUIProbe.csproj" />
+  </Folder>
   <Folder Name="/Tools/AvaloniaTools/">
     <Project Path="src/Tools/AvaloniaTools/LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools.Android/LingFan.Media.AvaloniaTools.Android.csproj">
       <Deploy />
@@ -104,16 +112,22 @@
   <Folder Name="/UI/Maui/">
     <Project Path="src/UI/Maui/LingFan.Media.Maui/LingFan.Media.Maui.csproj" />
   </Folder>
+  <Folder Name="/UI/AwAUI/">
+    <Project Path="src/UI/AwAUI/LingFan.Media.UI.AwAUI/LingFan.Media.UI.AwAUI.csproj" />
+  </Folder>
   <Folder Name="/Test/">
     <Project Path="src/Test/LingFan.Media.Abstractions.Tests/LingFan.Media.Abstractions.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Audio.Tests/LingFan.Media.Audio.Tests.csproj" />
+    <Project Path="src/Test/LingFan.Media.Backends.OpenHarmony.Tests/LingFan.Media.Backends.OpenHarmony.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Core.Tests/LingFan.Media.Core.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Extensions.Tests/LingFan.Media.Extensions.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Formats.MP4.Tests/LingFan.Media.Formats.MP4.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Formats.Tests/LingFan.Media.Formats.Tests.csproj" />
+    <Project Path="src/Test/LingFan.Media.Outputs.OHAudio.Tests/LingFan.Media.Outputs.OHAudio.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Playback.Tests/LingFan.Media.Playback.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Sources.Tests/LingFan.Media.Sources.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.TestSupport/LingFan.Media.TestSupport.csproj" />
+    <Project Path="src/Test/LingFan.Media.UI.AwAUI.Tests/LingFan.Media.UI.AwAUI.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Video.Tests/LingFan.Media.Video.Tests.csproj" />
   </Folder>
 </Solution>
