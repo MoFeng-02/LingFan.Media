@@ -63,5 +63,17 @@
 	     经 CustomAfterMicrosoftCommonTargets 在 SDK BundledVersions 之后注入，见 Targets/Aot/ILCompilerVersion.targets -->
 	<PropertyGroup>
 		<CustomAfterMicrosoftCommonTargets>$(MSBuildThisFileDirectory)Targets\Aot\ILCompilerVersion.targets</CustomAfterMicrosoftCommonTargets>
+		<!-- 多目标工程（TargetFrameworks 非空）的外层构建走 CrossTargeting 链，
+		     不经过 CommonTargets 注入点；同一入口文件双链注入（防重入由垫片守卫保证）。 -->
+		<CustomAfterMicrosoftCommonCrossTargetingTargets>$(MSBuildThisFileDirectory)Targets\Aot\ILCompilerVersion.targets</CustomAfterMicrosoftCommonCrossTargetingTargets>
 	</PropertyGroup>
+
+	<!-- 安全补丁版本钉住：Microsoft.Extensions.Logging.Console 传递引入的
+	     System.Text.Json 11.0.0 有高危 CVE（CVE-2026-128145 / CVE-2026-136570，DoS）。
+	     顶层直接引用覆盖传递版本（NuGet 最近优先）；版本由 Directory.Packages.props
+	     中央管理。AvaloniaTools.Browser/iOS 是 wasm/ios 头，框架自带 STJ 且禁显式引用（NU1510），
+	     仅这两个工程豁免（其 STJ 经 Avalonia 头包传递解析）。 -->
+	<ItemGroup Condition="'$(MSBuildProjectName)' != 'LingFan.Media.AvaloniaTools.Browser' And '$(MSBuildProjectName)' != 'LingFan.Media.AvaloniaTools.iOS'">
+		<PackageReference Include="System.Text.Json" />
+	</ItemGroup>
 </Project>
