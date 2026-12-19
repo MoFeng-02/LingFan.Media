@@ -14,4 +14,8 @@
     <PackageReference Include="AwAUI" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="LingFan.Media.UI.AwAUI.Tests" />
+  </ItemGroup>
+
 </Project>
