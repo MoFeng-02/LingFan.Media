@@ -118,7 +118,7 @@ services.AddLingFanMedia()
 | **Android**                      | MediaCodec（`c2` 硬解优先）                                | Skia GPU（经 GLES / EGL 桥）                   | OpenSL ES、AAudio         | Surface → AHardwareBuffer → 同设备直接采样                    | 真机已验证                           |
 | **macOS**                        | Apple（VideoToolbox / AudioToolbox）                       | Metal                                          | CoreAudio                 | VideoToolbox → IOSurface → Metal 直接采样                     | 已验证（Mac Catalyst、原生 macOS，x86_64 虚拟机） |
 | **iOS**                          | Apple                                                      | Metal                                          | AVAudioEngine / AudioUnit | VideoToolbox → IOSurface → Metal                              | iOS 模拟器已验证（x86_64）；真机硬解待验证 |
-| **OpenHarmony / HarmonyOS NEXT** | OpenHarmony（AVSource / AVDemuxer + AVCodec，Buffer 模式） | AwAUI 探针（ArkTS XComponent + GLES，CPU 位图） | OHAudio                   | 未做：当前交付 CPU 软件帧                                     | 模拟器已跑通解码与上屏，真机未验证   |
+| **OpenHarmony / HarmonyOS NEXT** | OpenHarmony（AVSource / AVDemuxer + AVCodec，Buffer 模式） | 宿主探针（ArkTS XComponent + GLES，CPU 位图） | OHAudio                   | 未做：当前交付 CPU 软件帧                                     | 模拟器已跑通解码与上屏，真机未验证   |
 
 - **零拷贝的定义**：帧从解码器出来到上屏，全程是 GPU 资源，不经系统内存往返。导入被驱动拒绝时自动回落 CPU 传输——CPU 回退慢是可以接受的代价，「GPU 没被用上」才不可接受。
 - **GPU 自动同厂商对齐**：混合显卡场景下 Vulkan 物理设备对齐到 D3D11 默认适配器。跨厂商导入受制于 tiling 布局的厂商私有语义，不做尝试。
