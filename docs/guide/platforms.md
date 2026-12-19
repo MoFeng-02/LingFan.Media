@@ -1,6 +1,6 @@
 ---
 title: Platform Support
-sources: ["README.zh.md", "src/Backends/LingFan.Media.Backends.FFmpeg/LingFan.Media.Backends.FFmpeg.csproj", "src/Backends/LingFan.Media.Backends.MediaCodec/LingFan.Media.Backends.MediaCodec.csproj", "src/Backends/LingFan.Media.Backends.MediaFoundation/LingFan.Media.Backends.MediaFoundation.csproj", "src/Backends/LingFan.Media.Backends.Apple/LingFan.Media.Backends.Apple.csproj", "src/Renderers/LingFan.Media.Renderers.Vulkan/LingFan.Media.Renderers.Vulkan.csproj", "src/Renderers/LingFan.Media.Renderers.Metal/LingFan.Media.Renderers.Metal.csproj", "src/Outputs/LingFan.Media.Outputs.Wasapi/LingFan.Media.Outputs.Wasapi.csproj", "src/Outputs/LingFan.Media.Outputs.OpenAL/LingFan.Media.Outputs.OpenAL.csproj", "src/Outputs/LingFan.Media.Outputs.AAudio/LingFan.Media.Outputs.AAudio.csproj", "src/GPUShare/LingFan.Media.GPUShare.Android/LingFan.Media.GPUShare.Android.csproj", "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoColorInfo.cs"]
+sources: ["README.zh.md", "src/Backends/LingFan.Media.Backends.FFmpeg/LingFan.Media.Backends.FFmpeg.csproj", "src/Backends/LingFan.Media.Backends.MediaCodec/LingFan.Media.Backends.MediaCodec.csproj", "src/Backends/LingFan.Media.Backends.MediaFoundation/LingFan.Media.Backends.MediaFoundation.csproj", "src/Backends/LingFan.Media.Backends.Apple/LingFan.Media.Backends.Apple.csproj", "src/Renderers/LingFan.Media.Renderers.Vulkan/LingFan.Media.Renderers.Vulkan.csproj", "src/Renderers/LingFan.Media.Renderers.Metal/LingFan.Media.Renderers.Metal.csproj", "src/Outputs/LingFan.Media.Outputs.Wasapi/LingFan.Media.Outputs.Wasapi.csproj", "src/Outputs/LingFan.Media.Outputs.OpenAL/LingFan.Media.Outputs.OpenAL.csproj", "src/Outputs/LingFan.Media.Outputs.AAudio/LingFan.Media.Outputs.AAudio.csproj", "src/GPUShare/LingFan.Media.GPUShare.Android/LingFan.Media.GPUShare.Android.csproj", "src/Backends/LingFan.Media.Backends.OpenHarmony/LingFan.Media.Backends.OpenHarmony.csproj", "src/Outputs/LingFan.Media.Outputs.OHAudio/LingFan.Media.Outputs.OHAudio.csproj", "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoColorInfo.cs"]
 symbols: ["IVideoRenderer", "IAudioOutput", "IFrameResource", "VideoFrame", "VideoColorInfo", "ColorStandard", "ColorRange", "ColorTransfer", "GPUApiType"]
 lang: en
 ---
@@ -24,6 +24,7 @@ components present, not yet complete; **Not available** = no implementation.
 | Android | Validated (on device) | MediaCodec (hardware `c2` preferred) | Skia GPU via GLES / EGL bridge | OpenSL ES, AAudio | MediaCodec → Surface / AHardwareBuffer → GLES/EGL → Skia same-device sampling; ByteBuffer CPU fallback retained |
 | macOS | Validated (Mac Catalyst and native macOS, VM) | Apple (VideoToolbox / AudioToolbox), FFmpeg, LibVLC | Metal (validated via Mac Catalyst, AwAUI and Avalonia) | CoreAudio (validated), AVAudioEngine / AudioUnit | VideoToolbox → IOSurface → Metal validated on x86_64 VM; AwAUI and Avalonia composition zero-copy paths validated |
 | iOS | Validated on the x86_64 simulator; real-device hardware decode pending | Apple (implemented) | Metal (validated on the simulator) | AVAudioEngine / AudioUnit | AwAUI Metal → IOSurface zero-copy validated on the simulator; Avalonia falls back to CPU Skia where ICompositionGpuInterop is unavailable |
+| **OpenHarmony / HarmonyOS NEXT** | Implemented (emulator-validated) | OpenHarmony (AVSource / AVDemuxer + AVCodec, buffer mode) | AwAUI probe (ArkTS XComponent + GLES, CPU bitmap) | OHAudio | Not implemented: CPU software frames |
 
 WebRTC and GStreamer are explicitly out of scope (see [Backends](/guide/backends)).
 
@@ -89,6 +90,19 @@ simulator does not provide a hardware VideoToolbox decoder, so real-device
 hardware decode is still pending. Apple Silicon, and the FFmpeg / LibVLC backends
 on macOS, are not yet validated.
 
+## OpenHarmony / HarmonyOS NEXT
+
+The OpenHarmony backend (AVSource / AVDemuxer + AVCodec, buffer mode) delivers
+CPU software frames. Register it explicitly with `AddOpenHarmony()`: NativeAOT
+output carries a `linux-musl-*` RID, so OS auto-detection cannot identify
+OpenHarmony. OHAudio output is available through `AddOHAudioOutput()`.
+
+Decoding and presentation are validated on an x86_64 API 26 HarmonyOS emulator:
+the AwAUI probe hosts a `GpuViewport` in an ArkTS `XComponent` + OpenGL ES surface
+and presents bitmaps produced by `AwAuiVideoPresenter`. The emulator registers no
+hardware codec components, so hardware decode, GPU zero-copy, and real-device
+behavior (including the sandbox seccomp interception) remain unverified.
+
 ## Choosing components for a target
 
 Register the renderer and audio output that match the platform:
@@ -100,6 +114,7 @@ Register the renderer and audio output that match the platform:
 | Android | Skia GPU presenter (UI layer) | OpenSL ES / AAudio output |
 | macOS | Metal renderer (`AddMauiVideoRenderer()` for MAUI, `AddMetalRenderer()` + `AddAwAuiVideoRenderer()` for AwAUI, `AddCompositionRenderer()` for Avalonia) | CoreAudio (`AddCoreAudioOutput()`) |
 | iOS | Metal renderer (`AddMauiVideoRenderer()` for MAUI, `AddMetalRenderer()` + `AddAwAuiVideoRenderer()` for AwAUI) | AVAudioEngine / AudioUnit (`AddAvAudioEngineOutput()`) |
+| OpenHarmony / HarmonyOS NEXT | AwAUI probe (`GpuViewport` + `AwAuiVideoPresenter`, CPU bitmap) | OHAudio (`AddOHAudioOutput()`) |
 
 The decoding backend (`AddFFmpeg()`, `AddMediaFoundation()`, `AddVLCNative()`,
 MediaCodec) is chosen independently of the renderer; see [Backends](/guide/backends).

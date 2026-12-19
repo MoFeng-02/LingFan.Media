@@ -18,7 +18,7 @@
 
 <p align="center">中文 · <a href="/README.md">English</a></p>
 
-> **状态**：基于 .NET 10 活跃开发，公开 API 仍在演进。版本由 tag 驱动发布，当前版本以徽章与 [Releases](https://github.com/MoFeng-02/LingFan.Media/releases) 为准；鸿蒙接入进行中，尚未发布。
+> **状态**：基于 .NET 10 活跃开发，公开 API 仍在演进。版本由 tag 驱动发布，当前版本以徽章与 [Releases](https://github.com/MoFeng-02/LingFan.Media/releases) 为准。
 
 ## 不是传统媒体库
 
@@ -118,13 +118,13 @@ services.AddLingFanMedia()
 | **Android**                      | MediaCodec（`c2` 硬解优先）                                | Skia GPU（经 GLES / EGL 桥）                   | OpenSL ES、AAudio         | Surface → AHardwareBuffer → 同设备直接采样                    | 真机已验证                           |
 | **macOS**                        | Apple（VideoToolbox / AudioToolbox）                       | Metal                                          | CoreAudio                 | VideoToolbox → IOSurface → Metal 直接采样                     | 已验证（Mac Catalyst、原生 macOS，x86_64 虚拟机） |
 | **iOS**                          | Apple                                                      | Metal                                          | AVAudioEngine / AudioUnit | VideoToolbox → IOSurface → Metal                              | iOS 模拟器已验证（x86_64）；真机硬解待验证 |
-| **OpenHarmony / HarmonyOS NEXT** | OpenHarmony（AVSource / AVDemuxer + AVCodec，Buffer 模式） | 探针内上屏（ArkTS XComponent），库内渲染器待做 | 待接入（OHAudio）         | 未做：当前交付 CPU 软件帧                                     | 模拟器已跑通解码与上屏，真机未验证   |
+| **OpenHarmony / HarmonyOS NEXT** | OpenHarmony（AVSource / AVDemuxer + AVCodec，Buffer 模式） | AwAUI 探针（ArkTS XComponent + GLES，CPU 位图） | OHAudio                   | 未做：当前交付 CPU 软件帧                                     | 模拟器已跑通解码与上屏，真机未验证   |
 
 - **零拷贝的定义**：帧从解码器出来到上屏，全程是 GPU 资源，不经系统内存往返。导入被驱动拒绝时自动回落 CPU 传输——CPU 回退慢是可以接受的代价，「GPU 没被用上」才不可接受。
 - **GPU 自动同厂商对齐**：混合显卡场景下 Vulkan 物理设备对齐到 D3D11 默认适配器。跨厂商导入受制于 tiling 布局的厂商私有语义，不做尝试。
 - **LibVLC 3.x 没有零拷贝**：它的回调 API 只交付 CPU 像素；真零拷贝要等 libvlc 4.0。
 - **Apple 链路已在 x86_64 macOS 虚拟机上验证 Mac Catalyst、原生 macOS 宿主与 iOS 模拟器**：原生 macOS 的 AwAUI（Metal → IOSurface）与 Avalonia（Composition + MTLSharedEvent 时间线信号量）均已跑通；iOS 模拟器上 AwAUI 走 Metal → IOSurface 零拷贝，Avalonia 12 当前 iOS 后端不提供 ICompositionGpuInterop，回退 Skia CPU 呈现。Apple Silicon 与 iOS 真机硬解仍未验证；macOS 上的 FFmpeg / LibVLC 也未验证。
-- **鸿蒙目前只有模拟器结论**：HarmonyOS 模拟器（x86_64，API 26）上解码与上屏已经跑通，但模拟器不注册任何硬件编解码组件，硬解与零拷贝无法在上面验证，只能等真机；真机所需的 seccomp 拦截层也还没接入。即便命中硬件解码器，当前交付的仍是 Buffer 模式的 CPU 软件帧。
+- **鸿蒙目前只有模拟器结论**：HarmonyOS 模拟器（x86_64，API 26）上解码与上屏已经跑通，但模拟器不注册任何硬件编解码组件，硬解与零拷贝无法在上面验证，只能等真机；真机上的沙箱 seccomp 拦截仍需验证。即便命中硬件解码器，当前交付的仍是 Buffer 模式的 CPU 软件帧。
 - **鸿蒙必须显式注册**：NativeAOT 产物的 RID 是 `linux-musl-*`，操作系统自动探测认不出鸿蒙，宿主要显式 `AddOpenHarmony()`。运行时只用官方 .NET SDK 的 NativeAOT 加 NDK 交叉链接，不依赖第三方运行时移植。
 - **WebRTC 与 GStreamer 明确不在范围内。**
 
@@ -139,7 +139,7 @@ services.AddLingFanMedia()
 | 装配       | `Extensions`                                                                                                              | 组合根 `AddLingFanMedia()` 与后端回退工厂          |
 | 后端       | `Backends.FFmpeg` · `MediaFoundation` · `VLCNative` · `MediaCodec` · `Apple` · `OpenHarmony`                              | 解封装 + 解码                                      |
 | 渲染       | `Renderers.D3D11` · `Vulkan` · `OpenGL` · `OpenGLES` · `Metal`                                                            | 把帧交给平台合成器                                 |
-| 音频输出   | `Outputs.Wasapi` · `OpenAL` · `AAudio` · `OpenSles` · `CoreAudio` · `AvAudioEngine` · `AppleAudioUnit`                    | 把 PCM 推到设备                                    |
+| 音频输出   | `Outputs.Wasapi` · `OpenAL` · `AAudio` · `OpenSles` · `OHAudio` · `CoreAudio` · `AvAudioEngine` · `AppleAudioUnit`         | 把 PCM 推到设备                                    |
 | GPU 互操作 | `GPUShare.D3D11` · `EGL` · `Vulkan` · `Android` · `Apple`                                                                 | 共享表面与设备对齐，只做互操作                     |
 | 宿主       | `Avalonia` · `Avalonia.Android` · `AwAUI` · `Maui` · `Presenters`                                                         | 上屏最后一步在宿主手里                             |
 

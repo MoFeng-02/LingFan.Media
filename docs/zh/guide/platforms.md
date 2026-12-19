@@ -1,6 +1,6 @@
 ---
 title: 平台支持
-sources: ["README.zh.md", "src/Backends/LingFan.Media.Backends.FFmpeg/LingFan.Media.Backends.FFmpeg.csproj", "src/Backends/LingFan.Media.Backends.MediaCodec/LingFan.Media.Backends.MediaCodec.csproj", "src/Backends/LingFan.Media.Backends.MediaFoundation/LingFan.Media.Backends.MediaFoundation.csproj", "src/Backends/LingFan.Media.Backends.Apple/LingFan.Media.Backends.Apple.csproj", "src/Renderers/LingFan.Media.Renderers.Vulkan/LingFan.Media.Renderers.Vulkan.csproj", "src/Renderers/LingFan.Media.Renderers.Metal/LingFan.Media.Renderers.Metal.csproj", "src/Outputs/LingFan.Media.Outputs.Wasapi/LingFan.Media.Outputs.Wasapi.csproj", "src/Outputs/LingFan.Media.Outputs.OpenAL/LingFan.Media.Outputs.OpenAL.csproj", "src/Outputs/LingFan.Media.Outputs.AAudio/LingFan.Media.Outputs.AAudio.csproj", "src/GPUShare/LingFan.Media.GPUShare.Android/LingFan.Media.GPUShare.Android.csproj", "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoColorInfo.cs"]
+sources: ["README.zh.md", "src/Backends/LingFan.Media.Backends.FFmpeg/LingFan.Media.Backends.FFmpeg.csproj", "src/Backends/LingFan.Media.Backends.MediaCodec/LingFan.Media.Backends.MediaCodec.csproj", "src/Backends/LingFan.Media.Backends.MediaFoundation/LingFan.Media.Backends.MediaFoundation.csproj", "src/Backends/LingFan.Media.Backends.Apple/LingFan.Media.Backends.Apple.csproj", "src/Renderers/LingFan.Media.Renderers.Vulkan/LingFan.Media.Renderers.Vulkan.csproj", "src/Renderers/LingFan.Media.Renderers.Metal/LingFan.Media.Renderers.Metal.csproj", "src/Outputs/LingFan.Media.Outputs.Wasapi/LingFan.Media.Outputs.Wasapi.csproj", "src/Outputs/LingFan.Media.Outputs.OpenAL/LingFan.Media.Outputs.OpenAL.csproj", "src/Outputs/LingFan.Media.Outputs.AAudio/LingFan.Media.Outputs.AAudio.csproj", "src/GPUShare/LingFan.Media.GPUShare.Android/LingFan.Media.GPUShare.Android.csproj", "src/Backends/LingFan.Media.Backends.OpenHarmony/LingFan.Media.Backends.OpenHarmony.csproj", "src/Outputs/LingFan.Media.Outputs.OHAudio/LingFan.Media.Outputs.OHAudio.csproj", "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoColorInfo.cs"]
 symbols: ["IVideoRenderer", "IAudioOutput", "IFrameResource", "VideoFrame", "VideoColorInfo", "ColorStandard", "ColorRange", "ColorTransfer", "GPUApiType"]
 lang: zh
 ---
@@ -20,6 +20,7 @@ lang: zh
 | Android | 已验证（真机） | MediaCodec（优先硬件 `c2`） | 经 GLES / EGL 桥接的 Skia GPU | OpenSL ES、AAudio | MediaCodec → Surface / AHardwareBuffer → GLES/EGL → 同设备 Skia 采样；保留 ByteBuffer CPU 回落 |
 | macOS | 已验证（Mac Catalyst 与原生 macOS，虚拟机） | Apple（VideoToolbox / AudioToolbox）、FFmpeg、LibVLC | Metal（经 Mac Catalyst、AwAUI 与 Avalonia 验证） | CoreAudio（已验证）、AVAudioEngine / AudioUnit | VideoToolbox → IOSurface → Metal 已在 x86_64 虚拟机验证；AwAUI 与 Avalonia 的合成零拷贝路径已验证 |
 | iOS | x86_64 模拟器已验证；真机硬解待验证 | Apple（已实现） | Metal（模拟器已验证） | AVAudioEngine / AudioUnit（已实现） | 模拟器上 AwAUI 的 Metal → IOSurface 零拷贝已验证；Avalonia 在缺少 ICompositionGpuInterop 时回退 CPU Skia 呈现 |
+| **OpenHarmony / HarmonyOS NEXT** | 已实现（模拟器已验证） | OpenHarmony（AVSource / AVDemuxer + AVCodec，Buffer 模式） | AwAUI 探针（ArkTS XComponent + GLES，CPU 位图） | OHAudio | 未做：CPU 软件帧 |
 
 WebRTC 与 GStreamer 明确不在范围（见[解码后端](/zh/guide/backends)）。
 
@@ -53,6 +54,17 @@ flowchart LR
 
 iOS 已在 x86_64 模拟器上跑通同一套 Apple 后端：AwAUI 走 Metal → IOSurface 零拷贝路径；Avalonia 12 在模拟器上不提供 `ICompositionGpuInterop`，回退到 CPU Skia 呈现。模拟器没有可用的 VideoToolbox 硬件解码器，真机硬解仍待验证。Apple Silicon 以及 macOS 上的 FFmpeg / LibVLC 后端也尚未验证。
 
+## OpenHarmony / HarmonyOS NEXT
+
+OpenHarmony 后端（AVSource / AVDemuxer + AVCodec，Buffer 模式）交付 CPU 软件帧。
+NativeAOT 产物的 RID 是 `linux-musl-*`，操作系统自动探测认不出鸿蒙，宿主要显式
+调用 `AddOpenHarmony()`。音频输出通过 `AddOHAudioOutput()` 使用 OHAudio。
+
+解码与上屏已在 x86_64 API 26 HarmonyOS 模拟器上验证：AwAUI 探针在 ArkTS
+`XComponent` + OpenGL ES 表面上承载 `GpuViewport`，经 `AwAuiVideoPresenter`
+发布 CPU 位图。模拟器不注册任何硬件编解码组件，因此硬解、GPU 零拷贝与真机行为
+（包括沙箱 seccomp 拦截）仍待真机验证。
+
 ## 按目标选择组件
 
 注册与平台匹配的渲染器与音频输出：
@@ -64,5 +76,6 @@ iOS 已在 x86_64 模拟器上跑通同一套 Apple 后端：AwAUI 走 Metal →
 | Android | Skia GPU 呈现器（UI 层） | OpenSL ES / AAudio 输出 |
 | macOS | Metal 渲染器（MAUI：`AddMauiVideoRenderer()`；AwAUI：`AddMetalRenderer()` + `AddAwAuiVideoRenderer()`；Avalonia：`AddCompositionRenderer()`） | CoreAudio（`AddCoreAudioOutput()`） |
 | iOS | Metal 渲染器（MAUI：`AddMauiVideoRenderer()`；AwAUI：`AddMetalRenderer()` + `AddAwAuiVideoRenderer()`） | AVAudioEngine / AudioUnit（`AddAvAudioEngineOutput()`） |
+| OpenHarmony / HarmonyOS NEXT | AwAUI 探针（`GpuViewport` + `AwAuiVideoPresenter`，CPU 位图） | OHAudio（`AddOHAudioOutput()`） |
 
 解码后端（`AddFFmpeg()`、`AddMediaFoundation()`、`AddVLCNative()`、MediaCodec）独立于渲染器选择；见[解码后端](/zh/guide/backends)。

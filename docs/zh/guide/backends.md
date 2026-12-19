@@ -1,6 +1,6 @@
 ---
 title: 解码后端
-sources: ["src/Backends/LingFan.Media.Backends.FFmpeg/FFmpegExtensions.cs", "src/Backends/LingFan.Media.Backends.FFmpeg/Decoders/FFmpegVideoDecoder.cs", "src/Backends/LingFan.Media.Backends.FFmpeg/Demuxer/FFmpegDemuxer.cs", "src/Backends/LingFan.Media.Backends.MediaCodec/LingFan.Media.Backends.MediaCodec.csproj", "src/Backends/LingFan.Media.Backends.MediaFoundation/LingFan.Media.Backends.MediaFoundation.csproj", "src/Backends/LingFan.Media.Backends.VLCNative/LingFan.Media.Backends.VLCNative.csproj", "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Demuxer/IMediaDemuxer.cs"]
+sources: ["src/Backends/LingFan.Media.Backends.FFmpeg/FFmpegExtensions.cs", "src/Backends/LingFan.Media.Backends.FFmpeg/Decoders/FFmpegVideoDecoder.cs", "src/Backends/LingFan.Media.Backends.FFmpeg/Demuxer/FFmpegDemuxer.cs", "src/Backends/LingFan.Media.Backends.MediaCodec/LingFan.Media.Backends.MediaCodec.csproj", "src/Backends/LingFan.Media.Backends.MediaFoundation/LingFan.Media.Backends.MediaFoundation.csproj", "src/Backends/LingFan.Media.Backends.OpenHarmony/LingFan.Media.Backends.OpenHarmony.csproj", "src/Backends/LingFan.Media.Backends.VLCNative/LingFan.Media.Backends.VLCNative.csproj", "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Demuxer/IMediaDemuxer.cs"]
 symbols: ["IMediaDemuxer", "IMediaDemuxerFactory", "IVideoDecoder", "IAudioDecoder", "IMediaSource", "IMediaStream", "IFrameChannel", "MediaBackendUnsupportedException"]
 lang: zh
 ---
@@ -53,6 +53,7 @@ flowchart TD
 | Android | MediaCodec | 可用（真机已验证） |
 | Apple（macOS / iOS） | VideoToolbox / AudioToolbox | macOS：可用（Mac Catalyst 与原生 macOS AwAUI/Avalonia 已在 x86_64 虚拟机验证）；iOS：模拟器已验证（x86_64），真机硬解待验证 |
 | Linux | 无原生 | 使用 FFmpeg 配 VAAPI 硬解 |
+| OpenHarmony / HarmonyOS NEXT | OpenHarmony NDK（AVSource / AVDemuxer + AVCodec，Buffer 模式） | 模拟器验证（x86_64 API 26）；CPU 软件帧，真机硬解与零拷贝待验证 |
 
 ## 未实现
 
