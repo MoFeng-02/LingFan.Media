@@ -63,7 +63,7 @@ public static unsafe partial class D3D11Interop
 
     private const uint DXGI_FORMAT_B8G8R8A8_UNORM = 87;
     private const uint D3D11_BIND_RENDER_TARGET = 0x20;
-    private const uint D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX = 0x2;
+    private const uint D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX = 0x100;
     private const uint D3D11_RESOURCE_MISC_SHARED_NTHANDLE = 0x800;
     private const uint D3D11_CREATE_DEVICE_BGRA_SUPPORT = 0x20;
     private const uint D3D11_CREATE_DEVICE_VIDEO_SUPPORT = 0x800;
