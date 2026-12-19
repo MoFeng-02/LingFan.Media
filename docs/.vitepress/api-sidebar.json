@@ -365,6 +365,20 @@
               ]
             },
             {
+              "text": "Presenters",
+              "collapsed": true,
+              "items": [
+                {
+                  "text": "IGpuPresenter",
+                  "link": "/api/abstractions/interfaces-presenters-igpupresenter"
+                },
+                {
+                  "text": "IGpuPresenterFactory",
+                  "link": "/api/abstractions/interfaces-presenters-igpupresenterfactory"
+                }
+              ]
+            },
+            {
               "text": "Renderers",
               "collapsed": true,
               "items": [
@@ -957,6 +971,20 @@
                 {
                   "text": "MediaBackendUnsupportedException",
                   "link": "/zh/api/abstractions/interfaces-player-mediabackendunsupportedexception"
+                }
+              ]
+            },
+            {
+              "text": "Presenters",
+              "collapsed": true,
+              "items": [
+                {
+                  "text": "IGpuPresenter",
+                  "link": "/zh/api/abstractions/interfaces-presenters-igpupresenter"
+                },
+                {
+                  "text": "IGpuPresenterFactory",
+                  "link": "/zh/api/abstractions/interfaces-presenters-igpupresenterfactory"
                 }
               ]
             },

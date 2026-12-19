@@ -12,8 +12,8 @@
       "dir": "src/Infrastructure/LingFan.Media.Extensions"
     }
   ],
-  "typeCount": 120,
-  "pageCount": 108,
+  "typeCount": 122,
+  "pageCount": 110,
   "types": [
     {
       "name": "AspectRatioMode",
@@ -1657,7 +1657,7 @@
         "MatchesDeviceUuid",
         "MatchesDeviceLuid"
       ],
-      "sourceHash": "c0ac3893721f1dd24e01bfc519352c08275a4e26b398310f5808c9e53c7d0ad5",
+      "sourceHash": "5254aa4304131278743bd77851d37f0134bea5e74f768cab0097d826758b7f19",
       "project": "abstractions"
     },
     {
@@ -1695,7 +1695,7 @@
         "VulkanOpaquePosixFileDescriptor",
         "MetalSharedEvent"
       ],
-      "sourceHash": "c0ac3893721f1dd24e01bfc519352c08275a4e26b398310f5808c9e53c7d0ad5",
+      "sourceHash": "5254aa4304131278743bd77851d37f0134bea5e74f768cab0097d826758b7f19",
       "project": "abstractions"
     },
     {
@@ -1738,7 +1738,7 @@
         "Semaphores",
         "None"
       ],
-      "sourceHash": "c0ac3893721f1dd24e01bfc519352c08275a4e26b398310f5808c9e53c7d0ad5",
+      "sourceHash": "5254aa4304131278743bd77851d37f0134bea5e74f768cab0097d826758b7f19",
       "project": "abstractions"
     },
     {
@@ -1834,7 +1834,7 @@
       "pageZh": "zh/api/abstractions/models-gpu-sharedgpusyncmodel",
       "symbol": "LingFan.Media.Abstractions.struct",
       "members": [],
-      "sourceHash": "c0ac3893721f1dd24e01bfc519352c08275a4e26b398310f5808c9e53c7d0ad5",
+      "sourceHash": "5254aa4304131278743bd77851d37f0134bea5e74f768cab0097d826758b7f19",
       "project": "abstractions"
     },
     {
@@ -2181,6 +2181,38 @@
       ],
       "sourceHash": "1f7909fa19b088439df5f163e6304bf2b054a2c0359048c340811e19cc5249d2",
       "project": "extensions"
+    },
+    {
+      "name": "IGpuPresenter",
+      "kind": "interface",
+      "namespace": "LingFan.Media.Presenters",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Presenters/IGpuPresenter.cs",
+      "page": "api/abstractions/interfaces-presenters-igpupresenter",
+      "pageZh": "zh/api/abstractions/interfaces-presenters-igpupresenter",
+      "symbol": "LingFan.Media.Presenters.IGpuPresenter",
+      "members": [
+        "Initialize",
+        "Present",
+        "Clear",
+        "Resize"
+      ],
+      "sourceHash": "60039285fb772fbd8fbdbf30a98d55f937c0a79bcc7e401e3ae47152dc4c57ea",
+      "project": "abstractions"
+    },
+    {
+      "name": "IGpuPresenterFactory",
+      "kind": "interface",
+      "namespace": "LingFan.Media.Presenters",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Presenters/IGpuPresenterFactory.cs",
+      "page": "api/abstractions/interfaces-presenters-igpupresenterfactory",
+      "pageZh": "zh/api/abstractions/interfaces-presenters-igpupresenterfactory",
+      "symbol": "LingFan.Media.Presenters.IGpuPresenterFactory",
+      "members": [
+        "Create",
+        "PresenterType"
+      ],
+      "sourceHash": "f7dfd31d09acf1c5dde84e4745575f8a795bca5f579e1d58f4775d8b98f59c1b",
+      "project": "abstractions"
     }
   ],
   "pages": [
@@ -2870,6 +2902,26 @@
       ]
     },
     {
+      "page": "api/abstractions/interfaces-presenters-igpupresenter",
+      "pageZh": "zh/api/abstractions/interfaces-presenters-igpupresenter",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Presenters/IGpuPresenter.cs",
+      "sourceHash": "60039285fb772fbd8fbdbf30a98d55f937c0a79bcc7e401e3ae47152dc4c57ea",
+      "project": "abstractions",
+      "types": [
+        "IGpuPresenter"
+      ]
+    },
+    {
+      "page": "api/abstractions/interfaces-presenters-igpupresenterfactory",
+      "pageZh": "zh/api/abstractions/interfaces-presenters-igpupresenterfactory",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Presenters/IGpuPresenterFactory.cs",
+      "sourceHash": "f7dfd31d09acf1c5dde84e4745575f8a795bca5f579e1d58f4775d8b98f59c1b",
+      "project": "abstractions",
+      "types": [
+        "IGpuPresenterFactory"
+      ]
+    },
+    {
       "page": "api/abstractions/interfaces-renderers-irendererhealth",
       "pageZh": "zh/api/abstractions/interfaces-renderers-irendererhealth",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Renderers/IRendererHealth.cs",
@@ -3085,7 +3137,7 @@
       "page": "api/abstractions/models-gpu-sharedgpusyncmodel",
       "pageZh": "zh/api/abstractions/models-gpu-sharedgpusyncmodel",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Gpu/SharedGpuSyncModel.cs",
-      "sourceHash": "c0ac3893721f1dd24e01bfc519352c08275a4e26b398310f5808c9e53c7d0ad5",
+      "sourceHash": "5254aa4304131278743bd77851d37f0134bea5e74f768cab0097d826758b7f19",
       "project": "abstractions",
       "types": [
         "SharedGpuSyncMode",

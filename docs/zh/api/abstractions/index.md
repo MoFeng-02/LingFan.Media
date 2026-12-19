@@ -54,6 +54,8 @@ generator: "scripts/gen-api.mjs"
 | [`IFrameSink`](/zh/api/abstractions/interfaces-core-iframechannel) | interface | 视频帧消费者（Sink）。所有视频末端——无头计算、Skia 软渲染、D3D11 零拷贝 GPU 呈现——均实现本接口， 经统一 `IFrameChannel` 订阅消费。有头与无头走同一条通道， 差异仅在终端动作（上屏 / 喂算法）与能力（能否消费 GPU 纹理帧）。 |
 | [`IGpuDeviceContext`](/zh/api/abstractions/interfaces-gpu-igpudevicecontext) | interface | 中立 GPU 设备上下文契约（跨层共享，零外部引用）。 |
 | [`IGpuFrameProducer`](/zh/api/abstractions/interfaces-frames-igpuframeproducer) | interface | 中立 GPU 帧生产者桥：由渲染器程序集实现并注册为 Singleton，解码后端仅依赖此抽象。 |
+| [`IGpuPresenter`](/zh/api/abstractions/interfaces-presenters-igpupresenter) | interface | 中立的视频 GPU 呈现接口。将 `IVideoRenderer`（D3D11 / Vulkan / OpenGL / Metal 等）的帧 合成到窗口 SwapChain，与具体 UI 框架（Avalonia 等）解耦。 |
+| [`IGpuPresenterFactory`](/zh/api/abstractions/interfaces-presenters-igpupresenterfactory) | interface | GPU 呈现器工厂。供宿主通过 DI 注册/替换默认 `IGpuPresenter` 实现（如 D3D11GpuPresenter）。 |
 | [`IGpuTextureResource`](/zh/api/abstractions/interfaces-frames-igputextureresource) | interface | 中立 GPU 纹理帧资源契约（跨层共享，零外部引用）。 |
 | [`IHeadlessAudioConsumer`](/zh/api/abstractions/interfaces-consumers-iheadlessaudioconsumer) | interface | 无头音频消费契约（后端数据处理）。`AudioFrame` 经此交给下游计算，不播放到设备。 简单场景可直接用 `Action{T}` 订阅 `AudioDataAvailable`，无需本接口； 本接口用于需要结构化生命周期 / 批量汇聚的场景（配合 `LingFan.Media.Consumers.ProcessingAudioSink`）。 |
 | [`IHeadlessFrameConsumer`](/zh/api/abstractions/interfaces-consumers-iheadlessframeconsumer) | interface | 无头帧消费契约（后端数据处理）。`VideoFrame` 经此交给下游计算，不渲染、不显示。 简单场景可直接用 `Action{T}` 订阅 `VideoFrameAvailable`，无需本接口； 本接口用于需要结构化生命周期 / 批量汇聚的场景（配合 `LingFan.Media.Consumers.ProcessingFrameSink`）。 |
