@@ -50,7 +50,9 @@ public enum SharedGpuSemaphoreKind
 /// <param name="ConsumerSignalHandle">
 /// 消费方<b>发信</b>的信号量句柄——由消费方在采样完成后 signal，表示「表面已归还，生产者可覆写」。
 /// </param>
-/// <param name="Kind">句柄类型。</param>
+    /// <param name="Kind">句柄类型。</param>
+    /// <param name="WaitValue">时间线信号量等待值（0 表示二进制信号量模型，不使用值）。</param>
+    /// <param name="SignalValue">时间线信号量发信值（0 表示二进制信号量模型，不使用值）。</param>
 /// <remarks>
 /// <para><b>生命周期</b>：信号量是<b>长期对象</b>，跨帧复用，随 <see cref="ISharedGpuSurfaceSource"/> 一同创建与释放；消费方只需导入一次。</para>
 /// <para><b>纯数据</b>：不持有所有权，不可释放。</para>
@@ -58,10 +60,15 @@ public enum SharedGpuSemaphoreKind
 public readonly record struct SharedGpuSemaphorePair(
     IntPtr ConsumerWaitHandle,
     IntPtr ConsumerSignalHandle,
-    SharedGpuSemaphoreKind Kind)
+    SharedGpuSemaphoreKind Kind,
+    ulong WaitValue = 0,
+    ulong SignalValue = 0)
 {
     /// <summary>两个句柄是否均有效。</summary>
     public bool IsValid => ConsumerWaitHandle != IntPtr.Zero && ConsumerSignalHandle != IntPtr.Zero;
+
+    /// <summary>是否携带时间线信号量等待/发信值（<see cref="WaitValue"/> 与 <see cref="SignalValue"/> 均非 0）。</summary>
+    public bool IsTimeline => WaitValue != 0 && SignalValue != 0;
 }
 
 /// <summary>

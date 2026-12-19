@@ -119,10 +119,14 @@ internal sealed partial class CompositionVideoRenderer
                 imported = _imported!;
             }
 
-            // 信号量（仅 Semaphores 模型）：与源同生命周期，导入一次（非每帧），供 UpdateWithSemaphoresAsync 使用。
-            if (_source.SyncMode == SharedGpuSyncMode.Semaphores && _waitSem is null)
+            // 信号量（仅 Semaphores 模型）：与源同生命周期，导入一次（非每帧），供
+            // UpdateWithSemaphoresAsync / UpdateWithTimelineSemaphoresAsync 使用。
+            SharedGpuSemaphorePair? semaphorePair = _source.SyncMode == SharedGpuSyncMode.Semaphores
+                ? _source.Semaphores
+                : null;
+            if (semaphorePair is not null && _waitSem is null)
             {
-                var sem = _source.Semaphores;
+                var sem = semaphorePair;
                 if (sem is not { IsValid: true })
                 {
                     _logger.LogWarning("CompositionVideoRenderer Semaphores 模型但信号量无效，跳过本帧（帧={Seq}）。", seq);
@@ -172,7 +176,11 @@ internal sealed partial class CompositionVideoRenderer
             DiagSubmitted(seq, writeQpc);
             long submitQpc = Stopwatch.GetTimestamp();
             Task present = _source.SyncMode == SharedGpuSyncMode.Semaphores && _waitSem is not null && _signalSem is not null
-                ? _drawingSurface.UpdateWithSemaphoresAsync(imported, _waitSem, _signalSem)
+                ? semaphorePair is { IsTimeline: true } timeline
+                    // Metal（Avalonia Skia Metal）只实现时间线信号量；按源给出的等待/发信值提交。
+                    ? _drawingSurface.UpdateWithTimelineSemaphoresAsync(
+                        imported, _waitSem, timeline.WaitValue, _signalSem, timeline.SignalValue)
+                    : _drawingSurface.UpdateWithSemaphoresAsync(imported, _waitSem, _signalSem)
                 : _source.SyncMode == SharedGpuSyncMode.None
                     // 无显式同步（Android）：由 Avalonia 合成器平台层（UpdateAsync）自管跨端同步，
                     // 走 UpdateWithAutomaticSync 路径（sync=None）。

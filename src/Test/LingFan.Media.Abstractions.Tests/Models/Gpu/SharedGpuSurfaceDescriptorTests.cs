@@ -210,4 +210,29 @@ public sealed class SharedGpuSurfaceDescriptorTests
 
         pair.IsValid.Should().BeTrue();
     }
+
+    /// <summary>Metal 时间线信号量对携带等待/发信值时进入时间线提交路径。</summary>
+    [Fact]
+    public void SemaphorePair_MetalTimelineValues_IsTimeline()
+    {
+        var pair = new SharedGpuSemaphorePair((IntPtr)11, (IntPtr)12,
+            SharedGpuSemaphoreKind.MetalSharedEvent, WaitValue: 7, SignalValue: 9);
+
+        pair.IsValid.Should().BeTrue();
+        pair.IsTimeline.Should().BeTrue();
+        pair.WaitValue.Should().Be(7UL);
+        pair.SignalValue.Should().Be(9UL);
+    }
+
+    /// <summary>未携带时间线值的既有二进制信号量对保持非时间线语义。</summary>
+    [Fact]
+    public void SemaphorePair_WithoutTimelineValues_IsNotTimeline()
+    {
+        var pair = new SharedGpuSemaphorePair((IntPtr)11, (IntPtr)12,
+            SharedGpuSemaphoreKind.VulkanOpaqueNtHandle);
+
+        pair.IsTimeline.Should().BeFalse();
+        pair.WaitValue.Should().Be(0UL);
+        pair.SignalValue.Should().Be(0UL);
+    }
 }

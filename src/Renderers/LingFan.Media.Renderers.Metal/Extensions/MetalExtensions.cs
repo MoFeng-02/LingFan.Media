@@ -65,6 +65,9 @@ public static class MetalExtensions
             builder.Services.AddSingleton<MetalGpuFrameProducer>();
             builder.Services.AddSingleton<IGpuFrameProducer>(sp => sp.GetRequiredService<MetalGpuFrameProducer>());
             builder.Services.AddSingleton<IGpuDeviceContext>(sp => sp.GetRequiredService<MetalGpuFrameProducer>());
+            builder.Services.AddSingleton<MetalSharedSurfaceSourceFactory>();
+            builder.Services.AddSingleton<ISharedGpuSurfaceSourceFactory>(
+                sp => sp.GetRequiredService<MetalSharedSurfaceSourceFactory>());
         }
 
         // 自动选择：仅当 DefaultVideoRenderer 尚为空时设 Metal 为默认（先到先得）。
