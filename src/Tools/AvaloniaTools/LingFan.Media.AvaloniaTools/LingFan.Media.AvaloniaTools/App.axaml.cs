@@ -2,10 +2,12 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using LingFan.Media.Abstractions;
 using LingFan.Media.Avalonia;
 using LingFan.Media.AvaloniaTools.ViewModels;
 using LingFan.Media.AvaloniaTools.Views;
+using LingFan.Media.Backends.Apple;
 using LingFan.Media.Backends.FFmpeg;
 using LingFan.Media.Backends.MediaFoundation;
 using LingFan.Media.Backends.VLCNative;
@@ -14,8 +16,11 @@ using LingFan.Media.Extensions;
 using LingFan.Media.Outputs.Wasapi;
 using LingFan.Media.Outputs.OpenAL;
 using LingFan.Media.Outputs.OpenSLES;
+using LingFan.Media.Outputs.CoreAudio;
+using LingFan.Media.Outputs.AVAudioEngine;
 using LingFan.Media.Platforms.Linux;
 using LingFan.Media.Renderers.D3D11;
+using LingFan.Media.Renderers.Metal;
 using LingFan.Media.Renderers.Vulkan;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -27,6 +32,7 @@ public partial class App : Application
 {
     /// <summary>全局 DI 容器。VideoView.Services 与 ViewModel 均从此解析。</summary>
     public static IServiceProvider? Services { get; private set; }
+    private MainViewModel? _viewModel;
 
     /// <summary>加载 XAML 资源（框架初始化第一阶段）。</summary>
     public override void Initialize()
@@ -59,9 +65,12 @@ public partial class App : Application
         var services = new ServiceCollection();
         var builder = services
             .AddLingFanMedia()
-            .AddVulkanRenderer()
             .AddAvaloniaControls()
             .AddSkiaPresenter();
+
+        // Apple 宿主走 Metal（无 MoltenVK 依赖）；Windows / Linux / Android 保留 Vulkan 通道。
+        if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS())
+            builder.AddVulkanRenderer();
 
         // 无空域 GPU 合成上屏（CompositionVideoRenderer）：跨平台零拷贝首选路径，Skia 末级兜底。
         // 须先存在 ISharedGpuSurfaceSourceFactory——Windows=AddD3D11Renderer 注册 D3D11 源；
@@ -96,6 +105,17 @@ public partial class App : Application
                 })
                 .AddOpenALOutput();
             services.AddVaApi();
+        }
+        if (OperatingSystem.IsMacOS() || OperatingSystem.IsIOS())
+        {
+            // Apple：VideoToolbox 解码 + Metal 共享设备；Composition 经 IOSurfaceRef 导入
+            // Metal 共享表面，Skia 仍为末级兜底。
+            builder.AddApple(apple => apple.EnableVideoToolboxZeroCopy = true)
+                .AddMetalRenderer();
+            if (OperatingSystem.IsMacOS())
+                builder.AddCoreAudioOutput();
+            else
+                builder.AddAvAudioEngineOutput();
         }
         // 平台后端注册钩子：仅平台可用（如 Android 的 MediaCodec）的后端由平台入口直接引用并在此注入，
         // 共享层不引用这些后端，避免跨 TFM 传递解析落到桩实现。桌面/iOS/浏览器端未设置则为无操作。
@@ -164,18 +184,19 @@ public partial class App : Application
             }
         }
 
+        _viewModel = Services.GetRequiredService<MainViewModel>();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.MainWindow = new MainWindow
             {
-                DataContext = Services.GetRequiredService<MainViewModel>()
+                DataContext = _viewModel
             };
         }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime singleViewPlatform)
         {
             singleViewPlatform.MainView = new MainView
             {
-                DataContext = Services.GetRequiredService<MainViewModel>()
+                DataContext = _viewModel
             };
         }
 
@@ -184,6 +205,26 @@ public partial class App : Application
         // 启动后预热：吸收 WASAPI audiodg 冷启动，避免首次播放卡顿。
         // 纯优化，失败一律降级为未预热，绝不影响启动与播放。
         _ = Task.Run(() => PreheatAsync(Services!));
+
+        // 自动化验证入口：桌面用环境变量、模拟器用 SIMCTL_CHILD_ 前缀启用内置样例自动播放。
+        if (Environment.GetEnvironmentVariable("LINGFAN_AVALONIA_AUTOPLAY") == "1")
+            _ = AutoPlayAsync();
+    }
+
+    private async Task AutoPlayAsync()
+    {
+        try
+        {
+            await Task.Delay(1500).ConfigureAwait(true);
+            string? path = Services?.GetService<IBundledSampleProvider>()?.GetSamplePath();
+            if (path is null || _viewModel is null)
+                return;
+            await Dispatcher.UIThread.InvokeAsync(() => _viewModel.OpenFileCommand.ExecuteAsync(path));
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[AvaloniaTools] 自动播放失败：{ex.Message}");
+        }
     }
 
 #if DEBUG

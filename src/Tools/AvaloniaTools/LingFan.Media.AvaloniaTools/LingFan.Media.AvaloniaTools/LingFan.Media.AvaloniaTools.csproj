@@ -42,6 +42,7 @@
 		<ProjectReference Include="..\..\..\..\Infrastructure\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
 		<ProjectReference Include="..\..\..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
 		<ProjectReference Include="..\..\..\..\Renderers\LingFan.Media.Renderers.Vulkan\LingFan.Media.Renderers.Vulkan.csproj" />
+		<ProjectReference Include="..\..\..\..\Renderers\LingFan.Media.Renderers.Metal\LingFan.Media.Renderers.Metal.csproj" />
 		<ProjectReference Include="..\..\..\..\UI\Avalonia\LingFan.Media.Avalonia\LingFan.Media.Avalonia.csproj" />
 		<!-- 三后端（含 GPU 加速）+ D3D11 渲染/呈现器 + WASAPI 音频；Windows 专属项在注册处用 OperatingSystem.IsWindows 守卫。
 		     Linux 由注册处的 IsLinux 分支装配 FFmpeg（VAAPI 硬解）+ VAAPI dma_buf 导出（Platforms）+ OpenAL 音频。 -->
@@ -49,12 +50,15 @@
 		<ProjectReference Include="..\..\..\..\Backends\LingFan.Media.Backends.MediaFoundation\LingFan.Media.Backends.MediaFoundation.csproj" />
 		<!-- VLC 后端（自写 Apache-2.0 P/Invoke，零 LGPL）：解封装+解码经 SetVideoCallbacks 内存捕获 BGRA32 帧。 -->
 		<ProjectReference Include="..\..\..\..\Backends\LingFan.Media.Backends.VLCNative\LingFan.Media.Backends.VLCNative.csproj" />
+		<ProjectReference Include="..\..\..\..\Backends\LingFan.Media.Backends.Apple\LingFan.Media.Backends.Apple.csproj" />
 		<!-- Android 后端（MediaExtractor + MediaCodec）不在此引用：其为 100% Android 特化（net10.0-android），
 		     由 net10.0-android 入口工程直接引用并经 Extensions 平台注册钩子（MediaBuilderPlatformRegistrar）注入。 -->
 		<ProjectReference Include="..\..\..\..\Renderers\LingFan.Media.Renderers.D3D11\LingFan.Media.Renderers.D3D11.csproj" />
 		<ProjectReference Include="..\..\..\..\Outputs\LingFan.Media.Outputs.Wasapi\LingFan.Media.Outputs.Wasapi.csproj" />
 		<ProjectReference Include="..\..\..\..\Outputs\LingFan.Media.Outputs.OpenSles\LingFan.Media.Outputs.OpenSles.csproj" />
 		<ProjectReference Include="..\..\..\..\Outputs\LingFan.Media.Outputs.OpenAL\LingFan.Media.Outputs.OpenAL.csproj" />
+		<ProjectReference Include="..\..\..\..\Outputs\LingFan.Media.Outputs.CoreAudio\LingFan.Media.Outputs.CoreAudio.csproj" />
+		<ProjectReference Include="..\..\..\..\Outputs\LingFan.Media.Outputs.AvAudioEngine\LingFan.Media.Outputs.AvAudioEngine.csproj" />
 		<ProjectReference Include="..\..\..\..\Platforms\LingFan.Media.Platforms\LingFan.Media.Platforms.csproj" />
 		<ProjectReference Include="..\..\..\..\Presenters\LingFan.Media.Presenters\LingFan.Media.Presenters.csproj" />
 	</ItemGroup>
