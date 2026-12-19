@@ -17,9 +17,10 @@ namespace LingFan.Media.Backends.FFmpeg.Decoders;
 /// 不归纹理对象的 COM 引用计数——仅 AddRef 纹理保不住切片不被复用。
 /// 本类持有 <c>av_frame_clone</c> 出的 AVFrame（<c>buf[0]</c> 引用 +1），
 /// <see cref="Dispose"/> 时才释放，切片在渲染完成前不回池。</para>
-/// <para><b>引用计数</b>：构造时 <c>Marshal.AddRef</c> 纹理对象 + 持有克隆 AVFrame 引用；
-/// <see cref="Dispose"/> 时 <c>Marshal.Release</c> + <c>av_frame_free</c>（顺序：先放帧引用再放纹理引用，
-/// 保证纹理对象在切片回池期间仍然存活）。</para>
+/// <para><b>引用计数</b>：构造时 <c>Marshal.AddRef</c> 纹理对象 + 持有克隆 AVFrame 引用。
+/// 实现 <see cref="IShareableFrameResource"/>：托管原子计数门控底层释放——创建持有一份，TryRetain 加一、Release 减一，
+/// 归零才 <c>av_frame_free</c> + <c>Marshal.Release</c>（顺序：先放帧引用再放纹理引用，保证纹理对象在切片回池期间仍然存活）。
+/// 下游（AI 推理 / 特效 / 分析）可 Retain/Clone 跨回调零拷贝持有切片，最后一份释放才归还解码池。</para>
 /// <para><b>零拷贝链路</b>：FFmpeg D3D11VA 硬解 -> D3D11HardwareFrameResource（切片保活）
 /// -> D3D11Renderer CopySubresourceRegion -> BackBuffer -> SwapChain -> DirectComposition -> Display。</para>
 /// <para><b>ReadbackToCpu</b>：D3D11VA 硬解纹理经 Vortice 回读为 BGRA32，供 Skia 软渲染兜底路径消费，
@@ -27,8 +28,10 @@ namespace LingFan.Media.Backends.FFmpeg.Decoders;
 /// <para><b>异步策略</b>：全部同步（sync/native 分类）——COM AddRef/Release 与 IntPtr 操作均为同步，无 I/O await。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，无反射，实现中立 <see cref="IGpuTextureResource"/> 契约。</para>
 /// </remarks>
-internal sealed class D3D11HardwareFrameResource : IGpuTextureResource
+internal sealed class D3D11HardwareFrameResource : IGpuTextureResource, IShareableFrameResource
 {
+    private int _refCount = 1;
+    private Action? _onLastRelease;
     private readonly IntPtr _texturePtr;
 
     /// <summary>
@@ -149,6 +152,40 @@ internal sealed class D3D11HardwareFrameResource : IGpuTextureResource
         return LingFan.Media.GPUShare.D3D11.D3D11FrameExporter.TryExport(_texturePtr, SubresourceIndex, Width, Height, Format, out descriptor);
     }
 
+    /// <summary>当前引用计数（1=仅创建者；&gt;1=存在共享引用；0=已释放）。</summary>
+    public int RefCount => System.Threading.Volatile.Read(ref _refCount);
+
+    /// <summary>增加一份共享引用（原子）。已释放返回 false。</summary>
+    public bool TryRetain()
+    {
+        int cur;
+        do
+        {
+            cur = System.Threading.Volatile.Read(ref _refCount);
+            if (cur <= 0) return false;
+        } while (System.Threading.Interlocked.CompareExchange(ref _refCount, cur + 1, cur) != cur);
+        return true;
+    }
+
+    /// <summary>释放一份引用（原子）。归零才释放底层并触发归零续体。</summary>
+    public bool Release()
+    {
+        int cur;
+        do
+        {
+            cur = System.Threading.Volatile.Read(ref _refCount);
+            if (cur <= 0) return false;
+        } while (System.Threading.Interlocked.CompareExchange(ref _refCount, cur - 1, cur) != cur);
+        if (cur - 1 == 0) ReleaseUnderlying();
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public void SetLastReleaseCallback(Action callback) => _onLastRelease = callback;
+
+    /// <summary>释放创建者那份引用（等价 <see cref="Release"/>；归零才释放底层）。</summary>
+    public void Dispose() => Release();
+
     /// <summary>
     /// 释放池内切片引用与 COM 纹理引用。
     /// </summary>
@@ -156,9 +193,8 @@ internal sealed class D3D11HardwareFrameResource : IGpuTextureResource
     /// 顺序固定：<b>先</b>释放 AVFrame 克隆（切片回池，可被解码器复用）、<b>后</b> Release 纹理对象，
     /// 确保切片归还发生在纹理数组对象仍然存活的窗口内，避免在已销毁对象上操作。
     /// </remarks>
-    public void Dispose()
+    private void ReleaseUnderlying()
     {
-        if (_disposed) return;
         _disposed = true;
 
         // 切片保活引用：归还后解码器方可复用该 slice
@@ -168,5 +204,7 @@ internal sealed class D3D11HardwareFrameResource : IGpuTextureResource
         {
             Marshal.Release(_texturePtr);
         }
+
+        _onLastRelease?.Invoke();
     }
 }

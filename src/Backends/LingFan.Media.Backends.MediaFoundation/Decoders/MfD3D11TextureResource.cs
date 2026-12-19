@@ -12,9 +12,10 @@ namespace LingFan.Media.Backends.MediaFoundation.Decoders;
 /// <remarks>
 /// <para><b>职责</b>：包装 MF 硬解经 <c>IMFDXGIBuffer.GetResource</c> 取出的 <c>ID3D11Texture2D*</c> COM 指针，
 /// 供 <c>D3D11Renderer</c> 经 <see cref="IGpuTextureResource"/> 接口直接 GPU 拷贝（零拷贝路径），无需引用本 MF 模块。</para>
-/// <para><b>引用计数</b>：<c>GetResource</c> 内部已 <c>QueryInterface</c> 增加引用；本资源持有该引用，
-/// <see cref="Dispose"/> 时 <c>Marshal.Release</c>。无需额外 AddRef（与 FFmpeg <c>D3D11HardwareFrameResource</c> 的
-/// 重复 AddRef 不同——FFmpeg 保留自身引用，MF 的纹理引用由 GetResource 独立给出）。</para>
+/// <para><b>引用计数</b>：<c>GetResource</c> 内部已 <c>QueryInterface</c> 增加引用；本资源持有该引用。
+/// 无需额外 AddRef（与 FFmpeg <c>D3D11HardwareFrameResource</c> 的重复 AddRef 不同——FFmpeg 保留自身引用，
+/// MF 的纹理引用由 GetResource 独立给出）。实现 <see cref="IShareableFrameResource"/>：托管原子计数门控底层释放，
+/// 创建持有一份，TryRetain 加一、Release 减一，归零才释放 buffer 保活与纹理；下游可 Retain/Clone 跨回调零拷贝持有。</para>
 /// <para><b>零拷贝链路</b>：MF 硬件 MFT -> IMFSample(DXGI 纹理) -> MfD3D11TextureResource（IGpuTextureResource）
 /// -> D3D11Renderer CopySubresourceRegion -> BackBuffer -> SwapChain -> 显示（有头）；
 /// 或 -> ProcessingFrameSink OnGpu（无头 GPU 回调）。</para>
@@ -23,8 +24,10 @@ namespace LingFan.Media.Backends.MediaFoundation.Decoders;
 /// <para><b>异步策略</b>：全部同步（sync/native 分类）——COM Release 为同步原生调用，无 I/O await。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，无反射，实现中立 <see cref="IGpuTextureResource"/> 契约。</para>
 /// </remarks>
-internal sealed class MfD3D11TextureResource : IGpuTextureResource
+internal sealed class MfD3D11TextureResource : IGpuTextureResource, IShareableFrameResource
 {
+    private int _refCount = 1;
+    private Action? _onLastRelease;
     private readonly IntPtr _texturePtr;
     // DXVA 切片保活：持有提取来源的 IMFMediaBuffer 引用（GetBufferByIndex 已 AddRef）。
     // MF 解码器的表面复用由 sample/buffer 引用计数控制，ID3D11Texture2D 的 COM 引用只保
@@ -132,13 +135,46 @@ internal sealed class MfD3D11TextureResource : IGpuTextureResource
         return LingFan.Media.GPUShare.D3D11.D3D11FrameExporter.TryExport(_texturePtr, SubresourceIndex, Width, Height, Format, out descriptor);
     }
 
+    /// <summary>当前引用计数（1=仅创建者；&gt;1=存在共享引用；0=已释放）。</summary>
+    public int RefCount => System.Threading.Volatile.Read(ref _refCount);
+
+    /// <summary>增加一份共享引用（原子）。已释放返回 false。</summary>
+    public bool TryRetain()
+    {
+        int cur;
+        do
+        {
+            cur = System.Threading.Volatile.Read(ref _refCount);
+            if (cur <= 0) return false;
+        } while (System.Threading.Interlocked.CompareExchange(ref _refCount, cur + 1, cur) != cur);
+        return true;
+    }
+
+    /// <summary>释放一份引用（原子）。归零才释放底层并触发归零续体。</summary>
+    public bool Release()
+    {
+        int cur;
+        do
+        {
+            cur = System.Threading.Volatile.Read(ref _refCount);
+            if (cur <= 0) return false;
+        } while (System.Threading.Interlocked.CompareExchange(ref _refCount, cur - 1, cur) != cur);
+        if (cur - 1 == 0) ReleaseUnderlying();
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public void SetLastReleaseCallback(Action callback) => _onLastRelease = callback;
+
+    /// <summary>释放创建者那份引用（等价 <see cref="Release"/>；归零才释放底层）。</summary>
+    public void Dispose() => Release();
+
     /// <summary>
     /// 释放 COM 引用：先放 buffer 保活（切片占用权归还解码器），再放纹理对象引用。
     /// 顺序与 FFmpeg D3D11VA 资源一致——切片回池期间纹理对象必须仍存活。
     /// </summary>
-    public void Dispose()
+    private void ReleaseUnderlying()
     {
-        if (_disposed) return;
         _disposed = true;
 
         if (_bufferOwner != IntPtr.Zero)
@@ -150,5 +186,7 @@ internal sealed class MfD3D11TextureResource : IGpuTextureResource
         {
             Marshal.Release(_texturePtr);
         }
+
+        _onLastRelease?.Invoke();
     }
 }
