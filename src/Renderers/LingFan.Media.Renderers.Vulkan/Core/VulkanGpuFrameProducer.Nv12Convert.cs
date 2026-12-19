@@ -121,7 +121,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             if (VulkanNative.BindImageMemory(_device, nv12Image, nv12Memory, 0) != Result.Success)
             {
                 VulkanNative.FreeMemory(_device, nv12Memory, null);
-                CloseHandleIfNeeded(source, isWindows);
+                if (isWindows) CloseHandleIfNeeded(source, isWindows);
                 return false;
             }
 
@@ -131,7 +131,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             {
                 VulkanNative.DestroyImage(_device, nv12Image, null);
                 VulkanNative.FreeMemory(_device, nv12Memory, null);
-                CloseHandleIfNeeded(source, isWindows);
+                if (isWindows) CloseHandleIfNeeded(source, isWindows);
                 return false;
             }
             rgbaBuilt = true;
@@ -148,7 +148,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
                     rgbaBuilt = false;
                     VulkanNative.DestroyImage(_device, nv12Image, null);
                     VulkanNative.FreeMemory(_device, nv12Memory, null);
-                    CloseHandleIfNeeded(source, isWindows);
+                    if (isWindows) CloseHandleIfNeeded(source, isWindows);
                     return false;
                 }
             }
@@ -157,7 +157,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             _converter!.DestroyPlaneViews(planeViews);
             VulkanNative.DestroyImage(_device, nv12Image, null);
             VulkanNative.FreeMemory(_device, nv12Memory, null);
-            CloseHandleIfNeeded(source, isWindows);
+            if (isWindows) CloseHandleIfNeeded(source, isWindows);
 
             // 5) 交付 RGBA 资源（所有权转移给调用方；当前处 TransferSrcOptimal，供渲染器 blit）
             texture = new VulkanImageResource(_device, rgbaImage, rgbaMemory,
@@ -170,7 +170,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             if (rgbaBuilt) ReleaseRgbaTarget(rgbaImage, rgbaMemory, rgbaView);
             if (imported) VulkanNative.FreeMemory(_device, nv12Memory, null);
             VulkanNative.DestroyImage(_device, nv12Image, null);
-            CloseHandleIfNeeded(source, isWindows);
+            if (isWindows || !imported) CloseHandleIfNeeded(source, isWindows);
             throw;
         }
     }

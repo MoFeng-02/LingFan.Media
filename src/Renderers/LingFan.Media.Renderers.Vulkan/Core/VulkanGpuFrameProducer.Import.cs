@@ -157,6 +157,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
 
         // memory 提升到 try 外：catch 需据其是否已分配决定是否 FreeMemory（防异常路径内存泄漏）
         DeviceMemory memory = default;
+        bool fdConsumed = false;
         try
         {
             var req = QueryImageMemoryRequirements(image);
@@ -188,25 +189,25 @@ public sealed unsafe partial class VulkanGpuFrameProducer
                 CloseFd((int)source.Handle); // 失败出口：fd 未导入，须关闭防泄漏（单一责任人）
                 return false;
             }
+            // 成功导入后 FD 所有权转移给 Vulkan；此后由 VkDeviceMemory 持有并在释放内存时关闭。
+            fdConsumed = true;
 
             if (VulkanNative.BindImageMemory(_device, image, memory, 0) != Result.Success)
             {
                 VulkanNative.FreeMemory(_device, memory, null);
                 VulkanNative.DestroyImage(_device, image, null);
-                CloseFd((int)source.Handle); // 失败出口：fd 未导入，须关闭防泄漏（单一责任人）
                 return false;
             }
 
             texture = new VulkanImageResource(_device, image, memory,
                 source.Width, source.Height, source.Format, source.SubresourceIndex, ImageLayout.Undefined);
-            CloseFd((int)source.Handle); // 成功出口：导入消费 fd，关闭不销毁 dma_buf（VkDeviceMemory 持引用），防 fd 泄漏
             return true;
         }
         catch
         {
             if (memory.Handle != 0) VulkanNative.FreeMemory(_device, memory, null); // 异常出口：已分配内存须释放防泄漏
             VulkanNative.DestroyImage(_device, image, null);
-            CloseFd((int)source.Handle); // 异常出口：fd 须关闭防泄漏（单一责任人）
+            if (!fdConsumed) CloseFd((int)source.Handle); // 尚未被 Vulkan 接管的 FD 才由本层关闭
             throw;
         }
     }
