@@ -143,7 +143,8 @@ Take what you need; there is no all-in-one package to install:
 | Renderers        | `Renderers.D3D11` · `Vulkan` · `OpenGL` · `OpenGLES` · `Metal`                                                            | Handing frames to the platform compositor                                             |
 | Audio outputs    | `Outputs.Wasapi` · `OpenAL` · `AAudio` · `OpenSles` · `OHAudio` · `CoreAudio` · `AvAudioEngine` · `AppleAudioUnit`           | Pushing PCM to a device                                                               |
 | GPU interop      | `GPUShare.D3D11` · `EGL` · `Vulkan` · `Android` · `Apple`                                                                 | Shared surfaces and device alignment — interop only                                   |
-| Hosts            | `Avalonia` · `Avalonia.Android` · `AwAUI` · `Maui` · `Presenters`                                                         | The last step to the screen belongs to the host                                       |
+| Platforms        | `Platforms` · `Platforms.Windows` · `Platforms.Linux` · `Platforms.MacOS` · `Platforms.IOS` · `Platforms.Android` · `Platforms.OpenHarmony` | Runtime platform detection and per-OS platform services                               |
+| Hosts            | `Avalonia` · `Avalonia.Android` · `AwAUI` · `Maui` · `Presenters.Shared` · `Presenters.D3D11` · `Presenters.OpenGL` · `Presenters.Vulkan` · `Presenters.Metal` | The last step to the screen belongs to the host                                       |
 
 Dependencies point one way: `Abstractions ← Interop / GPUShare ← Backends / Renderers / Outputs / Sources / Formats ← Core / Playback / Consumers ← UI`.
 

@@ -22,7 +22,7 @@ LingFan.Media 是一个分层、契约驱动的系统。契约层是其余各层
 | Backends | 可插拔解码/解封装：FFmpeg、LibVLC、Media Foundation、MediaCodec、AVFoundation。 |
 | Renderers | GPU 视频输出：D3D11、Vulkan、OpenGL、OpenGL ES、Metal。 |
 | Outputs | 音频输出：WASAPI、OpenAL、OpenSL ES、AAudio、AVAudioEngine。 |
-| Platforms | 平台服务与原生互操作辅助。 |
+| Platforms | 运行时平台检测与按操作系统拆分的平台服务包。 |
 | Extensions | DI 组合根：`AddLingFanMedia()` 与各模块注册扩展。 |
 | UI（Avalonia） | 可选呈现层：`VideoView`、呈现器、控件。依赖 Core，绝不反向。 |
 

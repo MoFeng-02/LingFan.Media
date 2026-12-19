@@ -141,7 +141,8 @@ services.AddLingFanMedia()
 | 渲染       | `Renderers.D3D11` · `Vulkan` · `OpenGL` · `OpenGLES` · `Metal`                                                            | 把帧交给平台合成器                                 |
 | 音频输出   | `Outputs.Wasapi` · `OpenAL` · `AAudio` · `OpenSles` · `OHAudio` · `CoreAudio` · `AvAudioEngine` · `AppleAudioUnit`         | 把 PCM 推到设备                                    |
 | GPU 互操作 | `GPUShare.D3D11` · `EGL` · `Vulkan` · `Android` · `Apple`                                                                 | 共享表面与设备对齐，只做互操作                     |
-| 宿主       | `Avalonia` · `Avalonia.Android` · `AwAUI` · `Maui` · `Presenters`                                                         | 上屏最后一步在宿主手里                             |
+| 平台       | `Platforms` · `Platforms.Windows` · `Platforms.Linux` · `Platforms.MacOS` · `Platforms.IOS` · `Platforms.Android` · `Platforms.OpenHarmony` | 运行时平台检测与各操作系统平台服务实现             |
+| 宿主       | `Avalonia` · `Avalonia.Android` · `AwAUI` · `Maui` · `Presenters.Shared` · `Presenters.D3D11` · `Presenters.OpenGL` · `Presenters.Vulkan` · `Presenters.Metal` | 上屏最后一步在宿主手里                             |
 
 依赖方向单向向下：`Abstractions ← Interop / GPUShare ← Backends / Renderers / Outputs / Sources / Formats ← Core / Playback / Consumers ← UI`。
 

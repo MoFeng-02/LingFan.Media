@@ -25,7 +25,7 @@ through dependency injection.
 | Backends | Pluggable decoding/demuxing: FFmpeg, LibVLC, Media Foundation, MediaCodec, AVFoundation. |
 | Renderers | GPU video output: D3D11, Vulkan, OpenGL, OpenGL ES, Metal. |
 | Outputs | Audio output: WASAPI, OpenAL, OpenSL ES, AAudio, AVAudioEngine. |
-| Platforms | Platform services and native interop helpers. |
+| Platforms | Runtime platform detection and per-OS platform service packages. |
 | Extensions | DI composition root: `AddLingFanMedia()` and the module registration extensions. |
 | UI (Avalonia) | Optional presentation layer: `VideoView`, presenters, controls. Depends on Core, never the reverse. |
 
