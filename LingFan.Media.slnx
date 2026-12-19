@@ -134,6 +134,7 @@
     <Project Path="src/Test/LingFan.Media.Abstractions.Tests/LingFan.Media.Abstractions.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Audio.Tests/LingFan.Media.Audio.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Backends.OpenHarmony.Tests/LingFan.Media.Backends.OpenHarmony.Tests.csproj" />
+    <Project Path="src/Test/LingFan.Media.Consumers.Tests/LingFan.Media.Consumers.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Core.Tests/LingFan.Media.Core.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Extensions.Tests/LingFan.Media.Extensions.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Formats.MP4.Tests/LingFan.Media.Formats.MP4.Tests.csproj" />
