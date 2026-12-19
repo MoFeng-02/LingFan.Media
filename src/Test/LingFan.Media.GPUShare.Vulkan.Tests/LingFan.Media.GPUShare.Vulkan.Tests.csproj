@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Vulkan 适配器偏好解析与匹配的纯托管测试；不创建 Vulkan 实例或设备。 -->
+  <!-- Vulkan 适配器偏好解析与匹配的纯托管测试；不创建 Vulkan 实例或设备。
+       被测源文件随测试程序集链接编译，避免引用多目标 GPUShare.Vulkan 时带入 Android 工作负载依赖。 -->
   <PropertyGroup>
     <!-- MTP（Microsoft.Testing.Platform）要求测试工程是可执行程序 -->
     <OutputType>Exe</OutputType>
@@ -13,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\GPUShare\LingFan.Media.GPUShare.Vulkan\LingFan.Media.GPUShare.Vulkan.csproj" />
+    <Compile Include="..\..\GPUShare\LingFan.Media.GPUShare.Vulkan\Platform\VulkanAdapterPreference.cs" Link="Platform\VulkanAdapterPreference.cs" />
   </ItemGroup>
 
   <ItemGroup>
