@@ -52,7 +52,9 @@ public sealed class VideoFrame : IDisposableFrame
     /// <remarks>零拷贝场景下用于钉住解码器切片等原生引用直到帧释放；与 <see cref="Resource"/> 一并级联释放。</remarks>
     public IDisposable? DataOwner { get; internal set; }
 
-    /// <summary>增加一份资源引用（原子）。资源不可共享或已释放返回 false。</summary>
+    /// <summary>增加一份资源引用（原子），并把本帧标记为共享引用。资源不可共享或已释放返回 false。</summary>
+    /// <remarks>本方法就地改写当前帧包装的 <see cref="AccessMode"/>；该包装可能被多播共享，
+    /// 改写对所有持有同一包装的订阅方可见。需要独立传递/释放的消费方应改用 <see cref="TryClone"/>。</remarks>
     public bool TryRetain()
     {
         if (Resource is IShareableFrameResource s && s.TryRetain())

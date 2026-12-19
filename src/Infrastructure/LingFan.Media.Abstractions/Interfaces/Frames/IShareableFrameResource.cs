@@ -9,14 +9,30 @@ namespace LingFan.Media.Abstractions;
 /// <para>计数语义：创建时计数为 1（创建者持有）；TryRetain 成功加一；Release 减一；计数归零时释放底层资源（含挂接的寿命钉扎所有者）。</para>
 /// <para>Dispose 等价于释放创建者持有的那一份引用（幂等）；仍有其他引用时底层资源不释放，最后一份 Release 时才真正释放。</para>
 /// <para>寿命钉扎复用导入源 LifetimeOwner 范式：资源把导入期钉扎所有者挂接在自身寿命上，计数归零释放时一并 Dispose 该所有者；不发明第二套寿命机制。</para>
+/// <para>帧池交叠：帧池归还帧时若 <see cref="RefCount"/> &gt;1（仍有消费者持有），不得重置/复用帧壳，
+/// 须先释放创建者那份并挂起壳，经 <see cref="SetLastReleaseCallback"/> 在最后一份引用释放后再回收壳。
+/// 此规则对 CPU 软帧与 GPU 零拷贝帧同等成立——共享期间提前复用壳会让消费者读到下一帧数据。</para>
 /// <para>线程：TryRetain 与 Release 必须可从任意线程调用（原子计数）。</para>
 /// <para>异步策略：纯内存原子操作，同步，不补异步签名。</para>
 /// </remarks>
 public interface IShareableFrameResource : IFrameResource
 {
+    /// <summary>当前引用计数（1=仅创建者；&gt;1=存在共享引用；0=已释放）。读取为原子快照。</summary>
+    /// <remarks>帧池据此判定交叠挂起：归还时计数 &gt;1 说明仍有消费者持有，壳不得立即重置复用。</remarks>
+    int RefCount { get; }
+
     /// <summary>尝试增加一份引用。资源已释放或不可共享时返回 false。</summary>
     bool TryRetain();
 
     /// <summary>释放一份引用。计数归零时释放底层资源。必须与成功 TryRetain 或创建配对。已释放返回 false。</summary>
     bool Release();
+
+    /// <summary>设置最后一份引用归零时的续体；底层资源释放后调用（帧池交叠挂起的重回收接线用）。</summary>
+    /// <param name="callback">归零续体。重复设置以最后一次为准；实现须保证至多触发一次。</param>
+    /// <remarks>
+    /// <para>续体在「计数归零并完成底层释放」之后、于触发最后一次 Release 的线程上同步调用。
+    /// 帧池用它把挂起的帧壳在最后一份引用释放后重新归还（有池）或释放（无池）。</para>
+    /// <para>实现不得在计数未归零时调用续体；归零后再次 Release 不得重复调用。</para>
+    /// </remarks>
+    void SetLastReleaseCallback(Action callback);
 }

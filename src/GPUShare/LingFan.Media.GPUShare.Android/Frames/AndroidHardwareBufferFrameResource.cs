@@ -21,6 +21,7 @@ public sealed unsafe partial class AndroidHardwareBufferFrameResource : IShareab
 {
     private readonly IntPtr _ahbHandle;
     private int _refCount = 1;
+    private Action? _onLastRelease;
 
     // AHB 引用对账：构造 +1 / Dispose -1；存活计数持续增长即 Dispose 链未闭合。
     internal static long LiveCount => System.Threading.Interlocked.Read(ref _liveCount);
@@ -40,6 +41,9 @@ public sealed unsafe partial class AndroidHardwareBufferFrameResource : IShareab
 
     /// <inheritdoc/>
     public bool IsDisposed => System.Threading.Volatile.Read(ref _refCount) <= 0;
+
+    /// <summary>当前引用计数（1=仅创建者；&gt;1=存在共享引用；0=已释放）。</summary>
+    public int RefCount => System.Threading.Volatile.Read(ref _refCount);
 
     /// <summary>初始化帧资源：接管一次 AHB 引用（调用方出让所有权）。</summary>
     public AndroidHardwareBufferFrameResource(IntPtr ahbHandle, int width, int height, PixelFormat format)
@@ -82,6 +86,9 @@ public sealed unsafe partial class AndroidHardwareBufferFrameResource : IShareab
     }
 
     /// <inheritdoc/>
+    public void SetLastReleaseCallback(Action callback) => _onLastRelease = callback;
+
+    /// <inheritdoc/>
     public void Dispose() => Release();
 
     private void ReleaseUnderlying()
@@ -91,6 +98,9 @@ public sealed unsafe partial class AndroidHardwareBufferFrameResource : IShareab
             Console.WriteLine($"[AHB-LEAK] disposed live={LiveCount}");
         if (_ahbHandle != IntPtr.Zero)
             AHardwareBufferRelease(_ahbHandle);
+
+        // 归零续体（帧池交叠挂起重回收）：底层释放后触发，至多一次。
+        _onLastRelease?.Invoke();
     }
 
     // NDK AHardwareBuffer_release：释放一个 AHardwareBuffer 引用（+1 由本类持有）。

@@ -8,6 +8,12 @@ namespace LingFan.Media.Abstractions;
 /// <para><see cref="OwnedTransfer"/>：当前持有者释放，单所有者内可跨调用持有，Dispose 后失效——管线主干帧与导入源的寿命钉扎。</para>
 /// <para><see cref="SharedReference"/>：各持有者各还一份引用，可跨线程持有，最后一份 Release 后底层资源才释放——Clone 产物、Retain 钉扎中的帧、带寿命钉扎的出口描述符。</para>
 /// <para>ReadOnlyBorrow 不获得延寿权；延长寿命必须走显式 Retain/Clone 通道。</para>
+/// <para><b>AccessMode 描述所有权/寿命状态，而非某次回调的临时访问权。</b>帧包装的取值反映它当前被谁持有：
+/// 管线主干帧为 <see cref="OwnedTransfer"/>，被 Retain/Clone 后为 <see cref="SharedReference"/>。
+/// 同一帧对象会多播给多个订阅方，无法逐订阅方编码访问权；因此 Sink 回调收到的帧一律按只读借用契约对待
+/// （不得 Dispose、不得跨回调持有），该义务由 <c>IFrameSink</c>/<c>IHeadlessFrameConsumer</c> 契约规定，与 AccessMode 取值无关。
+/// <see cref="ReadOnlyBorrow"/> 作为取值用于「句柄归生产者、消费方仅借用」的出口描述符等场景。
+/// 需要独立持有的消费方应 TryClone 取得自己的共享包装，而非改写被多播共享的原帧。</para>
 /// </remarks>
 public enum FrameAccessMode
 {
