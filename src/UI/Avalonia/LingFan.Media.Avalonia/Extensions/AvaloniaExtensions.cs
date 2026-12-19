@@ -83,16 +83,17 @@ public static class AvaloniaExtensions
         builder.Services.AddSingleton<SharedGpuSurfaceSourceSelector>();
         // 类名须含 CompositionVideoRenderer 以支持 RendererType 前置匹配。
         builder.Services.AddSingleton<IVideoRendererFactory, CompositionVideoRendererFactory>();
-        // 同 device Skia GPU 直绘（VulkanNativeImage）：注册于 Composition 之后、CPU Skia 之前。
-        // Android：Composition 因合成器不支持 VulkanNativeImage 句柄而让位，本渲染器接手
-        // 「同 device 直接采样」直绘（零拷贝、无 ByteBuffer）；Windows/Linux/Apple：无
-        // VulkanNativeImage 源，Attach 即抛 NotSupportedException，VideoView 自动跳过，
-        // Composition 路径不受影响。
-        builder.Services.AddSingleton<IVideoRendererFactory, SkiaGpuVideoRendererFactory>();
-        // 宿主表面呈现适配器（渲染器骨架与包装方式之间的原子插拔单元）：渲染器骨架与「描述符 -> 可采样图像」
-        // 的包装方式解耦；新增宿主/句柄组合 = 新增一个实现 + 此处一行注册，骨架零改动。
-        builder.Services.AddSingleton<IHostSurfacePresenter, SkiaVulkanImagePresenter>();
-        builder.Services.AddSingleton<IHostSurfacePresenter, SkiaGlTexturePresenter>();
+        // 同 device Skia GPU 直绘（VulkanNativeImage）只面向 Android：Composition 因合成器不支持该句柄
+        // 而让位时由本渲染器接手。Windows/Linux/Apple 没有 VulkanNativeImage 生产者，注册它会在
+        // Composition 失败后白走一轮不匹配的呈现适配器，故不加入这些平台的回退链。
+        if (OperatingSystem.IsAndroid())
+        {
+            builder.Services.AddSingleton<IVideoRendererFactory, SkiaGpuVideoRendererFactory>();
+            // 宿主表面呈现适配器（渲染器骨架与包装方式之间的原子插拔单元）：渲染器骨架与「描述符 -> 可采样图像」
+            // 的包装方式解耦；新增宿主/句柄组合 = 新增一个实现 + 此处一行注册，骨架零改动。
+            builder.Services.AddSingleton<IHostSurfacePresenter, SkiaVulkanImagePresenter>();
+            builder.Services.AddSingleton<IHostSurfacePresenter, SkiaGlTexturePresenter>();
+        }
         return builder;
     }
 }
