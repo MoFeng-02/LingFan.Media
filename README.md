@@ -18,7 +18,7 @@
 
 <p align="center"><a href="/README.zh.md">中文</a> · English</p>
 
-> **Status:** actively developed on .NET 10, and the public API is still evolving. Releases are tag-driven — the badges and the [Releases](https://github.com/MoFeng-02/LingFan.Media/releases) page are the source of truth for the current version; the Apple chain ships on the prerelease channel; OpenHarmony support is in progress and not yet published.
+> **Status:** actively developed on .NET 10, and the public API is still evolving. Releases are tag-driven — the badges and the [Releases](https://github.com/MoFeng-02/LingFan.Media/releases) page are the source of truth for the current version; OpenHarmony support is in progress and not yet published.
 
 ## Not a traditional media library
 

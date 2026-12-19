@@ -18,7 +18,7 @@
 
 <p align="center">中文 · <a href="/README.md">English</a></p>
 
-> **状态**：基于 .NET 10 活跃开发，公开 API 仍在演进。版本由 tag 驱动发布，当前版本以徽章与 [Releases](https://github.com/MoFeng-02/LingFan.Media/releases) 为准；Apple 链路走预发布通道；鸿蒙接入进行中，尚未发布。
+> **状态**：基于 .NET 10 活跃开发，公开 API 仍在演进。版本由 tag 驱动发布，当前版本以徽章与 [Releases](https://github.com/MoFeng-02/LingFan.Media/releases) 为准；鸿蒙接入进行中，尚未发布。
 
 ## 不是传统媒体库
 

@@ -101,4 +101,4 @@ Do not hand-edit `docs/api/`, `docs/zh/api/`, `docs/api/manifest.json` or `docs/
 4. Follow `Writing-Rules.md` for commit messages. Ordinary commits and pushes are allowed; force pushes and rewriting pushed history require the lead maintainer's explicit approval.
 5. After pushing, check `.github/workflows/test.yml` and relevant documentation workflow results.
 
-`.github/workflows/nuget_build.yml` handles releases: stable versions use `nuget.slnx`; versions with a prerelease suffix use `alpha.slnx` and pin stable dependencies. Pushing a `v*` tag creates a GitHub Release; manual runs can pack only or publish. Treat the workflow as the source for versions and exact steps rather than duplicating them in other documents.
+`.github/workflows/nuget_build.yml` handles releases: both stable versions and versions with a prerelease suffix pack from `nuget.slnx`; the suffix only changes the version and marks the GitHub Release as a prerelease. Pushing a `v*` tag creates a GitHub Release; manual runs can pack only or publish. Treat the workflow as the source for versions and exact steps rather than duplicating them in other documents.
