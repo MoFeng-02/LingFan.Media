@@ -18,7 +18,7 @@ services.AddLingFanMedia()
 
 ## Design notes
 
-- **Separate package.** Metal presentation pulls in the Apple interop surface, so it is kept out of the portable `LingFan.Media.Presenters` package.
+- **Separate package.** Metal presentation pulls in the Apple interop surface, so it is kept out of the portable presenter packages. It shares only the render-target helpers from `LingFan.Media.Presenters.Shared`.
 - **Layer, not window.** The presenter renders into a `CAMetalLayer` the host owns; it never creates a window.
 - **Apple support is on hold.** The implementation exists but has not been validated on real hardware.
 

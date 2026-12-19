@@ -22,8 +22,11 @@
     <Project Path="src/Backends/LingFan.Media.Backends.VLCNative/LingFan.Media.Backends.VLCNative.csproj" />
   </Folder>
   <Folder Name="/Presenters/">
-    <Project Path="src/Presenters/LingFan.Media.Presenters/LingFan.Media.Presenters.csproj" />
+    <Project Path="src/Presenters/LingFan.Media.Presenters.Shared/LingFan.Media.Presenters.Shared.csproj" />
+    <Project Path="src/Presenters/LingFan.Media.Presenters.D3D11/LingFan.Media.Presenters.D3D11.csproj" />
     <Project Path="src/Presenters/LingFan.Media.Presenters.Metal/LingFan.Media.Presenters.Metal.csproj" />
+    <Project Path="src/Presenters/LingFan.Media.Presenters.OpenGL/LingFan.Media.Presenters.OpenGL.csproj" />
+    <Project Path="src/Presenters/LingFan.Media.Presenters.Vulkan/LingFan.Media.Presenters.Vulkan.csproj" />
   </Folder>
   <Folder Name="/Renderers/">
     <Project Path="src/Renderers/LingFan.Media.Renderers.D3D11/LingFan.Media.Renderers.D3D11.csproj" />

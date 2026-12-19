@@ -10,11 +10,11 @@ using System.Runtime.Versioning;
 namespace LingFan.Media.Presenters;
 
 /// <summary>
-/// GPU 呈现器的 DI 注册扩展。位于中立的 LingFan.Media.Presenters 项目（无 UI 依赖）。
+/// D3D11 GPU 呈现器的 DI 注册扩展。位于 D3D11 呈现器包（无 UI 依赖）。
 /// </summary>
 /// <remarks>
-/// <para><b>落点说明</b>：扩展方法放在 GpuPresenter 项目而非 Extensions 项目——
-/// GpuPresenter 引 Extensions（拿 MediaBuilder）但不反向，避免 Extensions 引用 GpuPresenter 形成环。
+/// <para><b>落点说明</b>：扩展方法随呈现器包发布，不放进 Extensions 组合根，
+/// 避免组合根反向依赖具体 GPU 呈现器。
 /// 宿主需 <c>using LingFan.Media.Presenters;</c> 调用。</para>
 /// <para><b>注册内容</b>：</para>
 /// <list type="bullet">
@@ -27,7 +27,7 @@ namespace LingFan.Media.Presenters;
 /// <para><b>异步策略</b>：config 分类——纯 DI 注册，无 I/O。</para>
 /// </remarks>
 [SupportedOSPlatform("windows")]
-public static class GpuPresenterExtensions
+public static class D3D11PresenterExtensions
 {
     /// <summary>
     /// 注册 D3D11 GPU 视频呈现器工厂，使 VideoView 在 RendererType = typeof(D3D11GpuPresenter) 时
@@ -64,7 +64,7 @@ public static class GpuPresenterExtensions
     /// </summary>
     /// <param name="services">服务集合。</param>
     /// <returns>服务集合（链式调用）。</returns>
-    public static IServiceCollection AddGpuPresenter(this IServiceCollection services)
+    public static IServiceCollection AddD3D11Presenter(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
 

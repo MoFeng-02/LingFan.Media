@@ -60,6 +60,5 @@
 		<ProjectReference Include="..\..\..\..\Outputs\LingFan.Media.Outputs.CoreAudio\LingFan.Media.Outputs.CoreAudio.csproj" />
 		<ProjectReference Include="..\..\..\..\Outputs\LingFan.Media.Outputs.AvAudioEngine\LingFan.Media.Outputs.AvAudioEngine.csproj" />
 		<ProjectReference Include="..\..\..\..\Platforms\LingFan.Media.Platforms.Linux\LingFan.Media.Platforms.Linux.csproj" />
-		<ProjectReference Include="..\..\..\..\Presenters\LingFan.Media.Presenters\LingFan.Media.Presenters.csproj" />
 	</ItemGroup>
 </Project>

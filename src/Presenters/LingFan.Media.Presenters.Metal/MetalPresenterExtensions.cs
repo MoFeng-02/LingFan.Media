@@ -8,11 +8,11 @@ using Microsoft.Extensions.Logging;
 namespace LingFan.Media.Presenters;
 
 /// <summary>
-/// Metal GPU 呈现器的 DI 注册扩展。位于中立的 LingFan.Media.Presenters 项目（无 UI 依赖）。
+/// Metal GPU 呈现器的 DI 注册扩展。位于 Metal 呈现器包（无 UI 依赖）。
 /// </summary>
 /// <remarks>
-/// <para><b>为何在本项目</b>：扩展方法放在 GpuPresenter 项目而非 Extensions 项目——
-/// GpuPresenter 引 Extensions（拿 MediaBuilder）但不反向，避免循环引用。宿主需
+/// <para><b>为何在本项目</b>：扩展方法随呈现器包发布，不放进 Extensions 组合根，
+/// 避免组合根反向依赖具体 GPU 呈现器。宿主需
 /// <c>using LingFan.Media.Presenters;</c> 调用。</para>
 /// <para><b>注册内容</b>：MetalRendererFactory（具体类型作唯一注册项）-> IVideoRendererFactory
 /// （与 AddMetalRenderer 的注册一致，确保自包含；若宿主已调 AddMetalRenderer 则重复注册无害）
