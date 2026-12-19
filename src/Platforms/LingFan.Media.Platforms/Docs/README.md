@@ -1,36 +1,28 @@
 # LingFan.Media.Platforms
 
-Platform abstraction services: hardware decode capability, GPU context access, and windowing interop, resolved per operating system.
+Runtime operating-system detection for LingFan.Media.
 
 ## What it is
 
-`IPlatformServices` is the single seam between the portable core and platform-specific facilities. There is one implementation per OS — Windows, Linux, macOS, Android, iOS — and `PlatformDetector` picks the right one at registration time.
+`PlatformDetector` reports the running platform and exposes per-platform predicates. `Detect()` returns Windows, Linux, OSX, Android, iOS, MacCatalyst, Browser, OpenHarmony or Unknown.
 
-The package also carries the interop shims that platform code needs:
+The `IPlatformServices` contract lives in `LingFan.Media.Abstractions`. Its per-OS implementations are separate packages:
 
-- `VaApiInterop` / `IVaApiExport` — VAAPI device export on Linux.
-- `IOSurfaceInterop` — `IOSurface` creation on Apple platforms.
-- `SurfaceViewInterop` / `TextureViewInterop` — Android surface handling.
-
-`AddVaApi()` registers VAAPI support on Linux, which is what lets the FFmpeg backend export `dma_buf` for zero-copy.
-
-## How to use it
-
-Usually you do not register this package directly — `AddLingFanMedia()` calls `ApplyPlatformRegistrar()` for you. The one call you do make explicitly is VAAPI:
-
-```csharp
-services.AddLingFanMedia().AddFFmpeg();
-
-if (OperatingSystem.IsLinux())
-{
-    services.AddVaApi();
-}
-```
+| Package | Contents |
+| --- | --- |
+| `LingFan.Media.Platforms.Windows` | Windows platform services |
+| `LingFan.Media.Platforms.Linux` | Linux platform services and `AddVaApi()` |
+| `LingFan.Media.Platforms.MacOS` | macOS platform services |
+| `LingFan.Media.Platforms.IOS` | iOS platform services |
+| `LingFan.Media.Platforms.Android` | Android platform services and `ANativeWindow` interop helpers |
+| `LingFan.Media.Platforms.OpenHarmony` | OpenHarmony platform services |
 
 ## Design notes
 
-- **Two methods are intentionally unimplemented on Windows.** Hardware decode and GPU context access on Windows are provided by the FFmpeg + D3D11VA path and by `D3D11RendererFactory` respectively, not through `IPlatformServices`. Those members throw with a message pointing at the real path rather than pretending to work.
-- **Per-OS implementations, no `#if` in shared code.** Platform differences live in one class per platform; the portable layer only sees the interface.
-- **AOT compatible.** `[LibraryImport]`, no reflection.
+- **OpenHarmony is not Linux.** NativeAOT OpenHarmony builds report `linux-musl-*` and `OperatingSystem.IsLinux()` is true there. `PlatformDetector.IsOpenHarmony` first reads the application switch `LingFan.Media.Platforms.IsOpenHarmony`; when the switch is not configured it probes, on Linux only, for the `OH_AVFormat_Create` export in `libnative_media_core.so` or the `OH_LOG_Print` export in `libhilog_ndk.z.so` (first access, result cached). `Detect()` and `IsLinux` exclude OpenHarmony.
+- **Trimming the detector.** `IsOpenHarmony` is a feature-switch definition. Set an application-level `RuntimeHostConfigurationOption` with `Trim="true"` to turn it into a trim-time constant: `true` for OpenHarmony publishes, `false` for trimmed desktop Linux publishes. The repository's OpenHarmony NativeAOT targets set it to `true`. Without the option the runtime probe stays active and behavior is unchanged.
+- **No registrar is required.** `AddLingFanMedia()` does not pick or register a platform implementation. Reference the package for the target OS directly.
+- **Factory seams are placeholders.** `IPlatformServices.CreateHardwareDecoder` and `GetGPUContext` throw `NotSupportedException`. Working hardware decoding and GPU contexts live in the backends and renderers.
+- **No `#if` in shared code.** Platform differences stay in the per-OS packages.
 
 See the [main README](https://github.com/MoFeng-02/LingFan.Media#readme) for the platform status table.

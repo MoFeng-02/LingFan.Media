@@ -37,6 +37,9 @@
 
   <ItemGroup>
     <RuntimeHostConfigurationOption Include="System.Net.Security.UseManagedNtlm" Value="true" Trim="true" />
+    <!-- 令 PlatformDetector.IsOpenHarmony 成为裁剪期常量：OHOS 发布路径只保留 OHOS 分支。
+         仅 OHOS NativeAOT 专用 targets 设置；普通 Linux 的裁剪应用需在自己的应用工程里设 false。 -->
+    <RuntimeHostConfigurationOption Include="LingFan.Media.Platforms.IsOpenHarmony" Value="true" Trim="true" />
   </ItemGroup>
 
   <!-- 链接目标改写：musl 三元组换 ohos，库搜索路径指向 NDK sysroot，soname 带 lib 前缀
