@@ -140,7 +140,10 @@ In zero-copy scenarios, it is used to pin native references such as decoder slic
 public bool TryRetain();
 ```
 
-Add a resource reference (atomic). Resource cannot be shared or released returns false.
+Add a resource reference (atom) and mark this frame as a shared reference. Resource cannot be shared or released returns false.
+
+This method rewrites the current frame wrapper `AccessMode` in place; This packaging may be shared by multicast,
+Rewriting is visible only to all subscriptions holding the same package. Consumers who need to pass or release independently should switch to `TryClone`.
 
 ### Release
 

@@ -32,6 +32,13 @@ public enum FrameAccessMode
 
 ReadOnlyBorrow 不获得延寿权；延长寿命必须走显式 Retain/Clone 通道。
 
+**AccessMode 描述所有权/寿命状态，而非某次回调的临时访问权。**帧包装的取值反映它当前被谁持有：
+管线主干帧为 `OwnedTransfer`，被 Retain/Clone 后为 `SharedReference`。
+同一帧对象会多播给多个订阅方，无法逐订阅方编码访问权；因此 Sink 回调收到的帧一律按只读借用契约对待
+（不得 Dispose、不得跨回调持有），该义务由 `IFrameSink`/`IHeadlessFrameConsumer` 契约规定，与 AccessMode 取值无关。
+`ReadOnlyBorrow` 作为取值用于「句柄归生产者、消费方仅借用」的出口描述符等场景。
+需要独立持有的消费方应 TryClone 取得自己的共享包装，而非改写被多播共享的原帧。
+
 ## 枚举值
 
 | 值 | 说明 |

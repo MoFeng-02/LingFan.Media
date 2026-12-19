@@ -317,7 +317,7 @@
         "OwnedTransfer",
         "SharedReference"
       ],
-      "sourceHash": "ba766d856ae779abfecf3787dc7d9b20f46078ffff5792e367276279804ef8da",
+      "sourceHash": "5ef34d74e52acf8899a5f5134c91270e3ca5f54d2ff08e745480b925bb3653d2",
       "project": "abstractions"
     },
     {
@@ -1111,10 +1111,12 @@
       "pageZh": "zh/api/abstractions/interfaces-frames-ishareableframeresource",
       "symbol": "LingFan.Media.Abstractions.IShareableFrameResource",
       "members": [
+        "RefCount",
         "TryRetain",
-        "Release"
+        "Release",
+        "SetLastReleaseCallback"
       ],
-      "sourceHash": "1cd0cd80b292a2b591e033d799e6b32dc55420dd470978d0755f9793cdec052a",
+      "sourceHash": "c29410e422615884be53068f63e96708f7e1267a381dbcc8cd55bf66f59cedf7",
       "project": "abstractions"
     },
     {
@@ -2031,7 +2033,7 @@
         "Reset",
         "Dispose"
       ],
-      "sourceHash": "a55c4080dc269ee9cb41ebf5fba01bcc27f253a2184956946444cdeb0cde9b85",
+      "sourceHash": "0f3110a1bde1000044e02ae71975df0a4aaa77b6b55fc8b6c7a6ef5c60d11361",
       "project": "abstractions"
     },
     {
@@ -2318,7 +2320,7 @@
       "page": "api/abstractions/enums-frameaccessmode",
       "pageZh": "zh/api/abstractions/enums-frameaccessmode",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Enums/FrameAccessMode.cs",
-      "sourceHash": "ba766d856ae779abfecf3787dc7d9b20f46078ffff5792e367276279804ef8da",
+      "sourceHash": "5ef34d74e52acf8899a5f5134c91270e3ca5f54d2ff08e745480b925bb3653d2",
       "project": "abstractions",
       "types": [
         "FrameAccessMode"
@@ -2771,7 +2773,7 @@
       "page": "api/abstractions/interfaces-frames-ishareableframeresource",
       "pageZh": "zh/api/abstractions/interfaces-frames-ishareableframeresource",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IShareableFrameResource.cs",
-      "sourceHash": "1cd0cd80b292a2b591e033d799e6b32dc55420dd470978d0755f9793cdec052a",
+      "sourceHash": "c29410e422615884be53068f63e96708f7e1267a381dbcc8cd55bf66f59cedf7",
       "project": "abstractions",
       "types": [
         "IShareableFrameResource"
@@ -3123,7 +3125,7 @@
       "page": "api/abstractions/models-frames-videoframe",
       "pageZh": "zh/api/abstractions/models-frames-videoframe",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoFrame.cs",
-      "sourceHash": "a55c4080dc269ee9cb41ebf5fba01bcc27f253a2184956946444cdeb0cde9b85",
+      "sourceHash": "0f3110a1bde1000044e02ae71975df0a4aaa77b6b55fc8b6c7a6ef5c60d11361",
       "project": "abstractions",
       "types": [
         "VideoFrame"

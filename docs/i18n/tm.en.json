@@ -2276,6 +2276,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "4e68d54ee2ed17cc03b4d5825bf7ffe1c7d18152": {
+      "src": "帧池据此判定交叠挂起：归还时计数 >1 说明仍有消费者持有，壳不得立即重置复用。",
+      "dst": "Based on this, the frame pool is determined to be overlapping and suspended: count >1 upon return, indicating that the consumer still holds it, and the shell cannot be reset or reused immediately.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "4ea08252f317515c34332377d68dffbccfa962d1": {
       "src": "标识符（文件路径或 URL）。",
       "dst": "Identifier (file path or URL).",
@@ -2720,6 +2726,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "5dc2accdda80151888e67db6734560ee120292e4": {
+      "src": "设置最后一份引用归零时的续体；底层资源释放后调用（帧池交叠挂起的重回收接线用）。",
+      "dst": "Set the continuation when the last reference is zeroed; Called after releasing underlying resources (for re-reclaiming wiring suspended in overlapping frame pools).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "5e401459d852550bb3fcdd4e503030e7def1b10e": {
       "src": "供按地址直开的解封装后端（URL 交给后端自身网络栈的场景）在打开地址时透传，\n避免自定义头/Cookie 在地址式打开路径上被静默丢弃（防盗链源必需）。\n\n中性契约成员（BCL 字典类型，零外部引用）；实现须显式提供该属性（不依赖接口默认实现）。",
       "dst": "For the unencapsulated backend that opens directly by address (where the URL is handed to the backend's own network stack), it is transmitted when opening the address,\nAvoid silently discarding custom headers/cookies on addressable open paths (required for anti-hotlink sources).\n\nNeutral contract member (BCL dictionary type, zero external references); The implementation must explicitly provide this property (not dependent on the default implementation of the interface).",
@@ -3122,6 +3134,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "6cd6c436d1ad5ca73be43236c9f6921959ae3df1": {
+      "src": "归零续体。重复设置以最后一次为准；实现须保证至多触发一次。",
+      "dst": "Zero Continued Style. Repeated settings are based on the last time; Implementation must ensure at most one trigger.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "6cd833acc475fed0d80f7c3aa1c407a85d414aea": {
       "src": "目标 buffer（Span 切片）。长度为 0 时返回 0。",
       "dst": "Target buffer (Span slice). Returns 0 when length is 0.",
@@ -3203,6 +3221,12 @@
     "709e8a8d94269fd6a6241ef83a1fefa922b5a562": {
       "src": "帧宽度。",
       "dst": "Frame width.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "70b39bc7ba026fa5b5e64e0bdab3127af498adb2": {
+      "src": "计数语义：创建时计数为 1（创建者持有）；TryRetain 成功加一；Release 减一；计数归零时释放底层资源（含挂接的寿命钉扎所有者）。\n\nDispose 等价于释放创建者持有的那一份引用（幂等）；仍有其他引用时底层资源不释放，最后一份 Release 时才真正释放。\n\n寿命钉扎复用导入源 LifetimeOwner 范式：资源把导入期钉扎所有者挂接在自身寿命上，计数归零释放时一并 Dispose 该所有者；不发明第二套寿命机制。\n\n帧池交叠：帧池归还帧时若 `RefCount` >1（仍有消费者持有），不得重置/复用帧壳，\n须先释放创建者那份并挂起壳，经 `SetLastReleaseCallback` 在最后一份引用释放后再回收壳。\n此规则对 CPU 软帧与 GPU 零拷贝帧同等成立——共享期间提前复用壳会让消费者读到下一帧数据。\n\n线程：TryRetain 与 Release 必须可从任意线程调用（原子计数）。\n\n异步策略：纯内存原子操作，同步，不补异步签名。",
+      "dst": "Count semantics: count is 1 when created (held by the creator); TryRetain success adds one; Release minus one; When the count reaches zero, the underlying resource (including the lifetime pinning of the attached owner) is released.\n\nDispose is equivalent to releasing the reference held by the creator (idempotent); When there are other references, the underlying resources are not released; the final release is the actual release.\n\nLifetime pinning multiplexing import source LifetimeOwner paradigm: The resource attaches the import-period pinned owner to its own lifetime, and when the count reaches zero and releases, Dispose the owner together; No second lifetime mechanism was invented.\n\nFrame pool overlap: When returning frames, if `RefCount` >1 (still held by consumers), frameshells cannot be reset/reused.\nThe creator's copy must first be released and the shell restored, then retrieved after `SetLastReleaseCallback` releases the last reference.\nThis rule applies equally to CPU soft frames and GPU zero-copy frames—pre-reusing the shell during sharing allows consumers to read the next frame.\n\nThreads: TryRetain and Release must be callable from any thread (atomic count).\n\nAsynchronous policy: pure memory atomic operations, synchronous, no asynchronous signatures.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4628,6 +4652,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "a4984855d8e2e1e2ca9c87daed5e61012ed3dc4b": {
+      "src": "本方法就地改写当前帧包装的 `AccessMode`；该包装可能被多播共享，\n改写对所有持有同一包装的订阅方可见。需要独立传递/释放的消费方应改用 `TryClone`。",
+      "dst": "This method rewrites the current frame wrapper `AccessMode` in place; This packaging may be shared by multicast,\nRewriting is visible only to all subscriptions holding the same package. Consumers who need to pass or release independently should switch to `TryClone`.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "a49ee6110910035261000ecbd44d478f3453f2f1": {
       "src": "**必须在同步 `Read` 之前调用**：FFmpeg AVIO 原生回调与 FormatDetector 同步探测\n均为同步边界，无法 await 建连。网络流若不预建连，`Read` 会抛\n`InvalidOperationException`。",
       "dst": "**Must be called before synchronizing `Read`**: FFmpeg AVIO native callback synchronizes probes with FormatDetector\nAll are synchronous boundaries, and you cannot await connections. If the network flow is not pre-established, `Read` will be dropped\n`InvalidOperationException`。",
@@ -5153,6 +5183,12 @@
     "b596b899a74c3d3b76b259b12be49fdc80945526": {
       "src": "本工厂产出的共享句柄类型（不创建实例即可查询）。",
       "dst": "Shared handle types produced by this factory (queries can be made without creating instances).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "b5a353d0fae386069d092701c47e0155b361eba6": {
+      "src": "当前引用计数（1=仅创建者；>1=存在共享引用；0=已释放）。读取为原子快照。",
+      "dst": "Current reference count (1=Creator only; >1 = Shared references exist; 0 = released). Read as an atomic snapshot.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5762,6 +5798,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "c9b9c7b64cd8fd543d79067eda93c3a79368e843": {
+      "src": "增加一份资源引用（原子），并把本帧标记为共享引用。资源不可共享或已释放返回 false。",
+      "dst": "Add a resource reference (atom) and mark this frame as a shared reference. Resource cannot be shared or released returns false.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "c9f5d54c36f32808903a72245ba64f18bfb9423e": {
       "src": "关闭流。",
       "dst": "Close the stream.",
@@ -6131,6 +6173,12 @@
     "d9f634f1bcdbf897151aa9d248281d34ba279d0f": {
       "src": "是否直播流。",
       "dst": "Whether it is a live stream.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "d9fb39f9b377e1143a1449f2cc97789939459782": {
+      "src": "`ReadOnlyBorrow`：提供方（管线/源）释放，不可跨线程或跨调用持有，回调返回或下一次写入后失效——只读消费回调的入参。\n\n`OwnedTransfer`：当前持有者释放，单所有者内可跨调用持有，Dispose 后失效——管线主干帧与导入源的寿命钉扎。\n\n`SharedReference`：各持有者各还一份引用，可跨线程持有，最后一份 Release 后底层资源才释放——Clone 产物、Retain 钉扎中的帧、带寿命钉扎的出口描述符。\n\nReadOnlyBorrow 不获得延寿权；延长寿命必须走显式 Retain/Clone 通道。\n\n**AccessMode 描述所有权/寿命状态，而非某次回调的临时访问权。**帧包装的取值反映它当前被谁持有：\n管线主干帧为 `OwnedTransfer`，被 Retain/Clone 后为 `SharedReference`。\n同一帧对象会多播给多个订阅方，无法逐订阅方编码访问权；因此 Sink 回调收到的帧一律按只读借用契约对待\n（不得 Dispose、不得跨回调持有），该义务由 `IFrameSink`/`IHeadlessFrameConsumer` 契约规定，与 AccessMode 取值无关。\n`ReadOnlyBorrow` 作为取值用于「句柄归生产者、消费方仅借用」的出口描述符等场景。\n需要独立持有的消费方应 TryClone 取得自己的共享包装，而非改写被多播共享的原帧。",
+      "dst": "`ReadOnlyBorrow`: Released by the provider (pipeline/source), cannot be held across threads or calls, invalidated after callback return or next write—read-only consumption of callback parameters.\n\n`OwnedTransfer`: Released by the current holder, can be held across calls within a single owner, invalidated after Dispose — pipeline backbone frame and import source lifetime pinning.\n\n`SharedReference`: Each holder returns a reference, allowing cross-thread holding. The underlying resources are released after the final release—Clone products, frames in Retain pinning, and exit descriptors with lifetime pinning.\n\nReadOnlyBorrow does not grant life extension; Extending lifespan requires using the visible Retain/Clone channel.\n\n**AccessMode describes ownership/lifetime status, not temporary access rights for a single callback. **The value of a frame wrapper reflects who currently holds it:\nThe pipeline backbone frame is `OwnedTransfer`, and after being retain/cloneed, it becomes `SharedReference`.\nThe same frame object will be multicast to multiple subscribers and cannot encode access rights for each subscriber; Therefore, frames received by Sink callbacks are treated as read-only borrowing contracts\n(No Dispose, no holding across callbacks). This obligation is stipulated by the `IFrameSink`/`IHeadlessFrameConsumer` contract and is unrelated to the value of AccessMode.\n`ReadOnlyBorrow` Used as a value for exit descriptors where the handle belongs to the producer, the consumer only borrows.\nConsumers who need to hold shares independently should use TryClone to obtain their own shared packaging, rather than overwriting the original frames shared by multicast.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -6743,6 +6791,12 @@
     "f0480db931fba104e4d9f1f91c68f7ffebe42c4d": {
       "src": "R 通道 V 系数（+1.402）。",
       "dst": "R channel V coefficient (+1.402).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "f097ed349ba5b13d1a31b3f3658ea154132bb38b": {
+      "src": "续体在「计数归零并完成底层释放」之后、于触发最后一次 Release 的线程上同步调用。\n帧池用它把挂起的帧壳在最后一份引用释放后重新归还（有池）或释放（无池）。\n\n实现不得在计数未归零时调用续体；归零后再次 Release 不得重复调用。",
+      "dst": "After the continuation count is reset to zero and the underlying release is completed, it is synchronously called on the thread that triggered the last release.\nFrame pools use it to return suspended frameshells (with pool) or release (without pool) after the last reference is released.\n\nImplementations must not call continuation before the count reaches zero; Release after zeroing cannot be called again.",
       "engine": "edge-free",
       "reviewed": false
     },

@@ -140,7 +140,10 @@ public IDisposable? DataOwner { get; internal set; }
 public bool TryRetain();
 ```
 
-增加一份资源引用（原子）。资源不可共享或已释放返回 false。
+增加一份资源引用（原子），并把本帧标记为共享引用。资源不可共享或已释放返回 false。
+
+本方法就地改写当前帧包装的 `AccessMode`；该包装可能被多播共享，
+改写对所有持有同一包装的订阅方可见。需要独立传递/释放的消费方应改用 `TryClone`。
 
 ### Release
 

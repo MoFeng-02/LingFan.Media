@@ -32,6 +32,13 @@ public enum FrameAccessMode
 
 ReadOnlyBorrow does not grant life extension; Extending lifespan requires using the visible Retain/Clone channel.
 
+**AccessMode describes ownership/lifetime status, not temporary access rights for a single callback. **The value of a frame wrapper reflects who currently holds it:
+The pipeline backbone frame is `OwnedTransfer`, and after being retain/cloneed, it becomes `SharedReference`.
+The same frame object will be multicast to multiple subscribers and cannot encode access rights for each subscriber; Therefore, frames received by Sink callbacks are treated as read-only borrowing contracts
+(No Dispose, no holding across callbacks). This obligation is stipulated by the `IFrameSink`/`IHeadlessFrameConsumer` contract and is unrelated to the value of AccessMode.
+`ReadOnlyBorrow` Used as a value for exit descriptors where the handle belongs to the producer, the consumer only borrows.
+Consumers who need to hold shares independently should use TryClone to obtain their own shared packaging, rather than overwriting the original frames shared by multicast.
+
 ## Values
 
 | Value | Description |
