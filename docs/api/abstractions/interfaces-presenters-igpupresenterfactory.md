@@ -12,7 +12,7 @@ lang: "en-US"
 
 Source: [`IGpuPresenterFactory.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Presenters/IGpuPresenterFactory.cs)
 
-GPU 呈现器工厂。供宿主通过 DI 注册/替换默认 `IGpuPresenter` 实现（如 D3D11GpuPresenter）。
+GPU renderer factory. For host implementation via DI registration/replacement of the default `IGpuPresenter` (e.g., D3D11GpuPresenter).
 
 ## Declaration
 
@@ -24,12 +24,12 @@ public interface IGpuPresenterFactory
 
 ## Remarks
 
-**匹配机制**：VideoView 按工厂的 `PresenterType`（Type 对象）匹配已注册工厂，
-无需编译期引用具体 GPU 项目（如 LingFan.Media.Presenters.D3D11），符合依赖倒置。
+**Matching Mechanism**: VideoView matches registered factories based on the factory's `PresenterType` (Type object),
+There is no need to reference specific GPU projects at compile time (e.g., LingFan.Media.Presenters.D3D11), which complies with dependency inversion.
 
-**异步策略**：纯工厂方法，无 I/O。
+**Asynchronous Strategy**: Pure factory approach, no I/O.
 
-**AOT 兼容**：实现应为 sealed 类。
+**AOT Compatible**: The implementation should be a sealed class.
 
 ## Members
 
@@ -39,7 +39,7 @@ public interface IGpuPresenterFactory
 IGpuPresenter Create();
 ```
 
-创建 GPU 呈现器实例。
+Create a GPU renderer instance.
 
 ### PresenterType
 
@@ -47,4 +47,4 @@ IGpuPresenter Create();
 Type PresenterType { get; }
 ```
 
-此工厂创建的 Presenter 类型。供 VideoView 按 RendererType（Type 对象）匹配。
+The Presenter type created by this factory. For VideoView to match by RendererType (Type object).

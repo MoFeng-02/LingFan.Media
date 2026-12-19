@@ -12,8 +12,8 @@ lang: "en-US"
 
 Source: [`IGpuPresenter.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Presenters/IGpuPresenter.cs)
 
-中立的视频 GPU 呈现接口。将 `IVideoRenderer`（D3D11 / Vulkan / OpenGL / Metal 等）的帧
-合成到窗口 SwapChain，与具体 UI 框架（Avalonia 等）解耦。
+Neutral video GPU rendering interface. Frames of `IVideoRenderer` (D3D11 / Vulkan / OpenGL / Metal, etc.).
+Synthesize into the SwapChain window, decouple from specific UI frameworks (such as Avalonia).
 
 ## Declaration
 
@@ -25,16 +25,16 @@ public interface IGpuPresenter : IDisposable
 
 ## Remarks
 
-**与 Avalonia 的 IVideoPresenter 区别**：本接口不含 `Render(DrawingContext)`——
-GPU 合成由 `Present` 完成（无空域渲染），无需 UI 框架的 DrawingContext。
-Avalonia 的 `LingFan.Media.Avalonia.IVideoPresenter` 继承本接口并补充 `Render`。
+**Differences from Avalonia's IVideoPresenter**: This interface does not include `Render(DrawingContext)`——
+GPU compositing is done by `Present` (no airspace rendering), without the UI frame's DrawingContext.
+Avalonia's `LingFan.Media.Avalonia.IVideoPresenter` inherits this interface and supplements `Render`.
 
-**异步策略**：Initialize / Present / Clear / Resize 同步（GPU 操作无 I/O 可 await）；
-Dispose 同步快速释放（renderer.Dispose 为快速 COM 调用，非伪异步）。
+**Asynchronous Strategy**: Initialize / Present / Clear / Resize synchronous (GPU operations can await without I/O);
+Dispose Synchronous Quick Release (renderer. Dispose is a fast COM call, not pseudo-asynchronous).
 
-**依赖**：仅 Abstractions（IRenderTarget / VideoFrame）+ BCL。零 UI 框架、零具体 GPU 类型引用。
+**Dependencies**: Only Abstractions(IRenderTarget / VideoFrame) + BCL. Zero UI frameworks, zero specific GPU type references.
 
-**AOT 兼容**：实现应为 sealed 类，无反射。
+**AOT Compatible**: Implementation should be a sealed class, non-reflective.
 
 ## Members
 
@@ -44,7 +44,7 @@ Dispose 同步快速释放（renderer.Dispose 为快速 COM 调用，非伪异�
 void Initialize(IRenderTarget target);
 ```
 
-绑定渲染目标（必须是 Pointer 类型，携带窗口 HWND）。UI 线程调用。
+Bind the render target (must be of Pointer type, carrying window HWND). UI thread call.
 
 ### Present
 
@@ -52,7 +52,7 @@ void Initialize(IRenderTarget target);
 void Present(VideoFrame frame);
 ```
 
-呈现一帧到窗口 SwapChain。渲染线程调用。
+Render one frame to the SwapChain window. Render thread call.
 
 ### Clear
 
@@ -68,4 +68,4 @@ Clear the current screen. Render thread call.
 void Resize(int width, int height, float scale);
 ```
 
-通知尺寸变化。UI 线程调用。
+Notify of size changes. UI thread call.

@@ -572,6 +572,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "157f5c54cf5ff058f9f147e0488ebbc4b6999c52": {
+      "src": "绑定渲染目标（必须是 Pointer 类型，携带窗口 HWND）。UI 线程调用。",
+      "dst": "Bind the render target (must be of Pointer type, carrying window HWND). UI thread call.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "158971ff38de0307b85424d264e65f0e168986b0": {
       "src": "解码器把其原生解码输出（D3D11 共享句柄 / Linux dma_buf / AHardwareBuffer / IOSurface）\n经本桥导入为当前渲染器 GPU-API 的纹理（`IGpuTextureResource`），实现零拷贝上屏。\n与 `IGpuDeviceContext` 同为 Abstractions 中立桥，严守依赖倒置——\n解码后端不反向引用渲染器程序集，亦不感知具体 GPU-API 绑定的创建细节（VkImage 创建由生产者完成）。\n\n**能力自报 + 行为副作用双判据（S_OK≠被接受）**：`TryImport` 在扩展不可用、\n原生句柄无效或导入失败时返回 `false`，调用方须回落软件解码并计入 CPU 拷贝统计，\n绝不报\"已就绪\"假绿。\n\n**异步策略**：`TryImport` 为同步原生调用——GPU 纹理导入无 I/O await；\n实现保持同步，不补 async（补即伪异步）。",
       "dst": "The decoder outputs its native decoded output (D3D11 shared handle / Linux dma_buf / AHardwareBuffer / IOSurface).\nImport the texture (`IGpuTextureResource`) from the current renderer's GPU-API via this bridge to achieve zero-copy onscreen.\nAlong with `IGpuDeviceContext`, it is an Abstractions neutral bridge, strictly adhering to dependency inversion—\nThe decoding backend does not backreference renderer assemblies, nor is it aware of the specific details of GPU-API binding creation (VkImage creation is done by the producer).\n\n**Ability self-report + behavioral side effects dual criteria (S_OK ≠ acceptance)**:`TryImport` Not available in expansion,\nIf the native handle is invalid or import fails, `false` is returned. The caller must decode the software and count it in the CPU copy statistics.\nNever report \"ready\" fake green reports.\n\n**Asynchronous Policy**: `TryImport` is a synchronous native call—GPU texture import without I/O await;\nImplements synchronization without async (padding means pseudo-asynchronous).",
@@ -599,6 +605,12 @@
     "167067deadeb4d374df8692554ce192cb3271d32": {
       "src": "音频引擎（Infrastructure 级长期原生资源）。表示\"进程内唯一、跨播放会话共享\"的底层音频子系统连接，\n与 `IAudioOutput`（Session 级、每次 `OpenAsync` 新建）严格分层。",
       "dst": "Audio engine (Infrastructure-level long-term native resource). Represents the \"unique in-process, shared across playback sessions\" underlying audio subsystem connection,\nStrictly layered with `IAudioOutput` (Session level, each `OpenAsync` new creation).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "16769feab29c56e5ca7c9c5a148a995c1f59414d": {
+      "src": "是否携带时间线信号量等待/发信值（`WaitValue` 与 `SignalValue` 均非 0）。",
+      "dst": "Whether to carry timeline semaphores waiting/sending values (`WaitValue` and `SignalValue` are neither 0).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1580,6 +1592,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "384b197ca2ca5892f52d44ffbdc85e2ebfee74ed": {
+      "src": "时间线信号量等待值（0 表示二进制信号量模型，不使用值）。",
+      "dst": "Timeline semaphore wait value (0 indicates binary semaphore model, no value used).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "3865e9a773d755e5835ce769c04a16f8d30bf549": {
       "src": "DXGI 适配器 LUID（8 字节）；未知时传 <see langword=\"default\"/>。",
       "dst": "DXGI adapter LUID (8 bytes); Unknown time-pass <see langword=\"default\"/>.",
@@ -2318,6 +2336,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "53502db2a5ec0ae67abd12360b03290e8275363d": {
+      "src": "GPU 呈现器工厂。供宿主通过 DI 注册/替换默认 `IGpuPresenter` 实现（如 D3D11GpuPresenter）。",
+      "dst": "GPU renderer factory. For host implementation via DI registration/replacement of the default `IGpuPresenter` (e.g., D3D11GpuPresenter).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "5381e6fcacc83719e49bada026f5ca74ff4a264c": {
       "src": "**为什么需要它**：不同 GPU API 的跨设备共享纹理各有原生同步原语——D3D11/DXGI 用 keyed mutex，Vulkan 用信号量（`VkSemaphore`，经外部句柄导出）。契约只表达其中一种，另一种后端就被迫跨 API 互操作或伪造句柄类型。本枚举让**每个后端自报**它使用的同步模型，消费方（UI 合成器）据此选择对应的提交方式，各后端只用自己 API 的原生机制，互不跨界。\n\n**扩展方式**：新增同步模型时在此追加成员，并在消费侧的一次 switch 中补齐分派分支。",
       "dst": "**Why do we need it?**: Cross-device shared textures for different GPU APIs each have native synchronization primitives—D3D11/DXGI use keyed mutex, Vulkan uses semaphore (`VkSemaphore`, exported via external handle). Contracts express only one of these types, forcing the other backend to interoperate across APIs or forge handle types. This enumeration allows **each backend to self-report** the synchronization model it uses, and the consumer (UI compositor) selects the corresponding submission method accordingly. Each backend uses only its own API's native mechanism, without crossing boundaries.\n\n**Extension Method**: When adding a synchronization model, add members here and complete the dispatch branch in a single switch on the consumption side.",
@@ -2483,6 +2507,12 @@
     "578c3ba20fbff1d6a457c5a61caddd85af767f62": {
       "src": "压缩数据（托管副本或零拷贝原生视图）。",
       "dst": "Compress data (managed copies or zero-copy native views).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "57e06338d393968060b0edc1eeeb239041b5430e": {
+      "src": "创建 GPU 呈现器实例。",
+      "dst": "Create a GPU renderer instance.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4262,6 +4292,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "9a558ec5b7fb7905275b7319895d4a7b5187f218": {
+      "src": "呈现一帧到窗口 SwapChain。渲染线程调用。",
+      "dst": "Render one frame to the SwapChain window. Render thread call.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "9a64d58bbd16a3001447d84172ad344b5b3d5de1": {
       "src": "使用外部提供的 `Memory{T}` 创建实例（不租借 ArrayPool）。",
       "dst": "Create instances using externally provided `Memory{T}` (do not rent ArrayPool).",
@@ -4397,6 +4433,12 @@
     "9fe170b0c6a44406c5fdf47bc7c2c527ce606d73": {
       "src": "**解耦目的**：这是「GPU 适配层 ↔ UI 渲染器层」之间唯一的桥。\n实现方（D3D11 / Vulkan / Metal 适配器）独占全部具体 GPU API；\n消费方（如 Avalonia 的 Composition 渲染器）只看到句柄与互斥键，**不引用任何 GPU 库**。\n新增 GPU 后端 = 新增一个实现，渲染器层零改动。\n\n**与 `IGpuPresenter` 的区别**：`IGpuPresenter` 走原生窗口 SwapChain（需 HWND，\n产生独立合成树 → 有空域，无法被 UI 内容遮挡/裁剪/变换）。本契约产出的是一块**共享纹理**，\n交由宿主合成器作为普通视觉合成，因而无空域。\n\n**同步模型由后端自报**：本契约不把任何 GPU API 的同步原语写死。\n每个实现通过 `SyncMode` 声明它使用的跨设备同步模型——D3D11/DXGI 用\n`KeyedMutex`（由 `ConsumerAcquireKey` /\n`ConsumerReleaseKey` 驱动），Vulkan 用 `Semaphores`\n（由 `Semaphores` 驱动）。消费方（UI 合成器）据此选择\n`UpdateWithKeyedMutexAsync` 或 `UpdateWithSemaphoresAsync`，**各后端只用自己 API 的\n原生机制，互不跨界、不伪造句柄**。\n\n**keyed mutex 握手（D3D11 模型示例）**：\n\n- 生产者（本接口实现）在 `TryWriteFrame` 内部取锁 → GPU 写入 → 以\n`ConsumerAcquireKey` 释放；\n- 消费者（UI 合成器）以 `ConsumerAcquireKey` 取锁 → 采样 → 以\n`ConsumerReleaseKey` 释放，交还给生产者。\n\n**异步策略**：`TryWriteFrame` 为同步原生调用——GPU 命令提交\n无真实 I/O 可 await，补 async 即伪异步。\n\n**线程**：`TryWriteFrame` 由管线线程调用，实现须自行保证与 UI/合成线程的并发安全\n（如共享设备开启多线程保护）。\n\n**帧所有权**：`TryWriteFrame` 收到的 `VideoFrame` 为**只读借用**，\n方法返回后即失效——实现必须在方法内同步完成读取，严禁留存引用。\n\n**输出句柄的存活期**：`TryWriteFrame` 交出的描述符内句柄由本源持有，\n有效期截至下一次 `TryWriteFrame` 或本源 `Dispose`（逐字段规则见\n`SharedGpuSurfaceDescriptor` 的句柄存活期条目）。消费方若要跨这两点持有\n（如缓存 fd / IOSurfaceRef），必须自行 dup / CFRetain 并承担对应释放责任。",
       "dst": "**Decoupling Purpose**: This is the only bridge between the \"GPU adaptation layer ↔ and the UI renderer layer.\"\nImplementers (D3D11 / Vulkan / Metal adapters) exclusively control all specific GPU APIs;\nConsumers (such as Avalonia's Composition renderer) only see handles and mutexes, **not referencing any GPU libraries**.\nAdded GPU backend = added an implementation, renderer layer with zero changes.\n\n**Differences from `IGpuPresenter`**: `IGpuPresenter` Uses native SwapChain window (requires HWND,\nCreates an independent composite tree → has an airspace that cannot be obscured, cropped, or transformed by UI content). This contract produces a **shared texture**,\nThe host compositor is handed over as a normal visual synthesis, so there is no spatial space.\n\n**Synchronization model self-reported by the backend**: This contract does not rigidly write any GPU API synchronization primitives.\nEach implementation declares the cross-device synchronization model it uses via `SyncMode`—D3D11/DXGI\n`KeyedMutex` (by `ConsumerAcquireKey` /\n`ConsumerReleaseKey` driver), Vulkan uses `Semaphores`\n(Driven by `Semaphores`). The consumer (UI compositor) selects accordingly\n`UpdateWithKeyedMutexAsync` or `UpdateWithSemaphoresAsync`,**Each backend only uses its own API\nNative mechanism, no cross-border or forged handles**.\n\n**Keyed mutex handshake (D3D11 model example)**:\n\n- The producer (implemented in this interface) locks inside `TryWriteFrame` → GPU writes → to\n`ConsumerAcquireKey` Release;\n- Consumer (UI compositor) lock → sample → using `ConsumerAcquireKey`\n`ConsumerReleaseKey` Release, return to the producer.\n\n**Asynchronous Strategy**: `TryWriteFrame` Synchronous native calls—GPU command submissions\nNo real I/O can be awaited; adding async means pseudo-asynchronous.\n\n**Threads**: `TryWriteFrame` Called by pipeline threads, implementation must ensure concurrency safety with UI/composition threads yourself\n(For example, enabling multithreading protection on shared devices.)\n\n**Frame ownership**: `TryWriteFrame` Received `VideoFrame` for **read-only borrowing**,\nOnce the method returns, it becomes invalid—the implementation must be read synchronously within the method, and retaining references is strictly prohibited.\n\n**Lifetime of output handles**: `TryWriteFrame` The handle inside the submitted descriptor is held by the source,\nValid until the next `TryWriteFrame` or origin `Dispose` (see field-by-field rule).\n`SharedGpuSurfaceDescriptor` handle survival entry). If the consumer wants to hold across these two points,\n(e.g., cache fd / IOSurfaceRef), you must manually dup / CFRetain and bear the corresponding release responsibility.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "a0233e8bcdc864a8bfe6180d111bf19e808f276e": {
+      "src": "**匹配机制**：VideoView 按工厂的 `PresenterType`（Type 对象）匹配已注册工厂，\n无需编译期引用具体 GPU 项目（如 LingFan.Media.Presenters.D3D11），符合依赖倒置。\n\n**异步策略**：纯工厂方法，无 I/O。\n\n**AOT 兼容**：实现应为 sealed 类。",
+      "dst": "**Matching Mechanism**: VideoView matches registered factories based on the factory's `PresenterType` (Type object),\nThere is no need to reference specific GPU projects at compile time (e.g., LingFan.Media.Presenters.D3D11), which complies with dependency inversion.\n\n**Asynchronous Strategy**: Pure factory approach, no I/O.\n\n**AOT Compatible**: The implementation should be a sealed class.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4985,6 +5027,12 @@
     "b3974e9ba37c42da4b70c18fa49502b29d35b789": {
       "src": "放在 Abstractions 的原因：Backends.FFmpeg 只引用 Abstractions，\nFFmpegVideoDecoder 在软件解码路径中需要创建 SoftwareFrameResource。\n如果放在 Renderers 模块，Backends 无法访问。\n\n内存所有权：`Data` 表示资源拥有该内存。\n\n- FFmpeg 软解拷贝路径: av_frame_get_buffer 分配 → 拷贝到 Memory<byte> → av_frame_free 释放原生帧\n- ArrayPool 租借/归还内存，减少 GC 压力（60fps 每秒约 60 个帧）\n- 零拷贝路径：`Data` 直接映射原生引用计数 buffer，\n生命周期由中立 `IDisposable` 所有者控制（本层不依赖任何后端类型）\n- Dispose 时: 归还 ArrayPool buffer 或释放零拷贝所有者（原生引用计数减一）\n\n**AOT 兼容**：sealed 类，无反射，ArrayPool 为运行时内置 API。",
       "dst": "Reason for placing it in Abstractions: Backends.FFmpeg only references Abstractions,\nFFmpegVideoDecoder requires creating a SoftwareFrameResource in the software decoding path.\nIf placed in the Renderers module, Backends cannot be accessed.\n\nMemory ownership: `Data` indicates the resource owns the memory.\n\n- FFmpeg soft decopied copy path: av_frame_get_buffer allocate → copy to Memory<byte> → av_frame_free release native frames\n- ArrayPool leasing/returning memory to reduce GC pressure (about 60fps at 60fps)\n- zero-copy path: `Data` Direct mapping native reference count buffer,\nLifecycle is controlled by a neutral `IDisposable` owner (this layer does not depend on any backend type)\n- Dispose: Return the ArrayPool buffer or release the owner of the zero-copy (native reference count minus one)\n\n**AOT Compatible**: sealed class, non-reflective, ArrayPool is a built-in API at runtime.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "b3a60cfe46e254c3f8cb369e7fa6ef17e61ba264": {
+      "src": "时间线信号量发信值（0 表示二进制信号量模型，不使用值）。",
+      "dst": "Timeline semaphore sending value (0 represents the binary semaphore model, no value used).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5666,6 +5714,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "ca81cf65ff16132ff833dd0bc39e438866a15c82": {
+      "src": "中立的视频 GPU 呈现接口。将 `IVideoRenderer`（D3D11 / Vulkan / OpenGL / Metal 等）的帧\n合成到窗口 SwapChain，与具体 UI 框架（Avalonia 等）解耦。",
+      "dst": "Neutral video GPU rendering interface. Frames of `IVideoRenderer` (D3D11 / Vulkan / OpenGL / Metal, etc.).\nSynthesize into the SwapChain window, decouple from specific UI frameworks (such as Avalonia).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "cae433a2872c3e2192599f2671205e34e368e90a": {
       "src": "显式无参构造函数（readonly struct 含字段初始值设定项所必需）。",
       "dst": "Explicit parameterless constructor (readonly struct must include the field's initial value setting).",
@@ -6050,6 +6104,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "dc6a443c9e60c9a6c6717caa309b51eed26e1aa8": {
+      "src": "**与 Avalonia 的 IVideoPresenter 区别**：本接口不含 `Render(DrawingContext)`——\nGPU 合成由 `Present` 完成（无空域渲染），无需 UI 框架的 DrawingContext。\nAvalonia 的 `LingFan.Media.Avalonia.IVideoPresenter` 继承本接口并补充 `Render`。\n\n**异步策略**：Initialize / Present / Clear / Resize 同步（GPU 操作无 I/O 可 await）；\nDispose 同步快速释放（renderer.Dispose 为快速 COM 调用，非伪异步）。\n\n**依赖**：仅 Abstractions（IRenderTarget / VideoFrame）+ BCL。零 UI 框架、零具体 GPU 类型引用。\n\n**AOT 兼容**：实现应为 sealed 类，无反射。",
+      "dst": "**Differences from Avalonia's IVideoPresenter**: This interface does not include `Render(DrawingContext)`——\nGPU compositing is done by `Present` (no airspace rendering), without the UI frame's DrawingContext.\nAvalonia's `LingFan.Media.Avalonia.IVideoPresenter` inherits this interface and supplements `Render`.\n\n**Asynchronous Strategy**: Initialize / Present / Clear / Resize synchronous (GPU operations can await without I/O);\nDispose Synchronous Quick Release (renderer. Dispose is a fast COM call, not pseudo-asynchronous).\n\n**Dependencies**: Only Abstractions(IRenderTarget / VideoFrame) + BCL. Zero UI frameworks, zero specific GPU type references.\n\n**AOT Compatible**: Implementation should be a sealed class, non-reflective.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "dc75d1ca512c6abc29ec52a7de9c5281160a15ed": {
       "src": "帧所有权转移语义：Decoder → FrameQueue → Renderer。\n\nDispose 时必须级联释放 IFrameResource（GPU 纹理/CPU 内存），防止资源泄漏。\n\n属性使用 internal set，`Reset` 方法供解码器复用帧实例（帧池化）。",
       "dst": "Frame ownership transfer semantics: Decoder → FrameQueue → Renderer.\n\nWhen Disposing, you must cascade and release IFrameResources (GPU textures/CPU memory) to prevent resource leaks.\n\nThe property uses the internal set,`Reset` method for the decoder to reuse frame instances (framepooling).",
@@ -6176,6 +6236,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "e0bdfe9190d528ad110fa6d41d2364097acb1a5c": {
+      "src": "通知尺寸变化。UI 线程调用。",
+      "dst": "Notify of size changes. UI thread call.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "e133b05cc52b65dc02cc426e8ea1e4db57057e7e": {
       "src": "零拷贝链路（Linux）：FFmpeg 自建 VAAPI 硬解设备 -> 产出 `AV_PIX_FMT_VAAPI` 帧 -> `TryExportSurfaceToDmaBuf` 经 libva `vaExportSurfaceHandle(DRM_PRIME_2)` 导出 dma_buf fd + 多平面布局 -> 渲染侧生产者（GL/Vulkan）零拷贝导入上屏。\n\n**句柄所有权**：导出产生的 dma_buf fd 由本方法写入 `VaApiDmaBufDescriptor`，所有权在导出后即转移给调用方（解码器 -> 生产者），由生产者经 EGL/Vulkan 导入消费后关闭，本抽象不负责关闭。\n\n**异步策略**：全部同步——原生 VA-API 调用是同步边界，无 I/O await。\n\n**失败出口 fd 责任**：导出成功后任何失败出口也须关闭已产生的 fd，不得泄漏。\n\nAOT 兼容：接口 + 托管描述符，无反射。",
       "dst": "Zero-copy link (Linux): FFmpeg self-built VAAPI hardware device -> output `AV_PIX_FMT_VAAPI` frame -> `TryExportSurfaceToDmaBuf` export via libva `vaExportSurfaceHandle(DRM_PRIME_2)` dma_buf fd + multiplane layout -> rendering producer (GL/Vulkan) zero-copy import to the screen.\n\n**Handle Ownership**: The dma_buf fd generated by export is written by this method to `VaApiDmaBufDescriptor`. Ownership is transferred to the caller (decoder -> producer) after export, and the producer imports and consumes it via EGL/Vulkan before closing it. This abstraction is not responsible for closing it.\n\n**Asynchronous Policy**: All Synchronous — Native VA-API calls are synchronous boundaries, with no I/O await.\n\n**Failed Exit FD Responsibility**: After a successful export, any failed export must also close the generated FD and must not leak it.\n\nAOT compatibility: interface + managed descriptor, no reflection.",
@@ -6203,6 +6269,12 @@
     "e1c6391f59140406b7f433bccc1e87c1263cd886": {
       "src": "累计视频丢帧数（诊断/可观测性，只读）。含播放末段被同步器判 Drop 而非呈现的尾帧。",
       "dst": "Cumulative video frame loss (diagnostic/observable, read-only). Including the final frame of playback that was judged as Drop by the synchronizer rather than rendered.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "e1ff4342ece8f4aa907fbced8892b82dc5ab1706": {
+      "src": "此工厂创建的 Presenter 类型。供 VideoView 按 RendererType（Type 对象）匹配。",
+      "dst": "The Presenter type created by this factory. For VideoView to match by RendererType (Type object).",
       "engine": "edge-free",
       "reviewed": false
     },
