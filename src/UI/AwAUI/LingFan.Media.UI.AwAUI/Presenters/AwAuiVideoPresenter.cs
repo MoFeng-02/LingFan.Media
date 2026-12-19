@@ -15,7 +15,7 @@ namespace LingFan.Media.UI.AwAUI;
 /// 避免渲染线程正在读取的画面被立即回收。旧帧被覆盖时由 <see cref="GpuSurface"/> 的 Mailbox 语义跳过。</para>
 /// <para><b>所有权</b>：不接管 <see cref="VideoFrame"/>，不释放帧；由调用方/播放器归还帧池。</para>
 /// </remarks>
-public sealed class AwAuiVideoPresenter : IDisposable
+public sealed partial class AwAuiVideoPresenter : IAwAuiVideoRenderer, IAwAuiVideoStats
 {
     // 延迟释放代数：发布新帧后保留最近两代位图，更早的一代在下次发布时释放。
     private const int RetainedGenerations = 2;
@@ -48,6 +48,9 @@ public sealed class AwAuiVideoPresenter : IDisposable
             if (_disposed)
                 return false;
 
+            if (frame.Resource is SoftwareFrameResource)
+                Interlocked.Increment(ref _softwareFramesSeen);
+
             if (frame.Resource is not SoftwareFrameResource || frame.Format != MediaPixelFormat.NV12
                 || frame.Width <= 0 || frame.Height <= 0)
             {
@@ -59,6 +62,7 @@ public sealed class AwAuiVideoPresenter : IDisposable
             if (!Nv12FrameConverter.TryConvert(frame, bitmap))
             {
                 bitmap.Dispose();
+                Interlocked.Increment(ref _bitmapDecodeFailures);
                 Interlocked.Increment(ref _skippedFrames);
                 return false;
             }
@@ -81,6 +85,7 @@ public sealed class AwAuiVideoPresenter : IDisposable
             if (_disposed)
                 return;
             _disposed = true;
+            _attached = false;
             _surface.Dispose();
             while (_retained.Count > 0)
                 _retained.Dequeue().Dispose();

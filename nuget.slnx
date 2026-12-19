@@ -54,4 +54,7 @@
   <Folder Name="/UI/Maui/">
     <Project Path="src/UI/Maui/LingFan.Media.Maui/LingFan.Media.Maui.csproj" />
   </Folder>
+  <Folder Name="/UI/AwAUI/">
+    <Project Path="src/UI/AwAUI/LingFan.Media.UI.AwAUI/LingFan.Media.UI.AwAUI.csproj" />
+  </Folder>
 </Solution>

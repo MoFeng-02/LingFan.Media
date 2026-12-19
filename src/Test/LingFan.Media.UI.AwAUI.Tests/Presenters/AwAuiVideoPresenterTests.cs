@@ -11,6 +11,16 @@ namespace LingFan.Media.UI.AwAUI.Tests;
 // 红的时候说明发布未到达 Surface、延迟释放代数错（过早释放→渲染线程读已回收内存；不释放→泄漏）或状态计数失真。
 public class AwAuiVideoPresenterTests
 {
+    private sealed class StubTarget : IRenderTarget
+    {
+        public RenderTargetType Type => RenderTargetType.Custom;
+        public RenderHandleType HandleType => RenderHandleType.None;
+        public object NativeHandle => this;
+        public int Width => 0;
+        public int Height => 0;
+        public float Scale => 1f;
+    }
+
     private sealed class NoopOwner : IDisposable
     {
         public void Dispose() { }
@@ -123,5 +133,48 @@ public class AwAuiVideoPresenterTests
         second.IsDisposed.Should().BeTrue();
         presenter.TryPresent(frameA).Should().BeFalse();
         presenter.SkippedFrames.Should().Be(0, "已释放后不改变统计");
+    }
+
+    [Fact]
+    public void Present_WithoutAttach_DropsFrameAndLeavesSurfaceEmpty()
+    {
+        using var presenter = new AwAuiVideoPresenter();
+        using var frame = MakeGrayFrame(235);
+
+        presenter.Present(frame);
+
+        presenter.PresentedFrames.Should().Be(0);
+        ((IAwAuiVideoStats)presenter).DroppedFrames.Should().Be(1);
+        Presented(presenter).Should().BeNull();
+    }
+
+    [Fact]
+    public void AttachThenPresent_PublishesBitmapAndReportsCpuStats()
+    {
+        using var presenter = new AwAuiVideoPresenter();
+        using var frame = MakeGrayFrame(235);
+        presenter.Attach(new StubTarget());
+
+        presenter.Present(frame);
+
+        var stats = (IAwAuiVideoStats)presenter;
+        presenter.PresentedFrames.Should().Be(1);
+        stats.SoftwareFramesSeen.Should().Be(1);
+        stats.BitmapPresented.Should().Be(1);
+        stats.GpuImportedPresented.Should().Be(0);
+        stats.CpuReadbackFrames.Should().Be(0);
+        stats.DroppedFrames.Should().Be(0);
+        Presented(presenter).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task WaitForInteropAsync_ReportsNoGpuInterop()
+    {
+        using var presenter = new AwAuiVideoPresenter();
+
+        bool ready = await presenter.WaitForInteropAsync(
+            TimeSpan.FromMilliseconds(10), TestContext.Current.CancellationToken);
+
+        ready.Should().BeFalse();
     }
 }
