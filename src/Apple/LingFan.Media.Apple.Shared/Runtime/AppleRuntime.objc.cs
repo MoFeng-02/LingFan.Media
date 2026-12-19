@@ -52,6 +52,15 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSend(nint receiver, nint selector, nint arg0, nuint arg1, nuint arg2);
 
+    /// <summary>id + id + NSUInteger（newTextureWithDescriptor:iosurface:plane: 等）。</summary>
+    /// <param name="receiver">objc 对象（id）。</param>
+    /// <param name="selector">objc 选择器（SEL）。</param>
+    /// <param name="arg0">第一个 id 参数。</param>
+    /// <param name="arg1">第二个指针/id 参数。</param>
+    /// <param name="arg2">NSUInteger 参数。</param>
+    [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
+    public static partial nint objc_msgSend(nint receiver, nint selector, nint arg0, nint arg1, nuint arg2);
+
     /// <summary>3xNSUInteger + byte（texture2DDescriptorWithPixelFormat:width:height:mipmapped:，末参 BOOL）。</summary>
     [LibraryImport("libobjc", EntryPoint = "objc_msgSend")]
     public static partial nint objc_msgSend(nint receiver, nint selector, nuint arg0, nuint arg1, nuint arg2, byte arg3);

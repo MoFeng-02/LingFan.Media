@@ -15,6 +15,14 @@ internal static class MetalConstants
     public const nuint RGBA8Unorm = 70;
     public const nuint BGRA8Unorm = 80;
 
+    // MTLTextureUsage
+    public const nuint TextureUsageShaderRead = 1;
+    public const nuint TextureUsageRenderTarget = 4;
+
+    // MTLStorageMode
+    public const nuint StorageModeShared = 0;
+    public const nuint StorageModeManaged = 1;
+
     // MTLLoadAction
     public const nuint LoadActionClear = 2;
 

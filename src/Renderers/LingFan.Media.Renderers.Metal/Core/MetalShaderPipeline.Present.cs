@@ -21,6 +21,40 @@ internal sealed unsafe partial class MetalShaderPipeline
         ArgumentNullException.ThrowIfNull(sw);
 
         EnsureInitialized();
+        nint cb = EncodeSoftwareFrame(sw, dstW, dstH, mode, targetTexture);
+        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("presentDrawable:"), drawable);
+        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("commit"));
+        // commandBuffer 返回 autoreleased 对象，由调用方（渲染器 Present）的 autorelease 池回收。
+    }
+
+    /// <summary>
+    /// 用 Shader 路径将软件帧渲染到调用方提供的离屏纹理，并等待 Metal 命令完成。
+    /// </summary>
+    /// <param name="sw">软件帧。</param>
+    /// <param name="dstW">离屏纹理宽（像素）。</param>
+    /// <param name="dstH">离屏纹理高（像素）。</param>
+    /// <param name="mode">宽高比缩放模式。</param>
+    /// <param name="targetTexture">离屏 MTLTexture*（作为渲染目标，不提交到屏幕）。</param>
+    /// <param name="signalEvent">可选：在命令缓冲提交前对其编码 signal 的 MTLSharedEvent 句柄（0 表示不发信）。</param>
+    /// <param name="signalValue">随 <paramref name="signalEvent"/> 发出的时间线值。</param>
+    internal void RenderSoftwareToTexture(SoftwareFrameResource sw, int dstW, int dstH, AspectRatioMode mode,
+        nint targetTexture, nint signalEvent = 0, ulong signalValue = 0)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(sw);
+
+        EnsureInitialized();
+        nint cb = EncodeSoftwareFrame(sw, dstW, dstH, mode, targetTexture);
+        if (signalEvent != nint.Zero)
+            AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("encodeSignalEvent:value:"), signalEvent, (nuint)signalValue);
+        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("commit"));
+        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("waitUntilCompleted"));
+    }
+
+    /// <summary>把软件帧上传并编码到指定纹理的渲染命令缓冲（尚未提交）。</summary>
+    private nint EncodeSoftwareFrame(SoftwareFrameResource sw, int dstW, int dstH, AspectRatioMode mode,
+        nint targetTexture)
+    {
 
         // 渲染 Pass（自动释放对象，处于渲染器包装的 autorelease 池内）
         nint rpDesc = AppleRuntime.objc_msgSend(AppleRuntime.Class("MTLRenderPassDescriptor"), AppleRuntime.Sel("renderPassDescriptor"));
@@ -126,9 +160,7 @@ internal sealed unsafe partial class MetalShaderPipeline
         }
 
         AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("endEncoding"));
-        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("presentDrawable:"), drawable);
-        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("commit"));
-        // commandBuffer 返回 autoreleased 对象，由调用方（渲染器 Present）的 autorelease 池回收。
+        return cb;
     }
 
     /// <summary>
@@ -153,6 +185,45 @@ internal sealed unsafe partial class MetalShaderPipeline
 
         EnsureInitialized();
 
+        nint cb = EncodeGpuFrame(imported, dstW, dstH, mode, targetTexture);
+        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("presentDrawable:"), drawable);
+        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("commit"));
+        // commandBuffer 返回 autoreleased 对象，由调用方（渲染器 Present）的 autorelease 池回收。
+    }
+
+    /// <summary>
+    /// 把 GPU 帧渲染到调用方提供的离屏纹理，并等待 Metal 命令完成。
+    /// </summary>
+    /// <param name="gpu">GPU 纹理帧资源（IOSurface 导入）。</param>
+    /// <param name="dstW">离屏纹理宽（像素）。</param>
+    /// <param name="dstH">离屏纹理高（像素）。</param>
+    /// <param name="mode">宽高比缩放模式。</param>
+    /// <param name="targetTexture">离屏 MTLTexture*（作为渲染目标，不提交到屏幕）。</param>
+    /// <param name="signalEvent">可选：在命令缓冲提交前对其编码 signal 的 MTLSharedEvent 句柄（0 表示不发信）。</param>
+    /// <param name="signalValue">随 <paramref name="signalEvent"/> 发出的时间线值。</param>
+    /// <exception cref="NotSupportedException">纹理类型或格式不在零拷贝支持面。</exception>
+    internal void RenderGpuToTexture(IGpuTextureResource gpu, int dstW, int dstH, AspectRatioMode mode,
+        nint targetTexture, nint signalEvent = 0, ulong signalValue = 0)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(gpu);
+        if (gpu is not MetalIOSurfaceTextureResource imported)
+            throw new NotSupportedException(
+                $"Metal 离屏呈现仅支持 IOSurface 导入纹理（{nameof(MetalIOSurfaceTextureResource)}），收到 {gpu.GetType().Name}。");
+
+        EnsureInitialized();
+        nint cb = EncodeGpuFrame(imported, dstW, dstH, mode, targetTexture);
+        if (signalEvent != nint.Zero)
+            AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("encodeSignalEvent:value:"), signalEvent, (nuint)signalValue);
+        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("commit"));
+        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("waitUntilCompleted"));
+        // 等待本次命令完成后再返回，调用方可将该 IOSurface 交给独立消费者采样，无需跨队列信号量。
+    }
+
+    /// <summary>把 GPU 帧编码到指定纹理的渲染命令缓冲（尚未提交）。</summary>
+    private nint EncodeGpuFrame(MetalIOSurfaceTextureResource imported, int dstW, int dstH,
+        AspectRatioMode mode, nint targetTexture)
+    {
         nint rpDesc = AppleRuntime.objc_msgSend(AppleRuntime.Class("MTLRenderPassDescriptor"), AppleRuntime.Sel("renderPassDescriptor"));
         nint caArr = AppleRuntime.objc_msgSend(rpDesc, AppleRuntime.Sel("colorAttachments"));
         nint ca0 = AppleRuntime.objc_msgSend(caArr, AppleRuntime.Sel("objectAtIndexedSubscript:"), (nuint)0);
@@ -166,14 +237,14 @@ internal sealed unsafe partial class MetalShaderPipeline
         nint enc = AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("renderCommandEncoderWithDescriptor:"), rpDesc);
 
         AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setVertexBuffer:offset:atIndex:"), _vbo, (nuint)0, (nuint)0);
-        ComputeScale(gpu.Width, gpu.Height, dstW, dstH, mode, out float sx, out float sy);
+        ComputeScale(imported.Width, imported.Height, dstW, dstH, mode, out float sx, out float sy);
         float[] su = { sx, sy, 0f, 0f };
         unsafe
         {
             fixed (float* sup = su)
                 AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setVertexBytes:length:atIndex:"), (nint)sup, (nuint)16, (nuint)1);
 
-            switch (gpu.Format)
+            switch (imported.Format)
             {
                 case PixelFormat.BGRA32:
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setRenderPipelineState:"), _rgbPipeline);
@@ -191,15 +262,13 @@ internal sealed unsafe partial class MetalShaderPipeline
 
                 default:
                     AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("endEncoding"));
-                    throw new NotSupportedException($"Metal 零拷贝呈现不支持格式 {gpu.Format}（支持 NV12 / BGRA32）。");
+                    throw new NotSupportedException($"Metal 零拷贝呈现不支持格式 {imported.Format}（支持 NV12 / BGRA32）。");
             }
 
             AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("drawPrimitives:vertexStart:vertexCount:"), MetalConstants.PrimitiveTypeTriangleStrip, (nuint)0, (nuint)4);
         }
 
         AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("endEncoding"));
-        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("presentDrawable:"), drawable);
-        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("commit"));
-        // commandBuffer 返回 autoreleased 对象，由调用方（渲染器 Present）的 autorelease 池回收。
+        return cb;
     }
 }

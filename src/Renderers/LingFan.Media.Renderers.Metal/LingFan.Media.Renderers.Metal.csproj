@@ -15,6 +15,10 @@
     <ProjectReference Include="..\..\Apple\LingFan.Media.Apple.Shared\LingFan.Media.Apple.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- AwAUI 视频渲染器复用本层的离屏 IOSurface 导出器，避免复制 Metal 着色管线。 -->
+    <InternalsVisibleTo Include="LingFan.Media.UI.AwAUI" />
+  </ItemGroup>
 
   <!-- BT.601 着色器系数唯一真源注入（Targets/Colorimetry），构建期生成 Bt601Shaders.g.cs -->
   <Import Project="..\..\..\Targets\Colorimetry\Bt601ShaderSources.targets" />
