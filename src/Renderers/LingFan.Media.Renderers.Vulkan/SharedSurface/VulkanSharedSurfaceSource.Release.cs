@@ -1,16 +1,24 @@
 namespace LingFan.Media.Renderers.Vulkan;
 
 // VulkanSharedSurfaceSource 的共享表面释放与内存类型职责段（部分类，按职责拆分，编译期等价）。
-// 双槽释放上界与建槽循环同源；内存类型查询（含外部兼容偏好 DeviceLocal）。创建路径在 Resources 主段。
+// 共享槽释放上界与建槽循环同源；内存类型查询（含外部兼容偏好 DeviceLocal）。创建路径在 Resources 主段。
 internal sealed unsafe partial class VulkanSharedSurfaceSource
 {
     private void ReleaseSharedSurface()
     {
         if (_device.Handle == 0) return;
-        // 释放上界与建槽循环（EnsureSharedSurface）同源：双槽形态必须两槽都释放，
-        // 否则槽 1 的 VkImageView/VkImage/VkDeviceMemory 永久泄漏（且 _sharedImages[1] 残留非零句柄）。
+        // POSIX OPAQUE_FD 导出返回一份由本源持有的 fd；VulkanNativeImage 不导出 fd，
+        // Windows/Apple 的句柄也不由本源关闭。
+        bool closesPosixFds = !_isWindows && !_isApple && _handleKind != SharedGpuHandleKind.VulkanNativeImage;
+        // 释放上界与建槽循环（EnsureSharedSurface）同源：所有槽都必须释放，
+        // 否则后续槽的 VkImageView/VkImage/VkDeviceMemory 永久泄漏（且 _sharedImages[slot] 残留非零句柄）。
         for (int slot = 0; slot < _slotCount; slot++)
         {
+            if (closesPosixFds && _exportedMemoryHandles[slot] != 0)
+            {
+                VulkanNative.CloseFd((int)_exportedMemoryHandles[slot]);
+                _exportedMemoryHandles[slot] = IntPtr.Zero;
+            }
             if (_sharedImageViews[slot].Handle != 0)
             {
                 VulkanNative.DestroyImageView(_device, _sharedImageViews[slot], null);
@@ -43,9 +51,10 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             VulkanNative.FreeMemory(_device, _convertMemory, null);
             _convertMemory = default;
         }
-        // 导出的外部句柄随内存释放自动失效，无需 CloseHandle/dup；_version 保留递增语义。
-        _exportedMemoryHandle = IntPtr.Zero;
-        // 复制完成标志与槽一一对应：按槽数清（双槽形态两槽都清），再复位活动槽。
+        // 导出的外部句柄随内存释放自动失效；_version 保留递增语义。
+        for (int slot = 0; slot < MaxSharedSlots; slot++)
+            _exportedMemoryHandles[slot] = IntPtr.Zero;
+        // 复制完成标志与槽一一对应：按槽数清，再复位活动槽。
         for (int slot = 0; slot < _slotCount; slot++)
             _sharedCopyReady[slot] = false;
         _sharedActive = 0;

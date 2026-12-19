@@ -129,6 +129,7 @@
     <Project Path="src/Test/LingFan.Media.Extensions.Tests/LingFan.Media.Extensions.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Formats.MP4.Tests/LingFan.Media.Formats.MP4.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Formats.Tests/LingFan.Media.Formats.Tests.csproj" />
+    <Project Path="src/Test/LingFan.Media.GPUShare.Vulkan.Tests/LingFan.Media.GPUShare.Vulkan.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Outputs.OHAudio.Tests/LingFan.Media.Outputs.OHAudio.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Playback.Tests/LingFan.Media.Playback.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Sources.Tests/LingFan.Media.Sources.Tests.csproj" />

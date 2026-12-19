@@ -10,8 +10,8 @@ namespace LingFan.Media.GPUShare.Vulkan;
 /// <para><b>归属</b>：GPUShare.Vulkan——物理设备枚举/评分/队列族查找/设备身份（UUID/LUID）查询
 /// 在此统一实现，渲染器工厂与共享设备创建等消费方共用，禁止在其他工程复刻选卡策略。</para>
 /// <para><b>选卡策略</b>：硬条件 = 具备图形队列族；偏好序 = 独显 &gt; 集显 &gt; 虚拟 GPU &gt; 其他；
-/// Linux 上 Intel（vendorID 0x8086）提权（VAAPI 解码 GPU 同设备对齐——跨厂商 dma_buf 导入不可行）；
-/// 指定首选适配器 LUID 时大幅提权（跨 API 共享纹理导入须与解码侧同 GPU，跨 GPU/厂商导入会被驱动拒绝）。</para>
+/// 指定首选适配器 LUID 或 <see cref="VulkanAdapterPreference"/> 时大幅提权（跨 API 共享纹理导入须与解码侧同 GPU，
+/// 跨 GPU/厂商导入会被驱动拒绝；Linux VAAPI 零拷贝可在混合显卡机器上显式选择与解码器一致的适配器）。</para>
 /// <para><b>AOT</b>：全部经 <see cref="VulkanNative"/> 零反射绑定，无运行时反射。</para>
 /// </remarks>
 public static unsafe class VulkanDeviceSelector
@@ -22,9 +22,10 @@ public static unsafe class VulkanDeviceSelector
     /// <param name="instance">已创建并完成实例级函数解析的 VkInstance。</param>
     /// <param name="preferredAdapterLuid">可选首选适配器 LUID（如 D3D11 默认适配器，8 字节）；命中候选时大幅提权。</param>
     /// <param name="logger">诊断日志（可空）。</param>
+    /// <param name="preferredAdapter">可选适配器偏好（按 UUID、vendor id 或设备名）；命中候选时大幅提权，未命中不改变默认独显优先。</param>
     /// <returns>选中的物理设备与其图形队列族索引。</returns>
     public static (PhysicalDevice Device, uint GraphicsQueueFamilyIndex) SelectPhysicalDevice(
-        Instance instance, byte[]? preferredAdapterLuid, ILogger? logger = null)
+        Instance instance, byte[]? preferredAdapterLuid, ILogger? logger = null, VulkanAdapterPreference? preferredAdapter = null)
     {
         uint physCount = 0;
         Result enumResult = VulkanNative.EnumeratePhysicalDevices(instance, ref physCount, null);
@@ -64,12 +65,6 @@ public static unsafe class VulkanDeviceSelector
                 _ => 0,
             };
 
-            // Linux VAAPI 零拷贝同设备对齐：解码 GPU 为 Intel（iHD），跨厂商 dma_buf 导入不可行
-            // （Intel tiling modifier 对方无法按其布局采样 -> 马赛克花屏）。
-            // vendor 0x8086 提权压过独显优先启发式；Windows 的 D3D11VA LUID 对齐不受影响。
-            if (OperatingSystem.IsLinux() && candProps.VendorID == 0x8086)
-                score += 10;
-
             // 零拷贝跨 API 导入对齐：若指定了首选适配器 LUID（D3D11 默认适配器），
             // 命中则大幅提权，压过独显优先启发式——跨 GPU/厂商导入 D3D11 共享纹理会被驱动拒绝。
             if (preferredAdapterLuid is { } wantLuid)
@@ -90,6 +85,20 @@ public static unsafe class VulkanDeviceSelector
                 {
                     score += 100;
                     logger?.LogDebug("Vulkan 物理设备选择：候选命中首选适配器 LUID，提权对齐零拷贝导入（{Name}）",
+                        GetDeviceNameSafe(candProps.DeviceName));
+                }
+            }
+
+            if (preferredAdapter is not null)
+            {
+                byte[]? uuid = preferredAdapter.AdapterUuid is null
+                    ? null
+                    : GetPhysicalDeviceIdentity(candidate).DeviceUuid;
+                if (preferredAdapter.Matches(candProps.VendorID, GetDeviceNameSafe(candProps.DeviceName),
+                        uuid is null ? default : uuid))
+                {
+                    score += 100;
+                    logger?.LogDebug("Vulkan 物理设备选择：候选命中显式适配器偏好，提权覆盖默认独显优先（{Name}）",
                         GetDeviceNameSafe(candProps.DeviceName));
                 }
             }

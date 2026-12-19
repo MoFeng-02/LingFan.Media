@@ -109,9 +109,9 @@ public sealed unsafe partial class VulkanRendererFactory
 
                 // 选择物理设备——统一走 GPUShare.Vulkan 的 VulkanDeviceSelector（选卡策略唯一实现）：
                 // 硬条件 = 具备图形队列族；偏好序 = 独显 > 集显 > 虚拟 GPU > 其他；
-                // Linux VAAPI 同设备对齐（Intel vendor 提权）与 D3D11 LUID 对齐提权均在选择器内判定。
+                // D3D11 LUID 对齐与显式适配器偏好提权均在选择器内判定。
                 (physicalDevice, queueFamilyIndex) = VulkanDeviceSelector.SelectPhysicalDevice(
-                    instance, _preferredAdapterLuid, _logger);
+                    instance, _preferredAdapterLuid, _logger, _preferredAdapter);
 
                 // 创建逻辑设备
                 // 设备扩展：基础 VK_KHR_swapchain + 按平台/可用性过滤的外部内存/信号量导出扩展

@@ -246,13 +246,13 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             Result hR = VulkanNative.GetMemoryWin32HandleKHR(_device, &getInfo, out nint hMem);
             if (hR != Result.Success)
                 throw new InvalidOperationException($"vkGetMemoryWin32HandleKHR 失败: {hR}");
-            _exportedMemoryHandle = hMem;
+            _exportedMemoryHandles[slot] = hMem;
         }
         else if (_handleKind == SharedGpuHandleKind.VulkanNativeImage)
         {
             // VulkanNativeImage（同 device 直采样）：无需导出任何外部句柄——
             // 消费方（UI 层 Skia）直接按描述符的 Native* 字段包装本图像采样绘制。
-            _exportedMemoryHandle = IntPtr.Zero;
+            _exportedMemoryHandles[slot] = IntPtr.Zero;
             if (slot == 0)
                 _logger.LogInformation(
                     "[VULKAN-SHARED] VulkanNativeImage：平面图像+平面内存（无 fd/无 dedicated），双缓冲轮换直接采样。");
@@ -269,7 +269,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             Result hR = VulkanNative.GetMemoryFdKHR(_device, &getInfo, out int fd);
             if (hR != Result.Success)
                 throw new InvalidOperationException($"vkGetMemoryFdKHR 失败: {hR}");
-            _exportedMemoryHandle = (nint)fd;
+            _exportedMemoryHandles[slot] = (nint)fd;
         }
 
         // ImageView（由本源持有并随图像释放；传给管线作离屏渲染目标）。

@@ -147,8 +147,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
         _sharedMemorySizes[0] = memReq.Size;
 
         // 导出 IOSurface（持久，随图像生命周期；消费方 Avalonia 经 IOSurfaceRef 直接导入采样）。
-        _exportedMemoryHandle = ExportIOSurface(_sharedImages[0]);
-        if (_exportedMemoryHandle == IntPtr.Zero)
+        _exportedMemoryHandles[0] = ExportIOSurface(_sharedImages[0]);
+        if (_exportedMemoryHandles[0] == IntPtr.Zero)
             throw new InvalidOperationException("vkExportMetalObjectsEXT 未能导出 IOSurface（VK_EXT_metal_objects 可能未启用）。");
 
         ImageViewCreateInfo viewInfo = new()

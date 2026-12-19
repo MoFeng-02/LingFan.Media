@@ -38,6 +38,8 @@ public sealed class VulkanSharedSurfaceSourceFactory : ISharedGpuSurfaceSourceFa
     private readonly VulkanRendererFactory _rendererFactory;
     private readonly ILoggerFactory _loggerFactory;
     private readonly SharedGpuHandleKind? _handleKindOverride;
+    private readonly int _slotCountOverride;
+    private readonly bool _disableSemaphoreSync;
 
     /// <summary>
     /// 初始化 <see cref="VulkanSharedSurfaceSourceFactory"/> 的新实例。
@@ -50,11 +52,24 @@ public sealed class VulkanSharedSurfaceSourceFactory : ISharedGpuSurfaceSourceFa
     /// 直采样回退），另注册 <see cref="SharedGpuHandleKind.VulkanOpaquePosixFileDescriptor"/> 形态
     /// 交宿主合成器零拷贝导入（fd 由同一注入 VkDevice 导入）。
     /// </param>
-    public VulkanSharedSurfaceSourceFactory(VulkanRendererFactory rendererFactory, ILoggerFactory loggerFactory, SharedGpuHandleKind? handleKindOverride = null)
+    /// <param name="slotCountOverride">
+    /// POSIX fd 形态的离屏图像槽数（0 = 沿用单槽；1 以上用于消费方需要多帧并发持有的场景）。
+    /// </param>
+    /// <param name="disableSemaphoreSync">
+    /// 为 true 时 POSIX fd 形态不创建外部信号量（同步模式报告 None），由调用方保证消费完成后才写入下一槽。
+    /// </param>
+    public VulkanSharedSurfaceSourceFactory(
+        VulkanRendererFactory rendererFactory,
+        ILoggerFactory loggerFactory,
+        SharedGpuHandleKind? handleKindOverride = null,
+        int slotCountOverride = 0,
+        bool disableSemaphoreSync = false)
     {
         _rendererFactory = rendererFactory ?? throw new ArgumentNullException(nameof(rendererFactory));
         _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         _handleKindOverride = handleKindOverride;
+        _slotCountOverride = slotCountOverride;
+        _disableSemaphoreSync = disableSemaphoreSync;
     }
 
     /// <inheritdoc/>
@@ -120,6 +135,6 @@ public sealed class VulkanSharedSurfaceSourceFactory : ISharedGpuSurfaceSourceFa
         }
 
         return new VulkanSharedSurfaceSource(
-            _rendererFactory, _loggerFactory.CreateLogger<VulkanSharedSurfaceSource>(), _handleKindOverride);
+            _rendererFactory, _loggerFactory.CreateLogger<VulkanSharedSurfaceSource>(), _handleKindOverride, _slotCountOverride, _disableSemaphoreSync);
     }
 }

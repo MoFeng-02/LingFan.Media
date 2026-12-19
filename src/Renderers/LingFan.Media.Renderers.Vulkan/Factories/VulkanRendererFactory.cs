@@ -51,6 +51,7 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
     // （跨厂商/跨 GPU 导入会被驱动拒绝，报 ErrorOutOfDeviceMemory）。默认 null = 不强制，
     // 沿用「独显优先」启发式（纯 Vulkan 渲染性能最优）。
     private byte[]? _preferredAdapterLuid;
+    private VulkanAdapterPreference? _preferredAdapter;
     // 零拷贝跨 API 导入对齐开关（自动路径）：true 时 EnsureDeviceCreated 内将自动查询默认 D3D11 适配器
     // LUID 并注入 _preferredAdapterLuid（与 PreferredAdapterLuid 手动 set 二选一，手动 set 优先）。
     // 仅 Windows 生效；非 Windows 跳过（无 DXGI LUID 概念）。
@@ -99,6 +100,16 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
         set => _alignToD3D11DefaultAdapter = value;
     }
 
+    /// <summary>
+    /// 可选的 Vulkan 物理设备偏好（按 UUID、vendor id 或设备名）。命中时提权压过独显优先启发式；
+    /// 未设置或未命中时保持默认选卡顺序（独显、集显、虚拟 GPU、其他）。用于 Linux VAAPI 等需要显式对齐解码 GPU 的零拷贝场景。
+    /// </summary>
+    public VulkanAdapterPreference? PreferredAdapter
+    {
+        get => _preferredAdapter;
+        set => _preferredAdapter = value;
+    }
+
     /// <summary>初始化 <see cref="VulkanRendererFactory"/> 的新实例。</summary>
     /// <param name="loggerFactory">日志器工厂（创建本工厂及其派生资源的日志器）。</param>
     public VulkanRendererFactory(ILoggerFactory loggerFactory)
@@ -141,7 +152,8 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
     }
     internal Queue SharedQueue => _queue;
     internal uint SharedQueueFamilyIndex => _queueFamilyIndex;
-    internal ReadOnlyMemory<byte> PhysicalDeviceUuid => _physicalDeviceUuid;
+    /// <summary>共享 Vulkan 物理设备的 16 字节 UUID；设备尚未创建时为空。</summary>
+    public ReadOnlyMemory<byte> PhysicalDeviceUuid => _physicalDeviceUuid;
     internal ReadOnlyMemory<byte> PhysicalDeviceLuid => _physicalDeviceLuid;
     internal bool ExternalSharingEnabled => _externalSharingEnabled;
     internal bool MetalObjectsSharingEnabled => _metalObjectsSharingEnabled;

@@ -22,6 +22,29 @@ public static unsafe partial class VulkanNative
     public static unsafe void DestroySemaphore(Device device, Semaphore semaphore, AllocationCallbacks* pAllocator)
         => _destroySemaphore(device, semaphore, pAllocator);
 
+    /// <summary>
+    /// 等待指定外部 <c>VkDevice</c> 的所有队列工作完成；函数指针按传入设备解析，不依赖本类绑定的共享设备。
+    /// </summary>
+    public static unsafe Result WaitDeviceIdle(nint device)
+    {
+        if (device == 0)
+            throw new ArgumentException("Target Vulkan device handle must be non-zero.", nameof(device));
+        nint proc = GetDeviceProcAddress(device, "vkDeviceWaitIdle");
+        if (proc == 0)
+            throw new InvalidOperationException("Target Vulkan device does not expose vkDeviceWaitIdle.");
+        return ((delegate* unmanaged[Stdcall]<Device, Result>)proc)(new Device(device));
+    }
+
+    /// <summary>关闭 POSIX 文件描述符。</summary>
+    public static void CloseFd(int fd)
+    {
+        if (fd >= 0)
+            _ = PosixClose(fd);
+    }
+
+    [LibraryImport("libc", EntryPoint = "close")]
+    private static partial int PosixClose(int fd);
+
     /// <summary>创建围栏（vkCreateFence；GPU->CPU 完成通知）。</summary>
     public static unsafe Result CreateFence(Device device, FenceCreateInfo* pCreateInfo, AllocationCallbacks* pAllocator, out Fence pFence)
     {

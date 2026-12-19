@@ -50,10 +50,9 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
 
         // 每帧重置 AHB 自提交标志（仅 Android AHB 零拷贝路径在 TryRecordAhbConversion 内部分步自提交后置位）。
         _ahbSelfSubmitted = false;
-        // 双槽形态（Android VkImage 直采）：本帧翻转到另一槽写入并交付（绕开 Skia Ganesh 对同 VkImage 的内容缓存）。
-        // 判据与 _slotCount 同源——单槽形态若翻转会越界到不存在的槽 1（_sharedMemorySizes[1]/_sharedImages[1] 均为空）。
+        // 多槽形态（Android VkImage 直采、AwAUI Linux 并发持有）：按槽数轮换写入并交付。
         if (_slotCount > 1)
-            _sharedActive ^= 1;
+            _sharedActive = (_sharedActive + 1) % _slotCount;
 
         int w, h;
         bool recorded;
@@ -79,7 +78,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
 
             MarkStage("EnsureSharedSurface");
             EnsureSharedSurface(w, h);
-            _pipeline!.EnsureOffscreenResources(_surfaceVkFormat, new Extent2D((uint)w, (uint)h), _isAndroid ? _convertView : _sharedImageViews[0]);
+            _pipeline!.EnsureOffscreenResources(_surfaceVkFormat, new Extent2D((uint)w, (uint)h), _isAndroid ? _convertView : _sharedImageViews[_sharedActive]);
             MarkStage("AhbConvert.Record");
             recorded = TryRecordAhbConversion(ahb, w, h);
         }
@@ -113,7 +112,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             h = sw.Height;
             MarkStage("EnsureSharedSurface");
             EnsureSharedSurface(w, h);
-            _pipeline!.EnsureOffscreenResources(_surfaceVkFormat, new Extent2D((uint)w, (uint)h), _isAndroid ? _convertView : _sharedImageViews[0]);
+            _pipeline!.EnsureOffscreenResources(_surfaceVkFormat, new Extent2D((uint)w, (uint)h), _isAndroid ? _convertView : _sharedImageViews[_sharedActive]);
             MarkStage("SoftwareUpload.Record");
             recorded = TryRecordSoftwareUpload(sw, w, h);
         }
@@ -155,7 +154,9 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             {
                 Semaphore waitSem = _consumerSignalSem;
                 Semaphore signalSem = _consumerWaitSem;
-                PipelineStageFlags waitStage = PipelineStageFlags.ColorAttachmentOutputBit;
+                // GPU 帧拷贝只有 Transfer 阶段；等待掩码必须覆盖全部命令阶段，
+                // 否则消费者归还信号未到达时拷贝已执行完成，生产者会提前覆写共享槽位。
+                PipelineStageFlags waitStage = PipelineStageFlags.AllCommandsBit;
                 submitInfo.WaitSemaphoreCount = 1;
                 submitInfo.PWaitSemaphores = &waitSem;
                 submitInfo.PWaitDstStageMask = &waitStage;
@@ -242,7 +243,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         }
 
         descriptor = new SharedGpuSurfaceDescriptor(
-            _exportedMemoryHandle,
+            _exportedMemoryHandles[_sharedActive],
             _handleKind,
             w, h,
             _surfaceFormatEnum,

@@ -80,18 +80,21 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
     // 可外部导出离屏图像（尺寸变化时重建；_version 随之递增）。
     // VulkanNativeImage 形态（Android 同 device 直采样）双缓冲（2 槽轮换写入/交付）：Skia Ganesh 对【同一 VkImage 句柄】
     // 的包装会命中纹理缓存、内容不更新（管线持续出帧而屏幕定格首次采样内容）；每帧换一个 VkImage 交付即绕开缓存。
-    // fd/NT/IOSurface 形态走合成器导入 + version 重建机制，单槽即可。
-    private readonly Image[] _sharedImages = new Image[2];
-    private readonly DeviceMemory[] _sharedMemories = new DeviceMemory[2];
-    private readonly ImageView[] _sharedImageViews = new ImageView[2];
-    private readonly bool[] _sharedCopyReady = new bool[2];
-    private readonly ulong[] _sharedMemorySizes = new ulong[2];
-    /// <summary>本帧写入并交付的槽位（VulkanNativeImage 形态每帧翻转；其余形态恒 0）。</summary>
+    // POSIX fd 形态可由构造参数提为多槽轮换（供多帧并发持有的消费方）；Windows/Apple 形态走合成器导入 + version 重建机制，单槽即可。
+    private const int MaxSharedSlots = 3;
+    private readonly Image[] _sharedImages = new Image[MaxSharedSlots];
+    private readonly DeviceMemory[] _sharedMemories = new DeviceMemory[MaxSharedSlots];
+    private readonly ImageView[] _sharedImageViews = new ImageView[MaxSharedSlots];
+    private readonly bool[] _sharedCopyReady = new bool[MaxSharedSlots];
+    private readonly ulong[] _sharedMemorySizes = new ulong[MaxSharedSlots];
+    private readonly nint[] _exportedMemoryHandles = new nint[MaxSharedSlots];
+    private readonly int _slotCountOverride;
+    /// <summary>本帧写入并交付的槽位。</summary>
     private int _sharedActive;
-    // 槽位数：NativeImage（同 device 直采样）双缓冲轮换交付；fd/NT/IOSurface 形态单槽（与 Linux 一致）。
-    private int _slotCount => _handleKind == SharedGpuHandleKind.VulkanNativeImage ? 2 : 1;
+    // 槽位数：NativeImage（同 device 直采样）双缓冲轮换交付；fd 形态可按构造参数使用多槽，其余形态单槽。
+    private int _slotCount => _handleKind == SharedGpuHandleKind.VulkanNativeImage ? 2
+        : _slotCountOverride > 0 ? Math.Min(_slotCountOverride, MaxSharedSlots) : 1;
     private int _texW, _texH;
-    private nint _exportedMemoryHandle;   // 导出的外部内存句柄：Windows=HANDLE，Linux/Android=fd（int 经 nint 传递）
     private ulong _version;
     /// <summary>当前交付槽位的共享离屏外部内存真实分配字节数（= vkGetImageMemoryRequirements().size）。
     /// 随 <see cref="SharedGpuSurfaceDescriptor"/> 交合成器：Avalonia 导入 OPAQUE_FD 时以此与自身
@@ -146,11 +149,21 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
     /// <param name="factory">Vulkan 渲染器工厂（持有共享 Vulkan 设备与设备身份）。</param>
     /// <param name="logger">日志。</param>
     /// <param name="handleKindOverride">句柄形态覆盖（null = 按平台默认；见工厂同参数说明）。</param>
-    internal VulkanSharedSurfaceSource(VulkanRendererFactory factory, ILogger<VulkanSharedSurfaceSource> logger, SharedGpuHandleKind? handleKindOverride = null)
+    /// <param name="slotCountOverride">POSIX fd 形态的图像槽数（0 = 单槽；超过 1 时按槽轮换交付）。</param>
+    /// <param name="disableSemaphoreSync">为 true 时不创建外部信号量并报告 <see cref="SharedGpuSyncMode.None"/>，由调用方通过队列执行完成顺序交接。</param>
+    internal VulkanSharedSurfaceSource(
+        VulkanRendererFactory factory,
+        ILogger<VulkanSharedSurfaceSource> logger,
+        SharedGpuHandleKind? handleKindOverride = null,
+        int slotCountOverride = 0,
+        bool disableSemaphoreSync = false)
     {
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _handleKindOverride = handleKindOverride;
+        if (slotCountOverride < 0 || slotCountOverride > MaxSharedSlots)
+            throw new ArgumentOutOfRangeException(nameof(slotCountOverride), $"Shared surface slot count must be in [0, {MaxSharedSlots}].");
+        _slotCountOverride = slotCountOverride;
 
         _device = factory.SharedDevice;
         _physicalDevice = factory.SharedPhysicalDevice;
@@ -228,6 +241,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
             _memHandleType = ExternalMemoryHandleTypeFlags.OpaqueFDBit;
             _semHandleType = ExternalSemaphoreHandleTypeFlags.OpaqueFDBit;
             _syncMode = SharedGpuSyncMode.Semaphores;
+            if (disableSemaphoreSync)
+                _syncMode = SharedGpuSyncMode.None;
         }
 
         // 离屏渲染管线：self-contained（着色器/描述符/管线布局/采样器/离屏 RenderPass 由
