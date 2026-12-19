@@ -92,6 +92,12 @@
   <Folder Name="/Tools/AwAUIProbe/">
     <Project Path="src/Tools/AwAUIProbe/Native/AwAUIProbe.csproj" />
   </Folder>
+  <Folder Name="/Tools/AwAUITools/">
+    <Project Path="src/Tools/AwAUITools/LingFan.Media.AwAUITools/LingFan.Media.AwAUITools.csproj" />
+    <Project Path="src/Tools/AwAUITools/LingFan.Media.AwAUITools.Windows/LingFan.Media.AwAUITools.Windows.csproj" />
+    <Project Path="src/Tools/AwAUITools/LingFan.Media.AwAUITools.macOS/LingFan.Media.AwAUITools.macOS.csproj" />
+    <Project Path="src/Tools/AwAUITools/LingFan.Media.AwAUITools.iOS/LingFan.Media.AwAUITools.iOS.csproj" />
+  </Folder>
   <Folder Name="/Tools/AvaloniaTools/">
     <Project Path="src/Tools/AvaloniaTools/LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools.Android/LingFan.Media.AvaloniaTools.Android.csproj">
       <Deploy />

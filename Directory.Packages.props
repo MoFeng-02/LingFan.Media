@@ -64,8 +64,13 @@
 
   <ItemGroup Label="AwAUI">
     <PackageVersion Include="AwAUI" Version="0.2.26" />
+    <PackageVersion Include="AwAUI.Desktop" Version="0.2.26" />
+    <PackageVersion Include="AwAUI.Desktop.macOS" Version="0.2.26" />
+    <PackageVersion Include="AwAUI.Desktop.Windows" Version="0.2.26" />
     <PackageVersion Include="AwAUI.HarmonyOS" Version="0.2.26" />
+    <PackageVersion Include="AwAUI.iOS" Version="0.2.26" />
     <PackageVersion Include="AwAUI.Markup" Version="0.2.26" />
+    <PackageVersion Include="AwAUI.Rhi.Metal" Version="0.2.26" />
     <PackageVersion Include="AwAUI.Rhi.Gles" Version="0.2.26" />
   </ItemGroup>
 

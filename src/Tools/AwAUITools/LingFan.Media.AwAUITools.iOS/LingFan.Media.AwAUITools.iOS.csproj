@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    AwAUI iOS / iPadOS 演示入口：UIKit 承载 AwAUI，视频渲染与软件回退实现在 LingFan.Media.UI.AwAUI。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>LingFan.Media.AwAUITools</RootNamespace>
+    <AssemblyName>LingFan.Media.AwAUITools.iOS</AssemblyName>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <ApplicationId>com.companyname.lingfan.media.awauitools</ApplicationId>
+    <ApplicationTitle>AwAUI iOS Probe</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- 探针应用不是可打包库；iOS 链接裁剪会扫描 BCL/AwAUI 内部的反射式辅助路径，
+         这些路径在本工具中不参与执行，按测试工程口径抑制裁剪分析告警。 -->
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwAUI.iOS" />
+    <PackageReference Include="AwAUI.Rhi.Metal" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LingFan.Media.AwAUITools\LingFan.Media.AwAUITools.csproj" />
+    <ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
+    <ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
+    <ProjectReference Include="..\..\..\Backends\LingFan.Media.Backends.Apple\LingFan.Media.Backends.Apple.csproj" />
+    <ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.Metal\LingFan.Media.Renderers.Metal.csproj" />
+    <ProjectReference Include="..\..\..\Outputs\LingFan.Media.Outputs.AvAudioEngine\LingFan.Media.Outputs.AvAudioEngine.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <BundleResource Include="..\..\..\..\Resources\Video\sample2.mp4" Link="Video\sample2.mp4" />
+  </ItemGroup>
+</Project>
