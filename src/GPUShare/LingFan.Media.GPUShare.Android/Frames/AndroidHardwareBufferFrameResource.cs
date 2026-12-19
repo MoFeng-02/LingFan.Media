@@ -9,17 +9,18 @@ namespace LingFan.Media.GPUShare.Android;
 /// 不含任何 GPU API 绑定。
 /// </summary>
 /// <remarks>
-/// <para><b>生命周期</b>：构造即持有一次 AHB 引用（+1），<see cref="Dispose"/> 时
-/// <c>AHardwareBuffer_release</c> 释放；导入方（EGLImage / VkImage）持有各自的独立引用，
-/// 与本资源互不干扰。</para>
-/// <para><b>AHB 引用对账</b>：构造 +1 / Dispose -1；存活计数应稳定在 in-flight 峰值，
-/// 持续增长即 Dispose 链未闭合（引用未归还 gralloc）。</para>
+/// <para><b>生命周期</b>：构造即持有一次 AHB 引用（+1）；实现 <see cref="IShareableFrameResource"/>，
+/// <see cref="TryRetain"/> 增加引用、<see cref="Release"/> 减少引用，计数归零时才调用
+/// <c>AHardwareBuffer_release</c>。导入方（EGLImage / VkImage）只在导入期间借用句柄，
+/// 跨帧持有导入纹理时须先 <see cref="TryRetain"/> 一份引用，纹理释放后再 <see cref="Release"/>。</para>
+/// <para><b>AHB 引用对账</b>：构造 +1，引用计数归零 -1；存活计数应稳定在 in-flight 峰值，
+/// 持续增长即释放链未闭合（引用未归还 gralloc）。</para>
 /// <para><b>AOT 兼容</b>：裸 P/Invoke（<c>[LibraryImport]</c>），零反射。</para>
 /// </remarks>
-public sealed unsafe partial class AndroidHardwareBufferFrameResource : IFrameResource
+public sealed unsafe partial class AndroidHardwareBufferFrameResource : IShareableFrameResource
 {
     private readonly IntPtr _ahbHandle;
-    private bool _disposed;
+    private int _refCount = 1;
 
     // AHB 引用对账：构造 +1 / Dispose -1；存活计数持续增长即 Dispose 链未闭合。
     internal static long LiveCount => System.Threading.Interlocked.Read(ref _liveCount);
@@ -37,6 +38,9 @@ public sealed unsafe partial class AndroidHardwareBufferFrameResource : IFrameRe
     /// <summary>原生 <c>AHardwareBuffer</c> 句柄。</summary>
     public IntPtr AhbHandle => _ahbHandle;
 
+    /// <inheritdoc/>
+    public bool IsDisposed => System.Threading.Volatile.Read(ref _refCount) <= 0;
+
     /// <summary>初始化帧资源：接管一次 AHB 引用（调用方出让所有权）。</summary>
     public AndroidHardwareBufferFrameResource(IntPtr ahbHandle, int width, int height, PixelFormat format)
     {
@@ -51,10 +55,37 @@ public sealed unsafe partial class AndroidHardwareBufferFrameResource : IFrameRe
     }
 
     /// <inheritdoc/>
-    public void Dispose()
+    public bool TryRetain()
     {
-        if (_disposed) return;
-        _disposed = true;
+        int current;
+        do
+        {
+            current = System.Threading.Volatile.Read(ref _refCount);
+            if (current <= 0) return false;
+        } while (System.Threading.Interlocked.CompareExchange(ref _refCount, current + 1, current) != current);
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public bool Release()
+    {
+        int current;
+        do
+        {
+            current = System.Threading.Volatile.Read(ref _refCount);
+            if (current <= 0) return false;
+        } while (System.Threading.Interlocked.CompareExchange(ref _refCount, current - 1, current) != current);
+
+        if (current - 1 == 0)
+            ReleaseUnderlying();
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public void Dispose() => Release();
+
+    private void ReleaseUnderlying()
+    {
         System.Threading.Interlocked.Decrement(ref _liveCount);
         if ((LiveCount % 64) == 0)
             Console.WriteLine($"[AHB-LEAK] disposed live={LiveCount}");
