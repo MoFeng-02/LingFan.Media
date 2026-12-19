@@ -1,8 +1,4 @@
-using System.Buffers;
-using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-
-using LingFan.Media.Outputs.Shared.Pcm;
 
 namespace LingFan.Media.Outputs.AAudio;
 
@@ -31,15 +27,6 @@ namespace LingFan.Media.Outputs.AAudio;
 [SupportedOSPlatform("Android")]
 internal sealed unsafe partial class AAudioOutput : IAudioOutput
 {
-    // AAudio 常量（NDK AAudio.h）
-    private const int AAUDIO_OK = 0;
-    private const int AAUDIO_FORMAT_PCM_I16 = 1;
-    private const int AAUDIO_DIRECTION_OUTPUT = 0;
-    private const int AAUDIO_PERFORMANCE_MODE_LOW_LATENCY = 12;
-
-    /// <summary>阻塞写入超时（纳秒）：2 秒。超时返回已写入帧数（可能少于请求）。</summary>
-    private const long WriteTimeoutNanos = 2_000_000_000L;
-
     private IntPtr _stream;
     private bool _readyForInit; // InitializeAsync 已完成
     private bool _initialized;
@@ -109,70 +96,6 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
             if (builder != IntPtr.Zero) _ = AAudioStreamBuilder_delete(builder);
         }
     }
-
-    /// <inheritdoc/>
-    public void Submit(AudioFrame frame)
-    {
-        ArgumentNullException.ThrowIfNull(frame);
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_initialized || _stream == IntPtr.Zero)
-            throw new InvalidOperationException("AAudio 输出尚未初始化，无法提交音频帧。");
-        if (frame.Channels != _channels)
-            throw new ArgumentException($"音频帧声道数 {frame.Channels} 与输出配置 {_channels} 不匹配。", nameof(frame));
-
-        // 仅支持 S16（AAudio 流固定 PCM_I16；上游需保证一致，否则由宿主/管线转换）
-        if (frame.SampleFormat != SampleFormat.S16)
-            throw new NotSupportedException($"AAudio 输出仅支持 S16，收到 {frame.SampleFormat}。");
-
-        int byteLength = frame.FrameCount * frame.Channels * 2; // S16
-        if (frame.Data.Length < byteLength)
-            throw new ArgumentException($"音频帧数据不足：期望 {byteLength} 字节，实际 {frame.Data.Length} 字节。", nameof(frame));
-
-        ReadOnlySpan<byte> src = frame.Data.Span[..byteLength];
-
-        if (_volume >= 0.999f)
-        {
-            WriteAll(src, frame.FrameCount);
-            return;
-        }
-
-        // 软件增益：S16 样本缩放到租用缓冲（AAudio 无原生音量 API）
-        byte[] rented = ArrayPool<byte>.Shared.Rent(byteLength);
-        try
-        {
-            Span<byte> dst = rented.AsSpan(0, byteLength);
-            src.CopyTo(dst);
-            PcmGain.ApplyS16(dst, _volume);
-            WriteAll(dst, frame.FrameCount);
-        }
-        finally
-        {
-            ArrayPool<byte>.Shared.Return(rented);
-        }
-    }
-
-    private void WriteAll(ReadOnlySpan<byte> pcm, int totalFrames)
-    {
-        int bytesPerFrame = _channels * 2; // S16
-        int framesWritten = 0;
-        fixed (byte* p = pcm)
-        {
-            while (framesWritten < totalFrames)
-            {
-                int ret = AAudioStream_write(
-                    _stream,
-                    (IntPtr)(p + (long)framesWritten * bytesPerFrame),
-                    totalFrames - framesWritten,
-                    WriteTimeoutNanos);
-                if (ret < 0)
-                    throw new InvalidOperationException($"AAudioStream_write 失败，code={ret}。");
-                if (ret == 0)
-                    throw new TimeoutException("AAudioStream_write 超时（2 秒内未写入任何帧）。");
-                framesWritten += ret;
-            }
-        }
-    }
-
 
     /// <inheritdoc/>
     public void Pause()
@@ -262,54 +185,4 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
         if (!OperatingSystem.IsAndroid())
             throw new PlatformNotSupportedException("AAudio 输出仅支持 Android（API 27+）。");
     }
-
-    // NDK P/Invoke（libaaudio.so，AAudio.h）
-
-    [LibraryImport("libaaudio.so")]
-    private static partial int AAudio_createStreamBuilder(out IntPtr builder);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial void AAudioStreamBuilder_setDirection(IntPtr builder, int direction);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial void AAudioStreamBuilder_setSampleRate(IntPtr builder, int sampleRate);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial void AAudioStreamBuilder_setChannelCount(IntPtr builder, int channelCount);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial void AAudioStreamBuilder_setFormat(IntPtr builder, int format);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial void AAudioStreamBuilder_setPerformanceMode(IntPtr builder, int mode);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial int AAudioStreamBuilder_openStream(IntPtr builder, out IntPtr stream);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial int AAudioStreamBuilder_delete(IntPtr builder);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial int AAudioStream_requestStart(IntPtr stream);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial int AAudioStream_requestPause(IntPtr stream);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial int AAudioStream_requestFlush(IntPtr stream);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial int AAudioStream_requestStop(IntPtr stream);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial int AAudioStream_close(IntPtr stream);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial int AAudioStream_write(IntPtr stream, IntPtr buffer, int numFrames, long timeoutNanoseconds);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial long AAudioStream_getFramesRead(IntPtr stream);
-
-    [LibraryImport("libaaudio.so")]
-    private static partial int AAudioStream_getBufferSizeInFrames(IntPtr stream);
 }

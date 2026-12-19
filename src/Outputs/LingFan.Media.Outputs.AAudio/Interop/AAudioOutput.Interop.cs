@@ -1,0 +1,62 @@
+namespace LingFan.Media.Outputs.AAudio;
+
+// NDK 常量与 LibraryImport 声明（libaaudio.so，AAudio.h）。
+internal sealed unsafe partial class AAudioOutput
+{
+    // AAudio 常量（NDK AAudio.h）
+    private const int AAUDIO_OK = 0;
+    private const int AAUDIO_FORMAT_PCM_I16 = 1;
+    private const int AAUDIO_DIRECTION_OUTPUT = 0;
+    private const int AAUDIO_PERFORMANCE_MODE_LOW_LATENCY = 12;
+
+    /// <summary>阻塞写入超时（纳秒）：2 秒。超时返回已写入帧数（可能少于请求）。</summary>
+    private const long WriteTimeoutNanos = 2_000_000_000L;
+
+    [LibraryImport("libaaudio.so")]
+    private static partial int AAudio_createStreamBuilder(out IntPtr builder);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial void AAudioStreamBuilder_setDirection(IntPtr builder, int direction);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial void AAudioStreamBuilder_setSampleRate(IntPtr builder, int sampleRate);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial void AAudioStreamBuilder_setChannelCount(IntPtr builder, int channelCount);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial void AAudioStreamBuilder_setFormat(IntPtr builder, int format);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial void AAudioStreamBuilder_setPerformanceMode(IntPtr builder, int mode);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial int AAudioStreamBuilder_openStream(IntPtr builder, out IntPtr stream);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial int AAudioStreamBuilder_delete(IntPtr builder);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial int AAudioStream_requestStart(IntPtr stream);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial int AAudioStream_requestPause(IntPtr stream);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial int AAudioStream_requestFlush(IntPtr stream);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial int AAudioStream_requestStop(IntPtr stream);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial int AAudioStream_close(IntPtr stream);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial int AAudioStream_write(IntPtr stream, IntPtr buffer, int numFrames, long timeoutNanoseconds);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial long AAudioStream_getFramesRead(IntPtr stream);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial int AAudioStream_getBufferSizeInFrames(IntPtr stream);
+}
