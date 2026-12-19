@@ -58,7 +58,7 @@
 	     故这里无需重复引用 GPUShare.Android。 -->
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
 		<ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.OpenGLES\LingFan.Media.Renderers.OpenGLES.csproj" />
-		<ProjectReference Include="..\..\..\Platforms\LingFan.Media.Platforms\LingFan.Media.Platforms.csproj" />
+		<ProjectReference Include="..\..\..\Platforms\LingFan.Media.Platforms.Android\LingFan.Media.Platforms.Android.csproj" />
 	</ItemGroup>
 
 	<!-- Apple 专属依赖：Metal 渲染器（CAMetalLayer 上屏 + IOSurface 零拷贝生产者）。 -->

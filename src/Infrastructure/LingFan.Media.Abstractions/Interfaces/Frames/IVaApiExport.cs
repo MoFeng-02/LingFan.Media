@@ -2,7 +2,7 @@ namespace LingFan.Media.Abstractions;
 
 /// <summary>
 /// VA-API 导出抽象（依赖倒置）：解码后端经此把 VA Surface 导出为 dma_buf 描述符，
-/// 具体实现由 <c>LingFan.Media.Platforms</c> 的 <c>VaApiInterop</c> 注册（Linux 专属），
+/// 具体实现由 <c>LingFan.Media.Platforms.Linux</c> 的 <c>VaApiInterop</c> 注册（Linux 专属），
 /// 后端绝不可反向引用平台程序集。
 /// </summary>
 /// <remarks>

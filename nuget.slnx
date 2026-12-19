@@ -54,6 +54,12 @@
   </Folder>
   <Folder Name="/Platforms/">
     <Project Path="src/Platforms/LingFan.Media.Platforms/LingFan.Media.Platforms.csproj" />
+    <Project Path="src/Platforms/LingFan.Media.Platforms.Android/LingFan.Media.Platforms.Android.csproj" />
+    <Project Path="src/Platforms/LingFan.Media.Platforms.IOS/LingFan.Media.Platforms.IOS.csproj" />
+    <Project Path="src/Platforms/LingFan.Media.Platforms.Linux/LingFan.Media.Platforms.Linux.csproj" />
+    <Project Path="src/Platforms/LingFan.Media.Platforms.MacOS/LingFan.Media.Platforms.MacOS.csproj" />
+    <Project Path="src/Platforms/LingFan.Media.Platforms.OpenHarmony/LingFan.Media.Platforms.OpenHarmony.csproj" />
+    <Project Path="src/Platforms/LingFan.Media.Platforms.Windows/LingFan.Media.Platforms.Windows.csproj" />
   </Folder>
   <Folder Name="/Apple/">
     <Project Path="src/Apple/LingFan.Media.Apple.Shared/LingFan.Media.Apple.Shared.csproj" />

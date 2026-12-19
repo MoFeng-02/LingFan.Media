@@ -335,6 +335,16 @@
               ]
             },
             {
+              "text": "Platforms",
+              "collapsed": true,
+              "items": [
+                {
+                  "text": "IPlatformServices",
+                  "link": "/api/abstractions/interfaces-platforms-iplatformservices"
+                }
+              ]
+            },
+            {
               "text": "Player",
               "collapsed": true,
               "items": [
@@ -941,6 +951,16 @@
                 {
                   "text": "IBatchAudioSubmit",
                   "link": "/zh/api/abstractions/interfaces-outputs-ibatchaudiosubmit"
+                }
+              ]
+            },
+            {
+              "text": "Platforms",
+              "collapsed": true,
+              "items": [
+                {
+                  "text": "IPlatformServices",
+                  "link": "/zh/api/abstractions/interfaces-platforms-iplatformservices"
                 }
               ]
             },

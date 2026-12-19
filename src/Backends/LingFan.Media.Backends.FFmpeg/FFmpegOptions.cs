@@ -40,7 +40,7 @@ public sealed class FFmpegOptions
     /// <summary>
     /// Android MediaCodec 表面直渲染的 <c>ANativeWindow*</c>（NDK 指针）。
     /// 默认 <see cref="IntPtr.Zero"/>。宿主可经 <c>ANativeWindow_fromSurface</c> 取得
-    /// （或用 Platforms 层 <c>TextureViewInterop</c>/<c>SurfaceViewInterop</c> 持有的指针）。
+    /// （或用 Platforms.Android 包 <c>TextureViewInterop</c>/<c>SurfaceViewInterop</c> 持有的指针）。
     /// </summary>
     public IntPtr MediaCodecNativeWindow { get; set; }
 }

@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using LingFan.Media.Abstractions;
+
 namespace LingFan.Media.Platforms;
 
 /// <summary>

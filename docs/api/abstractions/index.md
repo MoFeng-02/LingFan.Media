@@ -70,6 +70,7 @@ The contract layer: interfaces, models, enums, events and exceptions. Zero imple
 | [`IMediaSourceMetadata`](/api/abstractions/interfaces-source-imediasourcemetadata) | interface | Media source metadata interface. |
 | [`IMediaStream`](/api/abstractions/interfaces-source-imediastream) | interface | Media data stream interface. |
 | [`IMediaStreamFactory`](/api/abstractions/interfaces-source-imediastreamfactory) | interface | Media stream factory interface. |
+| [`IPlatformServices`](/api/abstractions/interfaces-platforms-iplatformservices) | interface | Platform service interface. Provides platform-level support for backend and renderers. |
 | [`IRealtimePacedOutput`](/api/abstractions/interfaces-irealtimepacedoutput) | interface | Audio output marking interface capable of real-time throttling. Headless (hardwareless) audio output is implemented, Disable real-time throttling at `Fastest` `IMediaPlayer` (Submit instantly, process as soon as possible). Real hardware output (such as WASAPI) is throttled by hardware tempo and does not require implementing this interface. |
 | [`IRendererHealth`](/api/abstractions/interfaces-renderers-irendererhealth) | interface | Renderer runtime health notification contract. |
 | [`IRenderTarget`](/api/abstractions/interfaces-renderers-irendertarget) | interface | Render target interface. |
@@ -79,7 +80,7 @@ The contract layer: interfaces, models, enums, events and exceptions. Zero imple
 | [`ISharedGpuSurfaceSourceFactory`](/api/abstractions/interfaces-gpu-isharedgpusurfacesource) | interface | `ISharedGpuSurfaceSource` Factory (Neutral Pact). Multiple implementations registered by DI are selected by consumers based on "host compositor supported handle types." |
 | [`ISubtitleDecoder`](/api/abstractions/interfaces-decoders-isubtitledecoder) | interface | Subtitle decoder interface. |
 | [`ISubtitleDecoderFactory`](/api/abstractions/interfaces-decoders-isubtitledecoderfactory) | interface | Subtitle decoder factory interface. |
-| [`IVaApiExport`](/api/abstractions/interfaces-frames-ivaapiexport) | interface | VA-API export abstraction (dependency inversion): The decoder backend exports the VA Surface as a dma_buf descriptor through this, Specifically, it is implemented by `LingFan.Media.Platforms`'s `VaApiInterop` registration (Linux exclusive), The backend must never reverse reference the platform assembly. |
+| [`IVaApiExport`](/api/abstractions/interfaces-frames-ivaapiexport) | interface | VA-API export abstraction (dependency inversion): The decoder backend exports the VA Surface as a dma_buf descriptor through this, Specifically, it is implemented by `LingFan.Media.Platforms.Linux`'s `VaApiInterop` registration (Linux exclusive), The backend must never reverse reference the platform assembly. |
 | [`IVideoDecoder`](/api/abstractions/interfaces-decoders-ivideodecoder) | interface | Video decoder interface. |
 | [`IVideoDecoderFactory`](/api/abstractions/interfaces-decoders-ivideodecoderfactory) | interface | Video decoder factory interface. |
 | [`IVideoRenderer`](/api/abstractions/interfaces-renderers-ivideorenderer) | interface | Video renderer interface. |

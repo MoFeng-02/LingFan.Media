@@ -70,6 +70,7 @@ generator: "scripts/gen-api.mjs"
 | [`IMediaSourceMetadata`](/zh/api/abstractions/interfaces-source-imediasourcemetadata) | interface | 媒体源元数据接口。 |
 | [`IMediaStream`](/zh/api/abstractions/interfaces-source-imediastream) | interface | 媒体数据流接口。 |
 | [`IMediaStreamFactory`](/zh/api/abstractions/interfaces-source-imediastreamfactory) | interface | 媒体流工厂接口。 |
+| [`IPlatformServices`](/zh/api/abstractions/interfaces-platforms-iplatformservices) | interface | 平台服务接口。为后端和渲染器提供平台底层支持。 |
 | [`IRealtimePacedOutput`](/zh/api/abstractions/interfaces-irealtimepacedoutput) | interface | 可实时节流的音频输出标记接口。无头（无硬件）音频输出实现它， 使 `IMediaPlayer` 在 `Fastest` 下关闭实时节流 （瞬时提交、尽快处理完）。 真实硬件输出（WASAPI 等）由硬件节奏限速，无需实现本接口。 |
 | [`IRendererHealth`](/zh/api/abstractions/interfaces-renderers-irendererhealth) | interface | 渲染器运行期健康通知契约。 |
 | [`IRenderTarget`](/zh/api/abstractions/interfaces-renderers-irendertarget) | interface | 渲染目标接口。 |
@@ -79,7 +80,7 @@ generator: "scripts/gen-api.mjs"
 | [`ISharedGpuSurfaceSourceFactory`](/zh/api/abstractions/interfaces-gpu-isharedgpusurfacesource) | interface | `ISharedGpuSurfaceSource` 的工厂（中立契约）。经 DI 注册多个实现，由消费方按「宿主合成器支持的句柄类型」挑选可用者。 |
 | [`ISubtitleDecoder`](/zh/api/abstractions/interfaces-decoders-isubtitledecoder) | interface | 字幕解码器接口。 |
 | [`ISubtitleDecoderFactory`](/zh/api/abstractions/interfaces-decoders-isubtitledecoderfactory) | interface | 字幕解码器工厂接口。 |
-| [`IVaApiExport`](/zh/api/abstractions/interfaces-frames-ivaapiexport) | interface | VA-API 导出抽象（依赖倒置）：解码后端经此把 VA Surface 导出为 dma_buf 描述符， 具体实现由 `LingFan.Media.Platforms` 的 `VaApiInterop` 注册（Linux 专属）， 后端绝不可反向引用平台程序集。 |
+| [`IVaApiExport`](/zh/api/abstractions/interfaces-frames-ivaapiexport) | interface | VA-API 导出抽象（依赖倒置）：解码后端经此把 VA Surface 导出为 dma_buf 描述符， 具体实现由 `LingFan.Media.Platforms.Linux` 的 `VaApiInterop` 注册（Linux 专属）， 后端绝不可反向引用平台程序集。 |
 | [`IVideoDecoder`](/zh/api/abstractions/interfaces-decoders-ivideodecoder) | interface | 视频解码器接口。 |
 | [`IVideoDecoderFactory`](/zh/api/abstractions/interfaces-decoders-ivideodecoderfactory) | interface | 视频解码器工厂接口。 |
 | [`IVideoRenderer`](/zh/api/abstractions/interfaces-renderers-ivideorenderer) | interface | 视频渲染器接口。 |

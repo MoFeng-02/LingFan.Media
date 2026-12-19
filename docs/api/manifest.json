@@ -12,8 +12,8 @@
       "dir": "src/Infrastructure/LingFan.Media.Extensions"
     }
   ],
-  "typeCount": 122,
-  "pageCount": 110,
+  "typeCount": 123,
+  "pageCount": 111,
   "types": [
     {
       "name": "AspectRatioMode",
@@ -1195,7 +1195,7 @@
       "members": [
         "TryExportSurfaceToDmaBuf"
       ],
-      "sourceHash": "f255a8981b3f3bad3cd48482de3aa9a81aae01a62abfca216aad7736ca214dd6",
+      "sourceHash": "74faa7abd07282c6de03fef6ee45b6bb33442b0751cdd95113d17b181b1b1ebc",
       "project": "abstractions"
     },
     {
@@ -1978,7 +1978,7 @@
         "PlaneOffsets",
         "PlanePitches"
       ],
-      "sourceHash": "f255a8981b3f3bad3cd48482de3aa9a81aae01a62abfca216aad7736ca214dd6",
+      "sourceHash": "74faa7abd07282c6de03fef6ee45b6bb33442b0751cdd95113d17b181b1b1ebc",
       "project": "abstractions"
     },
     {
@@ -2181,6 +2181,24 @@
       ],
       "sourceHash": "1f7909fa19b088439df5f163e6304bf2b054a2c0359048c340811e19cc5249d2",
       "project": "extensions"
+    },
+    {
+      "name": "IPlatformServices",
+      "kind": "interface",
+      "namespace": "LingFan.Media.Platforms",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Platforms/IPlatformServices.cs",
+      "page": "api/abstractions/interfaces-platforms-iplatformservices",
+      "pageZh": "zh/api/abstractions/interfaces-platforms-iplatformservices",
+      "symbol": "LingFan.Media.Platforms.IPlatformServices",
+      "members": [
+        "Platform",
+        "SupportsHardwareDecode",
+        "SupportsGPUInterop",
+        "CreateHardwareDecoder",
+        "GetGPUContext"
+      ],
+      "sourceHash": "d94a86f706cb9a851cd17d2cdd7fea1a70f37c221c311ed20205b6bebe467d97",
+      "project": "abstractions"
     },
     {
       "name": "IGpuPresenter",
@@ -2763,7 +2781,7 @@
       "page": "api/abstractions/interfaces-frames-ivaapiexport",
       "pageZh": "zh/api/abstractions/interfaces-frames-ivaapiexport",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IVaApiExport.cs",
-      "sourceHash": "f255a8981b3f3bad3cd48482de3aa9a81aae01a62abfca216aad7736ca214dd6",
+      "sourceHash": "74faa7abd07282c6de03fef6ee45b6bb33442b0751cdd95113d17b181b1b1ebc",
       "project": "abstractions",
       "types": [
         "IVaApiExport",
@@ -2839,6 +2857,16 @@
       "project": "abstractions",
       "types": [
         "IBatchAudioSubmit"
+      ]
+    },
+    {
+      "page": "api/abstractions/interfaces-platforms-iplatformservices",
+      "pageZh": "zh/api/abstractions/interfaces-platforms-iplatformservices",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Platforms/IPlatformServices.cs",
+      "sourceHash": "d94a86f706cb9a851cd17d2cdd7fea1a70f37c221c311ed20205b6bebe467d97",
+      "project": "abstractions",
+      "types": [
+        "IPlatformServices"
       ]
     },
     {

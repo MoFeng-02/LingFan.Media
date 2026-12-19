@@ -43,7 +43,7 @@ internal sealed partial class FFmpegVideoDecoder : IVideoDecoder, IFramePoolAwar
     private readonly IEnumerable<IGpuFrameProducer>? _frameProducers;
     private IGpuFrameProducer? _gpuProducer;
     private bool _gpuImportMode;
-    // Linux VAAPI 硬件解码导出（真实零拷贝路径）：IVaApiExport 由 Platforms.Linux 注册（依赖倒置，后端不引用 Platforms）。
+    // Linux VAAPI 硬件解码导出（真实零拷贝路径）：IVaApiExport 由 LingFan.Media.Platforms.Linux 注册（依赖倒置，后端不引用平台包）。
     private IVaApiExport? _vaApiExport;
     // VAAPI 零拷贝会话级锁定：首次导出/导入失败即置位（环境不支持导入），后续帧直接 CPU 传输。
     // 环境级能力而非时间线状态，Reset() 重建不复位。

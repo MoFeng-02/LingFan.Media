@@ -518,6 +518,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "12de2fa1932b6b968051aea8fe03cfe783c9fdc1": {
+      "src": "平台服务接口。为后端和渲染器提供平台底层支持。",
+      "dst": "Platform service interface. Provides platform-level support for backend and renderers.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "13338813dfcbf117e9e6be5cf07e297395a81517": {
       "src": "媒体播放状态。",
       "dst": "Media playback status.",
@@ -635,6 +641,12 @@
     "1804dfb5949d93f009dbe07bdb5620575ceade73": {
       "src": "**字段语义已钉死**：`NativeImage` 承载的是\n`EGLImageKHR` 本身，**不是** GL 纹理对象名（`GLuint`）。消费方把它传给\n`glEGLImageTargetTexture2DOES` 包装为采样纹理。两者同为整型句柄、沿链路传递时都不报错，\n因此契约在此显式区分：**生产者不得交付普通纹理名，消费方不得把该值当纹理名解引用**\n（当作纹理名解引用会读到未定义内容或直接崩溃）。\n\n适用于宿主 UI 框架为 OpenGL(EGL) 后端、且生产者与宿主采样上下文位于同一\n`EGLDisplay`（通常同 `EGLContext` 共享组）的场景：消费方（UI 层 Skia GPU 上下文）\n直接包装该 EGLImage 绘制上屏，全程零跨 API（GL 世界内部共享）。\n\n内部格式（RGBA8）经 `NativeVkFormat` 字段传递；EGLImage 生命周期归生产者，\n消费方只借用、绝不销毁。",
       "dst": "**Field semantics nailed**: `NativeImage` carries `EGLImageKHR` itself, **not ** GL texture object name (`GLuint`). The consumer passes it on\n`glEGLImageTargetTexture2DOES` Packaging features sampled textures. Both are integer handles and do not report errors when passing over the link,\nTherefore, the contract explicitly distinguishes here: **Producers may not deliver ordinary texture names, and consumers may not dequote this value as texture names**\n(Interpreting and referencing as texture names will read undefined content or crash immediately.)\n\nSuitable for host UI frameworks with OpenGL (EGL) backends, where the producer and host sampling contexts are in the same context\n`EGLDisplay` (usually shared with `EGLContext` shared group) scenario: consumer side (UI layer Skia GPU context)\nDirectly wrap the eglimage to draw the upper screen, with zero API cross-border throughout the process (shared within the GL world).\n\nInternal format (RGBA8) is passed via the `NativeVkFormat` field; EGLImage lifecycle belongs to the producer,\nConsumers only borrow and never destroy them.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "1837fce0a1f5122bd2bebb8b0d321288e1f0a507": {
+      "src": "GPU API 类型（D3D11 / Vulkan / Metal / OpenGL）。",
+      "dst": "GPU API types (D3D11 / Vulkan / Metal / OpenGL).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1001,6 +1013,12 @@
     "25d7b5a7974f791c93a4291bd79140d54aad8d94": {
       "src": "判断给定的 16 字节 UUID 是否与本身份一致。",
       "dst": "Determine whether the given 16-byte UUID matches the identity.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "25e863e8f4149332407d3838a61f32e4b24450ea": {
+      "src": "获取 GPU 上下文。",
+      "dst": "Get GPU context.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -1430,6 +1448,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "315d064f11bdfaeed2a76b96d6d96a6f0ebc1bb7": {
+      "src": "桩——抛出 `NotSupportedException`。\nGPU 设备为 Singleton 共享，但 SwapChain / CommandQueue 是 Session 级。",
+      "dst": "Stake—throw `NotSupportedException`.\nGPU devices are shared by Singleton, but SwapChain / CommandQueue are session-level.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "318be530fa611a1524ece282549fc230f9c298f6": {
       "src": "**动机**：`OutputSampleRate` / `OutputChannels`\n是 MediaPlayer 初始化音频输出设备（如 WASAPI 以固定采样率开设备）的唯一依据。\n自带解码器上下文的后端（FFmpeg）能从 codec context 直接得知源参数；\n而**直通型**后端（MediaFoundation：SourceReader 内部完成解码，解码器仅包装 PCM 字节）\n无从得知参数，若硬编码默认值（44100/2）会与真实媒体不符 -> 音高/节奏错乱。\n本接口让调用方把解封装层解析出的真实格式注入进来。\n\n**不修改既有接口**（IAudioDecoder 等），由调用方 pattern matching（`is`）检测，\n与 `IFramePoolAware{T}` 同一范式；AOT 安全（编译期确定类型，无反射）。\n\n**调用时机**：必须在 `Initialize` 之后、\n音频输出设备初始化与首次 `DecodeAsync` 之前调用。\n\n**异步策略**：同步配置——纯内存赋值，无 I/O，不提供 async 重载。",
       "dst": "**Motivation**: `OutputSampleRate` / `OutputChannels`\nIt is the sole basis for MediaPlayer to initialize audio output devices (such as WASAPI to open devices with a fixed sample rate).\nBackends with built-in decoder context (FFmpeg) can directly obtain source parameters from the codec context;\nThe **pass-through** backend (MediaFoundation: SourceReader internally completes decoding, and the decoder only wraps PCM bytes)\nNo way to know the parameters; if the hardcoded default value (44100/2) does not match the real media, -> pitch/rhythm is out of order.\nThis interface allows the caller to inject the true format parsed by the unwrapping layer into the interface.\n\n**Do not modify existing interfaces** (such as IAudioDecoder), and are detected by the caller's pattern matching (`is`).\nSame form as `IFramePoolAware{T}`; AOT security (compile-time type determined, no reflection).\n\n**Call timing**: Must be after `Initialize`,\nAudio output device initialization before the first `DecodeAsync` call.\n\n**Asynchronous Strategy**: Synchronous configuration—pure memory allocation, no I/O, no async overloading.",
@@ -1556,6 +1580,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "36607a82f3f88876f10a2080e8bcd254fa22abfb": {
+      "src": "GPU 上下文对象（如 ID3D11Device / VkDevice / Metal 设备对象），运行时显式 cast，不用反射。",
+      "dst": "GPU context objects (such as ID3D11Device / VkDevice / Metal device objects) are explicitly cast at runtime without reflection.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "36ac72ab9429e749c246222c8b0897e8d6aa2409": {
       "src": "`ReadOnlyBorrow`：提供方（管线/源）释放，不可跨线程或跨调用持有，回调返回或下一次写入后失效——只读消费回调的入参。\n\n`OwnedTransfer`：当前持有者释放，单所有者内可跨调用持有，Dispose 后失效——管线主干帧与导入源的寿命钉扎。\n\n`SharedReference`：各持有者各还一份引用，可跨线程持有，最后一份 Release 后底层资源才释放——Clone 产物、Retain 钉扎中的帧、带寿命钉扎的出口描述符。\n\nReadOnlyBorrow 不获得延寿权；延长寿命必须走显式 Retain/Clone 通道。",
       "dst": "`ReadOnlyBorrow`: Released by the provider (pipeline/source), cannot be held across threads or calls, invalidated after callback return or next write—read-only consumption of callback parameters.\n\n`OwnedTransfer`: Released by the current holder, can be held across calls within a single owner, invalidated after Dispose — pipeline backbone frame and import source lifetime pinning.\n\n`SharedReference`: Each holder returns a reference, allowing cross-thread holding. The underlying resources are released after the final release—Clone products, frames in Retain pinning, and exit descriptors with lifetime pinning.\n\nReadOnlyBorrow does not grant life extension; Extending lifespan requires using the visible Retain/Clone channel.",
@@ -1595,6 +1625,12 @@
     "384b197ca2ca5892f52d44ffbdc85e2ebfee74ed": {
       "src": "时间线信号量等待值（0 表示二进制信号量模型，不使用值）。",
       "dst": "Timeline semaphore wait value (0 indicates binary semaphore model, no value used).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "3862a09b5c37bd8becf0a74f427a4bb60ca29b77": {
+      "src": "是否支持硬件解码。",
+      "dst": "Whether hardware decoding is supported.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2030,6 +2066,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "48d00e89ffea1ab5a331d7566450753d0854ce43": {
+      "src": "VA-API 导出抽象（依赖倒置）：解码后端经此把 VA Surface 导出为 dma_buf 描述符，\n具体实现由 `LingFan.Media.Platforms.Linux` 的 `VaApiInterop` 注册（Linux 专属），\n后端绝不可反向引用平台程序集。",
+      "dst": "VA-API export abstraction (dependency inversion): The decoder backend exports the VA Surface as a dma_buf descriptor through this,\nSpecifically, it is implemented by `LingFan.Media.Platforms.Linux`'s `VaApiInterop` registration (Linux exclusive),\nThe backend must never reverse reference the platform assembly.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "48dbdc508474399a6641f0bb598ec392ca57a387": {
       "src": "同步阈值（默认 50ms）。",
       "dst": "Synchronization threshold (default 50ms).",
@@ -2399,6 +2441,12 @@
     "5475592e9bd9e61726413ac51703f513e258af14": {
       "src": "声道数，必须 &gt; 0。",
       "dst": "Number of channels, must be &gt; 0.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "5489d2789581d8a47aa8457af827213fcf2a89f7": {
+      "src": "当前平台。",
+      "dst": "Current platform.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -3482,6 +3530,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "7fe95552dfc614eae5b039fd5a3da05320f47376": {
+      "src": "创建平台硬件解码器。",
+      "dst": "Create a platform hardware decoder.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "7ff3d34c885e295157160ae598802254bdce4d82": {
       "src": "NV21 半平面格式（Y + VU 交错）。",
       "dst": "NV21 half-plane format (Y + VU interlaced).",
@@ -3587,6 +3641,12 @@
     "8357e9164c44ed292d0d6a934922443a163e3811": {
       "src": "是否支持计算着色器。",
       "dst": "Whether computed shaders are supported.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "83a9cd3777db5a587f6f5068380686661275572c": {
+      "src": "是否支持 GPU 互操作（跨 API 资源共享）。",
+      "dst": "Whether GPU interoperability is supported (resource sharing across APIs).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -3989,6 +4049,12 @@
     "90a90b621f199297c405c2b5c2bd28a3f47d0da9": {
       "src": "渲染目标接口。",
       "dst": "Render target interface.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "90d2fc045d3074e6c506140803bf0b02884d2def": {
+      "src": "平台服务职责：\n\n- 硬件解码桥接——将平台硬解输出（D3D11VA / VAAPI / VideoToolbox / MediaCodec）转换为 `IFrameResource`。\n- GPU 资源跨 API 共享——如 D3D11 -> Vulkan -> OpenGL。\n- 系统媒体 API 对接——如 Windows Media Foundation。\n- 设备枚举——音频设备、显示设备。\n- 电源管理——播放时阻止休眠。\n\n范围：`CreateHardwareDecoder` 和 `GetGPUContext` 是未实现的工厂接缝（抛出 `NotSupportedException`）。\n实际可用的硬解 / GPU 互操作由各平台后端提供（Windows D3D11VA、Linux VAAPI、macOS/iOS VideoToolbox、Android MediaCodec），不经本接口；\n`SupportsHardwareDecode`/`SupportsGPUInterop` 表示相应后端路径可用，与工厂接缝是否实现无关。\n\nAOT 兼容：接口定义无反射，实现为 sealed 类。",
+      "dst": "Platform Service Responsibilities:\n\n- Hardware decoding bridging — converts platform hardware output (D3D11VA / VAAPI / VideoToolbox / MediaCodec) into `IFrameResource`.\n- GPU resources are shared across APIs—such as D3D11 -> Vulkan-> OpenGL.\n- System media API integration—such as Windows Media Foundation.\n- Device enumeration — audio devices, display devices.\n- Power management — prevents sleep during playback.\n\nRange: `CreateHardwareDecoder` and `GetGPUContext` are unrealized factory seams (thrown `NotSupportedException`).\nActual hardware decoding/GPU interoperability is provided by the backend of each platform (Windows D3D11VA, Linux VAAPI, macOS/iOS VideoToolbox, Android MediaCodec), without going through this interface;\n`SupportsHardwareDecode`/`SupportsGPUInterop` indicate that the corresponding backend path is available and is unrelated to whether the factory seams are implemented.\n\nAOT compatibility: interface definitions are non-reflective, implemented as sealed classes.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5816,6 +5882,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "cf46f6f05e3584066f1147640ff919084edff030": {
+      "src": "硬件解码器实例（预留返回位；当前桩实现恒抛异常，不返回 null，见 remarks）。",
+      "dst": "Hardware decoder instance (reserved return bit; The current stub implements a permanent throw exception and does not return null, see remarks).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "cf5fb116d0790d3d09b83e15e7f6e749ae827d39": {
       "src": "**为什么需要它**：不同 GPU API 的跨设备共享纹理有各自原生的同步原语——\nD3D11/DXGI 用 keyed mutex，Vulkan 用信号量（`VkSemaphore`，经外部句柄导出）。\n若契约只表达其中一种，另一种后端就被迫跨 API 互操作或伪造句柄类型。\n本枚举让**每个后端自报**它使用的同步模型，消费方（UI 合成器）据此选择对应的提交方式，\n从而各后端只用自己 API 的原生机制，互不跨界。\n\n**扩展方式**：新增同步模型时在此追加成员，并在消费侧的一次 switch 中补齐分派分支。",
       "dst": "**Why You Need It**: Cross-device shared textures with different GPU APIs each have their own native synchronization primitives—\nD3D11/DXGI uses keyed mutex, Vulkan uses semaphore (`VkSemaphore`, exported via external handle).\nIf a contract expresses only one of them, the other backend is forced to interoperate across APIs or forge handle types.\nThis enumeration allows **each backend to self-report** the synchronization model it uses, and the consumer (UI synthesizer) selects the corresponding submission method accordingly,\nAs a result, each backend uses only its own API's native mechanism and does not cross boundaries.\n\n**Extension Method**: When adding a synchronization model, add members here and complete the dispatch branch in a single switch on the consumption side.",
@@ -6005,6 +6077,12 @@
     "d846b004005a07a577fd26c209762575c52c7865": {
       "src": "视频解码器工厂接口（可选；未注册任何视频解码后端时为 null，该组仅承载音频）。",
       "dst": "Video decoder factory interface (optional; If no video decoding backend is registered, it is null; this group only carries audio).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "d86a79d4f072d6d2e30711837f73f686f1749702": {
+      "src": "桩——抛出 `NotSupportedException`。\n实际硬解由各平台后端提供（Windows D3D11VA、Linux VAAPI、macOS/iOS VideoToolbox、Android MediaCodec），不经本工厂创建。",
+      "dst": "Stake—throw `NotSupportedException`.\nThe actual hardware decryption is provided by the backend of each platform (Windows D3D11VA, Linux VAAPI, macOS/iOS VideoToolbox, Android MediaCodec), without being created by the factory.",
       "engine": "edge-free",
       "reviewed": false
     },
