@@ -62,7 +62,9 @@ public sealed class FramePool<T> : IFramePool<T>, IDisposable where T : class
 
         // 交叠挂起：资源仍被共享（计数>1）时不立即复用壳——先还创建者那份，
         // 壳等待最后一份引用释放后续体归还（Return 重入，此时计数 0 走正常入池）。
-        if (frame is VideoFrame vf && vf.Resource is SoftwareFrameResource sr && sr.RefCount > 1)
+        // 对任意可共享资源成立（CPU 软帧与 GPU 零拷贝帧如 AHardwareBuffer 同等对待），
+        // 否则 GPU 帧在被下游 Retain/Clone 持有期间会被提前重置复用，造成数据串帧。
+        if (frame is VideoFrame vf && vf.Resource is IShareableFrameResource sr && sr.RefCount > 1)
         {
             System.Threading.Interlocked.Increment(ref _retSuspendBranch);
             sr.SetLastReleaseCallback(() => Return(frame));
