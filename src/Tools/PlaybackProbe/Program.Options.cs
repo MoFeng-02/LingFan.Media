@@ -42,6 +42,9 @@ internal sealed class ProbeOptions
     /// <summary>GPU 帧出口验收。</summary>
     public bool GpuExport { get; init; }
 
+    /// <summary>GPU 帧所有权验收（Retain/Clone 跨回调零拷贝持有）。</summary>
+    public bool GpuRetain { get; init; }
+
     /// <summary>只装配视频路（不注册音频解码/输出）。</summary>
     public bool VideoOnly { get; init; }
 
@@ -85,6 +88,7 @@ internal sealed class ProbeOptions
             Analyze = args.Contains("--analyze"),
             GpuCopy = args.Contains("--gpu-copy"),
             GpuExport = args.Contains("--gpu-export"),
+            GpuRetain = args.Contains("--gpu-retain"),
             VideoOnly = videoOnly,
             AudioOnly = audioOnly,
         };

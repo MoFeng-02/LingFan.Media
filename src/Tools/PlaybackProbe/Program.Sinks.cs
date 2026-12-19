@@ -17,6 +17,7 @@ internal sealed class ProbeSinks : IDisposable
     private readonly ProcessingFrameSink? _analyzer;
     private readonly ProcessingFrameSink? _copyChecker;
     private readonly ProcessingFrameSink? _exportChecker;
+    private readonly GpuRetainChecker? _retainChecker;
     private readonly object _lumaLock = new();
 
     private long _videoFrames;
@@ -146,9 +147,17 @@ internal sealed class ProbeSinks : IDisposable
             Console.WriteLine("帧出口    : --gpu-export -> 对每 GPU 帧 TryExport 并验证出口=导入对称映射");
         }
 
+        if (options.GpuRetain)
+        {
+            _retainChecker = new GpuRetainChecker(player);
+        }
+
         player.VideoFrameAvailable += OnVideo;
         player.AudioDataAvailable += OnAudio;
     }
+
+    /// <summary>GPU 帧所有权验收器（--gpu-retain 时非空）。</summary>
+    public GpuRetainChecker? RetainChecker => _retainChecker;
 
     /// <summary>首次跳过亮度统计的原因。</summary>
     public string? LumaSkipReason { get; private set; }
@@ -200,6 +209,7 @@ internal sealed class ProbeSinks : IDisposable
         _analyzer?.Dispose();
         _copyChecker?.Dispose();
         _exportChecker?.Dispose();
+        _retainChecker?.Dispose();
     }
 
     private void OnVideo(VideoFrame f)
