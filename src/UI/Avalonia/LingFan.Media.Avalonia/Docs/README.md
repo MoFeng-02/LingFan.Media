@@ -12,7 +12,7 @@ Three registration calls, each for a different level of integration:
 | `AddSkiaPresenter()` | The CPU path: frames go through Skia into an Avalonia bitmap. Works everywhere, no GPU interop. |
 | `AddCompositionRenderer()` | The GPU path: video surfaces are handed to Avalonia's compositor, so no airspace hole and no CPU copy. |
 
-`AddCompositionRenderer()` requires a GPU renderer to be registered first (`AddD3D11Renderer()`, `AddVulkanRenderer()`, …), because it consumes the shared GPU surface source factory that renderer publishes.
+`AddCompositionRenderer()` requires a GPU renderer to be registered first (`AddD3D11Renderer()`, `AddVulkanRenderer()`, `AddMetalRenderer()`, …), because it consumes the shared GPU surface source factory that renderer publishes.
 
 ## How to use it
 
@@ -35,6 +35,21 @@ services.AddLingFanMedia()
         .AddCompositionRenderer()
         .AddSkiaPresenter();     // keeps the CPU fallback in the chain
 ```
+
+On macOS and iOS the composited GPU path uses the Apple backend and Metal shared surfaces:
+
+```csharp
+services.AddLingFanMedia()
+        .AddApple()
+        .AddMetalRenderer()
+        .AddAvaloniaControls()
+        .AddCompositionRenderer()
+        .AddSkiaPresenter();
+```
+
+`AddMetalRenderer()` publishes the shared `MTLDevice` and registers `MetalSharedSurfaceSourceFactory`. The source converts each hardware frame into a BGRA8 `IOSurface` and exposes it as `SharedGpuHandleKind.IOSurfaceRef`; per-frame `MTLSharedEvent` timeline values drive Avalonia's `UpdateWithTimelineSemaphoresAsync` so the Skia Metal compositor waits for the producing command to finish and can signal consumption. The CPU Skia presenter remains the final fallback, including when the compositor backend lacks Metal external-object support.
+
+On iOS, some Avalonia 12 backends return `null` from `TryGetCompositionGpuInterop()`. In that case `CompositionVideoRenderer` marks itself unhealthy and the `VideoView` chain falls back to `SkiaVideoRenderer`, which displays via Avalonia's Skia surface. Hardware decoding may still produce GPU frames; the Skia fallback reads them back to a bitmap. Use the composition path when `ICompositionGpuInterop` is available.
 
 On Linux X11, configure Avalonia's renderer to use Vulkan as well when the composition path is backed by `AddVulkanRenderer()`. Avalonia defaults to GLX there and imports the Vulkan-exported shared surface through `GL_EXT_semaphore`; with some Mesa DRI3 setups that cross-API handshake can stall the compositor thread. Selecting Vulkan first keeps the producer and the compositor on the same API, with GLX and software kept as fallbacks:
 
@@ -107,7 +122,8 @@ They are templated controls and the package does not merge its styles into your 
 - **`AddAvaloniaControls()` is intentionally empty.** Controls are plain classes with no factory to register. The call exists so the call site reads uniformly and a future registration has a home.
 - **The fallback chain is rebuilt by the control, not by the factories.** It takes every registered renderer factory in registration order, removes the Skia factory, moves a factory matching `RendererType` to the front, then appends Skia at the end. Registration order is priority; Skia is always the final fallback.
 - **A renderer that needs a window pointer can never attach inside a control.** The control reports `RenderHandleType.None` and returns itself rather than an `IntPtr` as its native handle, so swap-chain renderers lose by design and the chain moves on.
-- **Two host surface presenters.** `SkiaVulkanImagePresenter` and `SkiaGlTexturePresenter` are both registered; the one that accepts the surface the compositor hands over is selected.
+- **Android-only direct Skia GPU drawing.** `SkiaGpuVideoRendererFactory` and its host surface presenters (`SkiaVulkanImagePresenter`, `SkiaGlTexturePresenter`) are registered only on Android, where the composition backend cannot import the same-device `VkImage` descriptor. Other platforms fall from Composition directly to the CPU Skia fallback.
+- **Metal uses timeline semaphores.** The Skia Metal external-object path only implements `SnapshotWithTimelineSemaphores`; `SharedGpuSemaphorePair` carries optional `WaitValue` / `SignalValue` for that path while existing binary semaphore backends keep using `UpdateWithSemaphoresAsync`.
 - **A renderer may report itself unhealthy at runtime.** The control then blacklists that factory and rebuilds the chain on the UI thread.
 - **Without `Services` the control still shows video.** It falls straight back to the built-in CPU renderer; injecting the container is the only way to reach the GPU paths.
 - **AOT compatible.** No reflection.

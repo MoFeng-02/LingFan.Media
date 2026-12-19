@@ -22,8 +22,8 @@ components present, not yet complete; **Not available** = no implementation.
 | Windows | Validated | Media Foundation, FFmpeg, LibVLC | D3D11, Vulkan, OpenGL | WASAPI | FFmpeg → D3D11 / Vulkan validated; OpenGL implemented; Media Foundation → DXGI shared texture → D3D11 validated (software decode falls back to CPU frames) |
 | Linux | Validated | FFmpeg (VAAPI), LibVLC (implemented) | Vulkan, OpenGL | OpenAL | VAAPI → dma-buf → Vulkan validated (Intel iHD); OpenGL falls back to CPU upload where driver import is limited |
 | Android | Validated (on device) | MediaCodec (hardware `c2` preferred) | Skia GPU via GLES / EGL bridge | OpenSL ES, AAudio | MediaCodec → Surface / AHardwareBuffer → GLES/EGL → Skia same-device sampling; ByteBuffer CPU fallback retained |
-| macOS | Validated (Mac Catalyst, VM) | Apple (VideoToolbox / AudioToolbox), FFmpeg, LibVLC | Metal (validated via Mac Catalyst) | CoreAudio (validated), AVAudioEngine / AudioUnit | VideoToolbox → IOSurface → Metal validated on x86_64 VM |
-| iOS | Implemented, pending device | Apple (implemented) | Metal (implemented) | AVAudioEngine / AudioUnit (implemented) | Implemented, not yet run-validated |
+| macOS | Validated (Mac Catalyst and native macOS, VM) | Apple (VideoToolbox / AudioToolbox), FFmpeg, LibVLC | Metal (validated via Mac Catalyst, AwAUI and Avalonia) | CoreAudio (validated), AVAudioEngine / AudioUnit | VideoToolbox → IOSurface → Metal validated on x86_64 VM; AwAUI and Avalonia composition zero-copy paths validated |
+| iOS | Validated on the x86_64 simulator; real-device hardware decode pending | Apple (implemented) | Metal (validated on the simulator) | AVAudioEngine / AudioUnit | AwAUI Metal → IOSurface zero-copy validated on the simulator; Avalonia falls back to CPU Skia where ICompositionGpuInterop is unavailable |
 
 WebRTC and GStreamer are explicitly out of scope (see [Backends](/guide/backends)).
 
@@ -77,11 +77,17 @@ On macOS, the Apple backend (AVFoundation demuxing, VideoToolbox hardware decode
 AudioToolbox decode), the Metal renderer and CoreAudio output are validated
 end-to-end through the Mac Catalyst MAUI probe on an x86_64 macOS 26.x virtual
 machine with Xcode 26.6 and .NET SDK 10.0.303 (with its matching Apple workloads:
-Apple SDK 26.5.10315, MAUI 10.0.20).
-Native macOS hosts, Apple Silicon and the FFmpeg / LibVLC backends on macOS are
-not yet validated. iOS uses the same Apple backend and Metal renderer with
-AVAudioEngine / AudioUnit output; it is implemented but not yet run-validated on
-a device or simulator.
+Apple SDK 26.5.10315, MAUI 10.0.20). Native macOS hosts have also been validated on
+the same VM: AwAUI uses Metal → BGRA IOSurface zero-copy presentation, and
+Avalonia uses composition with `MTLSharedEvent` timeline semaphores over
+`IOSurfaceRef`.
+
+iOS has been run-validated on the x86_64 simulator with the same Apple backend:
+AwAUI takes the Metal → IOSurface zero-copy path; Avalonia 12 does not expose
+`ICompositionGpuInterop` there and falls back to CPU Skia presentation. The
+simulator does not provide a hardware VideoToolbox decoder, so real-device
+hardware decode is still pending. Apple Silicon, and the FFmpeg / LibVLC backends
+on macOS, are not yet validated.
 
 ## Choosing components for a target
 
@@ -92,8 +98,8 @@ Register the renderer and audio output that match the platform:
 | Windows | `AddD3D11Renderer()` (or Vulkan / OpenGL) | `AddWasapiOutput()` |
 | Linux | `AddVulkanRenderer()` or `AddOpenGLRenderer()` | `AddOpenALOutput()` |
 | Android | Skia GPU presenter (UI layer) | OpenSL ES / AAudio output |
-| macOS (Mac Catalyst) | Metal renderer (registered by `AddMauiVideoRenderer()`) | CoreAudio (`AddCoreAudioOutput()`) |
-| iOS | Metal renderer (registered by `AddMauiVideoRenderer()`) | AVAudioEngine / AudioUnit (`AddAvAudioEngineOutput()`) |
+| macOS | Metal renderer (`AddMauiVideoRenderer()` for MAUI, `AddMetalRenderer()` + `AddAwAuiVideoRenderer()` for AwAUI, `AddCompositionRenderer()` for Avalonia) | CoreAudio (`AddCoreAudioOutput()`) |
+| iOS | Metal renderer (`AddMauiVideoRenderer()` for MAUI, `AddMetalRenderer()` + `AddAwAuiVideoRenderer()` for AwAUI) | AVAudioEngine / AudioUnit (`AddAvAudioEngineOutput()`) |
 
 The decoding backend (`AddFFmpeg()`, `AddMediaFoundation()`, `AddVLCNative()`,
 MediaCodec) is chosen independently of the renderer; see [Backends](/guide/backends).

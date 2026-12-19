@@ -18,8 +18,8 @@ lang: zh
 | Windows | 已验证 | Media Foundation、FFmpeg、LibVLC | D3D11、Vulkan、OpenGL | WASAPI | FFmpeg → D3D11 / Vulkan 已验证；OpenGL 已实现；Media Foundation → DXGI 共享纹理 → D3D11 已验证（软解回落 CPU 帧） |
 | Linux | 已验证 | FFmpeg（VAAPI）、LibVLC（已实现） | Vulkan、OpenGL | OpenAL | VAAPI → dma-buf → Vulkan 已验证（Intel iHD）；驱动导入受限时 OpenGL 回落 CPU 上传 |
 | Android | 已验证（真机） | MediaCodec（优先硬件 `c2`） | 经 GLES / EGL 桥接的 Skia GPU | OpenSL ES、AAudio | MediaCodec → Surface / AHardwareBuffer → GLES/EGL → 同设备 Skia 采样；保留 ByteBuffer CPU 回落 |
-| macOS | 已验证（Mac Catalyst，虚拟机） | Apple（VideoToolbox / AudioToolbox）、FFmpeg、LibVLC | Metal（经 Mac Catalyst 验证） | CoreAudio（已验证）、AVAudioEngine / AudioUnit | VideoToolbox → IOSurface → Metal，已在 x86_64 虚拟机验证 |
-| iOS | 已实现，待真机 | Apple（已实现） | Metal（已实现） | AVAudioEngine / AudioUnit（已实现） | 已实现，尚未运行验证 |
+| macOS | 已验证（Mac Catalyst 与原生 macOS，虚拟机） | Apple（VideoToolbox / AudioToolbox）、FFmpeg、LibVLC | Metal（经 Mac Catalyst、AwAUI 与 Avalonia 验证） | CoreAudio（已验证）、AVAudioEngine / AudioUnit | VideoToolbox → IOSurface → Metal 已在 x86_64 虚拟机验证；AwAUI 与 Avalonia 的合成零拷贝路径已验证 |
+| iOS | x86_64 模拟器已验证；真机硬解待验证 | Apple（已实现） | Metal（模拟器已验证） | AVAudioEngine / AudioUnit（已实现） | 模拟器上 AwAUI 的 Metal → IOSurface 零拷贝已验证；Avalonia 在缺少 ICompositionGpuInterop 时回退 CPU Skia 呈现 |
 
 WebRTC 与 GStreamer 明确不在范围（见[解码后端](/zh/guide/backends)）。
 
@@ -49,7 +49,9 @@ flowchart LR
 
 ## Apple（macOS / iOS）
 
-在 macOS 上，Apple 后端（AVFoundation 解封装、VideoToolbox 硬解、AudioToolbox 音频解码）、Metal 渲染器与 CoreAudio 输出已在 x86_64 macOS 26.x 虚拟机上经 Mac Catalyst MAUI 探针端到端验证（Xcode 26.6、.NET SDK 10.0.303 及其配套 Apple 工作负载：Apple SDK 26.5.10315、MAUI 10.0.20）。原生 macOS 宿主、Apple Silicon 以及 macOS 上的 FFmpeg / LibVLC 后端尚未验证。iOS 使用同一套 Apple 后端与 Metal 渲染器，音频输出为 AVAudioEngine / AudioUnit；代码已实现，但尚未在真机或模拟器上运行验证。
+在 macOS 上，Apple 后端（AVFoundation 解封装、VideoToolbox 硬解、AudioToolbox 音频解码）、Metal 渲染器与 CoreAudio 输出已在 x86_64 macOS 26.x 虚拟机上经 Mac Catalyst MAUI 探针端到端验证（Xcode 26.6、.NET SDK 10.0.303 及其配套 Apple 工作负载：Apple SDK 26.5.10315、MAUI 10.0.20）。同一虚拟机上也验证了原生 macOS 宿主：AwAUI 走 Metal → BGRA IOSurface 零拷贝上屏，Avalonia 走 Composition + `MTLSharedEvent` 时间线信号量与 `IOSurfaceRef`。
+
+iOS 已在 x86_64 模拟器上跑通同一套 Apple 后端：AwAUI 走 Metal → IOSurface 零拷贝路径；Avalonia 12 在模拟器上不提供 `ICompositionGpuInterop`，回退到 CPU Skia 呈现。模拟器没有可用的 VideoToolbox 硬件解码器，真机硬解仍待验证。Apple Silicon 以及 macOS 上的 FFmpeg / LibVLC 后端也尚未验证。
 
 ## 按目标选择组件
 
@@ -60,7 +62,7 @@ flowchart LR
 | Windows | `AddD3D11Renderer()`（或 Vulkan / OpenGL） | `AddWasapiOutput()` |
 | Linux | `AddVulkanRenderer()` 或 `AddOpenGLRenderer()` | `AddOpenALOutput()` |
 | Android | Skia GPU 呈现器（UI 层） | OpenSL ES / AAudio 输出 |
-| macOS（Mac Catalyst） | Metal 渲染器（由 `AddMauiVideoRenderer()` 注册） | CoreAudio（`AddCoreAudioOutput()`） |
-| iOS | Metal 渲染器（由 `AddMauiVideoRenderer()` 注册） | AVAudioEngine / AudioUnit（`AddAvAudioEngineOutput()`） |
+| macOS | Metal 渲染器（MAUI：`AddMauiVideoRenderer()`；AwAUI：`AddMetalRenderer()` + `AddAwAuiVideoRenderer()`；Avalonia：`AddCompositionRenderer()`） | CoreAudio（`AddCoreAudioOutput()`） |
+| iOS | Metal 渲染器（MAUI：`AddMauiVideoRenderer()`；AwAUI：`AddMetalRenderer()` + `AddAwAuiVideoRenderer()`） | AVAudioEngine / AudioUnit（`AddAvAudioEngineOutput()`） |
 
 解码后端（`AddFFmpeg()`、`AddMediaFoundation()`、`AddVLCNative()`、MediaCodec）独立于渲染器选择；见[解码后端](/zh/guide/backends)。
