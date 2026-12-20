@@ -247,6 +247,10 @@
                 {
                   "text": "IMediaDemuxerFactory",
                   "link": "/api/abstractions/interfaces-demuxer-imediademuxerfactory"
+                },
+                {
+                  "text": "IPausableDemuxer",
+                  "link": "/api/abstractions/interfaces-demuxer-ipausabledemuxer"
                 }
               ]
             },
@@ -867,6 +871,10 @@
                 {
                   "text": "IMediaDemuxerFactory",
                   "link": "/zh/api/abstractions/interfaces-demuxer-imediademuxerfactory"
+                },
+                {
+                  "text": "IPausableDemuxer",
+                  "link": "/zh/api/abstractions/interfaces-demuxer-ipausabledemuxer"
                 }
               ]
             },
