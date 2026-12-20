@@ -502,7 +502,17 @@ src/Template/V1/template.zip
 
 # 第三方原生库（合规 ffmpeg 共享构建，仅运行时动态加载；不入库，见 THIRD_PARTY_NOTICES.md）
 ThirdParty/
-/Resources
+# 素材默认不入库；仅放行自产 CC0 测试样本与溯源文档，第三方媒体 CI 时按上游直链下载。
+/Resources/*
+!/Resources/Video/
+/Resources/Video/*
+!/Resources/Video/CC/
+/Resources/Video/CC/*
+!/Resources/Video/CC/synthetic-cc0/
+!/Resources/Video/CC/LICENSES/
+!/Resources/Video/CC/*.md
+!/Resources/Video/CC/*.csv
+!/Resources/Video/CC/*.txt
 /docs/node_modules_bak
 /docs/node_modules
 /docs/.vitepress/dist
