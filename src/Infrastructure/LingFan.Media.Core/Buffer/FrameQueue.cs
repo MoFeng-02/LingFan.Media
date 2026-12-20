@@ -79,8 +79,13 @@ public sealed class FrameQueue
     /// </summary>
     public async ValueTask EnqueueAsync(VideoFrame frame, CancellationToken ct = default)
     {
-        UpdateStatsOnEnqueue(frame);
+        // 先快照计费值：写入成功后帧即归消费者，可能随即被出队并归还池复用，
+        // 故不得在写入后再读帧字段。
+        long bytes = FrameByteSize(frame.Format, frame.Width, frame.Height);
+        TimeSpan timestamp = frame.Timestamp;
         await _channel.Writer.WriteAsync(frame, ct);
+        // 写入成功才记账：取消/通道关闭抛出时不得留下虚增的字节与时间戳。
+        CommitEnqueueStats(bytes, timestamp);
     }
 
     /// <summary>
@@ -232,15 +237,20 @@ public sealed class FrameQueue
 
     private void UpdateStatsOnEnqueue(VideoFrame frame)
     {
-        _totalBytes += FrameByteSize(frame.Format, frame.Width, frame.Height);
+        CommitEnqueueStats(FrameByteSize(frame.Format, frame.Width, frame.Height), frame.Timestamp);
+    }
+
+    private void CommitEnqueueStats(long bytes, TimeSpan timestamp)
+    {
+        _totalBytes += bytes;
 
         if (!_hasTimestamps)
         {
-            _firstTimestamp = frame.Timestamp;
+            _firstTimestamp = timestamp;
             _hasTimestamps = true;
         }
 
-        _lastTimestamp = frame.Timestamp;
+        _lastTimestamp = timestamp;
     }
 
     private void UpdateStatsOnDequeue(VideoFrame frame)

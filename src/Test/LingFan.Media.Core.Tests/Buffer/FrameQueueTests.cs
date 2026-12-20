@@ -204,4 +204,24 @@ public sealed class FrameQueueTests
         new FrameQueue().TryDequeue(out VideoFrame? frame).Should().BeFalse();
         frame.Should().BeNull();
     }
+
+    /// <summary>取消的入队不得虚增字节账簿（否则后续入队被误判满而永久拒收）。</summary>
+    /// <remarks>
+    /// 计费必须在写入成功后才提交：写入因取消抛出时帧未入队，账簿若已自增就会单调漂移，
+    /// 让 IsFull 持续误判。这里用「恰好一帧即满」的字节上限放大漂移后果。
+    /// </remarks>
+    [Fact]
+    public async Task EnqueueAsync_WhenCancelled_DoesNotDriftByteAccounting()
+    {
+        // 4x4 YUV420P = 24 字节；上限 24，正常一帧即满
+        var queue = new FrameQueue(capacity: 16, maxDuration: TimeSpan.FromHours(1), maxBytes: 24);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        Func<Task> act = async () => await queue.EnqueueAsync(Frame(4, 4, PixelFormat.YUV420P, 0), cts.Token);
+        await act.Should().ThrowAsync<OperationCanceledException>();
+
+        // 账簿未漂移：下一帧仍应被收下（若已虚增 24 字节则此处会被误判满而拒收）
+        queue.TryEnqueue(Frame(4, 4, PixelFormat.YUV420P, 0)).Should().BeTrue();
+    }
 }
