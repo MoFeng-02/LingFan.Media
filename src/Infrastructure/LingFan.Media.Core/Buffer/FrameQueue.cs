@@ -7,6 +7,7 @@ namespace LingFan.Media.Core;
 /// </summary>
 /// <remarks>
 /// <para>线程安全：使用 <see cref="System.Threading.Channels.Channel{T}"/> 实现。</para>
+/// <para>统计账簿（字节/时间戳）由独立锁保护，通道读写不在锁内；账簿是准入判定的 advisory 依据。</para>
 /// <para>所有权转移：Enqueue 时所有权从生产者转移到队列，Dequeue 时从队列转移到消费者。</para>
 /// <para>Clear 时 Dispose 所有帧，防止 GPU 资源泄漏。</para>
 /// <para>三重限制：Capacity（帧数）+ MaxDuration（时长）+ MaxBytes（字节，按真实像素格式计费）。</para>
@@ -29,6 +30,10 @@ public sealed class FrameQueue
     private TimeSpan _firstTimestamp;
     private TimeSpan _lastTimestamp;
     private bool _hasTimestamps;
+
+    // 账簿锁：多生产者/多消费者并发记账时保证加减与时间戳更新的原子性。
+    // 只保护统计字段，不包裹通道操作（通道自身线程安全，包裹会引入不必要的串行化）。
+    private readonly object _statsLock = new();
 
     /// <summary>
     /// 初始化 <see cref="FrameQueue"/> 的新实例。
@@ -156,10 +161,13 @@ public sealed class FrameQueue
                 frame.Dispose();
         }
 
-        _totalBytes = 0;
-        _firstTimestamp = TimeSpan.Zero;
-        _lastTimestamp = TimeSpan.Zero;
-        _hasTimestamps = false;
+        lock (_statsLock)
+        {
+            _totalBytes = 0;
+            _firstTimestamp = TimeSpan.Zero;
+            _lastTimestamp = TimeSpan.Zero;
+            _hasTimestamps = false;
+        }
     }
 
     /// <summary>
@@ -198,10 +206,13 @@ public sealed class FrameQueue
             SingleWriter = false
         });
 
-        _totalBytes = 0;
-        _firstTimestamp = TimeSpan.Zero;
-        _lastTimestamp = TimeSpan.Zero;
-        _hasTimestamps = false;
+        lock (_statsLock)
+        {
+            _totalBytes = 0;
+            _firstTimestamp = TimeSpan.Zero;
+            _lastTimestamp = TimeSpan.Zero;
+            _hasTimestamps = false;
+        }
     }
 
     private bool IsFull()
@@ -209,11 +220,15 @@ public sealed class FrameQueue
         if (Count >= _capacity)
             return true;
 
-        if (_hasTimestamps && (_lastTimestamp - _firstTimestamp) >= _maxDuration)
-            return true;
+        lock (_statsLock)
+        {
+            if (_hasTimestamps && (_lastTimestamp - _firstTimestamp) >= _maxDuration)
+                return true;
 
-        if (_totalBytes >= _maxBytes)
-            return true;
+            // 瞬态负值按 0 计：入队记账晚于通道写入，消费者可能先扣减（见 UpdateStatsOnDequeue）。
+            if (Math.Max(0, _totalBytes) >= _maxBytes)
+                return true;
+        }
 
         return false;
     }
@@ -242,30 +257,39 @@ public sealed class FrameQueue
 
     private void CommitEnqueueStats(long bytes, TimeSpan timestamp)
     {
-        _totalBytes += bytes;
-
-        if (!_hasTimestamps)
+        lock (_statsLock)
         {
-            _firstTimestamp = timestamp;
-            _hasTimestamps = true;
-        }
+            _totalBytes += bytes;
 
-        _lastTimestamp = timestamp;
+            if (!_hasTimestamps)
+            {
+                _firstTimestamp = timestamp;
+                _hasTimestamps = true;
+            }
+
+            _lastTimestamp = timestamp;
+        }
     }
 
     private void UpdateStatsOnDequeue(VideoFrame frame)
     {
-        _totalBytes -= FrameByteSize(frame.Format, frame.Width, frame.Height);
-        if (_totalBytes < 0) _totalBytes = 0;
+        long bytes = FrameByteSize(frame.Format, frame.Width, frame.Height);
+        lock (_statsLock)
+        {
+            // 允许瞬态负值：入队记账在通道写入成功之后，消费者可能先于生产者完成扣减。
+            // 钳位放在读取侧（IsFull）；在写侧抹平负值会把「先扣后加」的时序差变成永久虚增，
+            // 令排空的队列被误判满而永久拒收。
+            _totalBytes -= bytes;
 
-        // 更新首帧时间戳
-        if (_channel.Reader.TryPeek(out var next))
-        {
-            _firstTimestamp = next.Timestamp;
-        }
-        else
-        {
-            _hasTimestamps = false;
+            // 更新首帧时间戳
+            if (_channel.Reader.TryPeek(out var next))
+            {
+                _firstTimestamp = next.Timestamp;
+            }
+            else
+            {
+                _hasTimestamps = false;
+            }
         }
     }
 }
