@@ -319,17 +319,51 @@ namespace LingFan.Media.Playback.Tests.Fallback
             player.Volume.Should().Be(0.5f);
         }
 
-        /// <summary>未打开时读音量返回本地值，不抛也算得对。</summary>
-        [Fact]
-        public void VolumeBeforeOpen_ReadsLocalValue()
+    /// <summary>未打开时读音量返回本地值，不抛也算得对。</summary>
+    [Fact]
+    public void VolumeBeforeOpen_ReadsLocalValue()
+    {
+        var fixture = new Fixture();
+
+        using var player = fixture.CreatePlayer();
+        player.Volume = 0.75f;
+
+        player.Volume.Should().Be(0.75f);
+    }
+
+    /// <summary>非法倍速在包装层 setter 即被拒绝，不得暂存后到 Open 补投时才炸。</summary>
+    /// <remarks>
+    /// 若 setter 不校验，NaN/非正速率会被暂存，Open 成功后 ApplyLocalSettings 才在每个后端上
+    /// 抛 ArgumentOutOfRangeException，被回退逻辑当成「后端打不开」逐个试完全后端，
+    /// 最终误导性地抛 MediaBackendUnsupportedException。拒绝必须发生在设置当下。
+    /// </remarks>
+    [Fact]
+    public void PlaybackRate_BeforeOpen_RejectsInvalidValues()
+    {
+        var fixture = new Fixture();
+        using var player = fixture.CreatePlayer();
+
+        foreach (var bad in new[] { 0f, -1f, float.NaN, float.PositiveInfinity })
         {
-            var fixture = new Fixture();
-
-            using var player = fixture.CreatePlayer();
-            player.Volume = 0.75f;
-
-            player.Volume.Should().Be(0.75f);
+            Action act = () => { player.PlaybackRate = bad; };
+            act.Should().Throw<ArgumentOutOfRangeException>();
         }
+    }
+
+    /// <summary>拒绝非法倍速后本地速率保持默认，Open 不受污染仍能正常打开。</summary>
+    [Fact]
+    public async Task PlaybackRate_RejectedInvalid_DoesNotPoisonOpen()
+    {
+        var fixture = new Fixture();
+        await using var player = fixture.CreatePlayer();
+
+        Action setBad = () => { player.PlaybackRate = 0f; };
+        setBad.Should().Throw<ArgumentOutOfRangeException>();
+
+        await player.OpenAsync(new TestMediaSource("a.mp4"), TestContext.Current.CancellationToken);
+        player.State.Should().Be(MediaState.Playing);
+        player.PlaybackRate.Should().Be(1f);
+    }
 
         /// <summary>未打开时调用 Play 抛异常——静默忽略会让调用方以为已经在播。</summary>
         [Fact]

@@ -194,7 +194,15 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
     public float PlaybackRate
     {
         get => _active?.PlaybackRate ?? _playbackRate;
-        set { _playbackRate = value; if (_active is not null) _active.PlaybackRate = value; }
+        set
+        {
+            // 与核心播放器同口径拒绝非法值：否则非法速率被暂存，待 Open 后补投时才在每个后端上
+            // 抛出，被回退逻辑误判为「后端不支持」。
+            if (!float.IsFinite(value) || value <= 0f)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "播放速率必须是大于 0 的有限值。");
+            _playbackRate = value;
+            if (_active is not null) _active.PlaybackRate = value;
+        }
     }
 
     /// <inheritdoc />
