@@ -265,7 +265,7 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
         _ => 4,
     };
 
-    private static void DecodeToFloat(ReadOnlySpan<byte> pcm, SampleFormat fmt, Span<float> dest)
+    internal static void DecodeToFloat(ReadOnlySpan<byte> pcm, SampleFormat fmt, Span<float> dest)
     {
         // 源缓冲长度可能含对齐填充（交错零拷贝帧按 linesize[0] 映射），有效样本数以 dest 为准；
         // 按 dest 长度截取，避免把填充字节当作样本写入而越界。
@@ -288,7 +288,7 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
         }
     }
 
-    private static void EncodeFromFloat(ReadOnlySpan<float> samples, SampleFormat fmt, Span<byte> dest)
+    internal static void EncodeFromFloat(ReadOnlySpan<float> samples, SampleFormat fmt, Span<byte> dest)
     {
         switch (fmt)
         {
