@@ -87,7 +87,11 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
     private int _height;        // 显示高
     private int _codedWidth;    // 编码宽（宏块对齐，如 1920）——NV12 平面 stride 依据
     private int _codedHeight;   // 编码高（宏块对齐，如 1088）——chroma 平面偏移依据
+    // 协商输出行跨度（MF_MT_DEFAULT_STRIDE，字节）：部分 MFT 按 256 字节等对齐输出，
+    // stride != 编码宽。0=属性缺失/非法，提取时按紧凑布局验证解析（见 MFNv12Layout）。
+    private int _sourceStride;
     private bool _loggedLayoutOnce; // 首帧布局诊断只打一次（display/coded 尺寸 + MF 源 buffer 真实长度）
+    private bool _loggedStrideRejectOnce; // 布局不可验证的拒帧告警只打一次（防逐帧刷屏）
 
     private long _notAcceptingDrops;      // 排空后仍被拒收而不得不丢弃的包数（应恒为 0）
     private bool _drainSent;              // MFT_MESSAGE_COMMAND_DRAIN 只发一次

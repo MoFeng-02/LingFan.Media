@@ -119,25 +119,22 @@ internal sealed partial class MFVideoDecoder
                 {
                     var src = new ReadOnlySpan<byte>((void*)pData, (int)currentLength);
 
-                    // 首帧布局诊断：把「显示尺寸 / 编码尺寸 / MF 源 buffer 真实长度」一次性摊开。
-                    // 关键判据——currentLength 是否等于 codedW*codedH*3/2：
-                    //   相等 -> 下方裁剪路径的「源 stride == codedWidth」假定成立；
-                    //   不等 -> 假定破产，逐行拷贝会渐进错位（斜条纹/花屏）。
+                    // 源行跨度解析：优先协商属性 MF_MT_DEFAULT_STRIDE；缺失时只接受可验证的
+                    // 紧凑布局（buffer 实长恰为 codedW*codedH*3/2）。不可验证 -> 拒帧（fail-closed），
+                    // 绝不按臆断 stride 逐行拷贝产出斜条纹坏帧。
+                    int stride = MFNv12Layout.ResolveStride(_sourceStride, _codedWidth, _codedHeight, currentLength);
+
+                    // 首帧布局诊断：把「显示尺寸 / 编码尺寸 / 属性与解析 stride / MF 源 buffer 真实长度」一次性摊开。
                     if (!_loggedLayoutOnce)
                     {
                         _loggedLayoutOnce = true;
-                        bool cropPath = !(_codedWidth <= 0 || (_codedWidth == _width && _codedHeight == _height));
-                        long codedLen = (long)_codedWidth * _codedHeight * 3 / 2;
-                        long compactLen = (long)_width * _height * 3 / 2;
-                        int uvRows = _codedHeight * 3 / 2;
-                        int derivedStride = uvRows > 0 ? (int)(currentLength / (uint)uvRows) : 0;
                         _logger.LogInformation(
-                            "[NV12-LAYOUT] display={W}x{H} coded={CW}x{CH} MF源buffer={Len}B | " +
-                            "codedW*codedH*1.5={CodedLen}B compact={CompactLen}B | 按codedH推导源stride={S} | 路径={Path} | stride假定={Verdict}",
+                            "[NV12-LAYOUT] display={W}x{H} coded={CW}x{CH} MF源buffer={Len}B | 属性stride={Attr} 解析stride={Stride} | 路径={Path}",
                             _width, _height, _codedWidth, _codedHeight, currentLength,
-                            codedLen, compactLen, derivedStride,
-                            cropPath ? "裁剪逐行" : "整块拷贝",
-                            currentLength == codedLen ? "成立" : "破产");
+                            _sourceStride, stride,
+                            stride == 0 ? "拒帧(布局不可验证)"
+                                : stride == _codedWidth && _codedWidth == _width && _codedHeight == _height
+                                    ? "整块拷贝" : "逐行拷贝");
 
                         // 显示孔径偏移诊断：不臆断偏移为 0，同时打印实际值与原始 blob。
                         int gapX = _codedWidth - _width;
@@ -158,35 +155,33 @@ internal sealed partial class MFVideoDecoder
                             _apertureOffsetX, _apertureOffsetY, _logger);
                     }
 
-                    if (_codedWidth <= 0 || (_codedWidth == _width && _codedHeight == _height))
+                    if (stride == 0)
                     {
-                        // 编码尺寸即显示尺寸（或编码尺寸未知）：整块拷贝
-                        resource = new SoftwareFrameResource(_width, _height, PixelFormat.NV12, (int)currentLength);
-                        src.CopyTo(resource.Data.Span);
+                        if (!_loggedStrideRejectOnce)
+                        {
+                            _loggedStrideRejectOnce = true;
+                            _logger.LogWarning(
+                                "MF NV12 源布局不可验证（属性stride={Attr} buffer实长={Len} coded={CW}x{CH}）：拒绝提取帧，避免行错位坏帧",
+                                _sourceStride, currentLength, _codedWidth, _codedHeight);
+                        }
+                        return null;
                     }
-                    else
-                    {
-                        // 显示孔径裁剪：NV12 编码布局 = Y[codedWxcodedH] + UV[codedWxcodedH/2]，
-                        // 逐行拷贝到紧凑的 display 布局（stride 假定 = codedWidth，MFT 输出 NV12 无额外行距）。
-                        // 起点必须用 MFVideoArea.OffsetX/OffsetY，不得臆断为 0：
-                        //    H.264 裁剪不只发生在右/下边，非对称裁剪（如 1920 宽裁到 1906，左右各去 7 列）
-                        //    下若从 (0,0) 起裁，画面会整体平移，左边缘吃进编码填充（宏块边缘扩展）。
-                        // UV 列偏移须对齐到偶数：NV12 的 UV 是 U,V 交错对，一对覆盖 2 列 Y。
-                        int offX = _apertureOffsetX;
-                        int offY = _apertureOffsetY;
-                        int uvOffX = offX & ~1;      // 向下取偶
-                        int uvOffY = offY / 2;
 
-                        int dstLen = _width * _height * 3 / 2;
-                        resource = new SoftwareFrameResource(_width, _height, PixelFormat.NV12, dstLen);
-                        var dst = resource.Data.Span;
-                        for (int y = 0; y < _height; y++)
-                            src.Slice((offY + y) * _codedWidth + offX, _width).CopyTo(dst.Slice(y * _width, _width));
-                        int srcUv = _codedWidth * _codedHeight;
-                        int dstUv = _width * _height;
-                        for (int y = 0; y < _height / 2; y++)
-                            src.Slice(srcUv + (uvOffY + y) * _codedWidth + uvOffX, _width)
-                               .CopyTo(dst.Slice(dstUv + y * _width, _width));
+                    // 统一拷贝到紧凑显示布局（stride=显示宽）：整块/裁剪/去行填充均由纯函数按真实 stride 处理。
+                    int dstLen = _width * _height * 3 / 2;
+                    resource = new SoftwareFrameResource(_width, _height, PixelFormat.NV12, dstLen);
+                    if (!MFNv12Layout.TryCopyToCompact(src, stride, _codedWidth, _codedHeight,
+                            _width, _height, _apertureOffsetX, _apertureOffsetY, resource.Data.Span))
+                    {
+                        resource.Dispose();
+                        if (!_loggedStrideRejectOnce)
+                        {
+                            _loggedStrideRejectOnce = true;
+                            _logger.LogWarning(
+                                "MF NV12 源缓冲不足以承载声明布局（stride={Stride} buffer实长={Len} coded={CW}x{CH}）：拒绝提取帧",
+                                stride, currentLength, _codedWidth, _codedHeight);
+                        }
+                        return null;
                     }
                 }
                 finally
