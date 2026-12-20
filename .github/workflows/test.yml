@@ -7,6 +7,9 @@ name: Unit Tests
 # - FFmpeg 原生集成测试（*.Integration.Tests）：加载真实 FFmpeg 共享库解码入库的自产 CC0 样本
 #   （Resources/Video/CC/synthetic-cc0），断言解封装、解码帧数/格式/时间戳、音画同步与播放器整链路。
 #   原生库由下方步骤远程下载 LGPL shared 构建并缓存，绝不入库/分发；下载版本须落在后端加载器门禁内。
+# - OpenGL 渲染器软件光栅像素断言（Renderers.OpenGL.Tests）：仅 Linux 腿运行——Xvfb 虚拟显示 +
+#   Mesa llvmpipe 软件光栅真实上屏，X11 回读像素断言色彩换算/通道序/letterbox/Clear；
+#   其余平台运行时跳过。真 GPU/硬解/零拷贝仍归探针，不以 mock 冒充。
 # 真 GPU/声卡/窗口/硬解/零拷贝归探针（见 apple-ci.yml 与 src/Tools/），不在本闸门重复，也不以 mock 冒充。
 #
 # 为什么不用 `dotnet test --solution LingFan.Media.slnx`：该解决方案含 Android / MAUI
@@ -126,6 +129,27 @@ jobs:
           "LINGFAN_FFMPEG_REQUIRED=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           # 公网 HTTPS 源测试（真实 DNS/TLS/Range，带重试与宽容断言）；本地默认关闭。
           "LINGFAN_PUBLIC_NETWORK_TESTS=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      # 软件光栅供给（仅 Linux，OpenGL 渲染器像素断言用）：Xvfb 虚拟显示 + Mesa llvmpipe。
+      # 显示服务在后续步骤持续运行；开关置 1 使测试在显示缺席时失败而不是静默跳过。
+      - name: Provision software raster display (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb libegl1 libgl1-mesa-dri libglx-mesa0 libgles2
+          Xvfb :99 -screen 0 640x480x24 -nolisten tcp &
+          for i in $(seq 1 20); do
+            if [ -e /tmp/.X11-unix/X99 ]; then break; fi
+            sleep 0.5
+          done
+          if [ ! -e /tmp/.X11-unix/X99 ]; then
+            echo 'Xvfb 启动失败。'
+            exit 1
+          fi
+          echo 'DISPLAY=:99' >> "$GITHUB_ENV"
+          echo 'LIBGL_ALWAYS_SOFTWARE=1' >> "$GITHUB_ENV"
+          echo 'LINGFAN_SOFTWARE_RASTER_TESTS=1' >> "$GITHUB_ENV"
 
       - name: Run unit tests
         shell: pwsh
