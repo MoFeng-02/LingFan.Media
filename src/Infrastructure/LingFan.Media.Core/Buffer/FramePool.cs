@@ -72,7 +72,7 @@ public sealed class FramePool<T> : IFramePool<T>, IDisposable where T : class
             return;
         }
 
-        if (_disposed)
+        if (System.Threading.Volatile.Read(ref _disposed))
         {
             System.Threading.Interlocked.Increment(ref _retDisposedBranch);
             if (frame is IDisposable d) d.Dispose();
@@ -90,6 +90,17 @@ public sealed class FramePool<T> : IFramePool<T>, IDisposable where T : class
         System.Threading.Interlocked.Increment(ref _retEnqueueBranch);
         _reset?.Invoke(frame);
         _pool.Push(frame);
+
+        // Dispose 可能在「disposed 检查」与「入池」之间完成排空：入池后复检处置标记，
+        // 已处置则排空池（含本帧）。否则本帧会遗留在已处置的池中永不释放。
+        // reset 回调可能释放 GPU 资源（耗时/有锁序），不在锁内执行，故用复检而非互斥锁闭合竞态。
+        if (System.Threading.Volatile.Read(ref _disposed))
+        {
+            while (_pool.TryPop(out var leftover))
+            {
+                if (leftover is IDisposable d) d.Dispose();
+            }
+        }
     }
 
     // 泄漏对账：三分支命中计数（disposed/满池/入池）+ 交叠挂起计数。
@@ -100,8 +111,8 @@ public sealed class FramePool<T> : IFramePool<T>, IDisposable where T : class
     /// </summary>
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        if (System.Threading.Volatile.Read(ref _disposed)) return;
+        System.Threading.Volatile.Write(ref _disposed, true);
 
         while (_pool.TryPop(out var frame))
         {

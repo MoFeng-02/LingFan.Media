@@ -185,4 +185,36 @@ public sealed class FramePoolTests
         // 默认 16：前 16 个入池，后 4 个被销毁
         frames.Count(f => f.IsDisposed).Should().Be(4);
     }
+
+    /// <summary>Dispose 与 Return 竞态：已通过处置检查、正在 reset 的帧，入池后仍必须被销毁。</summary>
+    /// <remarks>
+    /// 用阻塞的 reset 回调确定性构造竞态窗口：Return 停在入池前，Dispose 先行排空，
+    /// 放行后 Return 把帧推入已处置的池——若入池后不复检处置标记，帧将永久遗留。
+    /// </remarks>
+    [Fact]
+    public async Task Return_RacingDispose_FrameIsDisposed()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var resetEntered = new ManualResetEventSlim(false);
+        using var resetGate = new ManualResetEventSlim(false);
+        using var pool = new FramePool<VideoFrame>(
+            () => new VideoFrame(),
+            reset: _ => { resetEntered.Set(); resetGate.Wait(ct); });
+        VideoFrame frame = WithResource();
+
+        Task returnTask = Task.Run(() => pool.Return(frame), ct);
+        try
+        {
+            resetEntered.Wait(ct);
+            pool.Dispose();
+            resetGate.Set();
+            await returnTask.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        }
+        finally
+        {
+            resetGate.Set();
+        }
+
+        frame.IsDisposed.Should().BeTrue("Dispose/Return 竞态下帧必须被销毁，不得遗留在已处置的池中");
+    }
 }
