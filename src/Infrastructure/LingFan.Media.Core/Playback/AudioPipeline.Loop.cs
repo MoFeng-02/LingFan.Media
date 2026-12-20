@@ -237,8 +237,12 @@ public sealed partial class AudioPipeline
             // 故障 不等于 流末：标记故障并上报（与视频链同口径），不置自然完成标志。
             // 已提交给设备的尾段音频由设备自然放完；主时钟供血自此停止，由上层按错误路径收敛。
             _logger.LogError(ex, "音频管线异常");
-            _faulted = true;
-            Faulted?.Invoke(this, ex);
+            // 复位后旧循环的晚到异常不得污染新一轮：故障标记与上报只对当轮生效（与视频链同口径）。
+            if (Volatile.Read(ref _runId) == runId)
+            {
+                _faulted = true;
+                Faulted?.Invoke(this, ex);
+            }
         }
         finally
         {
