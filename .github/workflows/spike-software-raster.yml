@@ -1,0 +1,168 @@
+name: Software Raster Spike
+
+# 临时可行性实验工作流（仅 workflow_dispatch，不参与测试闸门）：
+# 验证 ubuntu-latest 上 Xvfb + Mesa llvmpipe 软件光栅能否驱动 OpenGL 渲染器
+# （EGL X11 桌面 GL），并经 X11 根窗口捕获回读像素、命中样本的整秒黄色横条。
+# 实验得出结论后本文件移除，不随测试工程合入。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  spike:
+    name: Xvfb + llvmpipe software raster
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', '**/Directory.Packages.props', '**/nuget.config') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Install Xvfb and Mesa software rasterization
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            xvfb x11-utils x11-apps \
+            libegl1 libgl1-mesa-dri libglx-mesa0 libgles2 mesa-utils \
+            imagemagick
+
+      - name: Start Xvfb virtual display
+        run: |
+          Xvfb :99 -screen 0 640x480x24 -nolisten tcp &
+          for i in $(seq 1 20); do
+            if DISPLAY=:99 xdpyinfo >/dev/null 2>&1; then break; fi
+            sleep 0.5
+          done
+          DISPLAY=:99 xdpyinfo | head -n 12
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+
+      - name: Preliminary software GL check
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 glxinfo | grep -E "OpenGL renderer|OpenGL version|OpenGL core profile"
+
+      # FFmpeg 共享库供给：与 test.yml 同口径，远程下载 LGPL shared 并缓存，绝不入库/分发。
+      - name: Cache FFmpeg LGPL shared
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/ffmpeg-lgpl
+          key: ffmpeg-lgpl-n8.1-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Provision FFmpeg shared libraries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'ffmpeg-lgpl'
+          $build = Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $build) {
+            New-Item -ItemType Directory -Force -Path $root | Out-Null
+            $url = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-lgpl-shared-8.1.tar.xz'
+            $archive = Join-Path $env:RUNNER_TEMP 'ffmpeg-lgpl.tar.xz'
+            curl -fsSL --retry 5 --retry-delay 5 -o $archive $url
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            tar -xJf $archive -C $root
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $build = Get-ChildItem -Path $root -Directory | Select-Object -First 1
+          }
+          if (-not $build) { Write-Error 'FFmpeg 解压后未找到构建目录。'; exit 1 }
+          $libDir = Join-Path $build.FullName 'lib'
+          if (-not (Test-Path $libDir)) { Write-Error "FFmpeg 共享库目录不存在：$libDir"; exit 1 }
+          Write-Host "FFmpeg 共享库目录：$libDir"
+          "LINGFAN_FFMPEG_LIB_DIR=$libDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build Linux headless OpenGL probe
+        run: dotnet build src/Tools/LinuxHeadlessOpenGlProbe/LinuxHeadlessOpenGlProbe.csproj -c Release
+
+      # 软解 CPU 帧 -> GL 上传 -> llvmpipe 软件光栅 -> EGL X11 上屏；
+      # 探针运行期间每 100ms 捕获一次根窗口（样本整秒前 100ms 为黄色横条，密集采样必命中）。
+      - name: Run probe under software raster and capture frames
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:LIBGL_ALWAYS_SOFTWARE = '1'
+          $env:LF_FFMPEG_LIB = $env:LINGFAN_FFMPEG_LIB_DIR
+          $probeArgs = @(
+            'run', '--project', 'src/Tools/LinuxHeadlessOpenGlProbe',
+            '-c', 'Release', '--no-build', '--',
+            '--file', 'Resources/Video/CC/synthetic-cc0/avsync_counter_12s_h264_aac.mp4',
+            '--audio', 'silent', '--seconds', '8',
+            '--window-w', '640', '--window-h', '360', '--sample', '30'
+          )
+          $probe = Start-Process -FilePath 'dotnet' -ArgumentList $probeArgs `
+            -RedirectStandardOutput 'probe.log' -RedirectStandardError 'probe.err' `
+            -PassThru -NoNewWindow
+          New-Item -ItemType Directory -Force -Path 'captures' | Out-Null
+          $i = 0
+          while (-not $probe.HasExited -and $i -lt 120) {
+            import -window root -silent "captures/cap_$i.png"
+            $i++
+            Start-Sleep -Milliseconds 100
+          }
+          if (-not $probe.WaitForExit(60000)) {
+            $probe.Kill()
+            Write-Error '探针 60s 未退出，已终止。'
+            exit 1
+          }
+          Write-Host "捕获帧数：$i；探针退出码： $($probe.ExitCode)"
+          Write-Host '===== 探针输出 ====='
+          Get-Content 'probe.log'
+          if ((Get-Item 'probe.err').Length -gt 0) {
+            Write-Host '===== 探针 stderr ====='
+            Get-Content 'probe.err'
+          }
+          if ($probe.ExitCode -ne 0) { exit $probe.ExitCode }
+
+      # 像素判读：裁剪窗口区域（640x360+0+0），取顶部横条中点 (320,9) 的 RGB 与区域均值/标准差。
+      # 通过判据：至少 1 帧命中黄色横条（R>180 G>180 B<100），且至少 1 帧内容非均匀（标准差>5）。
+      - name: Pixel verdict on captured frames
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = Get-ChildItem 'captures/cap_*.png' | Sort-Object { [int]($_.BaseName -replace 'cap_', '') }
+          if (-not $files) { Write-Error '没有捕获到任何帧。'; exit 1 }
+          $yellowHits = 0; $variedHits = 0; $rows = @()
+          foreach ($f in $files) {
+            $out = convert $f.FullName -crop 640x360+0+0 +repage `
+              -format '%[fx:round(255*p{320,9}.r)],%[fx:round(255*p{320,9}.g)],%[fx:round(255*p{320,9}.b)],%[fx:round(255*mean)],%[fx:round(255*standard_deviation)]' info:
+            if ($LASTEXITCODE -ne 0) { Write-Error "像素读取失败：$($f.Name)"; exit 1 }
+            $parts = $out.Trim() -split ','
+            $r = [int]$parts[0]; $g = [int]$parts[1]; $b = [int]$parts[2]
+            $mean = [int]$parts[3]; $std = [int]$parts[4]
+            $isYellow = ($r -gt 180) -and ($g -gt 180) -and ($b -lt 100)
+            $isVaried = $std -gt 5
+            if ($isYellow) { $yellowHits++ }
+            if ($isVaried) { $variedHits++ }
+            $rows += [pscustomobject]@{ Frame = $f.BaseName; R = $r; G = $g; B = $b; Mean = $mean; Std = $std; Yellow = $isYellow }
+          }
+          $rows | Select-Object -First 12 | Format-Table -AutoSize | Out-String | Write-Host
+          Write-Host "总捕获=$($files.Count) 黄条命中=$yellowHits 非均匀帧=$variedHits"
+          $sample = $rows | Where-Object Yellow | Select-Object -First 1
+          if ($sample) { Write-Host "黄条样例：$($sample.Frame) RGB=($($sample.R),$($sample.G),$($sample.B))" }
+          if ($yellowHits -lt 1) { Write-Error '未命中黄色横条：软件光栅像素未正确上屏或回读失败。'; exit 1 }
+          if ($variedHits -lt 1) { Write-Error '所有捕获内容均匀：未见真实视频画面。'; exit 1 }
+          Write-Host '判定：Xvfb + llvmpipe 软件光栅上屏并经 X11 回读像素成功。'
+
+      - name: Upload experiment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: software-raster-spike-evidence
+          path: |
+            probe.log
+            probe.err
+            captures/
+          retention-days: 7
