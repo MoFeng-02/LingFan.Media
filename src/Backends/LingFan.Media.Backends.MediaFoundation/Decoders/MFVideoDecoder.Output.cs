@@ -158,6 +158,14 @@ internal sealed partial class MFVideoDecoder
             _height = _codedHeight;
         }
 
+        // 行跨度：MF_MT_DEFAULT_STRIDE（UINT32 存 INT32，负值=bottom-up 本路径不支持）。
+        // 重协商可能改变 stride，先清零再读；缺失时留 0 由提取侧按紧凑布局验证解析。
+        _sourceStride = 0;
+        Guid strideKey = MFConstants.MF_MT_DEFAULT_STRIDE;
+        int hrStride = MfVTable.Get<IMFAttributes_GetUINT32>(_outputTypePtr, 4)(_outputTypePtr, ref strideKey, out uint strideRaw);
+        if (hrStride >= 0 && (int)strideRaw > 0)
+            _sourceStride = (int)strideRaw;
+
         // 显示孔径：MFVideoArea（16 字节）= MFOffset OffsetX(4: short fract + short value) x2 + SIZE(cx4, cy4)
         // AOT 安全：用 GetAllocatedBlob（slot13，原生自分配 buffer），绕开 GetBlob 向调用方 buffer 大块写入在 AOT 崩溃的路径。
         Guid apertureKey = MFConstants.MF_MT_MINIMUM_DISPLAY_APERTURE;
