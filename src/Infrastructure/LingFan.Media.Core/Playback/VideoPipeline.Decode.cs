@@ -69,16 +69,19 @@ public sealed partial class VideoPipeline
                     // 只 Complete 不 DRAIN 时，H.264/H.265 尾部
                     // 重排帧会滞留 MFT 内部缓冲永不吐出，最后呈现帧因而冻结。
                     // 音频无 B 帧（无 ctts）不受影响，故仅视频侧需此 EOS 排空。
+                    VideoFrame? drained = null;
                     try
                     {
-                        VideoFrame? drained;
                         while ((drained = await _decoder.FlushAsync()) != null)
                         {
                             await _frameQueue.EnqueueAsync(drained, _cts.Token);
+                            drained = null; // 所有权已随入队转移
                         }
                     }
                     catch (Exception ex)
                     {
+                        // 入队失败的那帧仍归本循环：归还防池壳泄漏（取消/通道关闭均属此路径）。
+                        if (drained != null) ReturnFrame(drained);
                         _logger.LogWarning(ex, "视频解码器 EOS 排空异常（末段帧可能丢失）");
                     }
                     _frameQueue.Complete();
