@@ -28,4 +28,20 @@ public sealed class VideoPixelFormatMappingTests
     {
         FFmpegVideoDecoder.MapPixelFormatFromFFmpeg((AVPixelFormat)source).Should().Be(expected);
     }
+
+    /// <summary>中立枚举无法表示的格式必须 fail-closed，不得默认标为 YUV420P 产出损坏帧。</summary>
+    /// <remarks>真实触发场景：HEVC 4:2:2 / 4:4:4 10-bit 软解出帧（yuv422p10le / yuv444p10le）。</remarks>
+    [Theory]
+    [InlineData((int)AVPixelFormat.AV_PIX_FMT_YUV422P10LE)]
+    [InlineData((int)AVPixelFormat.AV_PIX_FMT_YUV444P10LE)]
+    [InlineData((int)AVPixelFormat.AV_PIX_FMT_GRAY8)]
+    public void MapPixelFormat_UnrepresentableFormat_FailsClosed(int source)
+    {
+        var fmt = (AVPixelFormat)source;
+
+        FFmpegVideoDecoder.TryMapPixelFormatFromFFmpeg(fmt, out _).Should().BeFalse();
+
+        var act = () => FFmpegVideoDecoder.MapPixelFormatFromFFmpeg(fmt);
+        act.Should().Throw<NotSupportedException>();
+    }
 }
