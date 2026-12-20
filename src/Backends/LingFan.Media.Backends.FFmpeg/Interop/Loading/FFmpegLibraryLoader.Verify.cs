@@ -63,6 +63,7 @@ internal static partial class FF
             ("av_image_get_buffer_size", "avutil"), ("av_image_copy_to_buffer", "avutil"),
             ("avcodec_alloc_context3", "avcodec"), ("avcodec_open2", "avcodec"), ("avcodec_send_packet", "avcodec"),
             ("avcodec_license", "avcodec"), ("avcodec_configuration", "avcodec"),
+            ("avcodec_descriptor_get_by_name", "avcodec"),
             ("avcodec_receive_frame", "avcodec"), ("av_packet_alloc", "avcodec"), ("av_bsf_alloc", "avcodec"),
             ("avformat_open_input", "avformat"), ("avformat_find_stream_info", "avformat"), ("av_read_frame", "avformat"),
             ("avformat_new_stream", "avformat"), ("avformat_close_input", "avformat"), ("avio_alloc_context", "avformat"),
@@ -103,7 +104,7 @@ internal static partial class FF
     /// </summary>
     private static unsafe void VerifyAudioCodecContextLayout()
     {
-        AVCodec* codec = FF.avcodec_find_decoder(AVCodecID.AV_CODEC_ID_PCM_S16LE);
+        AVCodec* codec = FF.avcodec_find_decoder_by_name("pcm_s16le");
         if (codec == null) return; // 极简构建未带 PCM 解码器：跳过，不阻断加载
         AVCodecContext* ctx = FF.avcodec_alloc_context3(codec);
         if (ctx == null) return;

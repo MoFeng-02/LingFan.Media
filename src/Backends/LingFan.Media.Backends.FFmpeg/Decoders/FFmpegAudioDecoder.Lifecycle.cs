@@ -56,13 +56,13 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
 
     private static AVCodecID MapAudioCodecToFFmpeg(AudioCodec codec) => codec switch
     {
-        AudioCodec.AAC => AVCodecID.AV_CODEC_ID_AAC,
-        AudioCodec.MP3 => AVCodecID.AV_CODEC_ID_MP3,
-        AudioCodec.Opus => AVCodecID.AV_CODEC_ID_OPUS,
-        AudioCodec.FLAC => AVCodecID.AV_CODEC_ID_FLAC,
-        AudioCodec.Vorbis => AVCodecID.AV_CODEC_ID_VORBIS,
-        AudioCodec.PCM => AVCodecID.AV_CODEC_ID_PCM_S16LE,
-        AudioCodec.AC3 => AVCodecID.AV_CODEC_ID_AC3,
+        AudioCodec.AAC => FFmpegCodecIds.AAC,
+        AudioCodec.MP3 => FFmpegCodecIds.MP3,
+        AudioCodec.Opus => FFmpegCodecIds.Opus,
+        AudioCodec.FLAC => FFmpegCodecIds.FLAC,
+        AudioCodec.Vorbis => FFmpegCodecIds.Vorbis,
+        AudioCodec.PCM => FFmpegCodecIds.PcmS16LE,
+        AudioCodec.AC3 => FFmpegCodecIds.AC3,
         _ => throw new NotSupportedException($"不支持的音频编解码器: {codec}")
     };
 

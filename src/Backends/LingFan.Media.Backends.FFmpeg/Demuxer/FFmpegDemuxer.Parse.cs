@@ -194,37 +194,37 @@ internal sealed partial class FFmpegDemuxer
 
     private static VideoCodec MapVideoCodecFromFFmpeg(AVCodecID codecId) => codecId switch
     {
-        AVCodecID.AV_CODEC_ID_H264 => VideoCodec.H264,
-        AVCodecID.AV_CODEC_ID_HEVC => VideoCodec.H265,
-        AVCodecID.AV_CODEC_ID_AV1 => VideoCodec.AV1,
-        AVCodecID.AV_CODEC_ID_VP9 => VideoCodec.VP9,
-        AVCodecID.AV_CODEC_ID_MPEG2VIDEO => VideoCodec.MPEG2,
-        AVCodecID.AV_CODEC_ID_MPEG4 => VideoCodec.MPEG4,
+        var id when id == FFmpegCodecIds.H264 => VideoCodec.H264,
+        var id when id == FFmpegCodecIds.H265 => VideoCodec.H265,
+        var id when id == FFmpegCodecIds.AV1 => VideoCodec.AV1,
+        var id when id == FFmpegCodecIds.VP9 => VideoCodec.VP9,
+        var id when id == FFmpegCodecIds.MPEG2 => VideoCodec.MPEG2,
+        var id when id == FFmpegCodecIds.MPEG4 => VideoCodec.MPEG4,
         _ => VideoCodec.Unknown
     };
 
     private static AudioCodec MapAudioCodecFromFFmpeg(AVCodecID codecId) => codecId switch
     {
-        AVCodecID.AV_CODEC_ID_AAC => AudioCodec.AAC,
-        AVCodecID.AV_CODEC_ID_MP3 => AudioCodec.MP3,
-        AVCodecID.AV_CODEC_ID_OPUS => AudioCodec.Opus,
-        AVCodecID.AV_CODEC_ID_FLAC => AudioCodec.FLAC,
-        AVCodecID.AV_CODEC_ID_VORBIS => AudioCodec.Vorbis,
-        AVCodecID.AV_CODEC_ID_PCM_S16LE => AudioCodec.PCM,
-        AVCodecID.AV_CODEC_ID_PCM_S24LE => AudioCodec.PCM,
-        AVCodecID.AV_CODEC_ID_PCM_S32LE => AudioCodec.PCM,
-        AVCodecID.AV_CODEC_ID_AC3 => AudioCodec.AC3,
+        var id when id == FFmpegCodecIds.AAC => AudioCodec.AAC,
+        var id when id == FFmpegCodecIds.MP3 => AudioCodec.MP3,
+        var id when id == FFmpegCodecIds.Opus => AudioCodec.Opus,
+        var id when id == FFmpegCodecIds.FLAC => AudioCodec.FLAC,
+        var id when id == FFmpegCodecIds.Vorbis => AudioCodec.Vorbis,
+        var id when id == FFmpegCodecIds.PcmS16LE => AudioCodec.PCM,
+        var id when id == FFmpegCodecIds.PcmS24LE => AudioCodec.PCM,
+        var id when id == FFmpegCodecIds.PcmS32LE => AudioCodec.PCM,
+        var id when id == FFmpegCodecIds.AC3 => AudioCodec.AC3,
         _ => AudioCodec.Unknown
     };
 
     private static SubtitleCodec MapSubtitleCodecFromFFmpeg(AVCodecID codecId) => codecId switch
     {
-        AVCodecID.AV_CODEC_ID_SUBRIP => SubtitleCodec.SRT,
-        AVCodecID.AV_CODEC_ID_ASS => SubtitleCodec.ASS,
-        AVCodecID.AV_CODEC_ID_SSA => SubtitleCodec.ASS,
-        AVCodecID.AV_CODEC_ID_WEBVTT => SubtitleCodec.WebVTT,
-        AVCodecID.AV_CODEC_ID_HDMV_PGS_SUBTITLE => SubtitleCodec.PGS,
-        AVCodecID.AV_CODEC_ID_DVD_SUBTITLE => SubtitleCodec.VobSub,
+        var id when id == FFmpegCodecIds.SubRip => SubtitleCodec.SRT,
+        var id when id == FFmpegCodecIds.ASS => SubtitleCodec.ASS,
+        var id when id == FFmpegCodecIds.SSA => SubtitleCodec.ASS,
+        var id when id == FFmpegCodecIds.WebVTT => SubtitleCodec.WebVTT,
+        var id when id == FFmpegCodecIds.PGS => SubtitleCodec.PGS,
+        var id when id == FFmpegCodecIds.VobSub => SubtitleCodec.VobSub,
         _ => SubtitleCodec.Unknown
     };
 
