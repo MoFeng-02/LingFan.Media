@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 using LingFan.Media.Abstractions;
+using LingFan.Media.Renderers.Shared.Viewport;
 using Microsoft.Extensions.Logging;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
@@ -288,35 +289,7 @@ internal sealed unsafe partial class OpenGLShaderPipeline
     private static void ComputeScaleRects(
         int srcW, int srcH, int dstW, int dstH, AspectRatioMode mode,
         out int x, out int y, out int w, out int h)
-    {
-        x = 0; y = 0; w = dstW; h = dstH;
-        if (srcW <= 0 || srcH <= 0) return;
-
-        switch (mode)
-        {
-            case AspectRatioMode.Uniform:
-            {
-                double fit = Math.Min((double)dstW / srcW, (double)dstH / srcH);
-                w = Math.Max(1, (int)(srcW * fit + 0.5));
-                h = Math.Max(1, (int)(srcH * fit + 0.5));
-                x = (dstW - w) / 2;
-                y = (dstH - h) / 2;
-                break;
-            }
-            case AspectRatioMode.UniformToFill:
-            {
-                double cover = Math.Max((double)dstW / srcW, (double)dstH / srcH);
-                w = Math.Max(1, (int)(srcW * cover + 0.5));
-                h = Math.Max(1, (int)(srcH * cover + 0.5));
-                x = (dstW - w) / 2;
-                y = (dstH - h) / 2;
-                break;
-            }
-            case AspectRatioMode.Fill:
-            default:
-                break;
-        }
-    }
+        => AspectRatioViewport.ComputeDestRect(srcW, srcH, dstW, dstH, mode, out x, out y, out w, out h);
 
     /// <summary>清除当前 GL 帧缓冲为黑色（不交换缓冲，由调用方 SwapBuffers）。</summary>
     internal void Clear(int dstWidth, int dstHeight)
