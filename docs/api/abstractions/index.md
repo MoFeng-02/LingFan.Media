@@ -70,7 +70,7 @@ The contract layer: interfaces, models, enums, events and exceptions. Zero imple
 | [`IMediaSourceMetadata`](/api/abstractions/interfaces-source-imediasourcemetadata) | interface | Media source metadata interface. |
 | [`IMediaStream`](/api/abstractions/interfaces-source-imediastream) | interface | Media data stream interface. |
 | [`IMediaStreamFactory`](/api/abstractions/interfaces-source-imediastreamfactory) | interface | Media stream factory interface. |
-| [`IPausableDemuxer`](/api/abstractions/interfaces-demuxer-ipausabledemuxer) | interface | 可选能力：内部自带播放时钟的解封装器（如 VLC 一体化解封装+解码）的暂停透传。 |
+| [`IPausableDemuxer`](/api/abstractions/interfaces-demuxer-ipausabledemuxer) | interface | Optional capability: pause pass-through for demuxers that carry their own playback clock (e.g., VLC's integrated demuxer + decoder). |
 | [`IPlatformServices`](/api/abstractions/interfaces-platforms-iplatformservices) | interface | Platform service interface. Provides platform-level support for backend and renderers. |
 | [`IRealtimePacedOutput`](/api/abstractions/interfaces-irealtimepacedoutput) | interface | Audio output marking interface capable of real-time throttling. Headless (hardwareless) audio output is implemented, Disable real-time throttling at `Fastest` `IMediaPlayer` (Submit instantly, process as soon as possible). Real hardware output (such as WASAPI) is throttled by hardware tempo and does not require implementing this interface. |
 | [`IRendererHealth`](/api/abstractions/interfaces-renderers-irendererhealth) | interface | Renderer runtime health notification contract. |

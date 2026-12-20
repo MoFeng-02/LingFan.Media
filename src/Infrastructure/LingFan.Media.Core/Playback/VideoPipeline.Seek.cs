@@ -116,6 +116,10 @@ public sealed partial class VideoPipeline
         _finalePending = false;
         _completedNaturally = false;
         _faulted = false;
+        lock (_finaleStateLock)
+        {
+            _stopRequested = false;
+        }
         _isPaused = true;
         _isRunning = false;
     }

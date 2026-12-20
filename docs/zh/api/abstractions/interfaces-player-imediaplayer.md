@@ -59,6 +59,8 @@ Task PlayAsync();
 
 **前置条件**：媒体源须已成功打开，且状态处于就绪（Idle）/Paused/Stopped/Ended；未打开、Opening/Buffering/Error 态调用抛 `InvalidOperationException`（不启动管线、不改状态）。
 
+**重播语义**：Ended/Stopped 态调用从头重播（回绕定位到起点、复位并重启管线）；Paused 态调用从暂停点恢复。
+
 **幂等**：Playing 态重复调用直接返回，不重启管线。
 
 **失败语义**：守卫拒绝抛异常（不发错误事件）；启动过程中的失败经 `ErrorOccurred` 上报、不抛出。
@@ -84,6 +86,8 @@ Task StopAsync(CancellationToken ct = default);
 停止播放。不阻塞、不等待管线线程退出；`ct` 当前不受理（保留位）。
 
 **停止语义**：只下发停止请求并返回已完成的 Task，**忽略 `ct`**，也不等待解码/渲染线程真正退出——停止是异步完成的。保留该参数，使「等待式停止」落地时不破坏签名。
+
+**停止效果**：终止缓冲预读并清空缓冲（停止后不再读包 refill）；时钟归零。停止后再次 `PlayAsync` 从头重播（与 Ended 重播同编排）。
 
 因此调用方不得把本方法返回视为「管线线程已停」的凭据；需要该保证时应自行等待或重新 `OpenAsync`。
 

@@ -31,11 +31,14 @@ public sealed partial class MediaPlayer
             // 内部时钟自走的解封装器（VLC 等）须透传恢复，否则时间线停在暂停点。
             (_demuxer as IPausableDemuxer)?.SetPaused(false);
 
-            if (_controller.CurrentState == MediaState.Ended)
+            var currentState = _controller.CurrentState;
+            if (currentState is MediaState.Ended or MediaState.Stopped)
             {
-                // 重播（Ended -> Playing 无缝从头）：流已自然排干，解码/呈现双管线循环已退出
-                // （PipelineLoop/DecodeLoop break，_isRunning=false）。重播需：
-                //   1) SeekAsync(0) 回绕 demuxer 到起点、重填缓冲通道、重置解码器/时钟基准；
+                // 重播（Ended/Stopped -> Playing 无缝从头）：两条路径的管线都已退出——
+                // Ended 是循环自然排干退出；Stopped 是 Stop 取消退出且帧队列已被关闭。
+                // 直接 Start 会让解码入队命中已关闭的帧队列而故障，必须走完整重播编排：
+                //   1) SeekAsync(0) 回绕 demuxer 到起点、重启读取线程、重填缓冲通道、
+                //      经 Flush 复位帧队列/解码器/时钟基准；
                 //   2) 时钟先归零并启动（用归零后的基准做同步判定，避免首帧被判「过去太久」被 Drop）；
                 //   3) _pipelineHost.StartAsync() 因 _isRunning==false 会重建 CTS 并重启双管线循环
                 //      （VideoPipeline/AudioPipeline 的 Start 可从排干态重启）。
@@ -106,6 +109,10 @@ public sealed partial class MediaPlayer
             _clock?.Reset();
             _pipelineHost?.Stop();
             ReleaseHighPrecisionTimer();
+            // 先停读取线程再清缓冲：停止后读线程不得继续读包 refill（内存持续增长，
+            // 网络流下 HTTP 连接持续接收字节）。停止是异步收敛（契约不等待线程退出），
+            // 取消生效前在途的至多一包残留由读线程的取消退出收敛，不构成无界增长。
+            _bufferManager?.Stop();
             _bufferManager?.Clear();
             TransitionState(MediaState.Stopped);
         }

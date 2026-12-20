@@ -12,7 +12,7 @@ lang: "en-US"
 
 Source: [`IPausableDemuxer.cs`](https://github.com/MoFeng-02/LingFan.Media/blob/main/src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Demuxer/IPausableDemuxer.cs)
 
-可选能力：内部自带播放时钟的解封装器（如 VLC 一体化解封装+解码）的暂停透传。
+Optional capability: pause pass-through for demuxers that carry their own playback clock (e.g., VLC's integrated demuxer + decoder).
 
 ## Declaration
 
@@ -24,10 +24,10 @@ public interface IPausableDemuxer
 
 ## Remarks
 
-拉式解封装器（FFmpeg/MF 等）无需此能力：暂停由缓冲层停止读取天然实现，内部无自走时钟。
-回调推帧且内部时钟自走的后端必须透传暂停，否则暂停期内部继续解码丢帧、恢复时时间线跳前。
+Pull-style demuxers (FFmpeg/MF, etc.) do not need this capability: pausing is naturally achieved by the buffer layer ceasing to read, and there is no free-running internal clock.
+Backends that deliver frames via callbacks and whose internal clock free-runs must pass pause through; otherwise they keep decoding and dropping frames while paused, and the timeline jumps ahead on resume.
 
-播放器在 Pause/Play 路径经 pattern matching 探测并调用；实现须幂等（重复同态调用无副作用）。
+The player probes for this capability via pattern matching on the Pause/Play path and calls it; implementations must be idempotent (repeated calls with the same state have no side effects).
 
 ## Members
 
@@ -37,8 +37,8 @@ public interface IPausableDemuxer
 void SetPaused(bool paused);
 ```
 
-设置内部播放时钟的暂停态。
+Sets the pause state of the internal playback clock.
 
 **Parameters**
 
-- `paused`: true 暂停内部时钟与帧交付；false 恢复。
+- `paused`: true pauses the internal clock and frame delivery; false resumes.

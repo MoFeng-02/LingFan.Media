@@ -282,7 +282,14 @@ public sealed partial class VideoPipeline
             if (Volatile.Read(ref _runId) == runId)
             {
                 // 仅当流末自然耗尽时触发 Completed（取消退出/故障退出不触发，避免误报 Ended）。
-                if (_completedNaturally && !_faulted)
+                // 触发判定与 Stop 的停止意图登记共用收尾锁：Stop 先登记意图再取消/关队列，
+                // 「队空+队列已关闭」若由 Stop 造成，本轮不得误触发 Completed（假 Ended）。
+                bool raiseCompleted;
+                lock (_finaleStateLock)
+                {
+                    raiseCompleted = _completedNaturally && !_faulted && !_stopRequested;
+                }
+                if (raiseCompleted)
                     Completed?.Invoke(this, EventArgs.Empty);
                 _isRunning = false;
             }
