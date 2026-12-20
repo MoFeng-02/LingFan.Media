@@ -42,16 +42,35 @@ internal sealed partial class WasapiRenderLoop
                             var f = item.Frame!;
                             if (!_initialized)
                             {
+                                // 持续失败已锁定：后续帧一律经 Submit 异常通道上报同一故障，
+                                // 不再静默丢帧（fail-closed）；阈值内的瞬时失败仍逐帧重试自愈。
+                                if (_lazyInitGate.Fault is { } latchedFault)
+                                {
+                                    item.Exception = latchedFault;
+                                    continue;
+                                }
+
                                 bool lazyOk = false;
                                 try
                                 {
                                     InitializeImpl(f.SampleRate, f.Channels);
+                                    _lazyInitGate.RecordSuccess();
                                     lazyOk = true;
                                 }
                                 catch (Exception ex)
                                 {
-                                    _logger.LogError(ex, "[WASAPI] 惰性初始化失败（首帧 rate={Rate} ch={Ch}），丢弃该帧",
-                                        f.SampleRate, f.Channels);
+                                    if (_lazyInitGate.RecordFailure(ex) != null)
+                                    {
+                                        _logger.LogError(ex,
+                                            "[WASAPI] 惰性初始化持续失败（首帧 rate={Rate} ch={Ch}），经 Submit 异常通道上报",
+                                            f.SampleRate, f.Channels);
+                                        item.Exception = ex;
+                                    }
+                                    else
+                                    {
+                                        _logger.LogError(ex, "[WASAPI] 惰性初始化失败（首帧 rate={Rate} ch={Ch}），丢弃该帧",
+                                            f.SampleRate, f.Channels);
+                                    }
                                 }
                                 if (!lazyOk) continue; // finally 仍会 item.Done.Set()
                             }
@@ -98,31 +117,7 @@ internal sealed partial class WasapiRenderLoop
         if (!_initialized || _audioClientPtr == IntPtr.Zero || _renderClientPtr == IntPtr.Zero)
             throw new InvalidOperationException("WASAPI 输出尚未初始化，无法 Submit。");
 
-        // 验证声道数匹配（管线应保证一致，不匹配是管线bug）
-        if (frame.Channels != _channels)
-        {
-            throw new ArgumentException(
-                $"音频帧声道数 {frame.Channels} 与输出配置 {_channels} 不匹配。", nameof(frame));
-        }
-
-        // 计算每样本字节数（基于输入帧格式）
-        int bytesPerSample = frame.SampleFormat switch
-        {
-            SampleFormat.S16 => 2,
-            SampleFormat.S32 => 4,
-            SampleFormat.F32 => 4,
-            _ => throw new NotSupportedException($"不支持的采样格式：{frame.SampleFormat}")
-        };
-
-        int sampleCount = frame.FrameCount * frame.Channels;
-        int expectedDataSize = sampleCount * bytesPerSample;
-
-        // 验证数据大小
-        if (frame.Data.Length < expectedDataSize)
-        {
-            throw new ArgumentException(
-                $"音频帧数据不足：期望 {expectedDataSize} 字节，实际 {frame.Data.Length} 字节。", nameof(frame));
-        }
+        int bytesPerSample = ValidateFrameFormat(frame, _channels, _sampleRate);
 
         // 分段写入 + 缓冲事件续写：循环分段写入直至整帧写完；空间不足时在渲染线程内等一次引擎缓冲事件后续写。
         // Submit 本就阻塞等待渲染线程完成，等价于把音频管线节流到设备实时速率（背压，不丢采样）。
@@ -200,6 +195,47 @@ internal sealed partial class WasapiRenderLoop
 
         if (writtenFrames > 0)
             _submittedFrames++;
+    }
+
+    /// <summary>
+    /// 校验音频帧与输出配置一致（声道数/采样率/采样格式/数据尺寸），并解析每样本字节数。
+    /// 不匹配是管线 bug，抛异常经 Submit 冒泡（契约口径，不得吞掉）。
+    /// </summary>
+    /// <param name="frame">待写入的音频帧。</param>
+    /// <param name="outputChannels">输出配置声道数。</param>
+    /// <param name="outputSampleRate">输出配置采样率（设备以此固定率打开）。</param>
+    /// <returns>每样本字节数（S16=2，S32/F32=4）。</returns>
+    internal static int ValidateFrameFormat(AudioFrame frame, int outputChannels, int outputSampleRate)
+    {
+        if (frame.Channels != outputChannels)
+        {
+            throw new ArgumentException(
+                $"音频帧声道数 {frame.Channels} 与输出配置 {outputChannels} 不匹配。", nameof(frame));
+        }
+
+        // 采样率与声道数对称校验：设备以固定率打开，帧率不一致会按错误速率播出（节奏/音高错乱）。
+        if (frame.SampleRate != outputSampleRate)
+        {
+            throw new ArgumentException(
+                $"音频帧采样率 {frame.SampleRate} 与输出配置 {outputSampleRate} 不匹配。", nameof(frame));
+        }
+
+        int bytesPerSample = frame.SampleFormat switch
+        {
+            SampleFormat.S16 => 2,
+            SampleFormat.S32 => 4,
+            SampleFormat.F32 => 4,
+            _ => throw new NotSupportedException($"不支持的采样格式：{frame.SampleFormat}")
+        };
+
+        int expectedDataSize = frame.FrameCount * frame.Channels * bytesPerSample;
+        if (frame.Data.Length < expectedDataSize)
+        {
+            throw new ArgumentException(
+                $"音频帧数据不足：期望 {expectedDataSize} 字节，实际 {frame.Data.Length} 字节。", nameof(frame));
+        }
+
+        return bytesPerSample;
     }
 
     /// <summary>
