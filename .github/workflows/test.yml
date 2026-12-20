@@ -124,6 +124,8 @@ jobs:
           Get-ChildItem $libDir | Select-Object -First 12 | ForEach-Object { Write-Host "  $($_.Name)" }
           "LINGFAN_FFMPEG_LIB_DIR=$libDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           "LINGFAN_FFMPEG_REQUIRED=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          # 公网 HTTPS 源测试（真实 DNS/TLS/Range，带重试与宽容断言）；本地默认关闭。
+          "LINGFAN_PUBLIC_NETWORK_TESTS=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Run unit tests
         shell: pwsh
