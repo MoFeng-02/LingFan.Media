@@ -35,12 +35,54 @@ public sealed class MfSoftwareDecodeTests
         video.VideoInfo.Should().NotBeNull();
         video.VideoInfo!.Width.Should().Be(640);
         video.VideoInfo.Height.Should().Be(360);
+        video.VideoInfo.FrameRate.Should().BeApproximately(30f, 0.1f);
 
         MediaTrack audio = demuxer.Tracks.Single(t => t.Type == TrackType.Audio);
         audio.AudioCodec.Should().Be(AudioCodec.AAC);
         audio.AudioInfo.Should().NotBeNull();
         audio.AudioInfo!.SampleRate.Should().Be(48000);
         audio.AudioInfo.Channels.Should().Be(2);
+    }
+
+    /// <summary>
+    /// 非「整帧重排延迟」的时间线不做校正：MKV 两流起点一致（差 0）；TS 两流起点相差音频 priming
+    /// （约 21.3ms，不是视频帧时长的整数倍）——两者都保留 MF 给出的原始相对起点。
+    /// </summary>
+    /// <param name="fileName">入库样本文件名。</param>
+    /// <param name="expectedVideoMinusAudioSeconds">期望的首视频包减首音频包时间戳差（秒）。</param>
+    /// <returns>测试任务。</returns>
+    [Theory]
+    [InlineData("avsync_counter_12s_h264_aac.mkv", 0.0)]
+    [InlineData("avsync_counter_12s_h264_aac.ts", 0.0213)]
+    public async Task VideoTimestamp_NotShifted_WhenOffsetIsNotWholeFrames(string fileName, double expectedVideoMinusAudioSeconds)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using MfDemuxSession session = await MfDemuxSession.OpenAsync(_fixture, fileName, ct);
+        IMediaDemuxer demuxer = session.Demuxer;
+        MediaTrack video = demuxer.Tracks.Single(t => t.Type == TrackType.Video);
+        MediaTrack audio = demuxer.Tracks.Single(t => t.Type == TrackType.Audio);
+
+        TimeSpan? firstVideo = null;
+        TimeSpan? firstAudio = null;
+        while ((firstVideo is null || firstAudio is null) && await demuxer.ReadPacketAsync(ct) is { } packet)
+        {
+            try
+            {
+                if (packet.TrackIndex == video.Index && firstVideo is null)
+                    firstVideo = packet.Timestamp;
+                else if (packet.TrackIndex == audio.Index && firstAudio is null)
+                    firstAudio = packet.Timestamp;
+            }
+            finally
+            {
+                packet.Dispose();
+            }
+        }
+
+        firstVideo.Should().NotBeNull();
+        firstAudio.Should().NotBeNull();
+        (firstVideo!.Value - firstAudio!.Value).TotalSeconds
+            .Should().BeApproximately(expectedVideoMinusAudioSeconds, 0.01, "非整帧倍数的起点差不做时间戳校正");
     }
 
     /// <summary>
@@ -140,10 +182,9 @@ public sealed class MfSoftwareDecodeTests
 
         frames.Should().Be(360);
         strictlyIncreasing.Should().BeTrue("视频帧 PTS 应严格递增");
-        // MF SourceReader 把视频时间线整体平移了 B 帧重排延迟（本样本首帧 PTS 为 +0.0667s，音频从 0 起）；
-        // 这里断言相对时间线跨度，绝对起点偏移作为观察项记录，不在测试里锁死。
-        first.Should().BeGreaterThanOrEqualTo(TimeSpan.Zero);
-        (last - first).TotalSeconds.Should().BeApproximately(11.9667, 0.05);
+        // 与容器 PTS 时间线一致：MF 按首 DTS 归零带来的 B 帧重排延迟平移已由解封装层校正。
+        first.TotalSeconds.Should().BeApproximately(0.0, 0.02);
+        last.TotalSeconds.Should().BeApproximately(11.9667, 0.03);
         firstFrameYellow.Should().BeTrue("整秒起点的帧顶部横条为黄色");
         midSecondFrameYellow.Should().BeFalse("半秒处的帧顶部横条应恢复背景色");
     }
