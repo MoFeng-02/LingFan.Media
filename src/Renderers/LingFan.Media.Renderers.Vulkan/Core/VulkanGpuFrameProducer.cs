@@ -98,39 +98,57 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
         try
         {
             if (source.Handle == IntPtr.Zero)
+            {
+                source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
                 return false;
+            }
             if (source.Width <= 0 || source.Height <= 0)
             {
                 CloseUnconsumedHandle(source); // 早退出口：句柄未被消费，须关闭防泄漏（单一责任人；AHB 借用例外）
+                source.LifetimeOwner?.Dispose();
                 return false;
             }
 
+            bool ok;
             // Android AHB（YUV 外部格式）：先于 NV12 格式分支——AHB 句柄经
             // VK_ANDROID_external_memory_android_hardware_buffer 导入（UNDEFINED + externalFormat + YCbCr 采样），
             // 与共享句柄 / dma_buf 的 NV12 导入语义不同，不可落入 TryImportNv12。
             if (OperatingSystem.IsAndroid() && source.Kind == GpuFrameImportKind.AndroidHardwareBuffer)
-                return TryImportAndroidAHardwareBuffer(source, out texture);
+                ok = TryImportAndroidAHardwareBuffer(source, out texture);
+            else if (source.Format is PixelFormat.NV12 or PixelFormat.P010)
+                // 双平面 YUV 外部纹理（VAAPI·Android NV12/P010 / D3D11VA NV12 共享句柄）：导入为对应位深的
+                // 双平面 VkImage -> GPU 内转 RGBA（零 CPU 拷贝）-> 交付 RGBA VulkanImageResource。须先于 RGBA 分支。
+                ok = TryImportNv12(source, out texture);
+            else if (OperatingSystem.IsWindows() && source.Kind == GpuFrameImportKind.D3D11SharedHandle)
+                ok = TryImportWin32(source, out texture);
+            else if (OperatingSystem.IsLinux() && source.Kind == GpuFrameImportKind.LinuxDmaBufFd)
+                ok = TryImportLinux(source, out texture);
+            else
+            {
+                // iOS：后续端点（IOSurface），当前回落软解。
+                CloseUnconsumedHandle(source); // 不支持端点出口：句柄未被消费，须关闭防泄漏（单一责任人；AHB 借用例外）
+                ok = false;
+            }
 
-            // 双平面 YUV 外部纹理（VAAPI·Android NV12/P010 / D3D11VA NV12 共享句柄）：导入为对应位深的
-            // 双平面 VkImage -> GPU 内转 RGBA（零 CPU 拷贝）-> 交付 RGBA VulkanImageResource。须先于 RGBA 分支。
-            if (source.Format is PixelFormat.NV12 or PixelFormat.P010)
-                return TryImportNv12(source, out texture);
-
-            if (OperatingSystem.IsWindows() && source.Kind == GpuFrameImportKind.D3D11SharedHandle)
-                return TryImportWin32(source, out texture);
-            if (OperatingSystem.IsLinux() && source.Kind == GpuFrameImportKind.LinuxDmaBufFd)
-                return TryImportLinux(source, out texture);
-
-            // iOS：后续端点（IOSurface），当前回落软解。
-            CloseUnconsumedHandle(source); // 不支持端点出口：句柄未被消费，须关闭防泄漏（单一责任人；AHB 借用例外）
-            return false;
+            // 失败出口统一释放钉扎所有者（契约）。成功路径：直接导入把所有者挂接纹理寿命；
+            // NV12 转换路径在转换完成、源图像销毁后即归还（RGBA 产物独立于源内存）。
+            // 钉扎所有者均为 SafeHandle 系（释放幂等），重复 Dispose 安全。
+            if (!ok) source.LifetimeOwner?.Dispose();
+            return ok;
         }
         catch (Exception ex)
         {
             _logger?.LogWarning(ex,
                 "Vulkan 零拷贝导入失败，回落软件解码（S_OK≠被接受：导入行为副作用未成立）。");
-            texture?.Dispose();
-            texture = null;
+            if (texture is not null)
+            {
+                texture.Dispose(); // 已挂接的钉扎所有者随纹理释放一并归还
+                texture = null;
+            }
+            else
+            {
+                source.LifetimeOwner?.Dispose();
+            }
             return false;
         }
     }

@@ -14,7 +14,9 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     /// </summary>
     /// <remarks>
     /// <para>RGBA 目标由本方法创建并所有权转移给调用方（经 <see cref="VulkanImageResource"/> 释放）；
-    /// NV12 外部图像转码后即销毁并关闭原生句柄（单一责任人）。转换器/命令池/图形队列惰性创建，随 <see cref="Dispose"/> 释放。</para>
+    /// NV12 外部图像转码后即销毁并关闭原生句柄（单一责任人）；寿命钉扎所有者（解码侧克隆帧）
+    /// 在转换完成、源图像销毁后即归还——RGBA 产物独立于源内存，无需钉扎到纹理寿命。
+    /// 转换器/命令池/图形队列惰性创建，随 <see cref="Dispose"/> 释放。</para>
     /// <para>句柄所有权契约（单一责任人）：无论成功/失败，本方法在返回前关闭原生句柄（NT HANDLE / fd），防内核泄漏。</para>
     /// </remarks>
     private unsafe bool TryImportNv12(GpuFrameImportSource source, out IGpuTextureResource? texture)
@@ -158,10 +160,14 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             VulkanNative.DestroyImage(_device, nv12Image, null);
             VulkanNative.FreeMemory(_device, nv12Memory, null);
             if (isWindows) CloseHandleIfNeeded(source, isWindows);
+            // 钉扎的克隆帧此刻归还：Vulkan 已不再引用源内存，VA surface 可回池。
+            // 失败出口的归还由 TryImport 分派统一负责（SafeHandle 释放幂等）。
+            source.LifetimeOwner?.Dispose();
 
             // 5) 交付 RGBA 资源（所有权转移给调用方；当前处 TransferSrcOptimal，供渲染器 blit）
             texture = new VulkanImageResource(_device, rgbaImage, rgbaMemory,
-                source.Width, source.Height, PixelFormat.BGRA32, 0, ImageLayout.TransferSrcOptimal);
+                source.Width, source.Height, PixelFormat.BGRA32, 0, ImageLayout.TransferSrcOptimal,
+                readback: r => ReadbackRgbaToCpu(r));
             return true;
         }
         catch
