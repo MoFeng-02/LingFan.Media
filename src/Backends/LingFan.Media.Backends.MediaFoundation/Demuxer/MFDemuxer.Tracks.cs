@@ -93,6 +93,21 @@ internal sealed partial class MFDemuxer
                 int width = (int)(frameSize >> 32);
                 int height = (int)(frameSize & 0xFFFFFFFF);
 
+                // 帧率：MF_MT_FRAME_RATE 编码 (分子 << 32) | 分母；供轨道元数据与时间戳归一化判定（帧时长）。
+                float frameRate = 0f;
+                Guid frameRateKey = MFConstants.MF_MT_FRAME_RATE;
+                if (getUINT64!(mediaTypePtr, ref frameRateKey, out ulong frameRateValue) >= 0 && frameRateValue != 0)
+                {
+                    uint rateNumerator = (uint)(frameRateValue >> 32);
+                    uint rateDenominator = (uint)(frameRateValue & 0xFFFFFFFF);
+                    if (rateNumerator > 0 && rateDenominator > 0)
+                    {
+                        frameRate = (float)rateNumerator / rateDenominator;
+                        _videoFrameDurationTicks = TimeSpan.TicksPerSecond * rateDenominator / rateNumerator;
+                    }
+                }
+                _videoStreamIndex = index;
+
                 var vcodec = MapVideoCodec(subtype);
                 if (vcodec == VideoCodec.Unknown)
                     _logger.LogWarning("[OPEN-DIAG] 未识别视频子类型 {Subtype} → 标记 Unknown（后端仅支持 H264/H265；AV1/VP9/MPEG 等需扩 codec 路由）", subtype);
@@ -141,6 +156,7 @@ internal sealed partial class MFDemuxer
                     {
                         Width = width,
                         Height = height,
+                        FrameRate = frameRate,
                         Duration = containerDuration
                     }
                 };
@@ -170,6 +186,8 @@ internal sealed partial class MFDemuxer
                 Guid channelsKey = MFConstants.MF_MT_AUDIO_NUM_CHANNELS;
                 Guid bitsPerSampleKey = MFConstants.MF_MT_AUDIO_BITS_PER_SAMPLE;
                 getGuid!(mediaTypePtr, ref subtypeKey, out Guid audioSubtype);
+                if (_audioStreamIndex < 0)
+                    _audioStreamIndex = index;
 
                 // 必须检查 HRESULT：GetUINT32 失败时 out 参数为 0，静默吞掉会让下游拿到
                 // SampleRate=0 / Channels=0 去初始化 WASAPI（属性键 GUID 写错时正是如此，

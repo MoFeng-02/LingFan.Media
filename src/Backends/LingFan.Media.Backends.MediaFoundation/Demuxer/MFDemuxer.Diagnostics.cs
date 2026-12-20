@@ -36,6 +36,16 @@ internal sealed partial class MFDemuxer
             return IntPtr.Zero;
         }
 
+        // 后端级硬件开关：关闭硬件解码或 DXVA 时同样不挂 D3D 管理器，
+        // 让 SourceReader 输出压缩裸流、由解码器按同一开关走软件 MFT。
+        if (!_options.EnableHardwareDecoding || !_options.EnableDxva)
+        {
+            _logger.LogDebug(
+                "[MF-D3D] 硬件解码已关闭（EnableHardwareDecoding={Hw} EnableDxva={Dxva}）→ SourceReader 空属性创建（压缩裸流直通）",
+                _options.EnableHardwareDecoding, _options.EnableDxva);
+            return IntPtr.Zero;
+        }
+
         var provider = _dxgiManagerProvider;
         if (provider is null)
         {

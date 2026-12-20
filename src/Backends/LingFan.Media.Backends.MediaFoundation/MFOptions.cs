@@ -8,10 +8,10 @@ namespace LingFan.Media.Backends.MediaFoundation;
 /// </remarks>
 public sealed class MediaFoundationOptions
 {
-    /// <summary>是否启用硬件解码（默认 true）。</summary>
+    /// <summary>是否启用硬件解码（默认 true）。关闭后 MF 后端全程软件解码：SourceReader 不挂 D3D 管理器、解码器不启用 DXVA。</summary>
     public bool EnableHardwareDecoding { get; set; } = true;
 
-    /// <summary>是否启用 DXVA 硬件加速视频解码（默认 true）。</summary>
+    /// <summary>是否启用 DXVA 硬件加速视频解码（默认 true）。与 <see cref="EnableHardwareDecoding"/> 同时为 true 才启用 DXVA。</summary>
     public bool EnableDxva { get; set; } = true;
 
     /// <summary>

@@ -108,6 +108,8 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
     // 依赖契约层 IGpuDeviceContext（共享 D3D11 设备），不引用任何渲染器模块，严守依赖倒置。
     // 有头：设备由 D3D11 渲染器注册（同设备 -> 零拷贝）；无头：由 MF 自备（MfGpuDeviceContext），均经同一契约。
     private readonly IGpuDeviceContext? _gpuContext;
+    // 后端级硬件开关（MediaFoundationOptions.EnableHardwareDecoding / EnableDxva），与会话级开关共同决定是否启用 DXVA。
+    private readonly MediaFoundationOptions _options;
     // GPU 零拷贝生产者（中立桥，ApiType==激活渲染器）：DXVA 产出的 D3D11 纹理经其导入为渲染器 GPU 纹理上屏。
     // 仅当宿主同时注册 D3D11 设备上下文（DXVA 必需）与匹配 ApiType 的生产者时启用；否则为 null -> 走 D3D11 零拷贝。
     private readonly IGpuFrameProducer? _gpuProducer;
@@ -146,10 +148,12 @@ internal sealed partial class MFVideoDecoder : IVideoDecoder
     public MFVideoDecoder(
         ILogger<MFVideoDecoder> logger,
         IGpuDeviceContext? gpuContext = null,
-        IEnumerable<IGpuFrameProducer>? gpuFrameProducers = null)
+        IEnumerable<IGpuFrameProducer>? gpuFrameProducers = null,
+        MediaFoundationOptions? options = null)
     {
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _gpuContext = gpuContext;
+        _options = options ?? new MediaFoundationOptions();
         // 解析匹配当前激活渲染器的零拷贝生产者（依赖倒置：解码器只依赖 IGpuFrameProducer 抽象）。
         // 与 Vulkan 同源守卫，不硬编码任一渲染器——MF DXVA 在 Windows 上为 Vulkan/OpenGL 渲染器均产出 D3D11 共享句柄。
         _gpuProducer = gpuFrameProducers?.FirstOrDefault(p => p.ApiType == _gpuContext?.ApiType);

@@ -75,9 +75,9 @@ public sealed class MfPlayerTests
 
         videoFrames.Should().Be(360);
         videoMonotonic.Should().BeTrue("视频帧时间戳应严格递增");
-        // MF 视频时间线相对容器 PTS 平移了 B 帧重排延迟（见解码测试注释），只断言相对跨度。
-        TimeSpan.FromTicks(Interlocked.Read(ref lastVideoTicks) - Interlocked.Read(ref firstVideoTicks))
-            .TotalSeconds.Should().BeApproximately(11.9667, 0.05);
+        // 视频时间线与容器 PTS 一致（首帧约 0s、末帧约 11.9667s），不含 B 帧重排延迟平移。
+        TimeSpan.FromTicks(Interlocked.Read(ref firstVideoTicks)).TotalSeconds.Should().BeApproximately(0.0, 0.02);
+        TimeSpan.FromTicks(Interlocked.Read(ref lastVideoTicks)).TotalSeconds.Should().BeApproximately(11.9667, 0.03);
 
         audioFrames.Should().BeGreaterThan(0);
         (Interlocked.Read(ref audioSamples) / 48000.0).Should().BeApproximately(12.0, 0.15);

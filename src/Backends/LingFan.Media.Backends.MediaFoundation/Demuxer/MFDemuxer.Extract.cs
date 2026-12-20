@@ -55,7 +55,7 @@ internal sealed partial class MFDemuxer
 
                 // 2. 无缓存：为尚未结束的流各读一个样本填充 lookahead
                 bool progressed = false;
-                foreach (int s in _selectedStreamIndices)
+                foreach (int s in _lookaheadOrder)
                 {
                     if (_exhaustedStreams.Contains(s))
                         continue;
@@ -138,6 +138,9 @@ internal sealed partial class MFDemuxer
 
         // 错误链：分配成功后清除该地址（LFH 可能复用已释放地址）的陈旧"已释放"标记，避免 UAF 误报。
         InteropTrace.OnAlloc(samplePtr, "ExtractPacket:samplePtr");
+
+        // 视频时间戳归一化：MF 对含 B 帧的视频流按首 DTS 归零会整体平移时间线，按需减去该偏移。
+        timestamp = AdjustVideoTimestamp(streamIndex, timestamp);
 
         // 自此 samplePtr 持有一份引用，所有退出路径（含异常）恰好释放一次。
         try

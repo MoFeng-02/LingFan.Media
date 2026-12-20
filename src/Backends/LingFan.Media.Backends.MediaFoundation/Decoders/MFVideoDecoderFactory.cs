@@ -16,25 +16,29 @@ public sealed class MFVideoDecoderFactory : IVideoDecoderFactory
     private readonly ILoggerFactory _loggerFactory;
     private readonly IGpuDeviceContext? _gpuContext;
     private readonly IEnumerable<IGpuFrameProducer>? _gpuFrameProducers;
+    private readonly MediaFoundationOptions? _options;
 
     /// <summary>以日志工厂与可选 GPU 互操作依赖构造（Singleton 工厂，无状态）。</summary>
     /// <param name="loggerFactory">日志工厂（不可为 null）。</param>
     /// <param name="gpuContext">GPU 设备上下文（null=纯软解路径）。</param>
     /// <param name="gpuFrameProducers">GPU 帧生产者集合（null=不启用零拷贝导入）。</param>
+    /// <param name="options">MF 后端选项（含后端级硬件开关；null=默认全启用）。</param>
     public MFVideoDecoderFactory(
         ILoggerFactory loggerFactory,
         IGpuDeviceContext? gpuContext = null,
-        IEnumerable<IGpuFrameProducer>? gpuFrameProducers = null)
+        IEnumerable<IGpuFrameProducer>? gpuFrameProducers = null,
+        MediaFoundationOptions? options = null)
     {
         _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         _gpuContext = gpuContext;
         _gpuFrameProducers = gpuFrameProducers;
+        _options = options;
     }
 
     /// <inheritdoc/>
     public IVideoDecoder Create(VideoCodec codec, VideoSettings settings)
     {
-        var decoder = new MFVideoDecoder(_loggerFactory.CreateLogger<MFVideoDecoder>(), _gpuContext, _gpuFrameProducers);
+        var decoder = new MFVideoDecoder(_loggerFactory.CreateLogger<MFVideoDecoder>(), _gpuContext, _gpuFrameProducers, _options);
         decoder.Initialize(codec, settings);
         return decoder;
     }

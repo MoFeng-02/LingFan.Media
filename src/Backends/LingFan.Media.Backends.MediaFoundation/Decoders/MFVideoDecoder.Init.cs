@@ -127,7 +127,11 @@ internal sealed partial class MFVideoDecoder
             // （硬解激活=False，或硬解激活=True 但 GPU零拷贝=0）。
             // 失败一律回退软件解码，绝不抛异常阻断播放。
             _dxvaActive = false;
-            if (settings.EnableHardwareAcceleration && _gpuContext is not null && _gpuContext.ApiType == GPUApiType.D3D11)
+            // 三级开关：会话级（VideoSettings）+ 后端总开关（EnableHardwareDecoding）+ DXVA 开关（EnableDxva）。
+            bool hardwareAllowed = settings.EnableHardwareAcceleration
+                && _options.EnableHardwareDecoding
+                && _options.EnableDxva;
+            if (hardwareAllowed && _gpuContext is not null && _gpuContext.ApiType == GPUApiType.D3D11)
             {
                 try
                 {
@@ -187,7 +191,7 @@ internal sealed partial class MFVideoDecoder
                     _logger.LogWarning(ex, "MF DXVA 硬解初始化失败，回退软件解码");
                 }
             }
-            else if (settings.EnableHardwareAcceleration)
+            else if (hardwareAllowed)
             {
                 _logger.LogWarning("未提供 D3D11 设备上下文（IGpuDeviceContext），MF 无法启用 DXVA，回退软件解码");
             }
