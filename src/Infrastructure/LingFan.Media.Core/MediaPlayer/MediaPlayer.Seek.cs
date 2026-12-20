@@ -18,8 +18,9 @@ public sealed partial class MediaPlayer
     /// <para>定位流程先停读线程、清空缓冲，再让解封装器定位。定位失败时解封装器位置并未移动，
     /// 因此重建喂包即可从原位置继续，播放不中断，调用方仍会收到定位失败的通知。</para>
     /// <para>不变量：本方法返回后若状态仍是 <see cref="MediaState.Playing"/>，两条管线的包通道必须仍有
-    /// 活着的写入者。重建失败或本次调用已取消时喂包无法恢复，此时宁可收敛到 <see cref="MediaState.Stopped"/>
-    /// 报停，也不能让状态标签与管线真实状况相反。</para>
+    /// 活着的写入者，且消费循环必须已恢复——定位刷新（FlushAsync）后管线保持暂停，重建喂包成功却不恢复
+    /// 消费会留下「状态说在播、画面永远不动」的半态。重建失败或本次调用已取消时喂包无法恢复，此时宁可
+    /// 收敛到 <see cref="MediaState.Stopped"/> 报停，也不能让状态标签与管线真实状况相反。</para>
     /// </remarks>
     private async Task RecoverAfterFailedSeekAsync(CancellationToken ct)
     {
@@ -33,6 +34,11 @@ public sealed partial class MediaPlayer
                 await _bufferManager.StartAsync(ct);
                 _videoPipeline?.SetPacketQueue(_bufferManager.VideoPacketQueue);
                 _audioPipeline?.SetPacketQueue(_bufferManager.AudioPacketQueue);
+
+                // 与定位成功路径同守卫：仅播放态恢复消费。失败可能发生在刷新之后（管线已复位暂停），
+                // 喂包重建成功必须同步拉起消费；对仍在运行的管线 Resume 幂等（只解除暂停）。
+                if (_pipelineHost != null && _controller.CurrentState == MediaState.Playing)
+                    await _pipelineHost.ResumeAfterSeekAsync();
                 return;
             }
         }
