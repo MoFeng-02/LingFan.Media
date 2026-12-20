@@ -19,6 +19,14 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
         if (!_initialized || _codecContextHandle == null) return;
         AVCodecContext* ctx = (AVCodecContext*)_codecContextHandle.DangerousGetHandle();
         FF.avcodec_flush_buffers(ctx);
+        // 重采样器有内部延迟线（滤波历史）：仅 flush 解码器会让定位前的旧采样残留进定位后的首批输出。
+        // 重建 SwrContext 清空延迟线；目标参数不变，源参数仍取自已打开的上下文。
+        if (_swrContext != null)
+        {
+            _swrContext.Dispose();
+            _swrContext = null;
+            CreateResampler(ctx);
+        }
         _logger.LogDebug("音频解码器已重置");
     }
 
