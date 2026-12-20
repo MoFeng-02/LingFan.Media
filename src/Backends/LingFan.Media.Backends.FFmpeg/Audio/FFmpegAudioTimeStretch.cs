@@ -267,18 +267,23 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
 
     private static void DecodeToFloat(ReadOnlySpan<byte> pcm, SampleFormat fmt, Span<float> dest)
     {
+        // 源缓冲长度可能含对齐填充（交错零拷贝帧按 linesize[0] 映射），有效样本数以 dest 为准；
+        // 按 dest 长度截取，避免把填充字节当作样本写入而越界。
         switch (fmt)
         {
             case SampleFormat.S16:
                 var s16 = MemoryMarshal.Cast<byte, short>(pcm);
-                for (int i = 0; i < s16.Length; i++) dest[i] = s16[i] / 32768f;
+                int n16 = Math.Min(s16.Length, dest.Length);
+                for (int i = 0; i < n16; i++) dest[i] = s16[i] / 32768f;
                 break;
             case SampleFormat.S32:
                 var s32 = MemoryMarshal.Cast<byte, int>(pcm);
-                for (int i = 0; i < s32.Length; i++) dest[i] = s32[i] / 2147483648f;
+                int n32 = Math.Min(s32.Length, dest.Length);
+                for (int i = 0; i < n32; i++) dest[i] = s32[i] / 2147483648f;
                 break;
             default:
-                MemoryMarshal.Cast<byte, float>(pcm).CopyTo(dest);
+                var f32 = MemoryMarshal.Cast<byte, float>(pcm);
+                f32.Slice(0, Math.Min(f32.Length, dest.Length)).CopyTo(dest);
                 break;
         }
     }
