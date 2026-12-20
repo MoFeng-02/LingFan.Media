@@ -1,5 +1,6 @@
 using AppleHeadlessProbe.Args;
 using AppleHeadlessProbe.Evidence;
+using AppleHeadlessProbe.Ownership;
 using AppleHeadlessProbe.Verdict;
 using LingFan.Media.Abstractions;
 using LingFan.Media.Backends.Apple;
@@ -9,6 +10,7 @@ using LingFan.Media.Renderers.Metal;
 using LingFan.Media.Sources;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ProbeShared;
 
 namespace AppleHeadlessProbe;
 
@@ -31,7 +33,7 @@ internal static class Program
         var options = ProbeOptions.Parse(args);
         if (options is null)
         {
-            Console.WriteLine("用法: --file <媒体文件> --evidence-dir <证据目录> [--record-raw] [--timeout 秒] [--save-every N] [--max-frames N] [-v]");
+        Console.WriteLine("用法: --file <媒体文件> --evidence-dir <证据目录> [--record-raw] [--timeout 秒] [--save-every N] [--max-frames N] [--gpu-retain] [--carrier-check] [-v]");
             return 2;
         }
         if (!OperatingSystem.IsMacOS())
@@ -57,6 +59,9 @@ internal static class Program
         Console.WriteLine($"原始录制      : {(options.RecordRaw ? "开（record/playback.rgba，CI 内 ffmpeg 合成）" : "关")}");
         Console.WriteLine();
 
+        // 承载契约自检（真实原生对象，独立于播放）：IOSurface/CVPixelBuffer/MetalTexture 中立承载。
+        bool carrierOk = !options.CarrierCheck || CarrierOwnershipCheck.Run();
+
         var services = new ServiceCollection();
         services.AddLogging(b => b
             .AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "[HH:mm:ss.fff] "; })
@@ -74,6 +79,9 @@ internal static class Program
 
         await using var sp = services.BuildServiceProvider();
         var player = sp.GetRequiredService<IMediaPlayer>();
+
+        // GPU 帧所有权验收：管线 Metal 帧（MetalIOSurfaceTextureResource）跨回调零拷贝持有。
+        GpuRetainChecker? retainChecker = options.GpuRetain ? new GpuRetainChecker(player) : null;
 
         using var frames = new FrameEvidence(options.EvidenceDir, options.SaveEvery, options.MaxSavedFrames, options.RecordRaw);
         using var session = new SessionEvidence(options.EvidenceDir);
@@ -122,6 +130,15 @@ internal static class Program
         var verdict = VerdictEvaluator.Evaluate(frames, session, player, Interlocked.Read(ref audioCallbacks), timedOut);
 
         await player.StopAsync();
+        // 所有权报告须在播放器/设备释放前收尾：末尾克隆的释放会 objc_release 纹理与 IOSurface。
+        bool retainOk = true;
+        if (retainChecker is not null)
+        {
+            retainChecker.PrintReport();
+            var (cloned, _, released, fail) = retainChecker.Counts;
+            retainOk = fail == 0 && cloned > 0 && cloned == released;
+            retainChecker.Dispose();
+        }
         await player.DisposeAsync();
 
         verdict.WriteTo(Path.Combine(options.EvidenceDir, "verdict.json"));
@@ -132,7 +149,10 @@ internal static class Program
         foreach (string reason in verdict.Reasons)
             Console.WriteLine($"  原因: {reason}");
         Console.WriteLine($"视频帧={verdict.VideoFrames}（GPU零拷贝={verdict.GpuFrames} CPU软拷贝={verdict.CpuFrames}） 音频回调={verdict.AudioCallbacks}(采样 {audioSamples}) 丢帧={verdict.DroppedFrames} 抽帧={verdict.SavedPng} 录制帧={verdict.RecordedFrames}");
-        Console.WriteLine(verdict.Pass ? "总判定: PASS" : "总判定: FAIL");
-        return verdict.Pass ? 0 : 1;
+        if (options.CarrierCheck) Console.WriteLine($"承载自检: {(carrierOk ? "PASS" : "FAIL")}");
+        if (options.GpuRetain) Console.WriteLine($"所有权验收: {(retainOk ? "PASS" : "FAIL")}");
+        bool pass = verdict.Pass && carrierOk && retainOk;
+        Console.WriteLine(pass ? "总判定: PASS" : "总判定: FAIL");
+        return pass ? 0 : 1;
     }
 }

@@ -25,6 +25,8 @@
     <ProjectReference Include="..\..\Backends\LingFan.Media.Backends.Apple\LingFan.Media.Backends.Apple.csproj" />
     <!-- Metal 渲染器：注册 IOSurface 零拷贝生产者（MetalGpuFrameProducer）；无头覆盖仅替换上屏工厂 -->
     <ProjectReference Include="..\..\Renderers\LingFan.Media.Renderers.Metal\LingFan.Media.Renderers.Metal.csproj" />
+    <!-- 承载契约自检直接构造 IOSurfaceResource/CVPixelBufferResource（经 Backends.Apple 传递亦可，显式声明保持探针独立观测） -->
+    <ProjectReference Include="..\..\GPUShare\LingFan.Media.GPUShare.Apple\LingFan.Media.GPUShare.Apple.csproj" />
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Sources\LingFan.Media.Sources.csproj" />
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />

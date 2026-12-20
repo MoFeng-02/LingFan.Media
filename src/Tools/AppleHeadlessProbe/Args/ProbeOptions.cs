@@ -29,6 +29,12 @@ internal sealed class ProbeOptions
     /// <summary>日志明细级别（true=Debug，false=Information）。</summary>
     public bool Verbose { get; init; }
 
+    /// <summary>GPU 帧所有权验收：回调内 TryClone 跨回调零拷贝持有管线 Metal 帧（探针共享检查器）。</summary>
+    public bool GpuRetain { get; init; }
+
+    /// <summary>Apple 中立承载所有权契约自检：真实原生对象验证 IOSurface/CVPixelBuffer/MetalTexture 承载的计数门控与归零续体。</summary>
+    public bool CarrierCheck { get; init; }
+
     /// <summary>从命令行解析选项；缺必填项返回 null 并由调用方打印用法。</summary>
     /// <param name="args">命令行参数。</param>
     /// <returns>解析成功的选项；缺 --file 或 --evidence-dir 时为 null。</returns>
@@ -48,6 +54,8 @@ internal sealed class ProbeOptions
             MaxSavedFrames = (int)(Number(args, "--max-frames") ?? 60),
             RecordRaw = args.Contains("--record-raw"),
             Verbose = args.Contains("-v") || args.Contains("--verbose"),
+            GpuRetain = args.Contains("--gpu-retain"),
+            CarrierCheck = args.Contains("--carrier-check"),
         };
     }
 
