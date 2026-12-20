@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Threading.Channels;
 using AwesomeAssertions;
 using LingFan.Media.Abstractions;
@@ -97,6 +98,42 @@ public sealed class BufferManagerLifecycleTests
         manager.VideoPacketQueue.Writer.TryWrite(Packet(0, 1)).Should().BeFalse();
         manager.AudioPacketQueue.Writer.TryWrite(Packet(1, 1)).Should().BeFalse();
         manager.SubtitlePacketQueue.TryEnqueue(Packet(2, 1)).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// 故障通知先于启动任务失败完成：订阅者阻塞期间 StartAsync 不得已完成。
+    /// </summary>
+    /// <remarks>
+    /// 用阻塞订阅者构造确定性窗口：若顺序颠倒（先置任务失败再发事件），任务会在订阅者
+    /// 阻塞期间完成，宽限窗口内必然观察到；正确顺序下任务在订阅者返回前不可能完成。
+    /// </remarks>
+    [Fact]
+    public async Task ReaderFault_EventPrecedesStartAsyncFailure()
+    {
+        FakeDemuxer demuxer = new FakeDemuxer { ThrowOnRead = new InvalidOperationException("读失败") };
+        BufferManager manager = Manager(demuxer);
+        manager.SetTrackIndices(0, 1);
+
+        using var handlerEntered = new ManualResetEventSlim(false);
+        using var releaseHandler = new ManualResetEventSlim(false);
+        manager.ReaderFaulted += (_, _) =>
+        {
+            handlerEntered.Set();
+            releaseHandler.Wait();
+        };
+
+        Task start = manager.StartAsync(Ct);
+        handlerEntered.Wait(Ct);
+
+        // 给「顺序颠倒」的任务续体充分的运行窗口；正确顺序下任务此刻不可能完成。
+        Stopwatch sw = Stopwatch.StartNew();
+        while (!start.IsCompleted && sw.ElapsedMilliseconds < 200)
+            await Task.Delay(10, Ct);
+        start.IsCompleted.Should().BeFalse("ReaderFaulted 必须先于 StartAsync 失败完成");
+
+        releaseHandler.Set();
+        Func<Task> act = () => start;
+        await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
     /// <summary>读故障后状态不是「就绪」——就绪意味着可以开始播放，而此刻已无数据可放。</summary>

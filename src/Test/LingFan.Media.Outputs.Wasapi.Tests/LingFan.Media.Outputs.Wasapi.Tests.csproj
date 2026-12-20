@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Outputs.Wasapi 输出后端的单元测试工程。
+       纯逻辑部分（帧参数校验契约、惰性初始化失败门闩）全平台运行；
+       真实设备探针（Submit 端到端）仅 Windows + 有音频端点时运行，
+       CI 运行器无声卡默认跳过，置 LINGFAN_WASAPI_DEVICE_REQUIRED=1 缺席即失败。 -->
+  <PropertyGroup>
+    <!-- MTP（Microsoft.Testing.Platform）要求测试工程是可执行程序 -->
+    <OutputType>Exe</OutputType>
+    <!-- WASAPI 程序集标注 SupportedOSPlatform("windows")：设备探针在运行时按平台/端点跳过，编译期抑制平台分析警告。 -->
+    <NoWarn>CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="coverlet.MTP" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Outputs\LingFan.Media.Outputs.Wasapi\LingFan.Media.Outputs.Wasapi.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

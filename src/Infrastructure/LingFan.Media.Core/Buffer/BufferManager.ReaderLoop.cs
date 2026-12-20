@@ -88,8 +88,18 @@ public sealed partial class BufferManager
             // 读线程已死、不会再有数据：队列必须 Complete，否则消费管线在空通道上永久等待。
             // Complete 幂等（TryComplete），与正常流结束路径共用；错误本身经 ReaderFaulted 上报。
             Complete();
+            // 故障通知先于启动任务失败完成：await StartAsync 的调用方观察到失败时，
+            // 订阅方必已收到 ReaderFaulted（否则调用方在事件送达前读状态会看到过期状态）。
+            // 订阅者异常隔离吞入日志：不得截断其后的故障上报，也不得让读线程带着订阅者异常收场。
+            try
+            {
+                ReaderFaulted?.Invoke(this, ex);
+            }
+            catch (Exception handlerEx)
+            {
+                _logger.LogError(handlerEx, "ReaderFaulted 订阅者异常已隔离");
+            }
             readyTcs.TrySetException(ex);
-            ReaderFaulted?.Invoke(this, ex);
         }
     }
 

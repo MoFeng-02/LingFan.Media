@@ -105,6 +105,11 @@ internal sealed partial class WasapiRenderLoop
     private int _channels;
     private float _volume = 1.0f;
 
+    // 惰性初始化连续失败阈值：阈值内的失败视为瞬时（逐帧重试自愈）；达到阈值判定本会话
+    // 设备不可用，锁定故障经 Submit 异常通道上报，不再静默丢帧。仅渲染线程访问。
+    private const int MaxConsecutiveLazyInitFailures = 3;
+    private readonly LazyInitFaultGate _lazyInitGate = new(MaxConsecutiveLazyInitFailures);
+
     // 事件驱动模式
     private EventWaitHandle? _bufferEvent;
 

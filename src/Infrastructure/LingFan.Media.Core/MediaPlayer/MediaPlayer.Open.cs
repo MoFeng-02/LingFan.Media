@@ -173,7 +173,8 @@ public sealed partial class MediaPlayer
             _audioOutput = _audioOutputFactory?.Create();
 
             // 音频输出设备必须显式初始化。WASAPI 以固定采样率打开设备，
-            // Submit 不校验采样率——设备率必须与解码器实际输出率一致，否则节奏/音高错乱。
+            // Submit 校验帧采样率/声道数与设备配置一致（不匹配抛 ArgumentException）——
+            // 设备率必须与解码器实际输出率一致，否则节奏/音高错乱。
             // Initialize 为同步 COM 原生边界，保持 sync void（非伪异步），不引入 await。
             if (_audioDecoder != null && _audioOutput != null)
             {
