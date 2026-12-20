@@ -168,6 +168,12 @@ internal sealed partial class MFDemuxer
             // 记录已选流索引，供 ReadPacketCore 逐流交织读取（track.Index == MF 流索引）
             _selectedStreamIndices = _tracks.Select(t => t.Index).ToArray();
 
+            // 预读顺序：先非视频流（音频）后视频流——视频首样本提取时须已拿到音频首时间戳，
+            // 才能判定 MF 是否把视频时间线按首 DTS 归零平移（见 MFDemuxer.Timeline.cs）。
+            _lookaheadOrder = _selectedStreamIndices
+                .OrderBy(s => s == _videoStreamIndex ? 1 : 0)
+                .ToArray();
+
             // 兜底：若 presentation descriptor 无 MF_PD_DURATION（少数 MP4/ fragmented 文件会缺失），
             // 推算容器时长。优先「末尾定位探测」（O(log n) 索引跳转 + 读少量末帧，远快于整段排空，
             // 消除 OpenAsync 内同步阻塞导致的启动卡顿）；仅极个别无索引/不可定位源才退化整段排空。
