@@ -24,9 +24,10 @@ public static unsafe partial class EglImageInterop
     // EGL 常量（EGL_ANDROID_get_native_buffer / EGL_KHR_image）。
     // EglImagePreservedKhr = Khronos 官方值 0x30D2（eglext.h EGL_KHR_image_base）；
     // 写错时驱动容忍未知属性不报错，但 IMAGE_PRESERVED 声明静默失效。
-    // 本常量为仓内唯一定义，Bridge 直接引用此处，勿复刻。
+    // 本常量为仓内唯一定义，Backends.MediaCodec 的 Bridge 跨程序集引用此处，勿复刻。
     private const uint EglNativeBufferAndroid = 0x3140;
-    internal const int EglImagePreservedKhr = 0x30D2;
+    /// <summary>EGL_KHR_image_base 的 EGL_IMAGE_PRESERVED_KHR 属性键（Khronos 官方值）。</summary>
+    public const int EglImagePreservedKhr = 0x30D2;
     private const uint EglTrue = 1;
     private const uint EglNone = 0x3038;
     private const nint EglNoImageKhr = 0;

@@ -8,7 +8,7 @@ using Android.Graphics;       // SurfaceTexture / Surface
 using Android.Views;
 using LingFan.Media.GPUShare.Android.Egl; // EglImageInterop.EglImagePreservedKhr（EGL_KHR_image_base 唯一真源）
 
-namespace LingFan.Media.GPUShare.Android.Bridge;
+namespace LingFan.Media.Backends.MediaCodec.Bridge;
 
 // AndroidAhbRgbaBridge 的 GlSetup 职责段（部分类，由 AndroidAhbRgbaBridge.cs 按职责拆分，编译期等价）。
 // 字段与核心编排（ctor/Initialize/RunLoop/ConvertLatest/ProduceFrameOnThisThread/Dispose）在主文件；

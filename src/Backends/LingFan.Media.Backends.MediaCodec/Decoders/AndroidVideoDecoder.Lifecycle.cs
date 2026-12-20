@@ -3,7 +3,7 @@ using Android.Graphics;
 using Android.Media;
 using Android.Views;
 using LingFan.Media.GPUShare.Android; // AndroidHardwareBufferFrameResource（跨 GPU API 中立帧 DTO，消费方向：Backends->GPUShare.Android）
-using LingFan.Media.GPUShare.Android.Bridge; // AndroidAhbRgbaBridge（解码侧 GLES/EGL->AHB 桥接，GPUShare.Android android 资产）
+using LingFan.Media.Backends.MediaCodec.Bridge; // AndroidAhbRgbaBridge（解码侧 GLES/EGL->AHB 桥接，本工程 Bridge/）
 using AndroidMediaCodec = Android.Media.MediaCodec;
 using PixelFormat = LingFan.Media.Abstractions.PixelFormat;
 

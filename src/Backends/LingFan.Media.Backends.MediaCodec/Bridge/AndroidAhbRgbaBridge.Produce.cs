@@ -8,7 +8,7 @@ using Android.Graphics;       // SurfaceTexture / Surface
 using Android.Views;
 using LingFan.Media.GPUShare.Android.Egl; // EglImageInterop.EglImagePreservedKhr（EGL_KHR_image_base 唯一真源）
 
-namespace LingFan.Media.GPUShare.Android.Bridge;
+namespace LingFan.Media.Backends.MediaCodec.Bridge;
 
 // AndroidAhbRgbaBridge 的产帧职责段（部分类，按职责拆分，编译期等价）。
 // GL 线程上 AHB 分配->EGLImage->FBO 绑定->updateTexImage 闩帧->OES 直出 RGBA 的全链；
