@@ -200,22 +200,37 @@ internal sealed partial class FFmpegVideoDecoder : IVideoDecoder, IFramePoolAwar
         _ => throw new NotSupportedException($"不支持的视频编解码器: {codec}")
     };
 
-    internal static PixelFormat MapPixelFormatFromFFmpeg(AVPixelFormat fmt) => fmt switch
+    internal static PixelFormat MapPixelFormatFromFFmpeg(AVPixelFormat fmt)
+        => TryMapPixelFormatFromFFmpeg(fmt, out PixelFormat format)
+            ? format
+            : throw new NotSupportedException($"不支持的视频像素格式: {fmt}。");
+
+    /// <summary>尝试把 FFmpeg 像素格式映射为中立像素格式；无法表示时返回 false。</summary>
+    /// <remarks>
+    /// 不得把未知格式默认标为 YUV420P：拷贝按真实布局进行，错误打标会让下游按 4:2:0 8-bit
+    /// 解释 4:2:2/4:4:4 或 10-bit 数据，产出损坏画面。无法表示时由调用方 fail-closed。
+    /// </remarks>
+    internal static bool TryMapPixelFormatFromFFmpeg(AVPixelFormat fmt, out PixelFormat format)
     {
-        AVPixelFormat.AV_PIX_FMT_YUV420P => PixelFormat.YUV420P,
-        AVPixelFormat.AV_PIX_FMT_YUV422P => PixelFormat.YUV422P,
-        AVPixelFormat.AV_PIX_FMT_YUV444P => PixelFormat.YUV444P,
-        AVPixelFormat.AV_PIX_FMT_NV12 => PixelFormat.NV12,
-        AVPixelFormat.AV_PIX_FMT_NV21 => PixelFormat.NV21,
-        AVPixelFormat.AV_PIX_FMT_P010LE => PixelFormat.P010,
-        AVPixelFormat.AV_PIX_FMT_P010BE => PixelFormat.P010,
-        AVPixelFormat.AV_PIX_FMT_YUV420P10LE => PixelFormat.YUV420P10,
-        AVPixelFormat.AV_PIX_FMT_YUV420P10BE => PixelFormat.YUV420P10,
-        AVPixelFormat.AV_PIX_FMT_BGRA => PixelFormat.BGRA32,
-        AVPixelFormat.AV_PIX_FMT_RGBA => PixelFormat.RGBA32,
-        AVPixelFormat.AV_PIX_FMT_RGB24 => PixelFormat.RGB24,
-        _ => PixelFormat.YUV420P
-    };
+        PixelFormat? mapped = fmt switch
+        {
+            AVPixelFormat.AV_PIX_FMT_YUV420P => PixelFormat.YUV420P,
+            AVPixelFormat.AV_PIX_FMT_YUV422P => PixelFormat.YUV422P,
+            AVPixelFormat.AV_PIX_FMT_YUV444P => PixelFormat.YUV444P,
+            AVPixelFormat.AV_PIX_FMT_NV12 => PixelFormat.NV12,
+            AVPixelFormat.AV_PIX_FMT_NV21 => PixelFormat.NV21,
+            AVPixelFormat.AV_PIX_FMT_P010LE => PixelFormat.P010,
+            AVPixelFormat.AV_PIX_FMT_P010BE => PixelFormat.P010,
+            AVPixelFormat.AV_PIX_FMT_YUV420P10LE => PixelFormat.YUV420P10,
+            AVPixelFormat.AV_PIX_FMT_YUV420P10BE => PixelFormat.YUV420P10,
+            AVPixelFormat.AV_PIX_FMT_BGRA => PixelFormat.BGRA32,
+            AVPixelFormat.AV_PIX_FMT_RGBA => PixelFormat.RGBA32,
+            AVPixelFormat.AV_PIX_FMT_RGB24 => PixelFormat.RGB24,
+            _ => null
+        };
+        format = mapped ?? default;
+        return mapped.HasValue;
+    }
 
     private static string GetErrorString(int errorCode)
     {
