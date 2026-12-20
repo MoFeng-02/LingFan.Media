@@ -108,6 +108,55 @@ public sealed class VideoFrameTests
         clone.Should().BeNull();
     }
 
+    /// <summary>
+    /// 带外部原生钉扎（DataOwner）时 TryClone fail-closed：克隆无法继承钉扎寿命，不得产出。
+    /// </summary>
+    [Fact]
+    public void TryClone_WithExternalDataOwner_ReturnsFalse()
+    {
+        var resource = Resource();
+        var owner = new DisposableOwner();
+        VideoFrame frame = new(4, 4, PixelFormat.YUV420P, resource,
+            TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(33), true,
+            colorInfo: null, rotationDegrees: 0, dataOwner: owner);
+
+        frame.TryClone(out VideoFrame? clone).Should().BeFalse();
+
+        clone.Should().BeNull();
+        resource.RefCount.Should().Be(1); // 未发生共享引用，不得虚增计数
+        owner.Disposed.Should().BeFalse(); // 钉扎仍归原帧
+    }
+
+    /// <summary>带 DataOwner 的就地共享（TryRetain）不受影响：同一包装仍持钉扎。</summary>
+    [Fact]
+    public void TryRetain_WithExternalDataOwner_Succeeds()
+    {
+        var resource = Resource();
+        VideoFrame frame = new(4, 4, PixelFormat.YUV420P, resource,
+            TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(33), true,
+            colorInfo: null, rotationDegrees: 0, dataOwner: new DisposableOwner());
+
+        frame.TryRetain().Should().BeTrue();
+
+        frame.AccessMode.Should().Be(FrameAccessMode.SharedReference);
+        resource.RefCount.Should().Be(2);
+    }
+
+    /// <summary>带 DataOwner 的深拷贝（TryCopy）不受影响：副本独立内存，不依赖钉扎。</summary>
+    [Fact]
+    public void TryCopy_WithExternalDataOwner_ProducesIndependentCopy()
+    {
+        var resource = Resource();
+        VideoFrame frame = new(4, 4, PixelFormat.YUV420P, resource,
+            TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(33), true,
+            colorInfo: null, rotationDegrees: 0, dataOwner: new DisposableOwner());
+
+        frame.TryCopy(out VideoFrame? copy).Should().BeTrue();
+
+        copy!.Resource.Should().NotBeSameAs(resource);
+        copy.DataOwner.Should().BeNull();
+    }
+
     /// <summary>TryCopy 产物独立拥有资源，源帧释放后副本仍可用。</summary>
     [Fact]
     public void TryCopy_ProducesIndependentResource()
@@ -223,5 +272,13 @@ public sealed class VideoFrameTests
         public void Dispose()
         {
         }
+    }
+
+    /// <summary>外部原生钉扎替身：记录释放，模拟 DataOwner 寿命。</summary>
+    private sealed class DisposableOwner : IDisposable
+    {
+        public bool Disposed { get; private set; }
+
+        public void Dispose() => Disposed = true;
     }
 }
