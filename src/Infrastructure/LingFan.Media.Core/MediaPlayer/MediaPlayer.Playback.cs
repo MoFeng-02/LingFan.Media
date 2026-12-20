@@ -62,8 +62,13 @@ public sealed partial class MediaPlayer
         catch (Exception ex)
         {
             _logger.LogError(ex, "播放失败");
-            ErrorOccurred?.Invoke(this, new MediaErrorEventArgs(
-                MediaErrorCode.Unknown, "播放失败", ex));
+            // 状态与管线对齐：播放失败不能留在原状态标签（管线可能已半启动），
+            // 与其余故障路径同口径收敛到 Error，调用方据此知道播放未成立。
+            var errorArgs = new MediaErrorEventArgs(
+                MediaErrorCode.Unknown, "播放失败", ex, isFatal: true);
+            _controller.OnError(errorArgs);
+            ErrorOccurred?.Invoke(this, errorArgs);
+            TransitionState(MediaState.Error);
         }
     }
 

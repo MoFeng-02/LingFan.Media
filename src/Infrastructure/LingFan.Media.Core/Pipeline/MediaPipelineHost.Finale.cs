@@ -130,8 +130,12 @@ public sealed partial class MediaPipelineHost
     }
 
     /// <summary>
-    /// 分离管线（释放引用）。
+    /// 分离管线（先退订事件再释放引用）。
     /// </summary>
+    /// <remarks>
+    /// 必须先退订：否则旧管线晚到的 Completed/Faulted 仍送达本宿主，
+    /// 经 PlaybackFaulted 污染复用本播放器的新会话状态。
+    /// </remarks>
     public void Detach()
     {
         lock (_completionLock)
@@ -139,6 +143,16 @@ public sealed partial class MediaPipelineHost
             _durationFinaleTimer?.Dispose();
             _durationFinaleTimer = null;
             _durationFinaleEnabled = false;
+        }
+        if (_videoPipeline != null)
+        {
+            _videoPipeline.Completed -= OnPipelineCompleted;
+            _videoPipeline.Faulted -= OnPipelineFaulted;
+        }
+        if (_audioPipeline != null)
+        {
+            _audioPipeline.Completed -= OnPipelineCompleted;
+            _audioPipeline.Faulted -= OnPipelineFaulted;
         }
         _videoPipeline = null;
         _audioPipeline = null;

@@ -227,6 +227,19 @@ public sealed partial class MediaPlayer : IMediaPlayer
                 enabled: _mode == ProcessingMode.RealTime);
     }
 
+    /// <summary>
+    /// 回灌 Open 前配置的本地设置（模式/音量/静音/倍速）到新会话的时钟与输出。
+    /// 直用 <see cref="MediaPlayerFactory"/> 创建的调用方不经 Fallback 层的 ApplyLocalSettings，
+    /// Open 装配完成后必须自行回灌，否则先于 Open 的设置在新会话上静默丢失。
+    /// </summary>
+    private void ApplyLocalSettings()
+    {
+        ApplyMode();
+        Volume = _volume;
+        IsMuted = _isMuted;
+        PlaybackRate = _playbackRate;
+    }
+
     /// <inheritdoc />
     public IMediaSession? Session => _session;
 

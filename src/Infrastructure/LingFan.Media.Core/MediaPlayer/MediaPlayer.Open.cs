@@ -272,8 +272,9 @@ public sealed partial class MediaPlayer
             // 13. 就绪
             TransitionState(MediaState.Idle);
 
-            // 13.5 应用处理模式（同步器 / 音频输出已就绪；确保 Open 前设置的 Mode 生效）
-            ApplyMode();
+            // 13.5 回灌本地设置（模式/音量/静音/倍速）：同步器/音频输出/时钟已就绪，
+            // 确保 Open 前设置的值在新会话生效（直用工厂的调用方不经 Fallback 层回灌）。
+            ApplyLocalSettings();
 
             // 14. 启动位置定时器（33ms = ~30fps）
             _positionTimer = new Timer(OnPositionTimer, null,

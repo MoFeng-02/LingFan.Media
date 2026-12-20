@@ -56,6 +56,18 @@ public sealed partial class MediaPipelineHost
     /// <param name="subtitle">字幕处理器（可为 null）。</param>
     public void Attach(VideoPipeline? video, AudioPipeline? audio, SubtitleProcessor? subtitle = null)
     {
+        // 重绑定前先退订旧管线（与 Detach 对称）：旧管线晚到事件不得送达本宿主。
+        if (_videoPipeline != null)
+        {
+            _videoPipeline.Completed -= OnPipelineCompleted;
+            _videoPipeline.Faulted -= OnPipelineFaulted;
+        }
+        if (_audioPipeline != null)
+        {
+            _audioPipeline.Completed -= OnPipelineCompleted;
+            _audioPipeline.Faulted -= OnPipelineFaulted;
+        }
+
         _videoPipeline = video;
         _audioPipeline = audio;
         _subtitleProcessor = subtitle;
@@ -73,6 +85,10 @@ public sealed partial class MediaPipelineHost
     /// </summary>
     private void OnPipelineFaulted(object? sender, Exception ex)
     {
+        // 只受理当前绑定管线的故障：与退订互为纵深防御，旧管线晚到故障（退订竞态）不得污染新会话。
+        if (!ReferenceEquals(sender, _videoPipeline) && !ReferenceEquals(sender, _audioPipeline))
+            return;
+
         // 故障后压制时长收尾门控：避免宽限到期把故障管线强制按「自然完成」收尾。
         lock (_completionLock)
         {
