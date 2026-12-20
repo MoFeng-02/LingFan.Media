@@ -61,6 +61,11 @@ public sealed partial class VideoPipeline
         // 重播正确性：若本次 Start 是从自然排干(Ended)态重启，必须清零自然完成标志，
         // 否则残留 true 会在后续 Stop/Dispose 的 finally 中误触发 Completed -> 错误发出 Ended。
         _completedNaturally = false;
+        // 停止意图随新一轮启动清零：上一轮的 Stop 不得压制本轮的自然完成。
+        lock (_finaleStateLock)
+        {
+            _stopRequested = false;
+        }
 
         // A/V 同步诊断：每轮开播重置计数，重新抓取起始帧偏移（重播/恢复也重置）。
         _presentCount = 0;
@@ -129,8 +134,15 @@ public sealed partial class VideoPipeline
     /// </summary>
     public void Stop()
     {
-        _isRunning = false;
-        _isPaused = false;
+        lock (_finaleStateLock)
+        {
+            // 停止意图先于取消/关队列登记：呈现循环可能已通过本轮取消检查，随后看到
+            // Stop 关闭的帧队列而把「队空+已关闭」误判为自然完成。Completed 触发在
+            // 同一把锁内校验本标志，停止与自然完成的判定就此原子化。
+            _stopRequested = true;
+            _isRunning = false;
+            _isPaused = false;
+        }
         _cts.Cancel();
         // 解码循环可能在取消生效前已从包通道读到「通道关闭」并进入 EOS 排空分支——
         // 排空的 EnqueueAsync 不响应取消（通道关闭后写入立即返回），会持续入队直到解码器排干。
@@ -173,6 +185,9 @@ public sealed partial class VideoPipeline
     // 时长收尾意图标志与互斥（FinishAtDuration 可被定时器重复调用，只受理一次）。
     private volatile bool _finalePending;
     private readonly object _finaleStateLock = new();
+    // 用户停止/释放意图（受 _finaleStateLock 保护）：置位后本轮不得再触发 Completed。
+    // 新一轮启动（StartCore）与定位复位（ResetForSeekAsync）清零。
+    private bool _stopRequested;
 
     /// <summary>
     /// 释放管线资源（解码锁和 CTS）。
@@ -207,6 +222,10 @@ public sealed partial class VideoPipeline
         if (_pipelineTask != null && Task.CurrentId == _pipelineTask.Id) return;
         if (_decodeTask != null && Task.CurrentId == _decodeTask.Id) return;
 
+        lock (_finaleStateLock)
+        {
+            _stopRequested = true;
+        }
         _isRunning = false;
         _isPaused = false;
         _cts.Cancel();

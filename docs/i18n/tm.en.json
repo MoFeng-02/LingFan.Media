@@ -1522,9 +1522,9 @@
     },
     "3493dd6d7670e4c048d7e4dd5d7edf18c22e247b": {
       "src": "true 暂停内部时钟与帧交付；false 恢复。",
-      "dst": "true Pauses internal clock and frame delivery; false to recover.",
+      "dst": "true pauses the internal clock and frame delivery; false resumes.",
       "engine": "edge-free",
-      "reviewed": false
+      "reviewed": true
     },
     "34bca322708e390f2b50130fd8d8c9bbc71dd1ea": {
       "src": "流的可定位地址（文件路径或网络 URL）；无法以地址方式打开时为 null。",
@@ -1810,9 +1810,9 @@
     },
     "3ec9f5a0875c73928fdd1976d5334ac371e948b2": {
       "src": "可选能力：内部自带播放时钟的解封装器（如 VLC 一体化解封装+解码）的暂停透传。",
-      "dst": "Optional capability: Pause pass-through of decapsulators with built-in playback clocks (such as VLC integrated decapsulation + decoding).",
+      "dst": "Optional capability: pause pass-through for demuxers that carry their own playback clock (e.g., VLC's integrated demuxer + decoder).",
       "engine": "edge-free",
-      "reviewed": false
+      "reviewed": true
     },
     "3eefc511c45096742479a140f7b1602a24c3cd17": {
       "src": "归还帧实例到池中。",
@@ -1912,9 +1912,9 @@
     },
     "43dd0439962371a303cef411467b33e92c2f8897": {
       "src": "拉式解封装器（FFmpeg/MF 等）无需此能力：暂停由缓冲层停止读取天然实现，内部无自走时钟。\n回调推帧且内部时钟自走的后端必须透传暂停，否则暂停期内部继续解码丢帧、恢复时时间线跳前。\n\n播放器在 Pause/Play 路径经 pattern matching 探测并调用；实现须幂等（重复同态调用无副作用）。",
-      "dst": "Pull-type decapsulators (such as FFmpeg/MF) do not require this capability: pause is naturally implemented by the buffer layer to stop reading, and there is no internal self-propelling clock.\nThe backend that pulls back frames and the internal clock runs automatically must pause through transmission; otherwise, during the pause period, the internal decoding continues to lose frames, and the timeline jumps forward during recovery.\n\nThe player detects and calls the Pause/Play path via pattern matching; Implement whiskerial idempotence (repeating homomorphic calls without side effects).",
+      "dst": "Pull-style demuxers (FFmpeg/MF, etc.) do not need this capability: pausing is naturally achieved by the buffer layer ceasing to read, and there is no free-running internal clock.\nBackends that deliver frames via callbacks and whose internal clock free-runs must pass pause through; otherwise they keep decoding and dropping frames while paused, and the timeline jumps ahead on resume.\n\nThe player probes for this capability via pattern matching on the Pause/Play path and calls it; implementations must be idempotent (repeated calls with the same state have no side effects).",
       "engine": "edge-free",
-      "reviewed": false
+      "reviewed": true
     },
     "43e62f1091a5de698a1c86c1eb7296b743ea102a": {
       "src": "定位后的新读取位置（绝对字节偏移）。",
@@ -2482,9 +2482,9 @@
     },
     "551743bb3d5362c37bdbfbfdf340f9d3817792ee": {
       "src": "设置内部播放时钟的暂停态。",
-      "dst": "Set the pause state of the internal playback clock.",
+      "dst": "Sets the pause state of the internal playback clock.",
       "engine": "edge-free",
-      "reviewed": false
+      "reviewed": true
     },
     "5536b702dbc0d900eb2d265b5277319d5df2c38a": {
       "src": "缓冲目标时长（网络流）。",
@@ -6200,6 +6200,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "d9cbf89d50cfacf7d97412a5da836c801e738e74": {
+      "src": "**停止语义**：只下发停止请求并返回已完成的 Task，**忽略 `ct`**，也不等待解码/渲染线程真正退出——停止是异步完成的。保留该参数，使「等待式停止」落地时不破坏签名。\n\n**停止效果**：终止缓冲预读并清空缓冲（停止后不再读包 refill）；时钟归零。停止后再次 `PlayAsync` 从头重播（与 Ended 重播同编排）。\n\n因此调用方不得把本方法返回视为「管线线程已停」的凭据；需要该保证时应自行等待或重新 `OpenAsync`。",
+      "dst": "**Stop semantics**: only issues a stop request and returns an already-completed Task. It **ignores `ct`** and does not wait for decode/render threads to actually exit — stopping completes asynchronously. The parameter is retained so that a future \"waiting stop\" can land without breaking the signature.\n\n**Stop effects**: terminates buffer prefetching and clears the buffers (no further packet reads after stop); the clock is reset to zero. Calling `PlayAsync` after stop replays from the beginning (same orchestration as replay from Ended).\n\nCallers therefore must not treat this method's return as proof that \"pipeline threads have stopped\"; when that guarantee is needed, wait explicitly or call `OpenAsync` again.",
+      "engine": "edge-free",
+      "reviewed": true
+    },
     "d9f634f1bcdbf897151aa9d248281d34ba279d0f": {
       "src": "是否直播流。",
       "dst": "Whether it is a live stream.",
@@ -7255,6 +7261,12 @@
       "dst": "DRM format modifiers (all 64-bit). composed NV12 Single object sharing. 0 means linear/unspecified.",
       "engine": "edge-free",
       "reviewed": false
+    },
+    "ffa44ae58b4aa1649af2daf9e0712f0293721445": {
+      "src": "**前置条件**：媒体源须已成功打开，且状态处于就绪（Idle）/Paused/Stopped/Ended；未打开、Opening/Buffering/Error 态调用抛 `InvalidOperationException`（不启动管线、不改状态）。\n\n**重播语义**：Ended/Stopped 态调用从头重播（回绕定位到起点、复位并重启管线）；Paused 态调用从暂停点恢复。\n\n**幂等**：Playing 态重复调用直接返回，不重启管线。\n\n**失败语义**：守卫拒绝抛异常（不发错误事件）；启动过程中的失败经 `ErrorOccurred` 上报、不抛出。",
+      "dst": "**Preconditions**: the media source must be successfully opened and the state must be ready (Idle)/Paused/Stopped/Ended. Calling while unopened or in Opening/Buffering/Error throws `InvalidOperationException` (no pipeline started, no state changed).\n\n**Replay semantics**: calling from Ended/Stopped replays from the beginning (rewinds to the start, resets and restarts the pipelines); calling from Paused resumes at the pause point.\n\n**Idempotence**: repeated calls while Playing return immediately without restarting the pipelines.\n\n**Failure semantics**: guard rejections throw (no error event); failures during startup are reported via `ErrorOccurred` and are not thrown.",
+      "engine": "edge-free",
+      "reviewed": true
     },
     "ffb34a5f9e24eb860633be4b7aa88cee1d78db0e": {
       "src": "输出采样格式（null 表示使用源格式）。",

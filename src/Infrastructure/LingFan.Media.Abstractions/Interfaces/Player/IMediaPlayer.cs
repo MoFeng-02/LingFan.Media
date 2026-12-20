@@ -22,6 +22,7 @@ public interface IMediaPlayer : IDisposable, IAsyncDisposable
     /// <summary>开始播放（纯内存状态转换，无 CT）。</summary>
     /// <remarks>
     /// <para><b>前置条件</b>：媒体源须已成功打开，且状态处于就绪（Idle）/Paused/Stopped/Ended；未打开、Opening/Buffering/Error 态调用抛 <see cref="InvalidOperationException"/>（不启动管线、不改状态）。</para>
+    /// <para><b>重播语义</b>：Ended/Stopped 态调用从头重播（回绕定位到起点、复位并重启管线）；Paused 态调用从暂停点恢复。</para>
     /// <para><b>幂等</b>：Playing 态重复调用直接返回，不重启管线。</para>
     /// <para><b>失败语义</b>：守卫拒绝抛异常（不发错误事件）；启动过程中的失败经 <see cref="ErrorOccurred"/> 上报、不抛出。</para>
     /// </remarks>
@@ -35,6 +36,7 @@ public interface IMediaPlayer : IDisposable, IAsyncDisposable
     /// <summary>停止播放。不阻塞、不等待管线线程退出；<paramref name="ct"/> 当前不受理（保留位）。</summary>
     /// <remarks>
     /// <para><b>停止语义</b>：只下发停止请求并返回已完成的 Task，<b>忽略 <paramref name="ct"/></b>，也不等待解码/渲染线程真正退出——停止是异步完成的。保留该参数，使「等待式停止」落地时不破坏签名。</para>
+    /// <para><b>停止效果</b>：终止缓冲预读并清空缓冲（停止后不再读包 refill）；时钟归零。停止后再次 <see cref="PlayAsync"/> 从头重播（与 Ended 重播同编排）。</para>
     /// <para>因此调用方不得把本方法返回视为「管线线程已停」的凭据；需要该保证时应自行等待或重新 <see cref="OpenAsync"/>。</para>
     /// </remarks>
     /// <param name="ct">取消令牌（保留位，当前实现不受理，见 remarks）。</param>

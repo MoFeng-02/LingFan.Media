@@ -165,6 +165,14 @@ public sealed partial class VideoPipeline
                     {
                         ReturnFrame(decodedFrame);
                     }
+                    catch (ChannelClosedException)
+                    {
+                        // 帧队列被收尾/停止关闭（时长收尾先关队列、后取消令牌）：入队失败是
+                        // 正常退场而非解码故障——不走故障通道（否则自然收尾被误报 Error）。
+                        // 帧所有权未随入队转移，归还防池壳泄漏。
+                        ReturnFrame(decodedFrame);
+                        break;
+                    }
                 }
             }
         }

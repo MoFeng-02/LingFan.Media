@@ -57,11 +57,13 @@ Task PlayAsync();
 
 Start playback (pure memory state transition, no CT).
 
-**Prerequisites**: The media source must have been successfully opened and be in Idle/Paused/Stopped/Ended status; Not open, Opening/Buffering/Error state calls throw `InvalidOperationException` (no pipeline started, no state changed).
+**Preconditions**: the media source must be successfully opened and the state must be ready (Idle)/Paused/Stopped/Ended. Calling while unopened or in Opening/Buffering/Error throws `InvalidOperationException` (no pipeline started, no state changed).
 
-**Idempotent** :P laying state repeatedly calls and returns directly without restarting the pipeline.
+**Replay semantics**: calling from Ended/Stopped replays from the beginning (rewinds to the start, resets and restarts the pipelines); calling from Paused resumes at the pause point.
 
-**Failure Semantics**: Guards refuse to throw exceptions (no error events); Failures during startup are reported by `ErrorOccurred` and not thrown.
+**Idempotence**: repeated calls while Playing return immediately without restarting the pipelines.
+
+**Failure semantics**: guard rejections throw (no error event); failures during startup are reported via `ErrorOccurred` and are not thrown.
 
 **Returns**: Represents the task that plays the start operation; Failures during startup are reported by `ErrorOccurred`.
 
@@ -83,9 +85,11 @@ Task StopAsync(CancellationToken ct = default);
 
 Stop playing. No blocking, no waiting for pipeline threads to exit; `ct` Currently not accepted (reserved bit).
 
-**Stop Semantics**: Only a stop request is issued and a completed Task is returned, **ignoring `ct`** and not waiting for the decoding/rendering thread to actually exit — the stop is completed asynchronously. Keep this parameter so that the signature is not broken when "waiting stop" is landed.
+**Stop semantics**: only issues a stop request and returns an already-completed Task. It **ignores `ct`** and does not wait for decode/render threads to actually exit — stopping completes asynchronously. The parameter is retained so that a future "waiting stop" can land without breaking the signature.
 
-Therefore, the caller must not return this method as a credential that is considered "the pipeline thread has stopped"; If you need this guarantee, you should wait or re-enter `OpenAsync`.
+**Stop effects**: terminates buffer prefetching and clears the buffers (no further packet reads after stop); the clock is reset to zero. Calling `PlayAsync` after stop replays from the beginning (same orchestration as replay from Ended).
+
+Callers therefore must not treat this method's return as proof that "pipeline threads have stopped"; when that guarantee is needed, wait explicitly or call `OpenAsync` again.
 
 **Parameters**
 
