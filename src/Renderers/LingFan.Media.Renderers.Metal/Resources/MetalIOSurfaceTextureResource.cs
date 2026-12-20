@@ -17,11 +17,14 @@ namespace LingFan.Media.Renderers.Metal;
 /// <see cref="ChromaTextureHandle"/> 供 NV12 色度平面采样（非 NV12 为 Zero）。</para>
 /// <para><b>回读</b>：<see cref="ReadbackToCpu"/> 经 blit 到共享存储中转纹理后 CPU 读取；
 /// NV12 以 BT.601 video-range 整数近似转 BGRA（诊断口径，与探针家族一致，不作色彩基准）。</para>
-/// <para><b>生命周期</b>：Dispose 释放两个 CVMetalTexture 包装、MTLTexture 引用与 IOSurface 引用；
+/// <para><b>生命周期</b>：计数归零时释放两个 CVMetalTexture 包装、MTLTexture 引用与 IOSurface 引用；
 /// 纹理解包在构造内完成，构造失败即抛（调用方回落软解）。</para>
+/// <para><b>引用计数</b>：实现 <see cref="IShareableFrameResource"/>——托管原子计数门控底层释放：
+/// 创建持有一份，TryRetain 加一、Release 减一，归零才释放全部原生引用与源缓冲钉扎。
+/// 下游（AI 推理 / 特效 / 分析）可 Retain/Clone 跨回调零拷贝持有，最后一份释放才真正归还。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，零反射；全部经 Apple.Shared [LibraryImport] 绑定。</para>
 /// </remarks>
-public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource
+public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource, IShareableFrameResource
 {
     private readonly nint _ioSurface;      // 自有 +1（CFRetain）
     private readonly nint _pixelBuffer;    // 自有 +1（由 IOSurface 包装出的 CVPixelBuffer，CVMetalTextureCache 的源图像）
@@ -32,6 +35,8 @@ public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource
     private readonly nint _device;         // 借入（生产者持有，不释放）
     private readonly nint _queue;          // 借入（生产者持有，不释放；回读命令提交用）
     private readonly IDisposable? _lifetimeOwner; // 帧存储钉扎所有者（解码池缓冲；随本资源释放）
+    private int _refCount = 1;
+    private Action? _onLastRelease;
     private bool _disposed;
 
     /// <summary>自报 GPU API：Metal（IOSurface 经 CVMetalTexture 导入后的 MTLTexture）。</summary>
@@ -47,7 +52,7 @@ public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource
     public PixelFormat Format { get; }
 
     /// <inheritdoc/>
-    public IntPtr NativeTextureHandle => _texY;
+    public IntPtr NativeTextureHandle => _disposed ? nint.Zero : _texY;
 
     /// <inheritdoc/>
     public int SubresourceIndex => 0;
@@ -155,12 +160,46 @@ public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource
         return Format == PixelFormat.NV12 ? ReadbackNv12() : ReadbackBgra();
     }
 
-    /// <inheritdoc/>
-    public void Dispose()
+    /// <summary>当前引用计数（1=仅创建者；&gt;1=存在共享引用；0=已释放）。</summary>
+    public int RefCount => System.Threading.Volatile.Read(ref _refCount);
+
+    /// <summary>增加一份共享引用（原子）。已释放返回 false。</summary>
+    public bool TryRetain()
     {
-        if (_disposed) return;
+        int cur;
+        do
+        {
+            cur = System.Threading.Volatile.Read(ref _refCount);
+            if (cur <= 0) return false;
+        } while (System.Threading.Interlocked.CompareExchange(ref _refCount, cur + 1, cur) != cur);
+        return true;
+    }
+
+    /// <summary>释放一份引用（原子）。归零才释放全部原生引用并触发归零续体。</summary>
+    public bool Release()
+    {
+        int cur;
+        do
+        {
+            cur = System.Threading.Volatile.Read(ref _refCount);
+            if (cur <= 0) return false;
+        } while (System.Threading.Interlocked.CompareExchange(ref _refCount, cur - 1, cur) != cur);
+        if (cur - 1 == 0) ReleaseUnderlying();
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public void SetLastReleaseCallback(Action callback) => _onLastRelease = callback;
+
+    /// <inheritdoc/>
+    /// <remarks>释放创建者那份引用（等价 <see cref="Release"/>；归零才释放底层）。</remarks>
+    public void Dispose() => Release();
+
+    private void ReleaseUnderlying()
+    {
         _disposed = true;
         ReleaseAll();
+        _onLastRelease?.Invoke();
     }
 
     private void ReleaseAll()
