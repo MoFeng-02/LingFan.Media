@@ -12,6 +12,8 @@
 
 	<ItemGroup>
 		<ProjectReference Include="..\..\Infrastructure\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
+		<!-- GPU 帧所有权验收检查器经无头帧处理 Sink 订阅帧事件（只依赖中立消费层，不依赖渲染器/后端） -->
+		<ProjectReference Include="..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
 	</ItemGroup>
 
 </Project>

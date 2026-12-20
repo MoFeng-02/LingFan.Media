@@ -1,4 +1,5 @@
 using LingFan.Media.Abstractions;
+using ProbeShared;
 
 namespace PlaybackProbe;
 
@@ -124,23 +125,6 @@ internal static partial class Program
     {
         GpuRetainChecker? checker = sinks.RetainChecker;
         if (checker is null) return;
-
-        checker.Finish();   // 释放末尾克隆，保证引用对账闭合（只释放不回读）
-        var (cloned, verified, released, fail) = checker.Counts;
-        Console.WriteLine();
-        Console.WriteLine("=== GPU 帧所有权验收（TryClone 跨回调零拷贝持有）===");
-        Console.WriteLine($"克隆 GPU 帧  : {cloned}");
-        Console.WriteLine($"跨回调校验   : {verified}   释放 : {released}   失败 : {fail}");
-        if (checker.FirstError != null) Console.WriteLine($"首条失败原因 : {checker.FirstError}");
-        bool leaked = cloned != released;
-        // fail 优先：有 GPU 帧但 TryClone/校验失败时不得误报「无 GPU 帧可测」。
-        string verdict = fail > 0
-            ? $"判定         : FAIL——{fail} 帧所有权验收失败（{(leaked ? $"引用泄漏 克隆{cloned}≠释放{released}" : "不可共享/持有失效/校验失败")}）"
-            : cloned == 0
-                ? "判定         : 无 GPU 帧可测（本次未产生 GPU 视频帧）"
-                : leaked
-                    ? $"判定         : FAIL——引用泄漏（克隆 {cloned} ≠ 释放 {released}）"
-                    : "判定         : PASS——GPU 帧可 Clone 跨回调零拷贝持有，句柄未变、像素有效，引用全部归还";
-        Console.WriteLine(verdict);
+        checker.PrintReport();   // 收尾对账 + 判定（探针共享底座唯一实现）
     }
 }

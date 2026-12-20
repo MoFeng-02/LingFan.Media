@@ -11,6 +11,7 @@ using LingFan.Media.Renderers.D3D11;
 using LingFan.Media.Sources;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ProbeShared;
 
 namespace FfmpegPlaybackProbe;
 
@@ -49,6 +50,7 @@ internal static partial class Program
 
         bool verbose = args.Contains("-v") || args.Contains("--verbose");
         bool useHw = args.Contains("--hw");
+        bool gpuRetain = args.Contains("--gpu-retain");
         string? file = ParseOption(args, "--file") ?? ResolveDefaultMedia();
 
         Console.WriteLine("=== LingFan.Media FFmpeg 后端最小播放验证（生产链路） ===");
@@ -154,6 +156,9 @@ internal static partial class Program
         var player = sp.GetRequiredService<IMediaPlayer>();
         Trace("DI：GetRequiredService<IMediaPlayer> OK");
 
+        // --gpu-retain：GPU 帧所有权验收（回调内 TryClone 跨回调零拷贝持有，探针共享底座实现）。
+        GpuRetainChecker? retainChecker = gpuRetain ? new GpuRetainChecker(player) : null;
+
         // ---- 视频观测量 ----
         long videoFrames = 0;          // 累计交付（呈现）帧数
         long gpuZeroCopyFrames = 0;    // 其中 GPU 纹理（零拷贝）帧数
@@ -249,6 +254,8 @@ internal static partial class Program
                 Console.WriteLine("  （未启用 --hw：本跑为软件解码，验证后端基础链路。零拷贝需加 --hw。）");
             }
             Console.WriteLine();
+
+            retainChecker?.PrintReport();
         }
         catch (Exception ex)
         {
@@ -259,6 +266,7 @@ internal static partial class Program
         }
         finally
         {
+            retainChecker?.Dispose();
             await player.DisposeAsync();
             await Task.Delay(500);
         }

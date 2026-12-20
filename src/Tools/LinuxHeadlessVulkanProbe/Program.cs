@@ -14,6 +14,7 @@ using LingFan.Media.Sources;
 using LingFan.Media.Outputs.OpenAL;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ProbeShared;
 
 namespace LinuxHeadlessVulkanProbe;
 
@@ -22,6 +23,7 @@ namespace LinuxHeadlessVulkanProbe;
 /// 用 VulkanRenderer(X11 Surface) 真上屏 present，统计 vulkanPresentCount / GPU 纹理帧 / CPU 帧 / 丢帧。
 /// 证明「ffmpeg 解码 -> Vulkan 渲染 present」在 Linux 无头环境（无物理显示器、非 WSLg GUI）可闭环。
 /// 注意：渲染器 Linux Attach 要求 X11WindowHandle（窗口表面）；Xvfb 提供虚拟 X 显示，不是 WSLg。
+/// 可选 --gpu-retain：回调内 TryClone 跨回调持有 GPU 帧，验收零拷贝所有权（探针共享检查器）。
 /// </summary>
 internal static class Program
 {
@@ -50,6 +52,7 @@ internal static class Program
         string? file = ParseOption(args, "--file") ?? "Resources/Video/m1.mp4";
         bool verbose = args.Contains("-v") || args.Contains("--verbose");
         bool useHw = args.Contains("--hw");
+        bool gpuRetain = args.Contains("--gpu-retain");
         double seconds = ParseDouble(args, "--seconds") ?? 10.0;
         int winW = (int)(ParseDouble(args, "--window-w") ?? 1280);
         int winH = (int)(ParseDouble(args, "--window-h") ?? 720);
@@ -100,6 +103,9 @@ internal static class Program
 
         await using var sp = services.BuildServiceProvider();
         var player = sp.GetRequiredService<IMediaPlayer>();
+
+        // --gpu-retain：GPU 帧所有权验收（回调内 TryClone 跨回调零拷贝持有，探针共享底座实现）。
+        GpuRetainChecker? retainChecker = gpuRetain ? new GpuRetainChecker(player) : null;
 
         // —— 建立 X11 窗口（Xvfb 提供 Display） ——
         X11Native.XInitThreads();
@@ -171,6 +177,12 @@ internal static class Program
         catch (OperationCanceledException) { /* 时间到 */ }
 
         await player.StopAsync();
+        // 所有权验收报告须在渲染器/设备释放前收尾：末尾克隆的释放会销毁 VkImage（设备须仍存活）。
+        if (retainChecker is not null)
+        {
+            retainChecker.PrintReport();
+            retainChecker.Dispose();
+        }
         await renderer.DisposeAsync();
         CleanupX11(display, window);
 

@@ -1,5 +1,6 @@
 using LingFan.Media.Abstractions;
 using LingFan.Media.Consumers;
+using ProbeShared;
 
 namespace PlaybackProbe;
 
