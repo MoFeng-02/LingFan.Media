@@ -22,7 +22,7 @@ internal sealed class LocalRangeHttpServer : IAsyncDisposable
     /// <summary>服务器媒体 URL（<c>http://127.0.0.1:&lt;临时端口&gt;/media</c>）。</summary>
     public string Url { get; }
 
-    /// <summary>已处理的请求快照（按完成顺序）。</summary>
+    /// <summary>已处理请求的快照（按接收顺序）。响应写出前登记：客户端观察到响应时记录必已存在。</summary>
     public IReadOnlyList<RequestRecord> Requests
     {
         get
@@ -106,9 +106,9 @@ internal sealed class LocalRangeHttpServer : IAsyncDisposable
 
                 if (!string.Equals(method, "GET", StringComparison.OrdinalIgnoreCase))
                 {
+                    Record(method, rangeHeader, 405);
                     await WriteResponseAsync(stream, 405, "Method Not Allowed", ReadOnlyMemory<byte>.Empty, null)
                         .ConfigureAwait(false);
-                    Record(method, rangeHeader, 405);
                     return;
                 }
 
@@ -119,9 +119,9 @@ internal sealed class LocalRangeHttpServer : IAsyncDisposable
                 {
                     if (!TryParseRange(rangeHeader, _body.Length, out start, out end))
                     {
+                        Record(method, rangeHeader, 416);
                         await WriteResponseAsync(stream, 416, "Range Not Satisfiable", ReadOnlyMemory<byte>.Empty,
                             $"bytes */{_body.Length}").ConfigureAwait(false);
-                        Record(method, rangeHeader, 416);
                         return;
                     }
                     partial = true;
@@ -129,13 +129,15 @@ internal sealed class LocalRangeHttpServer : IAsyncDisposable
 
                 int length = (int)(end - start + 1);
                 int status = partial ? 206 : 200;
+                // 先登记再写响应：客户端可能收完响应立即断言（记录须已存在），
+                // 也可能提前断开使写出抛异常（写后登记会永久丢失该记录）。
+                Record(method, rangeHeader, status);
                 await WriteResponseAsync(
                     stream,
                     status,
                     partial ? "Partial Content" : "OK",
                     _body.AsMemory((int)start, length),
                     partial ? $"bytes {start}-{end}/{_body.Length}" : null).ConfigureAwait(false);
-                Record(method, rangeHeader, status);
             }
             catch (IOException)
             {
