@@ -84,8 +84,10 @@ jobs:
           Write-Host "FFmpeg 共享库目录：$libDir"
           "LINGFAN_FFMPEG_LIB_DIR=$libDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # GPUShare.Android 多目标 net10.0;net10.0-android：CI Linux 腿不装 android workload，
+      # 以全局属性把图内唯一多目标工程裁剪为 net10.0（等价于其非 android RID 裁剪条件）。
       - name: Build Linux headless OpenGL probe
-        run: dotnet build src/Tools/LinuxHeadlessOpenGlProbe/LinuxHeadlessOpenGlProbe.csproj -c Release
+        run: dotnet build src/Tools/LinuxHeadlessOpenGlProbe/LinuxHeadlessOpenGlProbe.csproj -c Release -p:TargetFrameworks=net10.0
 
       # 软解 CPU 帧 -> GL 上传 -> llvmpipe 软件光栅 -> EGL X11 上屏；
       # 探针运行期间每 100ms 捕获一次根窗口（样本整秒前 100ms 为黄色横条，密集采样必命中）。
