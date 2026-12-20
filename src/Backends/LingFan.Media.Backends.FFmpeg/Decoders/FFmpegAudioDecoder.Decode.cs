@@ -59,10 +59,7 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
                 throw new InvalidOperationException($"av_new_packet 失败: {GetErrorString(allocRet)} (code={allocRet})");
             packet.Data.Span.CopyTo(new Span<byte>(pkt->data, packet.Data.Length));
             // 防御 time_base.num==0 导致 av_q2d 返回 0 -> 除以零产生 Infinity/NaN
-            double timeBase = _tbSeconds;
-            pkt->pts = timeBase > 0
-                ? (long)(packet.Timestamp.TotalSeconds / timeBase)
-                : FF.AV_NOPTS_VALUE;
+            pkt->pts = FFmpegTimestamp.ToStreamUnits(packet.Timestamp, _tbSeconds);
 
             int ret = FF.avcodec_send_packet(ctx, pkt);
             if (ret < 0 && ret != EAGAIN)

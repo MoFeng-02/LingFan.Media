@@ -99,9 +99,21 @@ internal unsafe struct AVSubtitleRect
 }
 
 /// <summary>
-/// 编解码上下文（严格对齐 libavcodec/avcodec.h，FFmpeg 5.0+ 布局）。
-/// 仅镜像至 ch_layout（读取止于此），其后字段（frame_size 等）不读，截断安全。
-/// intra_dc_precision 等 FF_API 字段在 5.0+ 已移除，按当前 ABI 省略。
+/// 编解码器描述符（libavcodec/codec_desc.h）。只读取前两个字段（<see cref="id"/> 与 <see cref="type"/>），
+/// 其余字段不访问；描述符由 libavcodec 静态持有，调用方不释放。
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct AVCodecDescriptor
+{
+    public AVCodecID id;
+    public AVMediaType type;
+}
+
+/// <summary>
+/// 编解码上下文（严格对齐 libavcodec/avcodec.h，FFmpeg 8.x / 9.x 布局）。
+/// 字段须与头文件逐项对应：8.x/9.x 仍保留的 FF_API 字段（如 <c>intra_dc_precision</c>）不可省略，
+/// 否则 <c>sample_rate</c>/<c>sample_fmt</c> 会错位到相邻字段，而 <c>ch_layout</c> 之后的字段
+/// 因对齐回正使既有哨兵自测看不出来。
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct AVCodecContext
@@ -167,6 +179,7 @@ internal unsafe struct AVCodecContext
     public IntPtr intra_matrix;        // uint16_t*
     public IntPtr inter_matrix;        // uint16_t*
     public IntPtr chroma_intra_matrix; // uint16_t*
+    public int intra_dc_precision;     // FF_API_INTRA_DC_PRECISION（8.x/9.x 仍存在，不可省略）
     public int mb_lmin;
     public int mb_lmax;
     public int bidir_refine;

@@ -274,11 +274,11 @@ internal sealed class FFmpegSubtitleDecoder : ISubtitleDecoder
 
     private static AVCodecID MapSubtitleCodecToFFmpeg(SubtitleCodec codec) => codec switch
     {
-        SubtitleCodec.SRT => AVCodecID.AV_CODEC_ID_SUBRIP,
-        SubtitleCodec.ASS => AVCodecID.AV_CODEC_ID_ASS,
-        SubtitleCodec.WebVTT => AVCodecID.AV_CODEC_ID_WEBVTT,
-        SubtitleCodec.PGS => AVCodecID.AV_CODEC_ID_HDMV_PGS_SUBTITLE,
-        SubtitleCodec.VobSub => AVCodecID.AV_CODEC_ID_DVD_SUBTITLE,
+        SubtitleCodec.SRT => FFmpegCodecIds.SubRip,
+        SubtitleCodec.ASS => FFmpegCodecIds.ASS,
+        SubtitleCodec.WebVTT => FFmpegCodecIds.WebVTT,
+        SubtitleCodec.PGS => FFmpegCodecIds.PGS,
+        SubtitleCodec.VobSub => FFmpegCodecIds.VobSub,
         _ => throw new NotSupportedException(
             $"不支持的字幕编解码器: {codec}（PGS/VobSub 位图字幕 不支持解码）")
     };

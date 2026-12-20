@@ -34,10 +34,7 @@ internal sealed partial class FFmpegVideoDecoder
         }
         packet.Data.Span.CopyTo(new Span<byte>(pkt->data, packet.Data.Length));
         // 时间戳换算：以「流 time_base」为单位，绝不能用解码后 ctx->time_base（常 0 -> 时间戳全 0）。
-        double timeBase = _tbSeconds;
-        pkt->pts = timeBase > 0
-            ? (long)(packet.Timestamp.TotalSeconds / timeBase)
-            : FF.AV_NOPTS_VALUE;
+        pkt->pts = FFmpegTimestamp.ToStreamUnits(packet.Timestamp, _tbSeconds);
         pkt->dts = pkt->pts;
         if (packet.KeyFrame)
             pkt->flags |= FF.AV_PKT_FLAG_KEY;

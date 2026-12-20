@@ -191,12 +191,12 @@ internal sealed partial class FFmpegVideoDecoder : IVideoDecoder, IFramePoolAwar
 
     private static AVCodecID MapVideoCodecToFFmpeg(VideoCodec codec) => codec switch
     {
-        VideoCodec.H264 => AVCodecID.AV_CODEC_ID_H264,
-        VideoCodec.H265 => AVCodecID.AV_CODEC_ID_HEVC,
-        VideoCodec.AV1 => AVCodecID.AV_CODEC_ID_AV1,
-        VideoCodec.VP9 => AVCodecID.AV_CODEC_ID_VP9,
-        VideoCodec.MPEG2 => AVCodecID.AV_CODEC_ID_MPEG2VIDEO,
-        VideoCodec.MPEG4 => AVCodecID.AV_CODEC_ID_MPEG4,
+        VideoCodec.H264 => FFmpegCodecIds.H264,
+        VideoCodec.H265 => FFmpegCodecIds.H265,
+        VideoCodec.AV1 => FFmpegCodecIds.AV1,
+        VideoCodec.VP9 => FFmpegCodecIds.VP9,
+        VideoCodec.MPEG2 => FFmpegCodecIds.MPEG2,
+        VideoCodec.MPEG4 => FFmpegCodecIds.MPEG4,
         _ => throw new NotSupportedException($"不支持的视频编解码器: {codec}")
     };
 

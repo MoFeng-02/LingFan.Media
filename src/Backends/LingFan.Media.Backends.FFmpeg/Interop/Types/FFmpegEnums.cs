@@ -112,58 +112,14 @@ internal enum AVSampleFormat
 }
 
 /// <summary>
-/// FFmpeg 编解码器 ID 枚举（值严格对齐 libavcodec/codec_id.h，跨主版本稳定）。
+/// FFmpeg 编解码器 ID（libavcodec/codec_id.h 的枚举类型）。
+/// 数值随 FFmpeg 主版本变化（如 8.x 与 9.x 的 HEVC/VP9/AV1 即不同），不得写死为常量；
+/// 后端关心的具体 ID 由 <see cref="FFmpegCodecIds"/> 在原生库加载后按编解码器名运行时查询。
 /// </summary>
 internal enum AVCodecID
 {
     /// <summary>未知/未指定编解码器。</summary>
     AV_CODEC_ID_NONE = 0,
-    /// <summary>MPEG-2 视频。</summary>
-    AV_CODEC_ID_MPEG2VIDEO = 2,
-    /// <summary>MPEG-4 Part 2 视频。</summary>
-    AV_CODEC_ID_MPEG4 = 12,
-    /// <summary>H.264 / AVC 视频。</summary>
-    AV_CODEC_ID_H264 = 27,
-    /// <summary>H.265 / HEVC 视频。</summary>
-    AV_CODEC_ID_HEVC = 173,
-    /// <summary>AV1 视频。</summary>
-    AV_CODEC_ID_AV1 = 225,
-    /// <summary>VP9 视频。</summary>
-    AV_CODEC_ID_VP9 = 167,
-    /// <summary>PCM 有符号 16bit 小端音频。</summary>
-    AV_CODEC_ID_PCM_S16LE = 65536,
-    /// <summary>PCM 有符号 24bit 小端音频。</summary>
-    AV_CODEC_ID_PCM_S24LE = 65548,
-    /// <summary>PCM 有符号 32bit 小端音频。</summary>
-    AV_CODEC_ID_PCM_S32LE = 65544,
-    /// <summary>MPEG Audio Layer II 音频。</summary>
-    AV_CODEC_ID_MP2 = 86016,
-    /// <summary>MPEG Audio Layer III（MP3）音频。</summary>
-    AV_CODEC_ID_MP3 = 86017,
-    /// <summary>AAC 音频。</summary>
-    AV_CODEC_ID_AAC = 86018,
-    /// <summary>AC-3（Dolby Digital）音频。</summary>
-    AV_CODEC_ID_AC3 = 86019,
-    /// <summary>Vorbis 音频。</summary>
-    AV_CODEC_ID_VORBIS = 86021,
-    /// <summary>FLAC 无损音频。</summary>
-    AV_CODEC_ID_FLAC = 86028,
-    /// <summary>Opus 音频。</summary>
-    AV_CODEC_ID_OPUS = 86076,
-    /// <summary>DVD 图形字幕。</summary>
-    AV_CODEC_ID_DVD_SUBTITLE = 94208,
-    /// <summary>DVB 图形字幕。</summary>
-    AV_CODEC_ID_DVB_SUBTITLE = 94209,
-    /// <summary>SSA 文本字幕。</summary>
-    AV_CODEC_ID_SSA = 94212,
-    /// <summary>蓝光 HDMV PGS 图形字幕。</summary>
-    AV_CODEC_ID_HDMV_PGS_SUBTITLE = 94214,
-    /// <summary>SubRip（SRT）文本字幕。</summary>
-    AV_CODEC_ID_SUBRIP = 94225,
-    /// <summary>WebVTT 文本字幕。</summary>
-    AV_CODEC_ID_WEBVTT = 94226,
-    /// <summary>ASS 文本字幕。</summary>
-    AV_CODEC_ID_ASS = 94230,
 }
 
 /// <summary>

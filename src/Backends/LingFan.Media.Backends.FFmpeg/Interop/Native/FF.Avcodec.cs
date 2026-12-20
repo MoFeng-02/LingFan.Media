@@ -12,6 +12,9 @@ internal static partial class FF
     [LibraryImport(LibAvcodec, StringMarshalling = StringMarshalling.Utf8)]
     internal static unsafe partial AVCodec* avcodec_find_decoder_by_name(string name);
 
+    [LibraryImport(LibAvcodec, StringMarshalling = StringMarshalling.Utf8)]
+    internal static unsafe partial AVCodecDescriptor* avcodec_descriptor_get_by_name(string name);
+
     [LibraryImport(LibAvcodec)]
     internal static unsafe partial AVCodecContext* avcodec_alloc_context3(AVCodec* codec);
 

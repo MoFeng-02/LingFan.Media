@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- FFmpeg 后端原生集成测试：加载真实 FFmpeg 共享库，解码入库的自产 CC0 样本
+       （Resources/Video/CC/synthetic-cc0），验证解封装、解码帧数/格式/时间戳、音画同步与播放器整链路。
+       原生库不随仓分发：CI 下载 LGPL shared 构建后用 LINGFAN_FFMPEG_LIB_DIR 指向其目录；
+       本地未设置时回退查找 ThirdParty/ffmpeg；都缺席时本地跳过、CI（LINGFAN_FFMPEG_REQUIRED=1）直接失败。 -->
+  <PropertyGroup>
+    <!-- MTP（Microsoft.Testing.Platform）要求测试工程是可执行程序 -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="coverlet.MTP" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Backends\LingFan.Media.Backends.FFmpeg\LingFan.Media.Backends.FFmpeg.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Sources\LingFan.Media.Sources.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 入库的自产 CC0 样本复制到输出目录（Assets/），测试按文件名读取。 -->
+    <None Include="../../../Resources/Video/CC/synthetic-cc0/*" Link="Assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

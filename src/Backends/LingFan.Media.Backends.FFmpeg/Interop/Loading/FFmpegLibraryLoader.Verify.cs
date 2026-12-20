@@ -63,6 +63,7 @@ internal static partial class FF
             ("av_image_get_buffer_size", "avutil"), ("av_image_copy_to_buffer", "avutil"),
             ("avcodec_alloc_context3", "avcodec"), ("avcodec_open2", "avcodec"), ("avcodec_send_packet", "avcodec"),
             ("avcodec_license", "avcodec"), ("avcodec_configuration", "avcodec"),
+            ("avcodec_descriptor_get_by_name", "avcodec"),
             ("avcodec_receive_frame", "avcodec"), ("av_packet_alloc", "avcodec"), ("av_bsf_alloc", "avcodec"),
             ("avformat_open_input", "avformat"), ("avformat_find_stream_info", "avformat"), ("av_read_frame", "avformat"),
             ("avformat_new_stream", "avformat"), ("avformat_close_input", "avformat"), ("avio_alloc_context", "avformat"),
@@ -90,8 +91,47 @@ internal static partial class FF
     private static void VerifyStructLayout()
     {
         VerifyCodecContextLayout();
+        VerifyAudioCodecContextLayout();
         VerifyStreamLayout();
         VerifyFrameLayout();
+    }
+
+    /// <summary>
+    /// 音频字段自测：<c>AVCodecContext.sample_rate</c>/<c>sample_fmt</c> 位于 <c>ch_layout</c> 之前，
+    /// 镜像少一个字段时会被 <c>ch_layout</c> 的对齐空位吸收、其后的 <c>qmin</c> 等哨兵仍对得上，
+    /// 既有字段自测因此看不出错位。这里用只读裸采样的 PCM 解码器打开上下文：
+    /// <c>avcodec_open2</c> 以原生偏移校验采样率与声道布局，打开后再经镜像读回解码器写入的采样格式。
+    /// </summary>
+    private static unsafe void VerifyAudioCodecContextLayout()
+    {
+        AVCodec* codec = FF.avcodec_find_decoder_by_name("pcm_s16le");
+        if (codec == null) return; // 极简构建未带 PCM 解码器：跳过，不阻断加载
+        AVCodecContext* ctx = FF.avcodec_alloc_context3(codec);
+        if (ctx == null) return;
+        try
+        {
+            const int SampleRate = 48000;
+            ctx->sample_rate = SampleRate;
+            FF.av_channel_layout_default(&ctx->ch_layout, 2);
+
+            int ret = FF.avcodec_open2(ctx, codec, null);
+            if (ret < 0)
+                throw new InvalidOperationException(
+                    $"FFmpeg 结构镜像偏移错误：经镜像写入 sample_rate/ch_layout 后 avcodec_open2(pcm_s16le) 返回 {ret}。" +
+                    "请核对 AVCodecContext 字段顺序（含 FF_API 字段 intra_dc_precision）；当前镜像按 FFmpeg 8.x / 9.x 校准。");
+
+            if (ctx->sample_rate != SampleRate || ctx->ch_layout.nb_channels != 2)
+                throw new InvalidOperationException(
+                    $"FFmpeg 结构镜像偏移错误：PCM 解码上下文打开后读回 sample_rate={ctx->sample_rate} / " +
+                    $"nb_channels={ctx->ch_layout.nb_channels}（期望 {SampleRate} / 2）。");
+            if (ctx->sample_fmt != AVSampleFormat.AV_SAMPLE_FMT_S16)
+                throw new InvalidOperationException(
+                    $"FFmpeg 结构镜像偏移错误：PCM 解码上下文打开后经镜像读回 sample_fmt={(int)ctx->sample_fmt}（期望 S16）。");
+        }
+        finally
+        {
+            FF.avcodec_free_context(&ctx);
+        }
     }
 
     private static unsafe void VerifyCodecContextLayout()

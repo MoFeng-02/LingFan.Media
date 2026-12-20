@@ -107,6 +107,13 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
         // 否则 avcodec_send_packet 返回 Invalid data。
         ApplyCodecConfiguration(ctx, settings.CodecConfiguration);
 
+        // PCM 等裸采样编码器无法从码流推断采样率/声道布局，avcodec_open2 要求上下文已填好；
+        // 轨道解析给出的源参数在此补全缺失项（已有值时保留编码器默认，不覆盖）。
+        if (ctx->sample_rate == 0 && settings.SourceSampleRate is > 0)
+            ctx->sample_rate = settings.SourceSampleRate.Value;
+        if (ctx->ch_layout.nb_channels == 0 && settings.SourceChannels is > 0)
+            FF.av_channel_layout_default(&ctx->ch_layout, settings.SourceChannels.Value);
+
         int ret = FF.avcodec_open2(ctx, avCodec, null);
         if (ret < 0)
         {
