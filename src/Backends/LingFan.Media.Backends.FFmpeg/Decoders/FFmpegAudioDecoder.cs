@@ -139,32 +139,40 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
                             || _targetChannels != ctx->ch_layout.nb_channels;
         if (needResample)
         {
-            AVChannelLayout outLayout;
-            FF.av_channel_layout_default(&outLayout, _targetChannels);
-
-            SwrContext* swr = null;
-            SwrContext** pSwr = &swr;
-            int sret = FF.swr_alloc_set_opts2(
-                pSwr,
-                &outLayout, _targetSampleFormat, _targetSampleRate,
-                &ctx->ch_layout, ctx->sample_fmt, ctx->sample_rate,
-                0, (void*)null);
-            if (sret < 0)
-            {
-                throw new InvalidOperationException($"swr_alloc_set_opts2 失败: {GetErrorString(sret)} (code={sret})");
-            }
-            sret = FF.swr_init(swr);
-            if (sret < 0)
-            {
-                var bad = new SafeSwrContextHandle((IntPtr)swr);
-                bad.Dispose();
-                throw new InvalidOperationException($"swr_init 失败: {GetErrorString(sret)} (code={sret})");
-            }
-            _swrContext = new SafeSwrContextHandle((IntPtr)swr);
+            CreateResampler(ctx);
         }
 
         _initialized = true;
         _logger.LogInformation("音频解码器初始化: {Codec}, {Rate}Hz/{Ch}ch/{Fmt}（重采样={Resample}）",
             codec, ctx->sample_rate, ctx->ch_layout.nb_channels, ctx->sample_fmt, _swrContext != null);
+    }
+
+    /// <summary>按已确定的目标参数与源上下文创建重采样上下文（Initialize 与 Reset 共用）。</summary>
+    /// <param name="ctx">已打开的解码器上下文（提供源采样参数）。</param>
+    /// <remarks>纯原生同步操作（swr_alloc_set_opts2 + swr_init）。新建上下文的内部延迟线为空。</remarks>
+    private unsafe void CreateResampler(AVCodecContext* ctx)
+    {
+        AVChannelLayout outLayout;
+        FF.av_channel_layout_default(&outLayout, _targetChannels);
+
+        SwrContext* swr = null;
+        SwrContext** pSwr = &swr;
+        int sret = FF.swr_alloc_set_opts2(
+            pSwr,
+            &outLayout, _targetSampleFormat, _targetSampleRate,
+            &ctx->ch_layout, ctx->sample_fmt, ctx->sample_rate,
+            0, (void*)null);
+        if (sret < 0)
+        {
+            throw new InvalidOperationException($"swr_alloc_set_opts2 失败: {GetErrorString(sret)} (code={sret})");
+        }
+        sret = FF.swr_init(swr);
+        if (sret < 0)
+        {
+            var bad = new SafeSwrContextHandle((IntPtr)swr);
+            bad.Dispose();
+            throw new InvalidOperationException($"swr_init 失败: {GetErrorString(sret)} (code={sret})");
+        }
+        _swrContext = new SafeSwrContextHandle((IntPtr)swr);
     }
 }
