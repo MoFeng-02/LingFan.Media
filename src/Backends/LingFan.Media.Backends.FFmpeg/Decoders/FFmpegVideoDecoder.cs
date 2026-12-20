@@ -200,7 +200,7 @@ internal sealed partial class FFmpegVideoDecoder : IVideoDecoder, IFramePoolAwar
         _ => throw new NotSupportedException($"不支持的视频编解码器: {codec}")
     };
 
-    private static PixelFormat MapPixelFormatFromFFmpeg(AVPixelFormat fmt) => fmt switch
+    internal static PixelFormat MapPixelFormatFromFFmpeg(AVPixelFormat fmt) => fmt switch
     {
         AVPixelFormat.AV_PIX_FMT_YUV420P => PixelFormat.YUV420P,
         AVPixelFormat.AV_PIX_FMT_YUV422P => PixelFormat.YUV422P,
