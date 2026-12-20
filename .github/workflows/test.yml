@@ -1,6 +1,10 @@
 name: Unit Tests
 
-# 单元测试闸门：跑 src/Test/ 下全部测试工程。
+# 单元测试闸门：在 Linux / Windows / macOS 三平台跑 src/Test/ 下全部测试工程。
+#
+# 测试工程一律是「不依赖真实设备也成立」的纯托管判定（时钟/同步/队列/解析/所有权语义等），
+# 被测源文件随测试程序集链接编译、零原生句柄，因此三平台均可跑；真 GPU/声卡/窗口/硬解/零拷贝
+# 归探针（见 apple-ci.yml 与 src/Tools/），不在本闸门重复，也不以 mock 冒充。
 #
 # 为什么不用 `dotnet test --solution LingFan.Media.slnx`：该解决方案含 Android / MAUI
 # 工程，需要 `android` 与 `maui` 工作负载，而闸门不该为了跑纯托管测试去装几个 GB 的
@@ -32,15 +36,20 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: unit-tests-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   test:
-    name: Run unit tests
-    runs-on: windows-latest
-    timeout-minutes: 20
+    name: Unit tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    # 按 OS 独立并发组：同一分支重复推送只取消该平台的上一次运行，不误伤其余平台。
+    concurrency:
+      group: unit-tests-${{ github.ref }}-${{ matrix.os }}
+      cancel-in-progress: true
+    strategy:
+      # 任一平台失败不取消其余平台：三平台的红绿各自独立可见，便于定位平台专属问题。
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
