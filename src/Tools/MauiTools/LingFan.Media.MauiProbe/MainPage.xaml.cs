@@ -29,6 +29,11 @@ public partial class MainPage : ContentPage
     private IDispatcherTimer? _statsTimer;
     private bool _busy;
 
+    // 平台验收钩子：Android 部分类挂 AHB 所有权验收（其余平台无实现，调用被编译期擦除）。
+    partial void OnPlayerCreated(IMediaPlayer player);
+    partial void OnPlaybackEnded();
+    partial void OnPlayerReleasing();
+
     /// <summary>构造探针页。</summary>
     /// <param name="services">应用服务容器（解析播放器工厂与日志）。</param>
     public MainPage(IServiceProvider services)
@@ -91,6 +96,7 @@ public partial class MainPage : ContentPage
             IMediaPlayerFactory factory = _services.GetRequiredService<IMediaPlayerFactory>();
             IMediaPlayer player = factory.Create();
             _player = player;
+            OnPlayerCreated(player);
             player.StateChanged += OnPlayerStateChanged;
             player.ErrorOccurred += OnPlayerError;
 
@@ -175,6 +181,7 @@ public partial class MainPage : ContentPage
         {
             if (e.NewState == MediaState.Ended)
             {
+                OnPlaybackEnded();
                 StatusLabel.Text = "播放结束";
                 PauseBtn.IsEnabled = false;
             }
@@ -263,6 +270,7 @@ public partial class MainPage : ContentPage
 
         _player.StateChanged -= OnPlayerStateChanged;
         _player.ErrorOccurred -= OnPlayerError;
+        OnPlayerReleasing();
         IMediaPlayer player = _player;
         _player = null;
         try

@@ -102,6 +102,8 @@
 	     导入为 GL 纹理后直接采样上屏，全程不经 CPU。 -->
 	<ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">
 		<ProjectReference Include="..\..\..\Backends\LingFan.Media.Backends.MediaCodec\LingFan.Media.Backends.MediaCodec.csproj" />
+		<!-- AHB 所有权验收检查器直接匹配 AHardwareBuffer 帧资源（经 MediaCodec 传递亦可，显式声明保持探针独立观测） -->
+		<ProjectReference Include="..\..\..\GPUShare\LingFan.Media.GPUShare.Android\LingFan.Media.GPUShare.Android.csproj" />
 		<ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.OpenGLES\LingFan.Media.Renderers.OpenGLES.csproj" />
 		<ProjectReference Include="..\..\..\Outputs\LingFan.Media.Outputs.OpenSles\LingFan.Media.Outputs.OpenSles.csproj" />
 	</ItemGroup>
