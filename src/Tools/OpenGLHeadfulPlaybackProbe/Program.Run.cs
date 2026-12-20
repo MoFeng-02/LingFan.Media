@@ -38,6 +38,8 @@ internal static partial class Program
         // MF 硬解与零拷贝都要求 IGpuDeviceContext 暴露 D3D11 设备，本探针注册的是 GL 上下文，
         // 故 MF 在此连硬解都起不来、全程软解——是探针装配的取舍，不是 MF 的能力上限。
         bool hwMode = HasFlag(args, "--hw");
+        // --gpu-retain：GPU 帧所有权验收（WGL 互操作帧自报无长期句柄，检查器经跨回调回读证明底层存储存活）。
+        bool gpuRetain = HasFlag(args, "--gpu-retain");
         // —— 后端选择开关：让同一套 OpenGL 渲染路径覆盖 MF / FFmpeg / VLC 三条后端 ——
         // 默认三者强制软件解码；--hw 时 ffmpeg 改走 D3D11VA 共享句柄零拷贝上屏。
         string backendArg = ParseOption(args, "--backend")?.ToLowerInvariant() ?? "mf";
@@ -136,6 +138,9 @@ internal static partial class Program
             backendArg, hwMode, verbose, doVideo, doAudio,
             enableCategory, exclusiveMode, pollingMode, saveFrames, saveDir, scaleMode);
         await using var _sp = sp;
+
+        GpuRetainChecker? retainChecker = gpuRetain && doVideo ? new GpuRetainChecker(player) : null;
+        bool retainOk = true;
 
         // 音频进度观测量：累计进入提交链的采样数（区分「真丢帧」与「时钟 lag」）
         long submittedSamples = 0;
@@ -300,6 +305,13 @@ internal static partial class Program
                 replayPass = await RunReplayAsync(player, countingFactory, doVideo, visible, verbose, presentCount);
 
             await player.StopAsync(CancellationToken.None);
+            // 所有权报告须在播放器释放前收尾：末尾克隆的释放会 Release 底层 D3D11 共享纹理。
+            if (retainChecker is not null)
+            {
+                retainChecker.PrintReport();
+                var (cloned, _, released, fail) = retainChecker.Counts;
+                retainOk = fail == 0 && cloned > 0 && cloned == released;
+            }
         }
         catch (Exception ex)
         {
@@ -308,11 +320,12 @@ internal static partial class Program
         }
         finally
         {
+            try { retainChecker?.Dispose(); } catch { }
             try { await player.DisposeAsync(); } catch { }
             try { win?.Dispose(); } catch { }
         }
 
-        bool overall = videoPass && audioPass && replayPass && (!hwMode || backendArg != "ffmpeg" || gpuServed > 0);
+        bool overall = videoPass && audioPass && replayPass && retainOk && (!hwMode || backendArg != "ffmpeg" || gpuServed > 0);
         Console.WriteLine();
         if (saveFrames > 0)
             Console.WriteLine($"[HEADFUL-SAVE] 共落盘 {FrameDumper.DumpedCount} 张帧 -> {saveDir}");

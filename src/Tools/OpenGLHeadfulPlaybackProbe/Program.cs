@@ -31,6 +31,7 @@ namespace OpenGLHeadfulPlaybackProbe;
 ///   <item><c>--no-video</c>：只验 WASAPI 出声。</item>
 ///   <item><c>--no-audio</c>：只验 OpenGL 上屏。</item>
 ///   <item><c>--category</c>：启用 IAudioClient2 会话分类做对照（默认 Movie）。</item>
+///   <item><c>--gpu-retain</c>：GPU 帧所有权验收（回调内 TryClone 跨回调零拷贝持有，探针共享检查器）。</item>
 /// </list>
 /// <para>窗口代码使用 <c>[LibraryImport]</c> 以满足 AOT 要求。</para>
 /// </remarks>
