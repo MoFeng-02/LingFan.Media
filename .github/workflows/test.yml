@@ -1,10 +1,13 @@
 name: Unit Tests
 
-# 单元测试闸门：在 Linux / Windows / macOS 三平台跑 src/Test/ 下全部测试工程。
+# 测试闸门：在 Linux / Windows / macOS 三平台跑 src/Test/ 下全部测试工程。
 #
-# 测试工程一律是「不依赖真实设备也成立」的纯托管判定（时钟/同步/队列/解析/所有权语义等），
-# 被测源文件随测试程序集链接编译、零原生句柄，因此三平台均可跑；真 GPU/声卡/窗口/硬解/零拷贝
-# 归探针（见 apple-ci.yml 与 src/Tools/），不在本闸门重复，也不以 mock 冒充。
+# 测试工程分两类，均由本闸门执行：
+# - 纯托管判定（时钟/同步/队列/解析/所有权语义等）：零原生句柄，三平台均可跑；
+# - FFmpeg 原生集成测试（*.Integration.Tests）：加载真实 FFmpeg 共享库解码入库的自产 CC0 样本
+#   （Resources/Video/CC/synthetic-cc0），断言解封装、解码帧数/格式/时间戳、音画同步与播放器整链路。
+#   原生库由下方步骤远程下载 LGPL shared 构建并缓存，绝不入库/分发；下载版本须落在后端加载器门禁内。
+# 真 GPU/声卡/窗口/硬解/零拷贝归探针（见 apple-ci.yml 与 src/Tools/），不在本闸门重复，也不以 mock 冒充。
 #
 # 为什么不用 `dotnet test --solution LingFan.Media.slnx`：该解决方案含 Android / MAUI
 # 工程，需要 `android` 与 `maui` 工作负载，而闸门不该为了跑纯托管测试去装几个 GB 的
@@ -21,6 +24,7 @@ on:
   pull_request:
     paths:
       - 'src/**'
+      - 'Resources/Video/CC/synthetic-cc0/**'
       - 'global.json'
       - 'Directory.Build.props'
       - '.github/workflows/test.yml'
@@ -28,6 +32,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'Resources/Video/CC/synthetic-cc0/**'
       - 'global.json'
       - 'Directory.Build.props'
       - '.github/workflows/test.yml'
@@ -66,6 +71,59 @@ jobs:
           key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Build.props', '**/Directory.Packages.props', '**/nuget.config') }}
           restore-keys: |
             ${{ runner.os }}-nuget-
+
+      # FFmpeg 共享库供给（FFmpeg 原生集成测试用）：远程下载 LGPL shared 构建并缓存，
+      # 绝不入库/分发任何 FFmpeg 二进制。版本落在后端加载器门禁内（FFmpeg 8.x，avutil 60）。
+      # Windows/Linux 用 BtbN/FFmpeg-Builds 的 lgpl-shared 变体（Windows 库在 bin/，Linux 在 lib/）；
+      # macOS 用 Homebrew（ffmpeg 9.x，avutil 61，同在门禁内）。
+      - name: Cache FFmpeg LGPL shared (Windows/Linux)
+        if: runner.os != 'macOS'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/ffmpeg-lgpl
+          key: ffmpeg-lgpl-n8.1-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Provision FFmpeg shared libraries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_OS -eq 'macOS') {
+            $env:HOMEBREW_NO_AUTO_UPDATE = '1'
+            $env:HOMEBREW_NO_INSTALL_CLEANUP = '1'
+            $env:HOMEBREW_NO_ANALYTICS = '1'
+            brew install ffmpeg
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $libDir = Join-Path (brew --prefix ffmpeg) 'lib'
+          } else {
+            $root = Join-Path $env:RUNNER_TEMP 'ffmpeg-lgpl'
+            $build = Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
+            if (-not $build) {
+              New-Item -ItemType Directory -Force -Path $root | Out-Null
+              if ($env:RUNNER_OS -eq 'Windows') {
+                $url = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-win64-lgpl-shared-8.1.zip'
+                $archive = Join-Path $env:RUNNER_TEMP 'ffmpeg-lgpl.zip'
+                curl.exe -fsSL --retry 5 --retry-delay 5 -o $archive $url
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                Expand-Archive -Path $archive -DestinationPath $root -Force
+              } else {
+                $url = 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n8.1-latest-linux64-lgpl-shared-8.1.tar.xz'
+                $archive = Join-Path $env:RUNNER_TEMP 'ffmpeg-lgpl.tar.xz'
+                curl -fsSL --retry 5 --retry-delay 5 -o $archive $url
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                tar -xJf $archive -C $root
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              }
+              $build = Get-ChildItem -Path $root -Directory | Select-Object -First 1
+            }
+            if (-not $build) { Write-Error 'FFmpeg 解压后未找到构建目录。'; exit 1 }
+            $sub = if ($env:RUNNER_OS -eq 'Windows') { 'bin' } else { 'lib' }
+            $libDir = Join-Path $build.FullName $sub
+          }
+          if (-not (Test-Path $libDir)) { Write-Error "FFmpeg 共享库目录不存在：$libDir"; exit 1 }
+          Write-Host "FFmpeg 共享库目录：$libDir"
+          Get-ChildItem $libDir | Select-Object -First 12 | ForEach-Object { Write-Host "  $($_.Name)" }
+          "LINGFAN_FFMPEG_LIB_DIR=$libDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "LINGFAN_FFMPEG_REQUIRED=1" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Run unit tests
         shell: pwsh
