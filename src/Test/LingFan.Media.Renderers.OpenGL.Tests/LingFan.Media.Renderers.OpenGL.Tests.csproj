@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- OpenGL 渲染器软件光栅像素断言（Linux 专属运行）：Xvfb 虚拟显示 + Mesa llvmpipe 软件光栅，
+       合成帧经渲染器真实上屏后用 XGetImage 回读像素，断言色彩换算 / 通道序 / letterbox / Clear。
+       渲染器与共享句柄均为纯 net10.0 程序集，全平台可编译；非 Linux 或未置环境开关时运行时跳过。 -->
+  <PropertyGroup>
+    <!-- MTP（Microsoft.Testing.Platform）要求测试工程是可执行程序 -->
+    <OutputType>Exe</OutputType>
+    <!-- LibraryImport 源生成封送需要 unsafe -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="coverlet.MTP" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
+    <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
+    <ProjectReference Include="..\..\Renderers\LingFan.Media.Renderers.OpenGL\LingFan.Media.Renderers.OpenGL.csproj" />
+    <!-- X11WindowHandle（中性窗口句柄传输 DTO）所在层 -->
+    <ProjectReference Include="..\..\Renderers\LingFan.Media.Renderers.Shared\LingFan.Media.Renderers.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="LingFan.Media.Abstractions" />
+  </ItemGroup>
+
+</Project>
