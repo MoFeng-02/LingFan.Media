@@ -172,6 +172,13 @@ public static partial class LibVlcNative
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     public static partial void libvlc_media_player_stop(nint p_mediaplayer);
 
+    /// <summary>设置暂停态（LibVLC 3.0+；do_pause 非 0 暂停、0 恢复）。幂等，内部时钟随暂停冻结。</summary>
+    /// <param name="p_mediaplayer">播放器句柄。</param>
+    /// <param name="do_pause">非 0 暂停，0 恢复。</param>
+    [LibraryImport("libvlc")]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    public static partial void libvlc_media_player_set_pause(nint p_mediaplayer, int do_pause);
+
     /// <summary>跳转到指定播放时间（毫秒；异步生效，结果经 TimeChanged/事件观察）。</summary>
     /// <param name="p_mediaplayer">播放器句柄。</param>
     /// <param name="time">目标时间（毫秒）。</param>

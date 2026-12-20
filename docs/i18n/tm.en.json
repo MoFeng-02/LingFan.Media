@@ -1520,6 +1520,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "3493dd6d7670e4c048d7e4dd5d7edf18c22e247b": {
+      "src": "true 暂停内部时钟与帧交付；false 恢复。",
+      "dst": "true Pauses internal clock and frame delivery; false to recover.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "34bca322708e390f2b50130fd8d8c9bbc71dd1ea": {
       "src": "流的可定位地址（文件路径或网络 URL）；无法以地址方式打开时为 null。",
       "dst": "Stream's locating address (file path or network URL); Cannot open by address when null.",
@@ -1802,6 +1808,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "3ec9f5a0875c73928fdd1976d5334ac371e948b2": {
+      "src": "可选能力：内部自带播放时钟的解封装器（如 VLC 一体化解封装+解码）的暂停透传。",
+      "dst": "Optional capability: Pause pass-through of decapsulators with built-in playback clocks (such as VLC integrated decapsulation + decoding).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "3eefc511c45096742479a140f7b1602a24c3cd17": {
       "src": "归还帧实例到池中。",
       "dst": "Return the frame instance to the pool.",
@@ -1895,6 +1907,12 @@
     "43cd15ce10ef023df85b20de9b3f9229320309a4": {
       "src": "Android：AHardwareBuffer 指针。",
       "dst": "Android: AHardwareBuffer pointer.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "43dd0439962371a303cef411467b33e92c2f8897": {
+      "src": "拉式解封装器（FFmpeg/MF 等）无需此能力：暂停由缓冲层停止读取天然实现，内部无自走时钟。\n回调推帧且内部时钟自走的后端必须透传暂停，否则暂停期内部继续解码丢帧、恢复时时间线跳前。\n\n播放器在 Pause/Play 路径经 pattern matching 探测并调用；实现须幂等（重复同态调用无副作用）。",
+      "dst": "Pull-type decapsulators (such as FFmpeg/MF) do not require this capability: pause is naturally implemented by the buffer layer to stop reading, and there is no internal self-propelling clock.\nThe backend that pulls back frames and the internal clock runs automatically must pause through transmission; otherwise, during the pause period, the internal decoding continues to lose frames, and the timeline jumps forward during recovery.\n\nThe player detects and calls the Pause/Play path via pattern matching; Implement whiskerial idempotence (repeating homomorphic calls without side effects).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2459,6 +2477,12 @@
     "54acbeaed4c85e74e9b0a2bf01a076a178f9fddf": {
       "src": "帧资源被共享引用钉扎期间（存在未释放的 Retain 或 Clone 引用），Return 不得重置或释放该帧的资源；\n帧壳与资源整体挂起，待最后一份引用释放后再执行真正的归还（有池入池，无池释放）。\n挂起期间池可租借新壳，不影响管线运行。谁持有最后一份引用与归还时计数状态由实现保证原子对账。",
       "dst": "While frame resources are pinned to shared references (with unreleased Retain or Clone references), Return cannot reset or release the resources of that frame;\nFrame shells and resources are suspended as a whole, and only after the last reference is released do they perform the actual return (pooling in, not pooling release).\nDuring the suspension period, the pool can rent a new shell without affecting pipeline operation. Those who hold the last reference and return the count status are guaranteed by the atomic reconciliation.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "551743bb3d5362c37bdbfbfdf340f9d3817792ee": {
+      "src": "设置内部播放时钟的暂停态。",
+      "dst": "Set the pause state of the internal playback clock.",
       "engine": "edge-free",
       "reviewed": false
     },

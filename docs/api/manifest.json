@@ -12,8 +12,8 @@
       "dir": "src/Infrastructure/LingFan.Media.Extensions"
     }
   ],
-  "typeCount": 123,
-  "pageCount": 111,
+  "typeCount": 124,
+  "pageCount": 112,
   "types": [
     {
       "name": "AspectRatioMode",
@@ -1039,6 +1039,20 @@
         "CreateAsync"
       ],
       "sourceHash": "0350e76e4691b45aa964405d20cd438f4ba4a49cd2c97b497bb40939b9f34b47",
+      "project": "abstractions"
+    },
+    {
+      "name": "IPausableDemuxer",
+      "kind": "interface",
+      "namespace": "LingFan.Media.Abstractions",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Demuxer/IPausableDemuxer.cs",
+      "page": "api/abstractions/interfaces-demuxer-ipausabledemuxer",
+      "pageZh": "zh/api/abstractions/interfaces-demuxer-ipausabledemuxer",
+      "symbol": "LingFan.Media.Abstractions.IPausableDemuxer",
+      "members": [
+        "SetPaused"
+      ],
+      "sourceHash": "78a6b19421bde0fe0fedcba05e0a052bf4765f62ebcf7a0946a51fb8a9c7aa48",
       "project": "abstractions"
     },
     {
@@ -2695,6 +2709,16 @@
       "project": "abstractions",
       "types": [
         "IMediaDemuxerFactory"
+      ]
+    },
+    {
+      "page": "api/abstractions/interfaces-demuxer-ipausabledemuxer",
+      "pageZh": "zh/api/abstractions/interfaces-demuxer-ipausabledemuxer",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Demuxer/IPausableDemuxer.cs",
+      "sourceHash": "78a6b19421bde0fe0fedcba05e0a052bf4765f62ebcf7a0946a51fb8a9c7aa48",
+      "project": "abstractions",
+      "types": [
+        "IPausableDemuxer"
       ]
     },
     {

@@ -28,6 +28,9 @@ public sealed partial class MediaPlayer
 
         try
         {
+            // 内部时钟自走的解封装器（VLC 等）须透传恢复，否则时间线停在暂停点。
+            (_demuxer as IPausableDemuxer)?.SetPaused(false);
+
             if (_controller.CurrentState == MediaState.Ended)
             {
                 // 重播（Ended -> Playing 无缝从头）：流已自然排干，解码/呈现双管线循环已退出
@@ -81,6 +84,8 @@ public sealed partial class MediaPlayer
         {
             _clock?.Pause();
             _pipelineHost?.Pause();
+            // 内部时钟自走的解封装器（VLC 等）须透传暂停，否则暂停期继续解码丢帧、恢复跳前。
+            (_demuxer as IPausableDemuxer)?.SetPaused(true);
             TransitionState(MediaState.Paused);
         }
         catch (Exception ex)
