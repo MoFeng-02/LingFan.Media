@@ -106,11 +106,14 @@ public sealed unsafe class GLEglDmaBufTexture : IFrameResource, IGpuTextureResou
 /// 并各自绑为 GL 纹理，经中立 <see cref="IGpuTextureResource"/> 交由渲染器用 NV12 shader 采样（零拷贝）。
 /// 平面格式随位深：NV12 为 Y(R8) / UV(GR88)，P010 为 Y(R16) / UV(GR16)——着色器按归一化值取 .r / .rg，
 /// 两种位深共用同一采样路径。</para>
-/// <para><b>生命周期</b>：Dispose 在当前 EGL/GL 上下文下——先 <c>glDeleteTextures</c>（两纹理），再
+/// <para><b>生命周期</b>：计数归零时在当前 EGL/GL 上下文下——先 <c>glDeleteTextures</c>（两纹理），再
 /// <c>eglDestroyImageKHR</c>（两 EGLImage）；EGLDisplay 由生产者（离屏共享组所有者）持有，此处不释放。</para>
+/// <para><b>引用计数</b>：实现 <see cref="IShareableFrameResource"/>——托管原子计数门控底层释放：
+/// 创建持有一份，TryRetain 加一、Release 减一，归零才执行上述销毁序列并释放源缓冲钉扎。
+/// 下游（AI 推理 / 特效 / 分析）可 Retain/Clone 跨回调零拷贝持有，最后一份释放才真正归还。</para>
 /// <para>AOT 兼容：sealed 类，无反射。</para>
 /// </remarks>
-public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureResource
+public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureResource, IShareableFrameResource
 {
     private readonly uint _yTexture;
     private readonly uint _uvTexture;
@@ -121,7 +124,8 @@ public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureReso
     private readonly IDisposable? _lifetimeOwner;
     private readonly bool _uvSingleChannel;
     private readonly int _uvTextureWidth;
-    private readonly object _lock = new();
+    private int _refCount = 1;
+    private Action? _onLastRelease;
     private bool _disposed;
 
     /// <summary>自报 GPU API：OpenGL（dma_buf 导入后的 GL 纹理）。</summary>
@@ -180,7 +184,7 @@ public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureReso
         _uvTextureWidth = uvTextureWidth;
     }
 
-    IntPtr IGpuTextureResource.NativeTextureHandle => (IntPtr)_yTexture;
+    IntPtr IGpuTextureResource.NativeTextureHandle => _disposed ? IntPtr.Zero : (IntPtr)_yTexture;
 
     int IGpuTextureResource.SubresourceIndex => 0;
 
@@ -196,15 +200,51 @@ public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureReso
         => throw new NotSupportedException(
             "GLDmaBufNv12Texture.ReadbackToCpu 为未来端点：VAAPI→EGL 双平面 NV12 导入已启用，CPU 回读暂未实现。");
 
-    /// <inheritdoc/>
-    public void Dispose()
+    /// <summary>当前引用计数（1=仅创建者；&gt;1=存在共享引用；0=已释放）。</summary>
+    public int RefCount => System.Threading.Volatile.Read(ref _refCount);
+
+    /// <summary>增加一份共享引用（原子）。已释放返回 false。</summary>
+    public bool TryRetain()
     {
-        if (_disposed) return;
-        lock (_lock)
+        int cur;
+        do
         {
-            if (_disposed) return;
-            _disposed = true;
-        }
+            cur = System.Threading.Volatile.Read(ref _refCount);
+            if (cur <= 0) return false;
+        } while (System.Threading.Interlocked.CompareExchange(ref _refCount, cur + 1, cur) != cur);
+        return true;
+    }
+
+    /// <summary>释放一份引用（原子）。归零才销毁 GL/EGL 资源并触发归零续体。</summary>
+    public bool Release()
+    {
+        int cur;
+        do
+        {
+            cur = System.Threading.Volatile.Read(ref _refCount);
+            if (cur <= 0) return false;
+        } while (System.Threading.Interlocked.CompareExchange(ref _refCount, cur - 1, cur) != cur);
+        if (cur - 1 == 0) ReleaseUnderlying();
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public void SetLastReleaseCallback(Action callback) => _onLastRelease = callback;
+
+    /// <inheritdoc/>
+    /// <remarks>释放创建者那份引用（等价 <see cref="Release"/>；归零才销毁底层）。</remarks>
+    public void Dispose() => Release();
+
+    /// <summary>
+    /// 销毁 GL 纹理与 EGLImage，随后释放源缓冲钉扎并触发归零续体。
+    /// </summary>
+    /// <remarks>
+    /// 顺序固定：先删 GL 纹理、再毁 EGLImage（GL 不再引用 dma_buf 内存），最后释放钉扎所有者
+    /// （VA surface 此刻方可回池）。销毁发生在触发最后一次 Release 的线程上，在当前 EGL/GL 上下文下执行。
+    /// </remarks>
+    private void ReleaseUnderlying()
+    {
+        _disposed = true;
 
         _glContext.EnsureCreated();
         lock (_glContext.GlAccessLock)
@@ -227,5 +267,6 @@ public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureReso
 
         // 最后释放源缓冲钉扎：EGLImage 已销毁，GL 不再采样该内存，此时方可让 VA surface 回池。
         _lifetimeOwner?.Dispose();
+        _onLastRelease?.Invoke();
     }
 }
