@@ -277,7 +277,22 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
 
     // 事件 sender 统一为包装层自身（this）：消费方持有的 IMediaPlayer 即本实例，
     // 不应暴露底层易变的 inner；避免底层误传 null 时 sender! 强转非空的风险。
-    private void OnStateChanged(object? sender, MediaStateChangedEventArgs e) => StateChanged(this, e);
+    // 转发运行在 inner 的事件引发点（可能是管线线程）：本层订阅者异常不得逃逸回 inner，
+    // 逐订阅者隔离，后续订阅者仍收到事件。
+    private void OnStateChanged(object? sender, MediaStateChangedEventArgs e)
+    {
+        foreach (EventHandler<MediaStateChangedEventArgs> handler in StateChanged.GetInvocationList())
+        {
+            try
+            {
+                handler(this, e);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogWarning(ex, "StateChanged 订阅者异常已隔离（{Old} -> {New}）", e.OldState, e.NewState);
+            }
+        }
+    }
     private void OnErrorOccurred(object? sender, MediaErrorEventArgs e) => ErrorOccurred(this, e);
     private void OnPositionChanged(object? sender, TimeSpan e) => PositionChanged(this, e);
     private void OnSubtitleReceived(object? sender, SubtitleFrame? e) => SubtitleReceived(this, e);

@@ -461,6 +461,29 @@ namespace LingFan.Media.Playback.Tests.Fallback
             requestedSender.Should().BeSameAs(player);
         }
 
+        /// <summary>StateChanged 订阅者异常被隔离：后续订阅者仍收到事件，异常不逃逸回后端引发点。</summary>
+        /// <remarks>
+        /// 转发运行在后端的事件引发点（自然 EOS 时是管线线程）；一个坏订阅者若能抛回引发点，
+        /// 会令管线故障，且排在它后面的订阅者全部收不到状态变更。
+        /// </remarks>
+        [Fact]
+        public async Task Events_StateChanged_ThrowingSubscriber_IsIsolated()
+        {
+            var fixture = new Fixture();
+            MediaState? received = null;
+
+            await using var player = fixture.CreatePlayer();
+            player.StateChanged += (_, _) => throw new InvalidOperationException("订阅者故障");
+            player.StateChanged += (_, e) => received = e.NewState;
+
+            await player.OpenAsync(new TestMediaSource("a.mp4"), TestContext.Current.CancellationToken);
+
+            var act = () => fixture.Composer.Created[0].RaiseStateChanged(MediaState.Playing, MediaState.Ended);
+
+            act.Should().NotThrow();
+            received.Should().Be(MediaState.Ended);
+        }
+
         /// <summary>位置、错误、字幕事件都逐类透传，不混用通道。</summary>
         [Fact]
         public async Task Events_ForwardEachChannelSeparately()

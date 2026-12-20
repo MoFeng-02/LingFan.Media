@@ -276,12 +276,31 @@ public sealed partial class MediaPlayer : IMediaPlayer
         {
             if (oldState != newState)
             {
-                StateChanged?.Invoke(this, new MediaStateChangedEventArgs(oldState, newState));
+                RaiseStateChanged(new MediaStateChangedEventArgs(oldState, newState));
             }
         }
         else
         {
             _logger.LogWarning("忽略非法播放状态转换：{From} -> {To}", oldState, newState);
+        }
+    }
+
+    // StateChanged 在管线线程（自然 EOS）与用户线程均会引发：订阅者异常不得逃逸回管线或状态机，
+    // 否则一个坏订阅者会令完成回调路径故障、后续订阅者收不到事件。逐订阅者隔离，异常吞入日志。
+    private void RaiseStateChanged(MediaStateChangedEventArgs e)
+    {
+        var handlers = StateChanged;
+        if (handlers is null) return;
+        foreach (EventHandler<MediaStateChangedEventArgs> handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                handler(this, e);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "StateChanged 订阅者异常已隔离（{Old} -> {New}）", e.OldState, e.NewState);
+            }
         }
     }
 
