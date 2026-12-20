@@ -161,6 +161,10 @@ public bool TryClone(out VideoFrame? clone);
 
 克隆一帧共享同一资源（隐含一份引用）；产物不从池租借、元数据值拷贝。不可共享返回 false。
 
+带外部原生钉扎（`DataOwner` 非 null，如 MF GPU-import 的 DXVA 切片保活）时返回 false：
+钉扎非引用计数可共享，克隆无法继承其寿命，产出克隆会让克隆体活过钉扎、采样到被覆写的内存。
+需要独立副本时用 `TryCopy`（深拷贝不依赖钉扎）；就地共享用 `TryRetain`（同一包装仍持钉扎）。
+
 ### TryCopy
 
 ```csharp

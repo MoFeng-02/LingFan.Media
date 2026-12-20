@@ -2033,7 +2033,7 @@
         "Reset",
         "Dispose"
       ],
-      "sourceHash": "0f3110a1bde1000044e02ae71975df0a4aaa77b6b55fc8b6c7a6ef5c60d11361",
+      "sourceHash": "55ceef2cd893e31ba4e35477e89bd2cb55d54f87931d17df7bc4a4f2cc676f26",
       "project": "abstractions"
     },
     {
@@ -3125,7 +3125,7 @@
       "page": "api/abstractions/models-frames-videoframe",
       "pageZh": "zh/api/abstractions/models-frames-videoframe",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoFrame.cs",
-      "sourceHash": "0f3110a1bde1000044e02ae71975df0a4aaa77b6b55fc8b6c7a6ef5c60d11361",
+      "sourceHash": "55ceef2cd893e31ba4e35477e89bd2cb55d54f87931d17df7bc4a4f2cc676f26",
       "project": "abstractions",
       "types": [
         "VideoFrame"
