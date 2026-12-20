@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace LingFan.Media.GPUShare.Android.Bridge;
+namespace LingFan.Media.Backends.MediaCodec.Bridge;
 
 // AndroidAhbRgbaBridge 的原生绑定职责段（部分类，按职责拆分，编译期等价）。
 // EGL core（libEGL.so）/ GLES3（libGLESv3.so）/ AHardwareBuffer（libandroid.so）P/Invoke 声明集中于此。

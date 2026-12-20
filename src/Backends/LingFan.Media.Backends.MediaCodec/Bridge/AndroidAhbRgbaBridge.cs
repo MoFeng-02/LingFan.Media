@@ -7,10 +7,10 @@ using System.Threading;
 using Android.Graphics;       // SurfaceTexture / Surface
 using Android.Views;
 using LingFan.Media.GPUShare.Android.Egl; // EglImageInterop.EglImagePreservedKhr（EGL_KHR_image_base 唯一真源）
-// Microsoft.Extensions.Logging / LingFan.Media.Abstractions 由 GlobalUsings 全局引入；
-// AndroidHardwareBufferFrameResource 位于父命名空间 LingFan.Media.GPUShare.Android，自动解析。
+// Microsoft.Extensions.Logging / LingFan.Media.Abstractions 由 GlobalUsings 全局引入。
+// AHB 句柄到 AndroidHardwareBufferFrameResource 的包装由解码器完成（资源在 GPUShare.Android）。
 
-namespace LingFan.Media.GPUShare.Android.Bridge;
+namespace LingFan.Media.Backends.MediaCodec.Bridge;
 
 /// <summary>
 /// Android GLES/EGL 桥接：把 MediaCodec 经 <see cref="SurfaceTexture"/> 产出的 OES 外部纹理
@@ -30,8 +30,9 @@ namespace LingFan.Media.GPUShare.Android.Bridge;
 /// 与 Renderers.OpenGLES 的 <c>GlesNative</c> 同范式）；AHardwareBuffer 经 <c>libandroid.so</c>。属图形底层原语
 /// （非媒体 API），AOT 源生成、零反射（Android 后端媒体 API 走托管绑定，
 /// 仅图形原语例外，与解码器对 <c>AHardwareBuffer_fromHardwareBuffer</c> 的同样例外一致）。</para>
-/// <para><b>归属</b>：GPUShare.Android（仅 net10.0-android 资产，依赖 Android 托管绑定）——解码侧 GLES/EGL->AHB 的
-/// GPU 胶水；仅依赖 Abstractions（<c>AndroidHardwareBufferFrameResource</c> 为同程序集中性帧 DTO），不引用任何 Renderer，依赖倒置合规。</para>
+/// <para><b>归属</b>：Backends.MediaCodec（net10.0-android，依赖 Android 托管绑定）——解码侧 GLES/EGL->AHB 的
+/// GPU 胶水，唯一消费方是本后端视频解码器；跨程序集仅依赖 GPUShare.Android 的 EGLImage 互操作与 Abstractions，
+/// 不引用任何 Renderer，依赖倒置合规。</para>
 /// </remarks>
 public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
 {
@@ -53,7 +54,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
     private const int EglWidth = 0x3057;
     private const int EglHeight = 0x3056;
     private const int EglNativeBufferAndroid = 0x3140;       // EGL_NATIVE_BUFFER_ANDROID
-    // EglImagePreservedKhr 定义在 Egl/EglImageInterop.cs（同程序集 internal），此处不重复定义。
+    // EglImagePreservedKhr 定义在 GPUShare.Android 的 Egl/EglImageInterop.cs（公开常量，仓内唯一），此处不重复定义。
 
     // GLES 常量
     private const uint GlTextureExternalOes = 0x8D65;

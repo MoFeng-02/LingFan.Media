@@ -8,7 +8,7 @@ using Android.Graphics;       // SurfaceTexture / Surface
 using Android.Views;
 using LingFan.Media.GPUShare.Android.Egl; // EglImageInterop.EglImagePreservedKhr（EGL_KHR_image_base 唯一真源）
 
-namespace LingFan.Media.GPUShare.Android.Bridge;
+namespace LingFan.Media.Backends.MediaCodec.Bridge;
 
 // AndroidAhbRgbaBridge 的请求循环职责段（部分类，按职责拆分，编译期等价）。
 // GL 线程请求消费循环与 ConvertLatest 跨线程移交仲裁（超时兜底、孤儿 AHB 回收）；
