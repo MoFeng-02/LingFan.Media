@@ -234,7 +234,7 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
         _graphDirty = false;
     }
 
-    private static IEnumerable<double> FactorTempo(double rate)
+    internal static IEnumerable<double> FactorTempo(double rate)
     {
         // 把任意倍率分解为若干 [0.5,2.0] 步（atempo 单滤镜合法范围）
         var steps = new List<double>();
