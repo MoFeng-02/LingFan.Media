@@ -188,8 +188,14 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
             // 背压对账：按实际排空数释放（每个在途缓冲恰好对应一次获取），消除超发窗口。
             if (drained > 0)
                 _backpressure.Release(drained);
-            // 步进锚点重置：清空后在途深度归零，旧锚点携带的流逝不再有意义（封顶虽兜底 小于等于 一个缓冲，重置更精确）。
-            Volatile.Write(ref _lastStepQpc, System.Diagnostics.Stopwatch.GetTimestamp());
+            // 主时钟记账归零（与 OHAudio/OpenAL 的 Flush 同口径）：锚点回哨兵使定位后首帧重新锚定，
+            // 消费数与插值状态一并复位——否则旧锚点+旧消费数让主时钟停在定位前位置（设备游标主钟模式音画错位）。
+            Interlocked.Exchange(ref _anchorMediaTicks, long.MinValue);
+            Interlocked.Exchange(ref _framesConsumed, 0);
+            _clockRunning = false;
+            Volatile.Write(ref _lastStepQpc, 0);
+            _lastBufferSamples = 0;
+            _pacePrevStepQpc = 0; // 重置后首个间隔无前值，跳过（防 Flush 间隙被误计欠载）
         }
     }
 }
