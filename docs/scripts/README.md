@@ -130,7 +130,7 @@ CI keeps that committed copy honest. Two workflows live under `.github/workflows
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `docs-ci.yml` (Docs CI) | Pull request touching `docs/**` or the contract source | Install, then check -> gen -> build. No deployment. |
+| `docs-ci.yml` (Docs CI) | Pull request touching `docs/**` or the contract source; push to `main` on the same paths | Install, then check -> gen -> build. Read-only, no deployment. |
 | `deploy-docs.yml` (Deploy Docs) | Push to `main` touching `docs/**` or the contract source | Same check -> gen -> build, then publish to GitHub Pages. |
 
 Both also trigger on the contract source directories
@@ -142,7 +142,9 @@ The order matters: the drift gate runs against the committed state before
 regeneration. If a source file changed but the generated reference was not
 regenerated and committed, the freshness check fails and the pipeline goes red —
 the stale copy is caught, not silently overwritten. Regeneration then happens only
-to build the site. `pnpm docs:ci` reproduces this exact pipeline locally.
+to build the site. CI never commits or pushes generated docs, so each pull request
+must carry its own regenerated artifacts. `pnpm docs:ci` reproduces this exact
+pipeline locally.
 
 ## Guide for AI assistants
 
