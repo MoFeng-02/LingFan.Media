@@ -130,7 +130,7 @@ CI keeps that committed copy honest. Two workflows live under `.github/workflows
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `docs-ci.yml` (Docs CI) | Pull request touching `docs/**` or the contract source; push to `main` on the same paths | Install, then check -> gen -> build. Read-only, no deployment. |
+| `docs-ci.yml` (Docs CI) | Every pull request; push to `main` touching `docs/**` or the contract source | Install, then check -> gen -> verify regeneration leaves no diff -> build. Read-only, no deployment. |
 | `deploy-docs.yml` (Deploy Docs) | Push to `main` touching `docs/**` or the contract source | Same check -> gen -> build, then publish to GitHub Pages. |
 
 Both also trigger on the contract source directories
@@ -145,6 +145,12 @@ the stale copy is caught, not silently overwritten. Regeneration then happens on
 to build the site. CI never commits or pushes generated docs, so each pull request
 must carry its own regenerated artifacts. `pnpm docs:ci` reproduces this exact
 pipeline locally.
+
+After regeneration the workflow requires a clean `git diff --exit-code -- docs`
+(untracked files included via `git add -N docs`), so a hand-edited generated page
+or a generated page missing from the commit also fails the gate. Because the
+`validate` job is a required status check on `main`, Docs CI runs on every pull
+request, including ones that touch neither docs nor the contract source.
 
 ## Guide for AI assistants
 

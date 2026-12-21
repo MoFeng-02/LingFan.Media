@@ -6,19 +6,17 @@ name: Docs CI
 # `pnpm docs:gen` (and, when new source prose needs English, `pnpm docs:translate`)
 # locally and commit the generated artifacts with the source change.
 #
-# validate — PR gate and post-merge check on main:
-#   check -> gen -> build. The drift gate runs against the committed state before
-#   regeneration, so stale generated docs fail instead of being silently rewritten.
+# validate — runs on every pull request and on pushes to main touching docs/**,
+# the public contract sources or this workflow:
+#   check -> gen -> verify regenerated output matches the committed tree -> build.
+#   The drift gate runs against the committed state before regeneration, so stale
+#   generated docs fail instead of being silently rewritten. A post-generation
+#   git diff must also be clean, catching generated pages that were hand-edited
+#   or new pages that were generated but not committed.
 #   CI never commits or pushes: main requires changes to go through pull requests.
 
 on:
   pull_request:
-    paths:
-      - 'docs/**'
-      - 'src/Infrastructure/LingFan.Media.Abstractions/**'
-      - 'src/Infrastructure/LingFan.Media.Extensions/**'
-      - '.github/workflows/docs-ci.yml'
-      - '.github/workflows/deploy-docs.yml'
   push:
     branches: [main]
     paths:
@@ -66,6 +64,14 @@ jobs:
       - name: Generate API reference
         working-directory: docs
         run: pnpm docs:gen
+
+      - name: Verify regenerated docs match committed tree
+        run: |
+          git add -N docs
+          if ! git diff --exit-code -- docs; then
+            echo "::error::Generated docs differ from the committed tree. Run 'pnpm docs:gen' in docs/ and commit the result."
+            exit 1
+          fi
 
       - name: Build site
         working-directory: docs
