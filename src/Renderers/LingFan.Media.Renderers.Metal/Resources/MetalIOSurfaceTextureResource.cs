@@ -115,8 +115,9 @@ public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource,
         }
         catch
         {
-            ReleaseAll();
-            _lifetimeOwner?.Dispose();
+            // 构造失败只释放自己取得的原生引用；LifetimeOwner 统一归生产者失败出口释放
+            // （IGpuFrameProducer 所有权契约），此处再释放会与生产者责任重叠造成多次 Dispose。
+            ReleaseNativeHandles();
             throw;
         }
     }
@@ -204,12 +205,17 @@ public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource,
 
     private void ReleaseAll()
     {
+        ReleaseNativeHandles();
+        _lifetimeOwner?.Dispose();
+    }
+
+    private void ReleaseNativeHandles()
+    {
         if (_texUv != nint.Zero) AppleRuntime.objc_release(_texUv);
         if (_texY != nint.Zero) AppleRuntime.objc_release(_texY);
         if (_cvTexUv != nint.Zero) AppleRuntime.CFRelease(_cvTexUv);
         if (_cvTexY != nint.Zero) AppleRuntime.CFRelease(_cvTexY);
         if (_pixelBuffer != nint.Zero) AppleRuntime.CFRelease(_pixelBuffer);
         if (_ioSurface != nint.Zero) AppleRuntime.CFRelease(_ioSurface);
-        _lifetimeOwner?.Dispose();
     }
 }
