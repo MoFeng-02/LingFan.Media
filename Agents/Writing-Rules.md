@@ -26,6 +26,8 @@ Use this title format:
 type(scope): summary
 ```
 
+Pull request titles use the same format.
+
 Use “Added / 新增,” “Changed / 改动,” “Removed / 移除” and “Other changes / 其他变更” body sections as needed, keeping one language within each commit. Describe the actual change and affected scope. Keep one topic per commit and separate structural changes from behavioral changes.
 
 Do not include task numbers, investigation stories, test-count or duration statistics, references to internal material, local absolute paths, credentials or emoji. GitHub Releases are generated from commits, so the title and body must explain the change on their own.
