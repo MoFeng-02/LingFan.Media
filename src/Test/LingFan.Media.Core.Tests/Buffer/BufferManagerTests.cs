@@ -363,6 +363,17 @@ public sealed class BufferManagerTests
 
         await manager.StartAsync(Ct);
 
+        // 就绪判定会在首个字幕包走「有字节无时长」兜底提前返回，读线程仍在处理剩余脚本：
+        // 等待终态（丢弃包均已释放且视频包已计入）再断言，不依赖读线程调度时序。
+        // 统计若误计丢弃包（1030）或漏计视频包（1000），终态不收敛，超时判失败。
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (!(dropped1.IsDisposed && dropped2.IsDisposed && manager.BufferedBytes == 1010))
+        {
+            if (sw.ElapsedMilliseconds > 5000)
+                throw new TimeoutException("缓冲统计未在 5s 内收敛到终态（1010 字节且丢弃包已释放）");
+            await Task.Delay(10, Ct);
+        }
+
         manager.BufferedBytes.Should().Be(1010); // 100 字幕包 + 1 视频包
         manager.BufferedDuration.Should().Be(TimeSpan.FromSeconds(0.5));
         dropped1.IsDisposed.Should().BeTrue();
