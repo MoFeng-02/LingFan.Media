@@ -168,7 +168,9 @@ public sealed class BufferManagerTests
             .Enqueue(Packet(2, 30, 0.2));
         BufferManager manager = Manager(demuxer);
         manager.SetTrackIndices(0, 1);
-        manager.TargetDuration = TimeSpan.FromSeconds(1);
+        // 目标 1.5 秒 → 阈值 600 毫秒；三包各 200 毫秒，前两包跨不过阈值，
+        // 第三包先入字幕队列再触发就绪，因此 await 返回时三类包都已分发完毕。
+        manager.TargetDuration = TimeSpan.FromSeconds(1.5);
 
         await manager.StartAsync(Ct);
 
