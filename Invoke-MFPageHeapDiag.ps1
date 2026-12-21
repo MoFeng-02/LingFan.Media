@@ -23,7 +23,7 @@
 [CmdletBinding()]
 param(
     # 测试工程路径（相对仓库根）
-    [string]$TestProject = "src\Tests\LingFan.Media.Backends.MediaFoundation.Tests",
+    [string]$TestProject = "Test\LingFan.Media.Backends.MediaFoundation.Tests\LingFan.Media.Backends.MediaFoundation.Tests.csproj",
     # 测试筛选
     [string]$Filter = "Category!=RequiresAudioDevice&Category!=RequiresGPU",
     # 若已知 gflags.exe 路径可直传，跳过自动定位
@@ -88,7 +88,7 @@ if ($Strict) { $env:LINGFAN_INTEROP_STRICT = "1"; Write-Host "🔧 已开启 LIN
 
 try {
     Write-Host "🚀 运行测试（全页堆已开，破坏会在违规指令当场崩）..." -ForegroundColor Cyan
-    dotnet test $TestProject --filter $Filter
+    dotnet test --project $TestProject --filter $Filter
     $testExit = $LASTEXITCODE
     Write-Host "测试退出码: $testExit"
     if ($testExit -ne 0) {

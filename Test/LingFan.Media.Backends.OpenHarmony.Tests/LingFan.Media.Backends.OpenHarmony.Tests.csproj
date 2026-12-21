@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- OpenHarmony 后端的单元测试工程。
+       测的是「算得对不对」：MIME 映射、缓冲属性布局、数据源桥的读取语义（经内存流）。
+       真设备链路（AVCodec 状态机/解码出帧）归探针，不在此重复。 -->
+  <PropertyGroup>
+    <!-- MTP（Microsoft.Testing.Platform）要求测试工程是可执行程序 -->
+    <OutputType>Exe</OutputType>
+    <!-- 数据源桥测试直接操作原生地址语义，需要 unsafe -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="coverlet.MTP" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Backends\LingFan.Media.Backends.OpenHarmony\LingFan.Media.Backends.OpenHarmony.csproj" />
+    <ProjectReference Include="..\LingFan.Media.TestSupport\LingFan.Media.TestSupport.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

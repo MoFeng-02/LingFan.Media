@@ -1,0 +1,79 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>PlaybackProbe</RootNamespace>
+    <AssemblyName>PlaybackProbe</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <!-- MediaFoundation / WASAPI / D3D11 为 Windows-only API：非 windows TFM 上调用触发 CA1416，
+         与 MF 测试工程保持一致地抑制（本工具仅在 Windows 运行）。 -->
+    <NoWarn>CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Console" />
+		<!-- 原生 libvlc 运行时分发包（LGPL）。随 PlaybackProbe 输出自带，供 VLCNative 后端运行时加载（库本体不含原生运行时）。 -->
+		<PackageReference Include="VideoLAN.LibVLC.Windows" />
+	</ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Backends\LingFan.Media.Backends.FFmpeg\LingFan.Media.Backends.FFmpeg.csproj" />
+    <ProjectReference Include="..\..\src\Backends\LingFan.Media.Backends.MediaFoundation\LingFan.Media.Backends.MediaFoundation.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\LingFan.Media.Sources\LingFan.Media.Sources.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
+    <ProjectReference Include="..\ProbeShared\ProbeShared.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
+    <ProjectReference Include="..\..\src\Outputs\LingFan.Media.Outputs.Wasapi\LingFan.Media.Outputs.Wasapi.csproj" />
+		<ProjectReference Include="..\..\src\Renderers\LingFan.Media.Renderers.D3D11\LingFan.Media.Renderers.D3D11.csproj" />
+		<ProjectReference Include="..\..\src\Backends\LingFan.Media.Backends.VLCNative\LingFan.Media.Backends.VLCNative.csproj" />
+		<ProjectReference Include="..\..\src\Renderers\LingFan.Media.Renderers.Vulkan\LingFan.Media.Renderers.Vulkan.csproj" />
+	</ItemGroup>
+
+  <ItemGroup>
+    <!-- 真实媒体资源（与测试工程同源） -->
+    <None Include="..\..\Resources\**\*" LinkBase="Resources\" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 原生 ffmpeg 共享库随 dotnet publish（含 AOT）一并发布：AOT 不会自动携带构建期复制的原生 DLL，
+         否则运行目录为空 → 自写 FF 加载器按简单名（avutil）映射到带版本 handle（avutil-60.dll）失败
+         → 首个 ffmpeg.* 调用静默崩（退出码 127）。无版本别名由下方 CopyFFmpegNative Target 兜底复制。 -->
+    <None Include="$(MSBuildProjectDirectory)\..\..\ThirdParty\ffmpeg\*\bin\*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    LGPL 合规关键步骤：把「合规的 ffmpeg 共享构建（LGPL，BtbN lgpl-shared）」复制到输出/发布目录，
+    使自写 FF 绑定（[LibraryImport] + NativeLibrary 版本自适应加载）在运行时从应用目录动态加载 avcodec-*.dll 等。
+    - 动态链接（绝不静态合并 ffmpeg 进本程序集）；
+    - 路径显式可控（自写 FF 加载器默认从 AppContext.BaseDirectory 解析带版本名 avutil-60.dll 等），
+      用户可替换/升级这些 DLL 而不重编译本库。
+    原生 DLL 来自 ThirdParty/ffmpeg/<解压目录>/bin，不入库（gitignore）。
+    AOT 发布关键：dotnet publish 不会自动把「构建期复制」的原生 ffmpeg DLL 带进 publish/，
+       须显式复制到 $(PublishDir)，否则发布版运行时空目录 → 首个 ffmpeg.* 调用静默崩（退出码 127）。
+  -->
+  <Target Name="CopyFFmpegNative" AfterTargets="Build;Publish">
+    <ItemGroup>
+      <FFmpegDll Include="$(MSBuildProjectDirectory)\..\..\ThirdParty\ffmpeg\*\bin\*.dll" />
+      <!-- 无版本号别名：自写 FF 加载器按简单名（avutil/avcodec/...）映射到带版本 handle（avutil-60.dll 等），
+           BtbN lgpl-shared 仅提供带版本文件，须同时复制同名无版本别名作兜底，否则首个 ffmpeg.* 调用静默崩（退出码 127）。
+           别名 = 去掉文件名末尾 -<数字>（如 avutil-60 → avutil）。 -->
+      <FFmpegDll>
+        <Alias>$([System.Text.RegularExpressions.Regex]::Replace('%(Filename)', '-[0-9]+', ''))</Alias>
+      </FFmpegDll>
+    </ItemGroup>
+    <!-- 构建输出（dotnet run / Debug） -->
+    <Copy SourceFiles="@(FFmpegDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" Condition="'@(FFmpegDll)' != ''" />
+    <Copy SourceFiles="@(FFmpegDll)" DestinationFiles="@(FFmpegDll->'$(OutDir)%(Alias)%(Extension)')" SkipUnchangedFiles="true" Condition="'@(FFmpegDll)' != ''" />
+    <!-- 发布输出（dotnet publish / AOT）：显式补复制到 $(PublishDir) -->
+    <Copy SourceFiles="@(FFmpegDll)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="'@(FFmpegDll)' != '' AND '$(PublishDir)' != ''" />
+    <Copy SourceFiles="@(FFmpegDll)" DestinationFiles="@(FFmpegDll->'$(PublishDir)%(Alias)%(Extension)')" SkipUnchangedFiles="true" Condition="'@(FFmpegDll)' != '' AND '$(PublishDir)' != ''" />
+    <Message Condition="'@(FFmpegDll)' != ''" Text="[FFMPEG] 已复制 @(FFmpegDll-&gt;Count()) 个 ffmpeg 原生 DLL (+无版本别名) 到输出/发布目录" Importance="high" />
+    <Message Condition="'@(FFmpegDll)' == ''" Text="[FFMPEG] 未找到 ThirdParty/ffmpeg/*/bin/*.dll，请先解包合规的 ffmpeg 共享构建（见 THIRD_PARTY_NOTICES.md）。" Importance="high" />
+  </Target>
+
+</Project>
