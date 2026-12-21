@@ -2,7 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using LingFan.Media.Avalonia;
+using LingFan.Media.UI.Avalonia;
 using LingFan.Media.AvaloniaTools.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using System;

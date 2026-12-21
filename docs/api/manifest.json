@@ -2166,7 +2166,7 @@
       "pageZh": "zh/api/extensions/discovery-moduleextensions",
       "symbol": "LingFan.Media.Extensions.ModuleExtensions",
       "members": [],
-      "sourceHash": "70d354ccac85d2805aa8397c3f4d194e4ae80d93ca583a92f87ed0129ba50e77",
+      "sourceHash": "1ebbb48178f212002ebe089636b905322b8f9e2540ff25c040372899d41ac921",
       "project": "extensions"
     },
     {
@@ -2230,7 +2230,7 @@
         "Clear",
         "Resize"
       ],
-      "sourceHash": "60039285fb772fbd8fbdbf30a98d55f937c0a79bcc7e401e3ae47152dc4c57ea",
+      "sourceHash": "acfe675a47a203f4e964221a9796957b3449eed82412967805f62897321ad97a",
       "project": "abstractions"
     },
     {
@@ -2959,7 +2959,7 @@
       "page": "api/abstractions/interfaces-presenters-igpupresenter",
       "pageZh": "zh/api/abstractions/interfaces-presenters-igpupresenter",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Presenters/IGpuPresenter.cs",
-      "sourceHash": "60039285fb772fbd8fbdbf30a98d55f937c0a79bcc7e401e3ae47152dc4c57ea",
+      "sourceHash": "acfe675a47a203f4e964221a9796957b3449eed82412967805f62897321ad97a",
       "project": "abstractions",
       "types": [
         "IGpuPresenter"
@@ -3344,7 +3344,7 @@
       "page": "api/extensions/discovery-moduleextensions",
       "pageZh": "zh/api/extensions/discovery-moduleextensions",
       "source": "src/Infrastructure/LingFan.Media.Extensions/Discovery/ModuleExtensions.cs",
-      "sourceHash": "70d354ccac85d2805aa8397c3f4d194e4ae80d93ca583a92f87ed0129ba50e77",
+      "sourceHash": "1ebbb48178f212002ebe089636b905322b8f9e2540ff25c040372899d41ac921",
       "project": "extensions",
       "types": [
         "ModuleExtensions"

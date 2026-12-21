@@ -1,16 +1,16 @@
 ---
 title: Avalonia 集成
-sources: ["src/UI/Avalonia/LingFan.Media.Avalonia/LingFan.Media.Avalonia.csproj", "src/UI/Avalonia/LingFan.Media.Avalonia/Extensions/AvaloniaExtensions.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Properties/XmlnsDefinitions.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Controls/VideoView.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Controls/VideoView.RendererChain.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Controls/VideoView.PlayerBinding.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Controls/MediaControl.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Controls/AudioVisualizer.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Assets/MediaControlStyles.axaml", "src/UI/Avalonia/LingFan.Media.Avalonia/Interfaces/IAvaloniaRenderAware.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Presenters/CompositionVideoRenderer.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Presenters/SkiaGpuVideoRenderer.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Presenters/SkiaVideoRenderer.cs", "src/UI/Avalonia/LingFan.Media.Avalonia.Android/Interop/AndroidVulkanAppBuilderExtensions.cs", "src/UI/Avalonia/LingFan.Media.Avalonia.Android/Vulkan/VulkanSharedDeviceBootstrap.cs"]
+sources: ["src/UI/Avalonia/LingFan.Media.UI.Avalonia/LingFan.Media.UI.Avalonia.csproj", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Extensions/AvaloniaExtensions.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Properties/XmlnsDefinitions.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Controls/VideoView.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Controls/VideoView.RendererChain.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Controls/VideoView.PlayerBinding.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Controls/MediaControl.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Controls/AudioVisualizer.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Assets/MediaControlStyles.axaml", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Interfaces/IAvaloniaRenderAware.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Presenters/CompositionVideoRenderer.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Presenters/SkiaGpuVideoRenderer.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Presenters/SkiaVideoRenderer.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia.Android/Interop/AndroidVulkanAppBuilderExtensions.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia.Android/Vulkan/VulkanSharedDeviceBootstrap.cs"]
 symbols: ["VideoView", "MediaControl", "AudioVisualizer", "ProgressBar", "TimeDisplay", "VolumeSlider", "SeekEventArgs", "IAvaloniaRenderAware", "IVideoRendererFactory", "IVideoRenderer", "IVideoPresenterFactory", "IHostSurfacePresenter", "ISharedGpuSurfaceSource", "ISharedGpuSurfaceSourceFactory", "IGpuDeviceContext", "IMediaPlayer", "MediaBuilder", "AspectRatioMode", "RenderHandleType", "IRenderTarget", "IRendererHealth", "CompositionVideoRenderer", "SkiaGpuVideoRenderer", "SkiaVideoRenderer", "IVulkanSharedDeviceProvider", "VulkanSharedDeviceBootstrap"]
 lang: zh
 ---
 
 # Avalonia 集成
 
-`LingFan.Media.Avalonia` 是可选呈现层：一个 `VideoView` 控件、若干配套控件，
+`LingFan.Media.UI.Avalonia` 是可选呈现层：一个 `VideoView` 控件、若干配套控件，
 以及把解码帧送上屏幕的渲染器工厂。核心库不感知 Avalonia——本包依赖核心，绝不反向。
 
-配套包 `LingFan.Media.Avalonia.Android` 承载 Android Vulkan 引导，见下文 Android 一节。
+配套包 `LingFan.Media.UI.Avalonia.Android` 承载 Android Vulkan 引导，见下文 Android 一节。
 
 ## 注册
 
@@ -24,7 +24,7 @@ lang: zh
 
 ```csharp
 using LingFan.Media.Extensions;          // AddLingFanMedia
-using LingFan.Media.Avalonia;            // AddAvaloniaControls、AddSkiaPresenter、AddCompositionRenderer
+using LingFan.Media.UI.Avalonia;            // AddAvaloniaControls、AddSkiaPresenter、AddCompositionRenderer
 using LingFan.Media.Renderers.D3D11;     // AddD3D11Renderer
 using LingFan.Media.Backends.FFmpeg;     // AddFFmpeg
 using LingFan.Media.Outputs.Wasapi;      // AddWasapiOutput
@@ -52,7 +52,7 @@ services.AddLingFanMedia()
 ```
 
 本包把自己的 CLR 命名空间映射到该 URI，一条声明即可覆盖包内全部控件。
-`using:LingFan.Media.Avalonia` 与 `clr-namespace:` 写法继续可用——该映射是增量。
+`using:LingFan.Media.UI.Avalonia` 与 `clr-namespace:` 写法继续可用——该映射是增量。
 
 | 成员 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ CPU 渲染器，保证视频必出。但注入容器仍是触达 GPU 路径的�
 ```xml
 <Application.Styles>
     <FluentTheme />
-    <StyleInclude Source="avares://LingFan.Media.Avalonia/Assets/MediaControlStyles.axaml" />
+    <StyleInclude Source="avares://LingFan.Media.UI.Avalonia/Assets/MediaControlStyles.axaml" />
 </Application.Styles>
 ```
 
@@ -123,7 +123,7 @@ CPU 渲染器，保证视频必出。但注入容器仍是触达 GPU 路径的�
 
 ## Android
 
-`LingFan.Media.Avalonia.Android` 让合成器与视频管线共用同一个 Vulkan 设备，
+`LingFan.Media.UI.Avalonia.Android` 让合成器与视频管线共用同一个 Vulkan 设备，
 零拷贝路径正是建立在此之上。
 
 在应用构建器上调用引导，且须在 Avalonia 初始化之前：

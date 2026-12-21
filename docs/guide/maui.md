@@ -1,13 +1,13 @@
 ---
 title: MAUI Integration
-sources: ["src/UI/Maui/LingFan.Media.Maui/LingFan.Media.Maui.csproj", "src/UI/Maui/LingFan.Media.Maui/Extensions/MauiAppBuilderExtensions.cs", "src/UI/Maui/LingFan.Media.Maui/Properties/XmlnsDefinitions.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.RendererChain.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.Surface.cs", "src/UI/Maui/LingFan.Media.Maui/Handlers/VideoViewHandler.cs", "src/UI/Maui/LingFan.Media.Maui/Interfaces/IMauiRenderSurface.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Present.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Gpu.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Android/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Apple/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Apple/VideoViewHandler.Apple.cs", "src/Renderers/LingFan.Media.Renderers.Metal/Extensions/MetalExtensions.cs", "src/Backends/LingFan.Media.Backends.Apple/AppleExtensions.cs", "src/Backends/LingFan.Media.Backends.Apple/AppleOptions.cs", "src/Outputs/LingFan.Media.Outputs.CoreAudio/CoreAudioExtensions.cs", "src/Outputs/LingFan.Media.Outputs.AvAudioEngine/AvAudioEngineExtensions.cs"]
+sources: ["src/UI/Maui/LingFan.Media.UI.Maui/LingFan.Media.UI.Maui.csproj", "src/UI/Maui/LingFan.Media.UI.Maui/Extensions/MauiAppBuilderExtensions.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Properties/XmlnsDefinitions.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Controls/VideoView.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Controls/VideoView.RendererChain.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Controls/VideoView.Surface.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Handlers/VideoViewHandler.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Interfaces/IMauiRenderSurface.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Platforms/Windows/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Present.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Gpu.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Platforms/Android/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Apple/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Apple/VideoViewHandler.Apple.cs", "src/Renderers/LingFan.Media.Renderers.Metal/Extensions/MetalExtensions.cs", "src/Backends/LingFan.Media.Backends.Apple/AppleExtensions.cs", "src/Backends/LingFan.Media.Backends.Apple/AppleOptions.cs", "src/Outputs/LingFan.Media.Outputs.CoreAudio/CoreAudioExtensions.cs", "src/Outputs/LingFan.Media.Outputs.AvAudioEngine/AvAudioEngineExtensions.cs"]
 symbols: ["VideoView", "VideoViewHandler", "IMauiRenderSurface", "MauiXaml", "Win2DVideoRenderer", "Win2DVideoRendererFactory", "OpenGLESRenderer", "OpenGLESRendererFactory", "IVideoRendererFactory", "IVideoRenderer", "IGpuDeviceContext", "IGpuTextureResource", "SoftwareFrameResource", "IMediaPlayer", "MediaBuilder", "AspectRatioMode", "RenderHandleType", "IRenderTarget", "IRendererHealth", "GPUApiType", "MetalRenderer", "MetalRendererFactory", "AppleOptions", "EnableVideoToolboxZeroCopy"]
 lang: en
 ---
 
 # MAUI Integration
 
-`LingFan.Media.Maui` puts a video control into a .NET MAUI app. The control
+`LingFan.Media.UI.Maui` puts a video control into a .NET MAUI app. The control
 renders into its own drawing surface, so it never creates a child window and
 never punches a hole through the page — any XAML element can sit above or
 below the video.
@@ -29,7 +29,7 @@ Registration is split in two, and both halves are required:
 
 ```csharp
 using LingFan.Media.Extensions;          // AddLingFanMedia
-using LingFan.Media.Maui;                // UseLingFanMediaVideo, AddMauiVideoRenderer
+using LingFan.Media.UI.Maui;                // UseLingFanMediaVideo, AddMauiVideoRenderer
 using LingFan.Media.Renderers.D3D11;     // AddD3D11Renderer
 using LingFan.Media.Backends.FFmpeg;     // AddFFmpeg
 using LingFan.Media.Outputs.Wasapi;      // AddWasapiOutput
@@ -119,7 +119,7 @@ type statically reachable for the trimmer.
 ```
 
 The package maps its CLR namespace to that URI. The
-`clr-namespace:LingFan.Media.Maui;assembly=LingFan.Media.Maui` form keeps
+`clr-namespace:LingFan.Media.UI.Maui;assembly=LingFan.Media.UI.Maui` form keeps
 working — the mapping is additive.
 
 | Member | Type | Default | Notes |

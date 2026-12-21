@@ -27,7 +27,7 @@ public interface IGpuPresenter : IDisposable
 
 **与 Avalonia 的 IVideoPresenter 区别**：本接口不含 `Render(DrawingContext)`——
 GPU 合成由 `Present` 完成（无空域渲染），无需 UI 框架的 DrawingContext。
-Avalonia 的 `LingFan.Media.Avalonia.IVideoPresenter` 继承本接口并补充 `Render`。
+Avalonia 的 `LingFan.Media.UI.Avalonia.IVideoPresenter` 继承本接口并补充 `Render`。
 
 **异步策略**：Initialize / Present / Clear / Resize 同步（GPU 操作无 I/O 可 await）；
 Dispose 同步快速释放（renderer.Dispose 为快速 COM 调用，非伪异步）。

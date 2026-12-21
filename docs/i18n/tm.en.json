@@ -1364,6 +1364,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "2eb7bcbe401d380ac573c44c2f049b49d6277edb": {
+      "src": "资源层允许回读副本改变像素格式（如 GPU 帧回读为 BGRA32 CPU 副本），产物帧外壳的\n宽高与像素格式随产物资源如实自报，不沿用原帧的 GPU 格式，保证外壳与资源一致。",
+      "dst": "The resource layer allows readback copies to change pixel formats (such as GPU frame readback to BGRA32 CPU copies), producing frameframes in the shell\nWidth, height, and pixel format are self-reported truthfully with the product resources, without using the original frame GPU format, ensuring consistency between the shell and the assets.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "2ec204d8026a295a49e3454981d007918d547182": {
       "src": "频谱（FFT 频域分析）。",
       "dst": "Spectrum (FFT frequency domain analysis).",
@@ -2267,6 +2273,12 @@
     "4d5a6adf611ab402869f221411129d8f0ffe3da7": {
       "src": "显示旋转（度，0/90/180/270，来自容器元数据）；共享图像像素本身不旋转，消费端须按此角度旋转呈现。",
       "dst": "Display rotation (degrees, 0/90/180/270, from container metadata); The shared image pixels themselves do not rotate; the consumer side must rotate at this angle for display.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "4d5af23dfbc7583120ec007e5743674b83c1509c": {
+      "src": "**与 Avalonia 的 IVideoPresenter 区别**：本接口不含 `Render(DrawingContext)`——\nGPU 合成由 `Present` 完成（无空域渲染），无需 UI 框架的 DrawingContext。\nAvalonia 的 `LingFan.Media.UI.Avalonia.IVideoPresenter` 继承本接口并补充 `Render`。\n\n**异步策略**：Initialize / Present / Clear / Resize 同步（GPU 操作无 I/O 可 await）；\nDispose 同步快速释放（renderer.Dispose 为快速 COM 调用，非伪异步）。\n\n**依赖**：仅 Abstractions（IRenderTarget / VideoFrame）+ BCL。零 UI 框架、零具体 GPU 类型引用。\n\n**AOT 兼容**：实现应为 sealed 类，无反射。",
+      "dst": "**Differences from Avalonia's IVideoPresenter**: This interface does not include `Render(DrawingContext)`——\nGPU compositing is done by `Present` (no airspace rendering), without the UI frame's DrawingContext.\nAvalonia's `LingFan.Media.UI.Avalonia.IVideoPresenter` inherits this interface and supplements `Render`.\n\n**Asynchronous Strategy**: Initialize / Present / Clear / Resize synchronous (GPU operations can await without I/O);\nDispose Synchronous Quick Release (renderer. Dispose is a fast COM call, not pseudo-asynchronous).\n\n**Dependencies**: Only Abstractions(IRenderTarget / VideoFrame) + BCL. Zero UI frameworks, zero specific GPU type references.\n\n**AOT Compatible**: Implementation should be a sealed class, non-reflective.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -6267,8 +6279,8 @@
       "reviewed": false
     },
     "dc6a443c9e60c9a6c6717caa309b51eed26e1aa8": {
-      "src": "**与 Avalonia 的 IVideoPresenter 区别**：本接口不含 `Render(DrawingContext)`——\nGPU 合成由 `Present` 完成（无空域渲染），无需 UI 框架的 DrawingContext。\nAvalonia 的 `LingFan.Media.Avalonia.IVideoPresenter` 继承本接口并补充 `Render`。\n\n**异步策略**：Initialize / Present / Clear / Resize 同步（GPU 操作无 I/O 可 await）；\nDispose 同步快速释放（renderer.Dispose 为快速 COM 调用，非伪异步）。\n\n**依赖**：仅 Abstractions（IRenderTarget / VideoFrame）+ BCL。零 UI 框架、零具体 GPU 类型引用。\n\n**AOT 兼容**：实现应为 sealed 类，无反射。",
-      "dst": "**Differences from Avalonia's IVideoPresenter**: This interface does not include `Render(DrawingContext)`——\nGPU compositing is done by `Present` (no airspace rendering), without the UI frame's DrawingContext.\nAvalonia's `LingFan.Media.Avalonia.IVideoPresenter` inherits this interface and supplements `Render`.\n\n**Asynchronous Strategy**: Initialize / Present / Clear / Resize synchronous (GPU operations can await without I/O);\nDispose Synchronous Quick Release (renderer. Dispose is a fast COM call, not pseudo-asynchronous).\n\n**Dependencies**: Only Abstractions(IRenderTarget / VideoFrame) + BCL. Zero UI frameworks, zero specific GPU type references.\n\n**AOT Compatible**: Implementation should be a sealed class, non-reflective.",
+      "src": "**与 Avalonia 的 IVideoPresenter 区别**：本接口不含 `Render(DrawingContext)`——\nGPU 合成由 `Present` 完成（无空域渲染），无需 UI 框架的 DrawingContext。\nAvalonia 的 `LingFan.Media.UI.Avalonia.IVideoPresenter` 继承本接口并补充 `Render`。\n\n**异步策略**：Initialize / Present / Clear / Resize 同步（GPU 操作无 I/O 可 await）；\nDispose 同步快速释放（renderer.Dispose 为快速 COM 调用，非伪异步）。\n\n**依赖**：仅 Abstractions（IRenderTarget / VideoFrame）+ BCL。零 UI 框架、零具体 GPU 类型引用。\n\n**AOT 兼容**：实现应为 sealed 类，无反射。",
+      "dst": "**Differences from Avalonia's IVideoPresenter**: This interface does not include `Render(DrawingContext)`——\nGPU compositing is done by `Present` (no airspace rendering), without the UI frame's DrawingContext.\nAvalonia's `LingFan.Media.UI.Avalonia.IVideoPresenter` inherits this interface and supplements `Render`.\n\n**Asynchronous Strategy**: Initialize / Present / Clear / Resize synchronous (GPU operations can await without I/O);\nDispose Synchronous Quick Release (renderer. Dispose is a fast COM call, not pseudo-asynchronous).\n\n**Dependencies**: Only Abstractions(IRenderTarget / VideoFrame) + BCL. Zero UI frameworks, zero specific GPU type references.\n\n**AOT Compatible**: Implementation should be a sealed class, non-reflective.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -6503,6 +6515,12 @@
     "e4953704aa9520e7a14b578862f4789baf321859": {
       "src": "取消令牌。",
       "dst": "Cancel token.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "e4b15c91f1bf50a4570df7c9c282f1aefaf74680": {
+      "src": "清空输出缓冲并复位播放位置：Flush 后 `GetPlaybackPosition` 从零重新起算\n（设备游标经复位归零，或托管消费记账归零、下一帧提交重新锚定），\n供定位（Seek）后主时钟与新位置对齐。已提交到设备的残留缓冲按各后端语义清空或自然放完。",
+      "dst": "Clear output buffer and reset playback position: After Flush `GetPlaybackPosition`, start from zero again\n(Device cursors reset to zero, or managed consumption accounting reset to zero, and the next frame submission is re-anchored),\nAfter Seek, the main clock aligns with the new position. Empty or naturally release any residual buffers submitted to the device according to the backend semantics.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -7109,6 +7127,12 @@
     "f9e3b46f385347fc21d498898be1244dabc4d099": {
       "src": "音频帧。实现 `IDisposableFrame`。",
       "dst": "Audio frame. Implement `IDisposableFrame`.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "fa18fb3dee412e9df519fcec7ff6f3c48c5b90c4": {
+      "src": "**包所有权**：归调用方——调用方在 DecodeAsync 返回后释放包（管线无条件 Dispose）。\n实现须在调用内完成消费或拷入自有存储，不得跨调用持有包或其数据视图。",
+      "dst": "**Package Ownership**: Assigned to the caller — the caller releases the package after DecodeAsync returns (pipeline unconditionally Disposes).\nImplementations must consume or copy to own storage within the call and must not hold packages or their data views across calls.",
       "engine": "edge-free",
       "reviewed": false
     },

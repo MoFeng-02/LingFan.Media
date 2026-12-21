@@ -1,6 +1,6 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using LingFan.Media.Avalonia;
+using LingFan.Media.UI.Avalonia;
 using LingFan.Media.Backends.Apple;
 using LingFan.Media.Extensions;
 using LingFan.Media.Outputs.AVAudioEngine;

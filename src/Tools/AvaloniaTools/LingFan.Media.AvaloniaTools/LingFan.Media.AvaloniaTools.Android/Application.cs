@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Android;
 using LingFan.Media.Backends.MediaCodec;
 using LingFan.Media.Composition;
-using LingFan.Media.Avalonia.Android;
+using LingFan.Media.UI.Avalonia.Android;
 using LingFan.Media.Abstractions;
 using LingFan.Media.GPUShare.Vulkan;
 using LingFan.Media.Renderers.OpenGL;

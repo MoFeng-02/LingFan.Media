@@ -1,18 +1,18 @@
 ---
 title: Avalonia Integration
-sources: ["src/UI/Avalonia/LingFan.Media.Avalonia/LingFan.Media.Avalonia.csproj", "src/UI/Avalonia/LingFan.Media.Avalonia/Extensions/AvaloniaExtensions.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Properties/XmlnsDefinitions.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Controls/VideoView.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Controls/VideoView.RendererChain.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Controls/VideoView.PlayerBinding.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Controls/MediaControl.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Controls/AudioVisualizer.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Assets/MediaControlStyles.axaml", "src/UI/Avalonia/LingFan.Media.Avalonia/Interfaces/IAvaloniaRenderAware.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Presenters/CompositionVideoRenderer.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Presenters/SkiaGpuVideoRenderer.cs", "src/UI/Avalonia/LingFan.Media.Avalonia/Presenters/SkiaVideoRenderer.cs", "src/UI/Avalonia/LingFan.Media.Avalonia.Android/Interop/AndroidVulkanAppBuilderExtensions.cs", "src/UI/Avalonia/LingFan.Media.Avalonia.Android/Vulkan/VulkanSharedDeviceBootstrap.cs"]
+sources: ["src/UI/Avalonia/LingFan.Media.UI.Avalonia/LingFan.Media.UI.Avalonia.csproj", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Extensions/AvaloniaExtensions.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Properties/XmlnsDefinitions.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Controls/VideoView.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Controls/VideoView.RendererChain.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Controls/VideoView.PlayerBinding.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Controls/MediaControl.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Controls/AudioVisualizer.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Assets/MediaControlStyles.axaml", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Interfaces/IAvaloniaRenderAware.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Presenters/CompositionVideoRenderer.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Presenters/SkiaGpuVideoRenderer.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia/Presenters/SkiaVideoRenderer.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia.Android/Interop/AndroidVulkanAppBuilderExtensions.cs", "src/UI/Avalonia/LingFan.Media.UI.Avalonia.Android/Vulkan/VulkanSharedDeviceBootstrap.cs"]
 symbols: ["VideoView", "MediaControl", "AudioVisualizer", "ProgressBar", "TimeDisplay", "VolumeSlider", "SeekEventArgs", "IAvaloniaRenderAware", "IVideoRendererFactory", "IVideoRenderer", "IVideoPresenterFactory", "IHostSurfacePresenter", "ISharedGpuSurfaceSource", "ISharedGpuSurfaceSourceFactory", "IGpuDeviceContext", "IMediaPlayer", "MediaBuilder", "AspectRatioMode", "RenderHandleType", "IRenderTarget", "IRendererHealth", "CompositionVideoRenderer", "SkiaGpuVideoRenderer", "SkiaVideoRenderer", "IVulkanSharedDeviceProvider", "VulkanSharedDeviceBootstrap"]
 lang: en
 ---
 
 # Avalonia Integration
 
-`LingFan.Media.Avalonia` is the optional presentation layer: a `VideoView`
+`LingFan.Media.UI.Avalonia` is the optional presentation layer: a `VideoView`
 control, companion controls, and the renderer factories that put decoded
 frames on screen. The core library knows nothing about Avalonia — this package
 depends on the core, never the reverse.
 
-A companion package, `LingFan.Media.Avalonia.Android`, carries the Android
+A companion package, `LingFan.Media.UI.Avalonia.Android`, carries the Android
 Vulkan bootstrap. It is covered in the Android section below.
 
 ## Register
@@ -27,7 +27,7 @@ All three registration methods hang off `MediaBuilder`:
 
 ```csharp
 using LingFan.Media.Extensions;          // AddLingFanMedia
-using LingFan.Media.Avalonia;            // AddAvaloniaControls, AddSkiaPresenter, AddCompositionRenderer
+using LingFan.Media.UI.Avalonia;            // AddAvaloniaControls, AddSkiaPresenter, AddCompositionRenderer
 using LingFan.Media.Renderers.D3D11;     // AddD3D11Renderer
 using LingFan.Media.Backends.FFmpeg;     // AddFFmpeg
 using LingFan.Media.Outputs.Wasapi;      // AddWasapiOutput
@@ -57,7 +57,7 @@ falls back to Skia.
 ```
 
 The package maps its CLR namespace to that URI, so one declaration covers every
-control it ships. `using:LingFan.Media.Avalonia` and `clr-namespace:` keep
+control it ships. `using:LingFan.Media.UI.Avalonia` and `clr-namespace:` keep
 working — the mapping is additive.
 
 | Member | Type | Default | Notes |
@@ -102,7 +102,7 @@ the controls have no template and render nothing:
 ```xml
 <Application.Styles>
     <FluentTheme />
-    <StyleInclude Source="avares://LingFan.Media.Avalonia/Assets/MediaControlStyles.axaml" />
+    <StyleInclude Source="avares://LingFan.Media.UI.Avalonia/Assets/MediaControlStyles.axaml" />
 </Application.Styles>
 ```
 
@@ -144,7 +144,7 @@ chain on the UI thread.
 
 ## Android
 
-`LingFan.Media.Avalonia.Android` makes the compositor and the video pipeline
+`LingFan.Media.UI.Avalonia.Android` makes the compositor and the video pipeline
 share one Vulkan device, which is what the zero-copy path depends on.
 
 Call the bootstrap on the app builder, before Avalonia initialises:

@@ -122,11 +122,11 @@
   </Folder>
   <Folder Name="/UI/" />
   <Folder Name="/UI/Avalonia/">
-    <Project Path="src/UI/Avalonia/LingFan.Media.Avalonia/LingFan.Media.Avalonia.csproj" />
-    <Project Path="src/UI/Avalonia/LingFan.Media.Avalonia.Android/LingFan.Media.Avalonia.Android.csproj" />
+    <Project Path="src/UI/Avalonia/LingFan.Media.UI.Avalonia/LingFan.Media.UI.Avalonia.csproj" />
+    <Project Path="src/UI/Avalonia/LingFan.Media.UI.Avalonia.Android/LingFan.Media.UI.Avalonia.Android.csproj" />
   </Folder>
   <Folder Name="/UI/Maui/">
-    <Project Path="src/UI/Maui/LingFan.Media.Maui/LingFan.Media.Maui.csproj" />
+    <Project Path="src/UI/Maui/LingFan.Media.UI.Maui/LingFan.Media.UI.Maui.csproj" />
   </Folder>
   <Folder Name="/UI/AwAUI/">
     <Project Path="src/UI/AwAUI/LingFan.Media.UI.AwAUI/LingFan.Media.UI.AwAUI.csproj" />

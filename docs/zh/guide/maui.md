@@ -1,13 +1,13 @@
 ---
 title: MAUI 集成
-sources: ["src/UI/Maui/LingFan.Media.Maui/LingFan.Media.Maui.csproj", "src/UI/Maui/LingFan.Media.Maui/Extensions/MauiAppBuilderExtensions.cs", "src/UI/Maui/LingFan.Media.Maui/Properties/XmlnsDefinitions.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.RendererChain.cs", "src/UI/Maui/LingFan.Media.Maui/Controls/VideoView.Surface.cs", "src/UI/Maui/LingFan.Media.Maui/Handlers/VideoViewHandler.cs", "src/UI/Maui/LingFan.Media.Maui/Interfaces/IMauiRenderSurface.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Present.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Gpu.cs", "src/UI/Maui/LingFan.Media.Maui/Platforms/Android/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Apple/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.Maui/Apple/VideoViewHandler.Apple.cs", "src/Renderers/LingFan.Media.Renderers.Metal/Extensions/MetalExtensions.cs", "src/Backends/LingFan.Media.Backends.Apple/AppleExtensions.cs", "src/Backends/LingFan.Media.Backends.Apple/AppleOptions.cs", "src/Outputs/LingFan.Media.Outputs.CoreAudio/CoreAudioExtensions.cs", "src/Outputs/LingFan.Media.Outputs.AvAudioEngine/AvAudioEngineExtensions.cs"]
+sources: ["src/UI/Maui/LingFan.Media.UI.Maui/LingFan.Media.UI.Maui.csproj", "src/UI/Maui/LingFan.Media.UI.Maui/Extensions/MauiAppBuilderExtensions.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Properties/XmlnsDefinitions.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Controls/VideoView.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Controls/VideoView.RendererChain.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Controls/VideoView.Surface.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Handlers/VideoViewHandler.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Interfaces/IMauiRenderSurface.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Platforms/Windows/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Present.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Platforms/Windows/Presenters/Win2DVideoRenderer.Gpu.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Platforms/Android/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Apple/MauiVideoPlatformView.cs", "src/UI/Maui/LingFan.Media.UI.Maui/Apple/VideoViewHandler.Apple.cs", "src/Renderers/LingFan.Media.Renderers.Metal/Extensions/MetalExtensions.cs", "src/Backends/LingFan.Media.Backends.Apple/AppleExtensions.cs", "src/Backends/LingFan.Media.Backends.Apple/AppleOptions.cs", "src/Outputs/LingFan.Media.Outputs.CoreAudio/CoreAudioExtensions.cs", "src/Outputs/LingFan.Media.Outputs.AvAudioEngine/AvAudioEngineExtensions.cs"]
 symbols: ["VideoView", "VideoViewHandler", "IMauiRenderSurface", "MauiXaml", "Win2DVideoRenderer", "Win2DVideoRendererFactory", "OpenGLESRenderer", "OpenGLESRendererFactory", "IVideoRendererFactory", "IVideoRenderer", "IGpuDeviceContext", "IGpuTextureResource", "SoftwareFrameResource", "IMediaPlayer", "MediaBuilder", "AspectRatioMode", "RenderHandleType", "IRenderTarget", "IRendererHealth", "GPUApiType", "MetalRenderer", "MetalRendererFactory", "AppleOptions", "EnableVideoToolboxZeroCopy"]
 lang: zh
 ---
 
 # MAUI 集成
 
-`LingFan.Media.Maui` 把视频控件放进 .NET MAUI 应用。控件渲染到自己的绘制面上，
+`LingFan.Media.UI.Maui` 把视频控件放进 .NET MAUI 应用。控件渲染到自己的绘制面上，
 不创建子窗口、不在页面上挖孔——任何 XAML 元素都可以叠在视频上方或下方。
 
 已实现四个平台目标：**Windows**（Win2D 画布通道）、**Android**（原生窗口通道），
@@ -26,7 +26,7 @@ lang: zh
 
 ```csharp
 using LingFan.Media.Extensions;          // AddLingFanMedia
-using LingFan.Media.Maui;                // UseLingFanMediaVideo、AddMauiVideoRenderer
+using LingFan.Media.UI.Maui;                // UseLingFanMediaVideo、AddMauiVideoRenderer
 using LingFan.Media.Renderers.D3D11;     // AddD3D11Renderer
 using LingFan.Media.Backends.FFmpeg;     // AddFFmpeg
 using LingFan.Media.Outputs.Wasapi;      // AddWasapiOutput
@@ -107,7 +107,7 @@ public MainPage(IServiceProvider services)
 ```
 
 本包把自己的 CLR 命名空间映射到该 URI。
-`clr-namespace:LingFan.Media.Maui;assembly=LingFan.Media.Maui` 写法继续可用——该映射是增量。
+`clr-namespace:LingFan.Media.UI.Maui;assembly=LingFan.Media.UI.Maui` 写法继续可用——该映射是增量。
 
 | 成员 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
