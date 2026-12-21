@@ -9,13 +9,13 @@ namespace LingFan.Media.UI.AwAUI;
 /// </remarks>
 public interface IAwAuiVideoStats
 {
-    /// <summary>收到的硬件解码帧数（<see cref="IGpuTextureResource"/>）。</summary>
+    /// <summary>收到的硬件解码帧数（<see cref="IGpuTextureResource"/> 硬件帧资源）。</summary>
     long HardwareFramesSeen { get; }
 
     /// <summary>收到的软件帧数（<see cref="SoftwareFrameResource"/>）。</summary>
     long SoftwareFramesSeen { get; }
 
-    /// <summary>GPU 转换并成功导出共享句柄的硬件帧数。</summary>
+    /// <summary>GPU 转换并成功导出共享表面/句柄，或成功固定 AHB 寿命引用的硬件帧数。</summary>
     long HardwareExported { get; }
 
     /// <summary>硬件纹理成功导入 AwAUI 并发布到 <see cref="IAwAuiVideoRenderer.Surface"/> 的帧数。</summary>
@@ -24,7 +24,7 @@ public interface IAwAuiVideoStats
     /// <summary>以 CPU 位图发布到 <see cref="IAwAuiVideoRenderer.Surface"/> 的帧数（软件帧与回退帧合计）。</summary>
     long BitmapPresented { get; }
 
-    /// <summary>GPU 帧改用 CPU 回读路径的帧数（GPU 互操作不可用或导出失败时增加）。</summary>
+    /// <summary>GPU 帧改用 CPU 回读路径的帧数（支持回读的平台在互操作不可用或导出失败时增加）。</summary>
     long CpuReadbackFrames { get; }
 
     /// <summary>因帧资源类型或格式不受支持、或转换失败而未上屏的帧数。</summary>

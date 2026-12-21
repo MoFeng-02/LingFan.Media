@@ -1,12 +1,13 @@
 using AwAUI;
 using AwAUI.Graphics;
+using AwAUI.UI;
 using LingFan.Media.Abstractions;
 using LingFan.Media.UI.AwAUI;
 using MediaPixelFormat = LingFan.Media.Abstractions.PixelFormat;
 
 namespace LingFan.Media.UI.AwAUI.Tests;
 
-// 呈现器语义判据：一致发布、帧计数、两代位图延迟释放（在途渲染不读已释放像素）、
+// 呈现器语义判据：一致发布、帧计数、被替换位图延迟到 UI 线程帧节拍释放（在途渲染不读已释放像素）、
 // 不支持帧的跳过计数、释放后拒绝且回收全部保留位图。
 // 红的时候说明发布未到达 Surface、延迟释放代数错（过早释放→渲染线程读已回收内存；不释放→泄漏）或状态计数失真。
 public class AwAuiVideoPresenterTests
@@ -62,7 +63,7 @@ public class AwAuiVideoPresenterTests
     }
 
     [Fact]
-    public void TryPresent_ThirdFrame_ReleasesOldestBitmapButKeepsPreviousGenerationAlive()
+    public void TryPresent_ReplacedBitmapsWaitForRenderTickBeforeDisposal()
     {
         using var presenter = new AwAuiVideoPresenter();
         using var frameWhite = MakeGrayFrame(235);
@@ -74,15 +75,20 @@ public class AwAuiVideoPresenterTests
         presenter.TryPresent(frameBlack);
         var second = Presented(presenter)!;
         second.Should().NotBeSameAs(first);
-        first.IsDisposed.Should().BeFalse("刚被覆盖的一代仍可能被在途渲染读取");
-
         presenter.TryPresent(frameGray);
         var third = Presented(presenter)!;
 
-        first.IsDisposed.Should().BeTrue("发布第三代时应回收最早一代位图");
-        second.IsDisposed.Should().BeFalse("最近两代位图必须保留");
+        first.IsDisposed.Should().BeFalse("发布新帧时在途渲染仍可能读取被替换的位图");
+        second.IsDisposed.Should().BeFalse("发布新帧时在途渲染仍可能读取被替换的位图");
         third.IsDisposed.Should().BeFalse();
         presenter.PresentedFrames.Should().Be(3);
+
+        presenter.OnRenderTick(new GpuViewportFrameEventArgs(
+            presenter.Surface, new PixelSize(2, 2), 1.0, TimeSpan.Zero));
+
+        first.IsDisposed.Should().BeTrue("UI 线程帧节拍开始时上一帧渲染已完成，应回收更早的位图");
+        second.IsDisposed.Should().BeTrue("被替换的位图在帧节拍开始处回收");
+        third.IsDisposed.Should().BeFalse("最新发布的位图仍由 Surface 持有");
         var pixel = third.GetRow(0).Slice(0, 4);
         pixel[0].Should().Be(128);
         pixel[3].Should().Be(255);

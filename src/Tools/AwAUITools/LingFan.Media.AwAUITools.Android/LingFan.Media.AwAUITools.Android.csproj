@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    AwAUI Android 演示入口：MediaCodec 解码 + AwAUI GLES 视频渲染器，并承载共享页面与会话。
+    硬件零拷贝与 CPU 位图回退都实现在 LingFan.Media.UI.AwAUI 中。
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>LingFan.Media.AwAUITools.Android</RootNamespace>
+    <AssemblyName>LingFan.Media.AwAUITools.Android</AssemblyName>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <ApplicationId>com.companyname.lingfan.media.awauitools</ApplicationId>
+    <ApplicationTitle>AwAUI Android Probe</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <RunAOTCompilation>false</RunAOTCompilation>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <AndroidLinkMode Condition="'$(Configuration)' == 'Release'">SdkOnly</AndroidLinkMode>
+    <!-- 探针当前只为 x86_64 模拟器构建；需要真机时显式改写 RuntimeIdentifier。 -->
+    <RuntimeIdentifiers>android-x64</RuntimeIdentifiers>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwAUI.Android" />
+    <PackageReference Include="AwAUI.Rhi.Gles" />
+    <PackageReference Include="AwAUI.Render" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LingFan.Media.AwAUITools\LingFan.Media.AwAUITools.csproj" />
+    <ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
+    <ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
+    <ProjectReference Include="..\..\..\Backends\LingFan.Media.Backends.MediaCodec\LingFan.Media.Backends.MediaCodec.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AndroidAsset Include="..\..\..\..\Resources\Video\sample.mp4" Link="sample.mp4" />
+  </ItemGroup>
+</Project>

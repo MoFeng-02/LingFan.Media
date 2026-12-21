@@ -79,6 +79,8 @@ public sealed class VideoPage : Component
                 new GpuViewport
                 {
                     Surface = _presenter.Surface,
+                    ContinuousRendering = true,
+                    OnRenderTick = _presenter.OnRenderTick,
                     Class = "player",
                 },
                 new UiText("帧源：OpenHarmony AVCodec 软件解码 → AwAUI Bitmap") { Class = "footer" },

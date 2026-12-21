@@ -100,26 +100,41 @@ internal sealed class VideoPage : Component
     }
 
     /// <inheritdoc/>
-    protected override string GlobalStyleSheet => OperatingSystem.IsIOS() ? MobileStyleSheet : StyleSheet;
+    protected override string GlobalStyleSheet =>
+        OperatingSystem.IsIOS() || OperatingSystem.IsAndroid() ? MobileStyleSheet : StyleSheet;
 
     /// <inheritdoc/>
     protected override Node Build()
     {
         string tag = _options.ModeTag;
         bool windows = OperatingSystem.IsWindows();
-        string platform = windows ? "Windows" : OperatingSystem.IsIOS() ? "iOS" : "macOS";
+        bool android = OperatingSystem.IsAndroid();
+        bool linux = OperatingSystem.IsLinux();
+        string platform = windows ? "Windows" : android ? "Android" : linux ? "Linux" : OperatingSystem.IsIOS() ? "iOS" : "macOS";
         string subtitle = _options switch
         {
             { HardwareAcceleration: true, GpuRenderer: true } when windows =>
                 $"Windows · FFmpeg D3D11VA → D3D11 VideoProcessor → DXGI NT 共享纹理 → AwAUI GpuViewport ({tag})",
+            { HardwareAcceleration: true, GpuRenderer: true } when android =>
+                $"Android · MediaCodec 硬解 → GLES AHardwareBuffer 零拷贝 → AwAUI GpuViewport ({tag})",
+            { HardwareAcceleration: true, GpuRenderer: true } when linux =>
+                $"Linux · FFmpeg VAAPI 硬解 → Vulkan 共享表面 Opaque FD → AwAUI Vulkan 零拷贝 → GpuViewport ({tag})",
             { HardwareAcceleration: true, GpuRenderer: true } =>
                 $"{platform} · Apple VideoToolbox → Metal 着色输出 BGRA IOSurface → AwAUI GpuViewport ({tag})",
             { HardwareAcceleration: false, GpuRenderer: true } when windows =>
                 $"Windows · FFmpeg 软件解码 → CPU 位图回退 → AwAUI GpuViewport ({tag})",
+            { HardwareAcceleration: false, GpuRenderer: true } when android =>
+                $"Android · MediaCodec 软件解码 → CPU 位图回退 → AwAUI GpuViewport ({tag})",
+            { HardwareAcceleration: false, GpuRenderer: true } when linux =>
+                $"Linux · FFmpeg 软件解码 → CPU 位图回退 → AwAUI Vulkan GpuViewport ({tag})",
             { HardwareAcceleration: false, GpuRenderer: true } =>
                 $"{platform} · 软件解码 → CPU 位图回退 → AwAUI GpuViewport ({tag})",
             { HardwareAcceleration: true, GpuRenderer: false } when windows =>
                 $"Windows · FFmpeg D3D11VA → CPU 回读 → AwAUI 软件光栅 ({tag})",
+            { HardwareAcceleration: true, GpuRenderer: false } when android =>
+                $"Android · MediaCodec 零拷贝 → AwAUI 软件光栅（AHB 无法导入）({tag})",
+            { HardwareAcceleration: true, GpuRenderer: false } when linux =>
+                $"Linux · FFmpeg VAAPI 零拷贝 → AwAUI 软件光栅（Vulkan 纹理无法导入）({tag})",
             { HardwareAcceleration: true, GpuRenderer: false } =>
                 $"{platform} · Apple VideoToolbox → CPU 回读 → AwAUI 软件光栅 ({tag})",
             _ when windows =>
@@ -162,7 +177,11 @@ internal sealed class VideoPage : Component
                 decoded,
                 new UiText(windows
                     ? "硬解路径：ImportTexture(DXGI NT) → GpuSurface.Present(keyed mutex)；软件帧：PresentSoftwareFallback(Bitmap)"
-                    : "硬解路径：Metal 输出 BGRA IOSurface → ImportTexture(IOSurface) → GpuSurface.Present；软件帧：PresentSoftwareFallback(Bitmap)") { Class = "hint" },
+                    : android
+                        ? "硬解路径：AHB → ImportTexture(HardwareBuffer) → GpuSurface.Present；软件帧：PresentSoftwareFallback(Bitmap)"
+                        : linux
+                            ? "硬解路径：共享表面 Opaque FD → ImportTexture → GpuSurface.Present（设备空闲交接）；软件帧：PresentSoftwareFallback(Bitmap)"
+                            : "硬解路径：Metal 输出 BGRA IOSurface → ImportTexture(IOSurface) → GpuSurface.Present；软件帧：PresentSoftwareFallback(Bitmap)") { Class = "hint" },
             },
         };
     }

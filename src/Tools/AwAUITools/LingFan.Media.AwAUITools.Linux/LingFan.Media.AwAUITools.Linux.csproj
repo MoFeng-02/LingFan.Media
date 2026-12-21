@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    AwAUI Linux 演示入口：FFmpeg VAAPI + LingFan Vulkan 共享表面 + AwAUI Vulkan 视频渲染器。
+    共享页面与会话位于 AwAUITools；本工程只负责 Linux 宿主装配、原生素材与 FFmpeg 库部署。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>LingFan.Media.AwAUITools</RootNamespace>
+    <AssemblyName>LingFan.Media.AwAUITools.Linux</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- 入口只在 Linux 运行；中立 TFM 下抑制平台限定 API 的 CA1416。 -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <!-- 工具不是对外 API 面，不生成 XML 文档；自写代码仍带 /// 注释。 -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwAUI.Desktop.Linux" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LingFan.Media.AwAUITools\LingFan.Media.AwAUITools.csproj" />
+    <ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
+    <ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />
+    <ProjectReference Include="..\..\..\Backends\LingFan.Media.Backends.FFmpeg\LingFan.Media.Backends.FFmpeg.csproj" />
+    <ProjectReference Include="..\..\..\Renderers\LingFan.Media.Renderers.Vulkan\LingFan.Media.Renderers.Vulkan.csproj" />
+    <ProjectReference Include="..\..\..\Platforms\LingFan.Media.Platforms.Linux\LingFan.Media.Platforms.Linux.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\..\..\Resources\Video\sample2.mp4" Link="Resources\Video\sample2.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\..\..\Resources\Video\m1.mp4" Link="Resources\Video\m1.mp4" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Linux FFmpeg 共享库：BtbN lgpl-shared 提供带版本 soname 与无版本别名；随输出目录部署。 -->
+  <ItemGroup Condition="'$([MSBuild]::IsOSPlatform(Linux))'">
+    <None Include="$(MSBuildProjectDirectory)\..\..\..\..\ThirdParty\ffmpeg\*n8.1*linux64*\lib\*.so*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(MSBuildProjectDirectory)\..\..\..\..\ThirdParty\va\lib\libva*.so.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

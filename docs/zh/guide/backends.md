@@ -51,7 +51,7 @@ flowchart TD
 |---|---|---|
 | Windows | Media Foundation | 可用 |
 | Android | MediaCodec | 可用（真机已验证） |
-| Apple（macOS / iOS） | VideoToolbox / AudioToolbox | macOS：可用（Mac Catalyst 与原生 macOS AwAUI/Avalonia 已在 x86_64 虚拟机验证）；iOS：模拟器已验证（x86_64），真机硬解待验证 |
+| Apple（macOS / iOS） | VideoToolbox / AudioToolbox | macOS：可用（x86_64 虚拟机已验证）；iOS：模拟器已验证（x86_64），真机硬解待验证 |
 | Linux | 无原生 | 使用 FFmpeg 配 VAAPI 硬解 |
 | OpenHarmony / HarmonyOS NEXT | OpenHarmony NDK（AVSource / AVDemuxer + AVCodec，Buffer 模式） | 模拟器验证（x86_64 API 26）；CPU 软件帧，真机硬解与零拷贝待验证 |
 

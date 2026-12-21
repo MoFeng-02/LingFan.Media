@@ -6,7 +6,8 @@ using LingFan.Media.Abstractions;
 namespace LingFan.Media.UI.AwAUI;
 
 // CPU 位图回退路径：软件帧（NV12/YUV420P/BGRA32/RGBA32）与无 GPU 互操作/导出失败时的硬件回读帧。
-// 位图经 GpuSurface.PresentSoftwareFallback 发布，保留最近两代避免渲染线程读取已释放像素。
+// 位图经 GpuSurface.PresentSoftwareFallback 发布；被新帧替换的位图排入延迟释放队列，
+// 只在 UI 线程的帧节拍开始处释放，避免渲染线程（含并行分带）读到已释放的像素。
 public sealed partial class AwAuiAppleVideoRenderer
 {
     /// <summary>处理一帧软件帧：CPU 转 RGBA8888 位图后经 PresentSoftwareFallback 发布。</summary>
@@ -127,7 +128,7 @@ public sealed partial class AwAuiAppleVideoRenderer
         return true;
     }
 
-    /// <summary>把位图交给 GpuSurface 的软件回退槽，并管理最近两代位图的生命周期。</summary>
+    /// <summary>把位图交给 GpuSurface 的软件回退槽；被替换的位图排入 UI 线程延迟释放队列。</summary>
     private bool PublishBitmap(Bitmap bitmap)
     {
         lock (_gate)
@@ -149,11 +150,27 @@ public sealed partial class AwAuiAppleVideoRenderer
 
             _surface.PresentSoftwareFallback(bitmap);
             Interlocked.Increment(ref _bitmapPresented);
-            _retainedBitmaps.Enqueue(bitmap);
-            while (_retainedBitmaps.Count > RetainedBitmapGenerations)
-                _retainedBitmaps.Dequeue().Dispose();
+            if (_latestBitmap is { } previous)
+                _retiredBitmaps.Enqueue(previous);
+            _latestBitmap = bitmap;
         }
 
         return true;
+    }
+
+    /// <summary>UI 线程：释放已被新帧替换的位图；调用时上一帧的渲染已完成。</summary>
+    private void DrainRetiredBitmaps()
+    {
+        List<Bitmap>? retired = null;
+        lock (_gate)
+        {
+            while (_retiredBitmaps.Count > 0)
+                (retired ??= new List<Bitmap>()).Add(_retiredBitmaps.Dequeue());
+        }
+
+        if (retired is null)
+            return;
+        foreach (Bitmap bitmap in retired)
+            bitmap.Dispose();
     }
 }

@@ -51,12 +51,25 @@ public sealed partial class AwAuiVideoPresenter
     /// <inheritdoc/>
     public void Clear()
     {
+        List<Bitmap>? bitmaps = null;
         lock (_gate)
         {
             if (_disposed)
                 return;
             _surface.Clear();
+            if (_latestBitmap is { } latest)
+            {
+                (bitmaps ??= new List<Bitmap>()).Add(latest);
+                _latestBitmap = null;
+            }
+            while (_retired.Count > 0)
+                (bitmaps ??= new List<Bitmap>()).Add(_retired.Dequeue());
         }
+
+        if (bitmaps is null)
+            return;
+        foreach (Bitmap bitmap in bitmaps)
+            bitmap.Dispose();
     }
 
     /// <inheritdoc/>
@@ -93,6 +106,7 @@ public sealed partial class AwAuiVideoPresenter
     public void OnRenderTick(GpuViewportFrameEventArgs args)
     {
         _ = args;
+        DrainRetiredBitmaps();
     }
 
     /// <inheritdoc/>
