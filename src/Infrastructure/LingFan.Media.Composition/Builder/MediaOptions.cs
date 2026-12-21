@@ -12,10 +12,12 @@ namespace LingFan.Media.Composition;
 /// </remarks>
 public sealed class MediaOptions
 {
-    /// <summary>默认视频渲染器类型（null = 自动选择）。</summary>
+    /// <summary>默认视频渲染器工厂类型（如 <c>typeof(D3D11RendererFactory)</c>；null = 取最后注册的渲染器工厂）。</summary>
+    /// <remarks>配置为已注册的工厂类型时优先选择该工厂；未匹配任何已注册工厂时记录警告并回退到最后注册者。</remarks>
     public Type? DefaultVideoRenderer { get; set; }
 
-    /// <summary>默认音频输出类型（null = 自动选择）。</summary>
+    /// <summary>默认音频输出工厂类型（如 <c>typeof(WasapiOutputFactory)</c>；null = 取最后注册的音频输出工厂）。</summary>
+    /// <remarks>配置为已注册的工厂类型时优先选择该工厂；未匹配任何已注册工厂时记录警告并回退到最后注册者。</remarks>
     public Type? DefaultAudioOutput { get; set; }
 
     /// <summary>
