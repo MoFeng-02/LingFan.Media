@@ -1,6 +1,6 @@
 # AvaloniaTools
 
-Demonstration and verification host for `LingFan.Media.Avalonia`.
+Demonstration and verification host for `LingFan.Media.UI.Avalonia`.
 
 - `LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools` is the shared desktop UI (XAML, view models, bundled sample extraction).
 - `LingFan.Media.AvaloniaTools.Desktop` is the desktop head (Windows, macOS, Linux).

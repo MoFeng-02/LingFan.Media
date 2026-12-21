@@ -85,7 +85,7 @@
 	     也避免 Android 的 MediaCodec 绑定污染 Windows 构建。 -->
 	<ItemGroup>
 		<ProjectReference Include="..\..\..\Backends\LingFan.Media.Backends.MediaFoundation\LingFan.Media.Backends.MediaFoundation.csproj" />
-		<ProjectReference Include="..\..\..\UI\Maui\LingFan.Media.Maui\LingFan.Media.Maui.csproj" />
+		<ProjectReference Include="..\..\..\UI\Maui\LingFan.Media.UI.Maui\LingFan.Media.UI.Maui.csproj" />
 		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Sources\LingFan.Media.Sources.csproj" />
 		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
 		<ProjectReference Include="..\..\..\Infrastructure\LingFan.Media.Consumers\LingFan.Media.Consumers.csproj" />

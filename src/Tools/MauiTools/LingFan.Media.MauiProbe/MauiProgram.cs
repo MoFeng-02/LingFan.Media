@@ -2,7 +2,7 @@ using LingFan.Media.Abstractions;
 using LingFan.Media.Composition;
 using LingFan.Media.Consumers;
 using LingFan.Media.Extensions;
-using LingFan.Media.Maui;
+using LingFan.Media.UI.Maui;
 using Microsoft.Extensions.Logging;
 using LingFan.Media.Backends.MediaFoundation;
 

@@ -43,7 +43,7 @@
 		<ProjectReference Include="..\..\..\..\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
 		<ProjectReference Include="..\..\..\..\Renderers\LingFan.Media.Renderers.Vulkan\LingFan.Media.Renderers.Vulkan.csproj" />
 		<ProjectReference Include="..\..\..\..\Renderers\LingFan.Media.Renderers.Metal\LingFan.Media.Renderers.Metal.csproj" />
-		<ProjectReference Include="..\..\..\..\UI\Avalonia\LingFan.Media.Avalonia\LingFan.Media.Avalonia.csproj" />
+		<ProjectReference Include="..\..\..\..\UI\Avalonia\LingFan.Media.UI.Avalonia\LingFan.Media.UI.Avalonia.csproj" />
 		<!-- 三后端（含 GPU 加速）+ D3D11 渲染/呈现器 + WASAPI 音频；Windows 专属项在注册处用 OperatingSystem.IsWindows 守卫。
 		     Linux 由注册处的 IsLinux 分支装配 FFmpeg（VAAPI 硬解）+ VAAPI dma_buf 导出（Platforms）+ OpenAL 音频。 -->
 		<ProjectReference Include="..\..\..\..\Backends\LingFan.Media.Backends.FFmpeg\LingFan.Media.Backends.FFmpeg.csproj" />

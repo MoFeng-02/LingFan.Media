@@ -26,7 +26,7 @@
     <ProjectReference Include="..\..\..\..\Backends\LingFan.Media.Backends.Apple\LingFan.Media.Backends.Apple.csproj" />
     <ProjectReference Include="..\..\..\..\Renderers\LingFan.Media.Renderers.Metal\LingFan.Media.Renderers.Metal.csproj" />
     <ProjectReference Include="..\..\..\..\Outputs\LingFan.Media.Outputs.AvAudioEngine\LingFan.Media.Outputs.AvAudioEngine.csproj" />
-    <ProjectReference Include="..\..\..\..\UI\Avalonia\LingFan.Media.Avalonia\LingFan.Media.Avalonia.csproj" />
+    <ProjectReference Include="..\..\..\..\UI\Avalonia\LingFan.Media.UI.Avalonia\LingFan.Media.UI.Avalonia.csproj" />
   </ItemGroup>
 
   <ItemGroup>

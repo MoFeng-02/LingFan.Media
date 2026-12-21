@@ -27,7 +27,7 @@ public interface IGpuPresenter : IDisposable
 
 **Differences from Avalonia's IVideoPresenter**: This interface does not include `Render(DrawingContext)`——
 GPU compositing is done by `Present` (no airspace rendering), without the UI frame's DrawingContext.
-Avalonia's `LingFan.Media.Avalonia.IVideoPresenter` inherits this interface and supplements `Render`.
+Avalonia's `LingFan.Media.UI.Avalonia.IVideoPresenter` inherits this interface and supplements `Render`.
 
 **Asynchronous Strategy**: Initialize / Present / Clear / Resize synchronous (GPU operations can await without I/O);
 Dispose Synchronous Quick Release (renderer. Dispose is a fast COM call, not pseudo-asynchronous).

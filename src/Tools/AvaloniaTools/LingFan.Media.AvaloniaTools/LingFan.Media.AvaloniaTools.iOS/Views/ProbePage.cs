@@ -4,7 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using LingFan.Media.Abstractions;
-using LingFan.Media.Avalonia;
+using LingFan.Media.UI.Avalonia;
 using LingFan.Media.Sources;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

@@ -4,7 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using LingFan.Media.Abstractions;
-using LingFan.Media.Avalonia;
+using LingFan.Media.UI.Avalonia;
 using LingFan.Media.AvaloniaTools.ViewModels;
 using LingFan.Media.AvaloniaTools.Views;
 using LingFan.Media.Backends.Apple;

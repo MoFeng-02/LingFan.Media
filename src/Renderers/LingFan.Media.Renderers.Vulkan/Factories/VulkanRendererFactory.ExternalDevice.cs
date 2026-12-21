@@ -25,7 +25,7 @@ public sealed unsafe partial class VulkanRendererFactory
         _device = _externalDevice;
         _queue = extQueue;
         _queueFamilyIndex = _externalQueueFamilyIndex;
-        // 外部 device 由平台模块自建（LingFan.Media.Avalonia.Android.VulkanDeviceFactory），
+        // 外部 device 由平台模块自建（LingFan.Media.UI.Avalonia.Android.VulkanDeviceFactory），
         // 设备级已启用 VK_KHR_external_memory_fd / external_semaphore_fd —— 与自建分支同判据置位，
         // 否则 VulkanSharedSurfaceSourceFactory.Create 会因 ExternalSharingEnabled=false 直接抛
         // NotSupportedException。
