@@ -232,15 +232,16 @@ internal sealed unsafe partial class VulkanShaderPipeline
     {
         if (_descriptorPool.Handle != 0) return;
 
+        int ringSize = VulkanRenderer.FrameRingSize;
         DescriptorPoolSize poolSize = new()
         {
             Type = DescriptorType.CombinedImageSampler,
-            DescriptorCount = 3,
+            DescriptorCount = (uint)(3 * ringSize),
         };
         DescriptorPoolCreateInfo poolInfo = new()
         {
             SType = StructureType.DescriptorPoolCreateInfo,
-            MaxSets = 1,
+            MaxSets = (uint)ringSize,
             PoolSizeCount = 1,
             PPoolSizes = &poolSize,
         };
@@ -248,15 +249,18 @@ internal sealed unsafe partial class VulkanShaderPipeline
         if (result != Result.Success)
             throw new InvalidOperationException($"vkCreateDescriptorPool 失败: {result}");
 
-        var dsl = _descriptorSetLayout;
+        var layouts = stackalloc DescriptorSetLayout[ringSize];
+        for (int i = 0; i < ringSize; i++)
+            layouts[i] = _descriptorSetLayout;
         DescriptorSetAllocateInfo allocInfo = new()
         {
             SType = StructureType.DescriptorSetAllocateInfo,
             DescriptorPool = _descriptorPool,
-            DescriptorSetCount = 1,
-            PSetLayouts = &dsl,
+            DescriptorSetCount = (uint)ringSize,
+            PSetLayouts = layouts,
         };
-        result = VulkanNative.AllocateDescriptorSets(_device, &allocInfo, out _descriptorSet);
+        fixed (DescriptorSet* pSets = _descriptorSets)
+            result = VulkanNative.AllocateDescriptorSets(_device, &allocInfo, pSets);
         if (result != Result.Success)
             throw new InvalidOperationException($"vkAllocateDescriptorSets 失败: {result}");
     }
@@ -264,15 +268,16 @@ internal sealed unsafe partial class VulkanShaderPipeline
 
     // SwapChain ImageView / Framebuffer
 
-    private void UpdateDescriptorSet(PixelFormat format)
+    private void UpdateDescriptorSet(int slot)
     {
         // 绑定规则：
         // - 直接/半平面：binding1/2 复用 binding0 或 binding1 的视图（片段着色器对应分支不会采样它们）。
         // - 平面：binding0=Y, binding1=U, binding2=V。
         // 这样保证描述符始终合法，无需创建 dummy 视图。
-        ImageView view0 = _planeViews[0];
-        ImageView view1 = _planeViews[1].Handle != 0 ? _planeViews[1] : view0;
-        ImageView view2 = _planeViews[2].Handle != 0 ? _planeViews[2] : view1;
+        ImageView[] views = _planeSlots[slot].Views;
+        ImageView view0 = views[0];
+        ImageView view1 = views[1].Handle != 0 ? views[1] : view0;
+        ImageView view2 = views[2].Handle != 0 ? views[2] : view1;
 
         var infos = stackalloc DescriptorImageInfo[3];
         infos[0] = new DescriptorImageInfo { Sampler = _sampler, ImageView = view0, ImageLayout = ImageLayout.ShaderReadOnlyOptimal };
@@ -285,7 +290,7 @@ internal sealed unsafe partial class VulkanShaderPipeline
             writes[i] = new WriteDescriptorSet
             {
                 SType = StructureType.WriteDescriptorSet,
-                DstSet = _descriptorSet,
+                DstSet = _descriptorSets[slot],
                 DstBinding = i,
                 DstArrayElement = 0,
                 DescriptorCount = 1,

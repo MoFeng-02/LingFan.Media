@@ -33,7 +33,9 @@ internal sealed unsafe partial class VulkanShaderPipeline : IDisposable
     private Pipeline _pipeline;
     private Sampler _sampler;
     private DescriptorPool _descriptorPool;
-    private DescriptorSet _descriptorSet;
+    // 每帧环槽一个描述符集：槽平面重建后只更新该槽的集，在途帧的集永不被改写
+    // （vkUpdateDescriptorSets 禁止更新仍被在途命令缓冲引用的描述符集）。
+    private readonly DescriptorSet[] _descriptorSets = new DescriptorSet[VulkanRenderer.FrameRingSize];
 
     // SwapChain 相关（尺寸/格式变化时需重建）
     private Format _swapchainFormat;
@@ -57,13 +59,20 @@ internal sealed unsafe partial class VulkanShaderPipeline : IDisposable
     private ulong _stagingBufferSize;
     private void* _stagingMapped;
 
-    // 帧平面纹理缓存（尺寸/格式变化时重建）
-    private readonly Image[] _planeImages = new Image[3];
-    private readonly DeviceMemory[] _planeMemories = new DeviceMemory[3];
-    private readonly ImageView[] _planeViews = new ImageView[3];
-    private int _cachedWidth;
-    private int _cachedHeight;
-    private PixelFormat _cachedFormat = (PixelFormat)(-1);
+    // 帧平面纹理缓存：每帧环槽一份（每槽至多 3 平面），仅该槽尺寸/格式变化时重建。
+    // 槽复用前调用方已等同槽围栏（BeginFrameRing；离屏路径每帧提交后等待），旧平面的 GPU 读取必已完成。
+    private readonly PlaneSlot[] _planeSlots;
+
+    // 单个帧环槽的平面纹理组（图像/内存/视图 + 尺寸格式缓存）。
+    private sealed class PlaneSlot
+    {
+        public readonly Image[] Images = new Image[3];
+        public readonly DeviceMemory[] Memories = new DeviceMemory[3];
+        public readonly ImageView[] Views = new ImageView[3];
+        public int CachedWidth;
+        public int CachedHeight;
+        public PixelFormat CachedFormat = (PixelFormat)(-1);
+    }
 
     private bool _disposed;
 
@@ -87,9 +96,25 @@ internal sealed unsafe partial class VulkanShaderPipeline : IDisposable
     {
         _physicalDevice = physicalDevice;
         _device = device;
+        _planeSlots = new PlaneSlot[VulkanRenderer.FrameRingSize];
+        for (int i = 0; i < _planeSlots.Length; i++)
+            _planeSlots[i] = new PlaneSlot();
     }
 
     /// <summary>渲染帧到指定 RenderPass/Pipeline/Framebuffer（SwapChain 与离屏共用此核心路径）。</summary>
+    /// <param name="cmd">正在记录的 Command Buffer。</param>
+    /// <param name="renderPass">目标 RenderPass（SwapChain 或离屏）。</param>
+    /// <param name="pipeline">目标图形管线（与 renderPass 配套）。</param>
+    /// <param name="framebuffer">目标 Framebuffer。</param>
+    /// <param name="extent">渲染区域尺寸（像素）。</param>
+    /// <param name="sw">软件帧资源（YUV/BGRA/RGBA 平面数据）。</param>
+    /// <param name="dstRect">目标矩形（framebuffer 内，单位像素）。</param>
+    /// <param name="srcCrop">源裁剪 UV（相对源帧的 [u0,v0,u1,v1]）。</param>
+    /// <param name="stagingBuffer">已持久映射的 staging 缓冲。</param>
+    /// <param name="stagingMapped">staging 持久映射指针。</param>
+    /// <param name="stagingBufferSize">staging 缓冲大小（字节）。</param>
+    /// <param name="slot">帧环槽索引：平面纹理与描述符集按槽取用；离屏路径固定 0。</param>
+    /// <param name="flipY">是否在着色器里预翻转 V 坐标（消费方自下而上取行时传 false）。</param>
     private void RenderFrameTo(
         CommandBuffer cmd,
         RenderPass renderPass,
@@ -102,23 +127,22 @@ internal sealed unsafe partial class VulkanShaderPipeline : IDisposable
         Buffer stagingBuffer,
         void* stagingMapped,
         ulong stagingBufferSize,
+        int slot,
         bool flipY = true)
     {
         int w = sw.Width, h = sw.Height;
-        EnsurePlaneImages(w, h, sw.Format);
-        UploadPlanes(sw, stagingBuffer, stagingMapped, stagingBufferSize, cmd);
+        EnsurePlaneImages(w, h, sw.Format, slot);
+        UploadPlanes(sw, stagingBuffer, stagingMapped, stagingBufferSize, cmd, slot);
 
         // 转换平面纹理为 ShaderReadOnlyOptimal
-        for (int i = 0; i < _planeImages.Length; i++)
+        Image[] planeImages = _planeSlots[slot].Images;
+        for (int i = 0; i < planeImages.Length; i++)
         {
-            if (_planeImages[i].Handle == 0) continue;
-            TransitionImageLayout(cmd, _planeImages[i], ImageLayout.TransferDstOptimal, ImageLayout.ShaderReadOnlyOptimal,
+            if (planeImages[i].Handle == 0) continue;
+            TransitionImageLayout(cmd, planeImages[i], ImageLayout.TransferDstOptimal, ImageLayout.ShaderReadOnlyOptimal,
                 AccessFlags.TransferWriteBit, AccessFlags.ShaderReadBit,
                 PipelineStageFlags.TransferBit, PipelineStageFlags.FragmentShaderBit);
         }
-
-        // 更新描述符：绑定当前平面视图
-        UpdateDescriptorSet(sw.Format);
 
         // 开始 RenderPass（清黑底，loadOp=Clear）
         ClearColorValue clearColor = new() { Float32_0 = 0, Float32_1 = 0, Float32_2 = 0, Float32_3 = 0 };
@@ -191,7 +215,8 @@ internal sealed unsafe partial class VulkanShaderPipeline : IDisposable
             ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
             0, (uint)sizeof(PushConstants), &pc);
 
-        var descriptorSet = _descriptorSet;
+        // 描述符集已在该槽平面重建时更新（EnsurePlaneImages），此处直接绑定本槽的集。
+        var descriptorSet = _descriptorSets[slot];
         VulkanNative.CmdBindDescriptorSets(cmd, PipelineBindPoint.Graphics, _pipelineLayout,
             0, 1, &descriptorSet, 0, null);
 

@@ -101,6 +101,10 @@ public static unsafe partial class VulkanNative
         return r;
     }
 
+    /// <summary>从描述符池批量分配描述符集（vkAllocateDescriptorSets；pDescriptorSets 须容纳 pAllocateInfo->DescriptorSetCount 个集）。</summary>
+    public static unsafe Result AllocateDescriptorSets(Device device, DescriptorSetAllocateInfo* pAllocateInfo, DescriptorSet* pDescriptorSets)
+        => _allocateDescriptorSets(device, pAllocateInfo, pDescriptorSets);
+
     /// <summary>写入/复制描述符绑定（vkUpdateDescriptorSets；把图像视图/采样器/缓冲绑定到描述符集）。</summary>
     public static unsafe void UpdateDescriptorSets(Device device, uint descriptorWriteCount, WriteDescriptorSet* pDescriptorWrites, uint descriptorCopyCount, CopyDescriptorSet* pDescriptorCopies)
         => _updateDescriptorSets(device, descriptorWriteCount, pDescriptorWrites, descriptorCopyCount, pDescriptorCopies);

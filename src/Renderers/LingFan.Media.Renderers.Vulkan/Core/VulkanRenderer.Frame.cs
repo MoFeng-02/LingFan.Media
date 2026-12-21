@@ -96,6 +96,12 @@ internal sealed unsafe partial class VulkanRenderer
         if (result != Result.Success)
             throw new InvalidOperationException($"vkQueueSubmit 失败: {result}");
         _frameInFlight[_frameIndex] = true;
+
+        // GPU 零拷贝源图像寿命：blit/copy 在提交后仍读源 VkImage，而 Present 返回后帧即归池。
+        // 保活一份引用把源图像寿命延长到同槽围栏等待完成（BeginFrameRing 释放），防止 GPU 仍在读时销毁。
+        // 软帧数据已在提交前拷入 staging，GPU 提交后不再读源帧，无需保活。
+        if (frame.Resource is VulkanImageResource vkSrc && vkSrc.TryRetain())
+            _slotSources[_frameIndex] = vkSrc;
     }
 
     /// <summary>

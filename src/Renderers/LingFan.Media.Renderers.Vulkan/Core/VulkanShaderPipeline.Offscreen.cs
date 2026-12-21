@@ -30,8 +30,9 @@ internal sealed unsafe partial class VulkanShaderPipeline
         int stagingSize = CalculateStagingSize(sw);
         EnsureStagingBuffer((ulong)stagingSize);
 
+        // 离屏路径每帧提交后等待围栏完成（单帧在途），无帧环并行：固定槽 0。
         RenderFrameTo(cmd, _offscreenRenderPass, _offscreenPipeline, _offscreenFramebuffer, _offscreenExtent,
-            sw, dstRect, srcCrop, _stagingBuffer, _stagingMapped, _stagingBufferSize, flipY);
+            sw, dstRect, srcCrop, _stagingBuffer, _stagingMapped, _stagingBufferSize, 0, flipY);
     }
 
     /// <summary>

@@ -88,11 +88,12 @@ internal sealed unsafe partial class VulkanShaderPipeline
         _stagingBufferSize = requiredSize;
     }
 
-    private void UploadPlanes(SoftwareFrameResource sw, Buffer stagingBuffer, void* stagingMapped, ulong stagingBufferSize, CommandBuffer cmd)
+    private void UploadPlanes(SoftwareFrameResource sw, Buffer stagingBuffer, void* stagingMapped, ulong stagingBufferSize, CommandBuffer cmd, int slot)
     {
         int w = sw.Width, h = sw.Height;
         var data = sw.Data.Span;
         Span<byte> staging = new(stagingMapped, (int)stagingBufferSize);
+        Image[] planeImages = _planeSlots[slot].Images;
 
         switch (sw.Format)
         {
@@ -115,10 +116,10 @@ internal sealed unsafe partial class VulkanShaderPipeline
                         data.Slice(y * srcRowPitch, rowBytes).CopyTo(staging.Slice(y * rowBytes, rowBytes));
                 }
 
-                TransitionImageLayout(cmd, _planeImages[0], ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
+                TransitionImageLayout(cmd, planeImages[0], ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
                     0, AccessFlags.TransferWriteBit,
                     PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.TransferBit);
-                CopyBufferToImage(cmd, stagingBuffer, 0, _planeImages[0], (uint)w, (uint)h);
+                CopyBufferToImage(cmd, stagingBuffer, 0, planeImages[0], (uint)w, (uint)h);
                 break;
             }
 
@@ -142,20 +143,20 @@ internal sealed unsafe partial class VulkanShaderPipeline
                 data.Slice(ySize, cSize).CopyTo(staging.Slice(ySize, cSize));
                 data.Slice(ySize + cSize, cSize).CopyTo(staging.Slice(ySize + cSize, cSize));
 
-                TransitionImageLayout(cmd, _planeImages[0], ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
+                TransitionImageLayout(cmd, planeImages[0], ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
                     0, AccessFlags.TransferWriteBit,
                     PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.TransferBit);
-                CopyBufferToImage(cmd, stagingBuffer, 0, _planeImages[0], (uint)w, (uint)h);
+                CopyBufferToImage(cmd, stagingBuffer, 0, planeImages[0], (uint)w, (uint)h);
 
-                TransitionImageLayout(cmd, _planeImages[1], ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
+                TransitionImageLayout(cmd, planeImages[1], ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
                     0, AccessFlags.TransferWriteBit,
                     PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.TransferBit);
-                CopyBufferToImage(cmd, stagingBuffer, (ulong)ySize, _planeImages[1], (uint)cw, (uint)ch);
+                CopyBufferToImage(cmd, stagingBuffer, (ulong)ySize, planeImages[1], (uint)cw, (uint)ch);
 
-                TransitionImageLayout(cmd, _planeImages[2], ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
+                TransitionImageLayout(cmd, planeImages[2], ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
                     0, AccessFlags.TransferWriteBit,
                     PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.TransferBit);
-                CopyBufferToImage(cmd, stagingBuffer, (ulong)(ySize + cSize), _planeImages[2], (uint)cw, (uint)ch);
+                CopyBufferToImage(cmd, stagingBuffer, (ulong)(ySize + cSize), planeImages[2], (uint)cw, (uint)ch);
                 break;
             }
 
@@ -173,15 +174,15 @@ internal sealed unsafe partial class VulkanShaderPipeline
                 data.Slice(0, ySize).CopyTo(staging.Slice(0, ySize));
                 data.Slice(ySize, uvSize).CopyTo(staging.Slice(ySize, uvSize));
 
-                TransitionImageLayout(cmd, _planeImages[0], ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
+                TransitionImageLayout(cmd, planeImages[0], ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
                     0, AccessFlags.TransferWriteBit,
                     PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.TransferBit);
-                CopyBufferToImage(cmd, stagingBuffer, 0, _planeImages[0], (uint)w, (uint)h);
+                CopyBufferToImage(cmd, stagingBuffer, 0, planeImages[0], (uint)w, (uint)h);
 
-                TransitionImageLayout(cmd, _planeImages[1], ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
+                TransitionImageLayout(cmd, planeImages[1], ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
                     0, AccessFlags.TransferWriteBit,
                     PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.TransferBit);
-                CopyBufferToImage(cmd, stagingBuffer, (ulong)ySize, _planeImages[1], (uint)uvW, (uint)uvH);
+                CopyBufferToImage(cmd, stagingBuffer, (ulong)ySize, planeImages[1], (uint)uvW, (uint)uvH);
                 break;
             }
 

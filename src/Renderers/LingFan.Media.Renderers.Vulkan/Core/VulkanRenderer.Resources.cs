@@ -71,6 +71,9 @@ internal sealed unsafe partial class VulkanRenderer
             _profGpuTicks += Stopwatch.GetTimestamp() - tWait;
             _frameInFlight[_frameIndex] = false;
         }
+        // 本槽上一提交的 GPU 工作已完成（或本槽无在途提交）：释放其保活的源图像引用，
+        // 引用归零才真正销毁源 VkImage/解钉源缓冲。
+        ReleaseSlotSource(_frameIndex);
         Fence rf = _frameFences[_frameIndex];
         VulkanNative.ResetFences(_device, 1, &rf);
         CommandBuffer cb = _frameCommandBuffers[_frameIndex];
@@ -111,22 +114,22 @@ internal sealed unsafe partial class VulkanRenderer
 
     private void EnsureStagingBuffer(ulong requiredSize)
     {
-        if (_stagingBuffer.Handle != 0 && _stagingBufferSize >= requiredSize) return;
+        if (StagingBuffer.Handle != 0 && StagingBufferSize >= requiredSize) return;
 
-        if (_stagingBuffer.Handle != 0)
+        if (StagingBuffer.Handle != 0)
         {
             // realloc：先解持久映射再释放，避免悬空映射
-            if (_stagingMapped != null)
+            if (StagingMapped != null)
             {
-                VulkanNative.UnmapMemory(_device, _stagingMemory);
-                _stagingMapped = null;
+                VulkanNative.UnmapMemory(_device, StagingMemory);
+                StagingMapped = null;
             }
-            VulkanNative.DestroyBuffer(_device, _stagingBuffer, null);
-            VulkanNative.FreeMemory(_device, _stagingMemory, null);
+            VulkanNative.DestroyBuffer(_device, StagingBuffer, null);
+            VulkanNative.FreeMemory(_device, StagingMemory, null);
             // 重置为 default 防止双重释放——若后续 CreateBuffer/AllocateMemory 失败，
             // ReleaseSessionResources 会通过陈旧句柄再次释放已释放的内存
-            _stagingBuffer = default;
-            _stagingMemory = default;
+            StagingBuffer = default;
+            StagingMemory = default;
         }
 
         BufferCreateInfo bufInfo = new()
@@ -137,12 +140,12 @@ internal sealed unsafe partial class VulkanRenderer
             SharingMode = SharingMode.Exclusive,
         };
 
-        Result result = VulkanNative.CreateBuffer(_device, ref bufInfo, null, out _stagingBuffer);
+        Result result = VulkanNative.CreateBuffer(_device, ref bufInfo, null, out StagingBuffer);
         if (result != Result.Success)
             throw new InvalidOperationException($"vkCreateBuffer 失败: {result}");
 
         MemoryRequirements memReq;
-        VulkanNative.GetBufferMemoryRequirements(_device, _stagingBuffer, &memReq);
+        VulkanNative.GetBufferMemoryRequirements(_device, StagingBuffer, &memReq);
 
         uint memTypeIndex = FindMemoryType(
             memReq.MemoryTypeBits,
@@ -155,27 +158,37 @@ internal sealed unsafe partial class VulkanRenderer
             MemoryTypeIndex = memTypeIndex,
         };
 
-        result = VulkanNative.AllocateMemory(_device, &memInfo, null, out _stagingMemory);
+        result = VulkanNative.AllocateMemory(_device, &memInfo, null, out StagingMemory);
         if (result != Result.Success)
             throw new InvalidOperationException($"vkAllocateMemory 失败: {result}");
 
         // 检查 BindBufferMemory 返回值
-        result = VulkanNative.BindBufferMemory(_device, _stagingBuffer, _stagingMemory, 0);
+        result = VulkanNative.BindBufferMemory(_device, StagingBuffer, StagingMemory, 0);
         if (result != Result.Success)
             throw new InvalidOperationException($"vkBindBufferMemory 失败: {result}");
 
         // 持久映射整段 staging（HOST_COHERENT 内存，写入经一致性语义自动对 GPU 可见）。
         // 只映射一次并长期复用，UploadSoftwareFrame 直接写 _stagingMapped，免去每帧 Map/Unmap 仪式开销。
         void* mapped = null;
-        Result mapResult = VulkanNative.MapMemory(_device, _stagingMemory, 0, memReq.Size, 0, &mapped);
+        Result mapResult = VulkanNative.MapMemory(_device, StagingMemory, 0, memReq.Size, 0, &mapped);
         if (mapResult != Result.Success)
             throw new InvalidOperationException($"vkMapMemory（staging 持久映射）失败: {mapResult}");
-        _stagingMapped = mapped;
+        StagingMapped = mapped;
 
         // 必须记录 buffer 创建大小（requiredSize），不能记 memReq.Size（含对齐填充，偏大）：
         // staging 复用判断按「新 requiredSize ≤ 已记录 Size」比较，记大会放行超出 VkBuffer 实际
         // 范围的 CmdCopyBufferToImage 读取（validation error / UB）。
-        _stagingBufferSize = requiredSize;
+        StagingBufferSize = requiredSize;
+    }
+
+    /// <summary>释放指定槽保活的源图像引用（无保活则无操作）。</summary>
+    private void ReleaseSlotSource(int slot)
+    {
+        if (_slotSources[slot] is { } src)
+        {
+            _slotSources[slot] = null;
+            src.Release();
+        }
     }
 
     private uint FindMemoryType(uint typeFilter, MemoryPropertyFlags properties)
@@ -259,27 +272,33 @@ internal sealed unsafe partial class VulkanRenderer
             if (s.Handle != 0) VulkanNative.DestroySemaphore(_device, s, null);
         _renderFinishedSemaphores = [];
 
-        if (_stagingBuffer.Handle != 0)
+        // DeviceWaitIdle 已保证全部在途 GPU 工作完成：先释放各槽保活的源图像引用，再逐槽销毁 staging。
+        for (int i = 0; i < FrameRingSize; i++)
         {
-            if (_stagingMapped != null)
-            {
-                VulkanNative.UnmapMemory(_device, _stagingMemory);
-                _stagingMapped = null;
-            }
-            VulkanNative.DestroyBuffer(_device, _stagingBuffer, null);
-            _stagingBuffer = default;
-        }
-        if (_stagingMemory.Handle != 0)
-        { VulkanNative.FreeMemory(_device, _stagingMemory, null); _stagingMemory = default; }
-        _stagingBufferSize = 0;
+            ReleaseSlotSource(i);
 
-        if (_stagingImage.Handle != 0)
-        { VulkanNative.DestroyImage(_device, _stagingImage, null); _stagingImage = default; }
-        if (_stagingImageMem.Handle != 0)
-        { VulkanNative.FreeMemory(_device, _stagingImageMem, null); _stagingImageMem = default; }
-        _stagingImageW = 0;
-        _stagingImageH = 0;
-        _stagingImageFormat = default;
+            if (_stagingBuffers[i].Handle != 0)
+            {
+                if (_stagingMappeds[i] != null)
+                {
+                    VulkanNative.UnmapMemory(_device, _stagingMemories[i]);
+                    _stagingMappeds[i] = null;
+                }
+                VulkanNative.DestroyBuffer(_device, _stagingBuffers[i], null);
+                _stagingBuffers[i] = default;
+            }
+            if (_stagingMemories[i].Handle != 0)
+            { VulkanNative.FreeMemory(_device, _stagingMemories[i], null); _stagingMemories[i] = default; }
+            _stagingBufferSizes[i] = 0;
+
+            if (_stagingImages[i].Handle != 0)
+            { VulkanNative.DestroyImage(_device, _stagingImages[i], null); _stagingImages[i] = default; }
+            if (_stagingImageMems[i].Handle != 0)
+            { VulkanNative.FreeMemory(_device, _stagingImageMems[i], null); _stagingImageMems[i] = default; }
+            _stagingImageWs[i] = 0;
+            _stagingImageHs[i] = 0;
+            _stagingImageFormats[i] = default;
+        }
 
         if (_swapchain.Handle != 0)
         { VulkanNative.DestroySwapchainKHR(_device, _swapchain, null); _swapchain = default; }
