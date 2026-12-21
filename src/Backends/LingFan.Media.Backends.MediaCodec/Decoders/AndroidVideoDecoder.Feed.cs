@@ -86,6 +86,11 @@ internal sealed partial class AndroidVideoDecoder
         }
     }
 
+    /// <summary>把调用方包拷为解码器自有副本（托管数据、无原生所有者）：
+    /// 调用方在 DecodeAsync 返回后释放原包，跨调用保留必须独立副本。</summary>
+    private static MediaPacket CopyPacket(MediaPacket packet)
+        => new(packet.TrackIndex, packet.Data.ToArray(), packet.Timestamp, packet.Duration, packet.KeyFrame);
+
     /// <summary>排空输出后立即补喂输入。</summary>
     /// <remarks>
     /// MediaCodec 的输入槽位只有在输出缓冲被 <c>ReleaseOutputBuffer</c> 归还后才会腾出，
