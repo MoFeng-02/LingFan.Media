@@ -54,12 +54,12 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
 
     // 辅助方法
 
-    private static AVSampleFormat MapTargetSampleFormat(SampleFormat fmt) => fmt switch
+    internal static AVSampleFormat MapTargetSampleFormat(SampleFormat fmt) => fmt switch
     {
         SampleFormat.S16 => AVSampleFormat.AV_SAMPLE_FMT_S16,
         SampleFormat.S32 => AVSampleFormat.AV_SAMPLE_FMT_S32,
         SampleFormat.F32 => AVSampleFormat.AV_SAMPLE_FMT_FLT,
-        _ => AVSampleFormat.AV_SAMPLE_FMT_S16
+        _ => throw new NotSupportedException($"不支持的音频采样格式: {fmt}")
     };
 
     private static AVCodecID MapAudioCodecToFFmpeg(AudioCodec codec) => codec switch
@@ -74,7 +74,12 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
         _ => throw new NotSupportedException($"不支持的音频编解码器: {codec}")
     };
 
-    private static SampleFormat MapSampleFormatFromFFmpeg(AVSampleFormat fmt) => fmt switch
+    /// <summary>把 FFmpeg 采样格式映射为中立采样格式；无法表示时抛 <see cref="NotSupportedException"/>。</summary>
+    /// <remarks>
+    /// 不得把未知格式默认标为 S16：帧构建按原生格式的真实每样本字节数拷贝，
+    /// 错误打标会让下游按 16 位整数解释 8/64 位或双精度 PCM，产生噪声或提交失败。
+    /// </remarks>
+    internal static SampleFormat MapSampleFormatFromFFmpeg(AVSampleFormat fmt) => fmt switch
     {
         AVSampleFormat.AV_SAMPLE_FMT_S16 => SampleFormat.S16,
         AVSampleFormat.AV_SAMPLE_FMT_S16P => SampleFormat.S16,
@@ -82,7 +87,7 @@ internal sealed partial class FFmpegAudioDecoder : IAudioDecoder, IFramePoolAwar
         AVSampleFormat.AV_SAMPLE_FMT_S32P => SampleFormat.S32,
         AVSampleFormat.AV_SAMPLE_FMT_FLT => SampleFormat.F32,
         AVSampleFormat.AV_SAMPLE_FMT_FLTP => SampleFormat.F32,
-        _ => SampleFormat.S16
+        _ => throw new NotSupportedException($"不支持的音频采样格式: {fmt}。")
     };
 
     private static string GetErrorString(int errorCode)
