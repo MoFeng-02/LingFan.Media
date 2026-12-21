@@ -4,50 +4,55 @@ namespace LingFan.Media.Renderers.Vulkan;
 // 字段与核心编排（RenderFrameTo/Dispose）在主文件；全部同步原生调用，由 VulkanRenderer._gate 串行化。
 internal sealed unsafe partial class VulkanShaderPipeline
 {
-    private void EnsurePlaneImages(int width, int height, PixelFormat format)
+    private void EnsurePlaneImages(int width, int height, PixelFormat format, int slot)
     {
-        if (_cachedWidth == width && _cachedHeight == height && _cachedFormat == format) return;
+        PlaneSlot planes = _planeSlots[slot];
+        if (planes.CachedWidth == width && planes.CachedHeight == height && planes.CachedFormat == format) return;
 
-        ReleasePlaneImages();
+        ReleasePlaneSlot(planes);
 
         switch (format)
         {
             case PixelFormat.BGRA32:
-                CreatePlane(0, width, height, Format.B8G8R8A8Unorm);
+                CreatePlane(planes, 0, width, height, Format.B8G8R8A8Unorm);
                 break;
             case PixelFormat.RGBA32:
-                CreatePlane(0, width, height, Format.R8G8B8A8Unorm);
+                CreatePlane(planes, 0, width, height, Format.R8G8B8A8Unorm);
                 break;
             case PixelFormat.YUV420P:
-                CreatePlane(0, width, height, Format.R8Unorm);
-                CreatePlane(1, (width + 1) >> 1, (height + 1) >> 1, Format.R8Unorm);
-                CreatePlane(2, (width + 1) >> 1, (height + 1) >> 1, Format.R8Unorm);
+                CreatePlane(planes, 0, width, height, Format.R8Unorm);
+                CreatePlane(planes, 1, (width + 1) >> 1, (height + 1) >> 1, Format.R8Unorm);
+                CreatePlane(planes, 2, (width + 1) >> 1, (height + 1) >> 1, Format.R8Unorm);
                 break;
             case PixelFormat.YUV422P:
-                CreatePlane(0, width, height, Format.R8Unorm);
-                CreatePlane(1, (width + 1) >> 1, height, Format.R8Unorm);
-                CreatePlane(2, (width + 1) >> 1, height, Format.R8Unorm);
+                CreatePlane(planes, 0, width, height, Format.R8Unorm);
+                CreatePlane(planes, 1, (width + 1) >> 1, height, Format.R8Unorm);
+                CreatePlane(planes, 2, (width + 1) >> 1, height, Format.R8Unorm);
                 break;
             case PixelFormat.YUV444P:
-                CreatePlane(0, width, height, Format.R8Unorm);
-                CreatePlane(1, width, height, Format.R8Unorm);
-                CreatePlane(2, width, height, Format.R8Unorm);
+                CreatePlane(planes, 0, width, height, Format.R8Unorm);
+                CreatePlane(planes, 1, width, height, Format.R8Unorm);
+                CreatePlane(planes, 2, width, height, Format.R8Unorm);
                 break;
             case PixelFormat.NV12:
             case PixelFormat.NV21:
-                CreatePlane(0, width, height, Format.R8Unorm);
-                CreatePlane(1, (width + 1) >> 1, (height + 1) >> 1, Format.R8G8Unorm);
+                CreatePlane(planes, 0, width, height, Format.R8Unorm);
+                CreatePlane(planes, 1, (width + 1) >> 1, (height + 1) >> 1, Format.R8G8Unorm);
                 break;
             default:
                 throw new NotSupportedException($"Vulkan Shader 管线不支持像素格式 {format}。");
         }
 
-        _cachedWidth = width;
-        _cachedHeight = height;
-        _cachedFormat = format;
+        planes.CachedWidth = width;
+        planes.CachedHeight = height;
+        planes.CachedFormat = format;
+
+        // 视图已变化：仅更新本槽描述符集。槽复用前同槽围栏已等待完成，
+        // 该集不被任何在途命令缓冲引用，满足 vkUpdateDescriptorSets 的更新约束。
+        UpdateDescriptorSet(slot);
     }
 
-    private void CreatePlane(int index, int width, int height, Format format)
+    private void CreatePlane(PlaneSlot planes, int index, int width, int height, Format format)
     {
         ImageCreateInfo imageInfo = new()
         {
@@ -104,22 +109,28 @@ internal sealed unsafe partial class VulkanShaderPipeline
         if (result != Result.Success)
             throw new InvalidOperationException($"vkCreateImageView（平面 {index}）失败: {result}");
 
-        _planeImages[index] = image;
-        _planeMemories[index] = memory;
-        _planeViews[index] = view;
+        planes.Images[index] = image;
+        planes.Memories[index] = memory;
+        planes.Views[index] = view;
+    }
+
+    private void ReleasePlaneSlot(PlaneSlot planes)
+    {
+        if (_device.Handle == 0) return;
+        for (int i = 0; i < planes.Images.Length; i++)
+        {
+            if (planes.Views[i].Handle != 0) { VulkanNative.DestroyImageView(_device, planes.Views[i], null); planes.Views[i] = default; }
+            if (planes.Images[i].Handle != 0) { VulkanNative.DestroyImage(_device, planes.Images[i], null); planes.Images[i] = default; }
+            if (planes.Memories[i].Handle != 0) { VulkanNative.FreeMemory(_device, planes.Memories[i], null); planes.Memories[i] = default; }
+        }
+        planes.CachedWidth = 0;
+        planes.CachedHeight = 0;
+        planes.CachedFormat = (PixelFormat)(-1);
     }
 
     private void ReleasePlaneImages()
     {
-        if (_device.Handle == 0) return;
-        for (int i = 0; i < _planeImages.Length; i++)
-        {
-            if (_planeViews[i].Handle != 0) { VulkanNative.DestroyImageView(_device, _planeViews[i], null); _planeViews[i] = default; }
-            if (_planeImages[i].Handle != 0) { VulkanNative.DestroyImage(_device, _planeImages[i], null); _planeImages[i] = default; }
-            if (_planeMemories[i].Handle != 0) { VulkanNative.FreeMemory(_device, _planeMemories[i], null); _planeMemories[i] = default; }
-        }
-        _cachedWidth = 0;
-        _cachedHeight = 0;
-        _cachedFormat = (PixelFormat)(-1);
+        for (int i = 0; i < _planeSlots.Length; i++)
+            ReleasePlaneSlot(_planeSlots[i]);
     }
 }

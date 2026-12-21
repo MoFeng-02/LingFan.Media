@@ -242,7 +242,9 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
                 _packetsFed, packet.Data.Length, packet.Timestamp, packet.KeyFrame);
         _packetsFed++;
 
-        _pendingInput.Enqueue(packet);
+        // 包所有权归调用方：Core 在 DecodeAsync 返回后立即释放原包。
+        // 跨调用保留的必须是独立副本，绝不持有调用方包或其原生数据视图。
+        _pendingInput.Enqueue(CopyPacket(packet));
         FeedInput();               // 尽力喂（此时槽位多半仍满）
         VideoFrame? frame = ReadOutput();  // 排空输出 -> 输入槽位腾出
         FeedAfterDrain();          // 立刻补喂，否则要等下一个包到来（30 包/秒）

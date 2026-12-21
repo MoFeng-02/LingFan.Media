@@ -49,6 +49,9 @@ ValueTask<AudioFrame?> DecodeAsync(MediaPacket packet);
 
 解码一个数据包。无 CancellationToken（热路径）。
 
+**包所有权**：归调用方——调用方在 DecodeAsync 返回后释放包（管线无条件 Dispose）。
+实现须在调用内完成消费或拷入自有存储，不得跨调用持有包或其数据视图。
+
 **参数**
 
 - `packet`：待解码的数据包。

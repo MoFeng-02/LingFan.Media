@@ -14,6 +14,7 @@ public sealed class SubtitlePacketQueue
 {
     private Channel<MediaPacket> _channel;
     private readonly int _capacity;
+    private readonly Action<long, TimeSpan>? _onStats;
 
     /// <summary>
     /// 初始化 <see cref="SubtitlePacketQueue"/> 的新实例。
@@ -24,6 +25,19 @@ public sealed class SubtitlePacketQueue
         _capacity = capacity;
         _channel = CreateChannel(capacity);
     }
+
+    /// <summary>初始化带缓冲统计的字幕队列（供 BufferManager 使用）。</summary>
+    /// <param name="onStats">统计增量回调（字节, 时长）：写入成功为正，取走为负。</param>
+    /// <param name="capacity">最大容量（包数），默认 100。</param>
+    internal SubtitlePacketQueue(Action<long, TimeSpan> onStats, int capacity = 100)
+    {
+        _capacity = capacity;
+        _onStats = onStats;
+        _channel = Wrap(CreateChannel(capacity));
+    }
+
+    private Channel<MediaPacket> Wrap(Channel<MediaPacket> channel)
+        => _onStats is null ? channel : new StatTrackedPacketChannel(channel, _onStats);
 
     /// <summary>当前队列长度。</summary>
     public int Count => _channel.Reader.Count;
@@ -80,7 +94,7 @@ public sealed class SubtitlePacketQueue
         while (_channel.Reader.TryRead(out var packet))
             packet.Dispose();
 
-        _channel = CreateChannel(_capacity);
+        _channel = Wrap(CreateChannel(_capacity));
     }
 
     private static Channel<MediaPacket> CreateChannel(int capacity)

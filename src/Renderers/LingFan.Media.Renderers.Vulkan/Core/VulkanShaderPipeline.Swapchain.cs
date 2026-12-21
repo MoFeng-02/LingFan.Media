@@ -47,6 +47,7 @@ internal sealed unsafe partial class VulkanShaderPipeline
     /// <param name="stagingBufferSize">staging 缓冲大小（字节）。</param>
     /// <param name="cmd">正在记录的 Command Buffer。</param>
     /// <param name="swapchainIsBgra">SwapChain 是否为 B8G8R8A8 格式（影响输出 R/B 通道顺序）。</param>
+    /// <param name="slot">帧环槽索引（渲染器当前 _frameIndex）：平面纹理与描述符集按槽取用。</param>
     public void Present(
         SoftwareFrameResource sw,
         uint imageIndex,
@@ -56,11 +57,12 @@ internal sealed unsafe partial class VulkanShaderPipeline
         void* stagingMapped,
         ulong stagingBufferSize,
         CommandBuffer cmd,
-        bool swapchainIsBgra)
+        bool swapchainIsBgra,
+        int slot)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         RenderFrameTo(cmd, _renderPass, _pipeline, _framebuffers[imageIndex], _swapchainExtent,
-            sw, dstRect, srcCrop, stagingBuffer, stagingMapped, stagingBufferSize);
+            sw, dstRect, srcCrop, stagingBuffer, stagingMapped, stagingBufferSize, slot);
     }
 
     private void CreateRenderPassAndPipeline(Format format)

@@ -81,7 +81,8 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
     // 深度取 6（>= 典型 SwapChain 图像数）：imageAvailable 按 ring 槽轮换后，与按 imageIndex 独立的
     // renderFinished 不再共享，避免同一信号量被两次 Acquire 重复信号（VUID-vkAcquireNextImageKHR-swapchain-01282）。
     private CommandPool _commandPool;
-    private const int FrameRingSize = 6;
+    // Shader 管线的平面纹理/描述符集按同一槽数环化（VulkanShaderPipeline 引用此常量，单一权威）。
+    internal const int FrameRingSize = 6;
     private CommandBuffer[] _frameCommandBuffers = [];
     private Fence[] _frameFences = [];
     private Semaphore[] _frameImageAvailable = [];
@@ -98,24 +99,38 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
     // 预分配 PresentInfo 数组，避免每帧 GC 分配
     private readonly PresentInfoKHR[] _presentInfoArr = [new PresentInfoKHR()];
 
-    // 暂存缓冲
-    private Buffer _stagingBuffer;
-    private DeviceMemory _stagingMemory;
-    private ulong _stagingBufferSize;
+    // 暂存缓冲环：每帧环槽一份。BeginFrameRing 复用槽前已等该槽围栏，上一提交对本槽 staging 的
+    // GPU 读取必已完成，覆写/扩容安全——保留帧环并行（不每帧 QueueWaitIdle）。
     // staging 为 HOST_COHERENT 内存（见 EnsureStagingBuffer），整段映射一次后长期复用，
     // 免去每帧 MapMemory/UnmapMemory 的仪式开销；写入经一致性语义自动对 GPU 可见。
-    private void* _stagingMapped;
+    private readonly Buffer[] _stagingBuffers = new Buffer[FrameRingSize];
+    private readonly DeviceMemory[] _stagingMemories = new DeviceMemory[FrameRingSize];
+    private readonly ulong[] _stagingBufferSizes = new ulong[FrameRingSize];
+    private readonly void*[] _stagingMappeds = new void*[FrameRingSize];
+    private ref Buffer StagingBuffer => ref _stagingBuffers[_frameIndex];
+    private ref DeviceMemory StagingMemory => ref _stagingMemories[_frameIndex];
+    private ref ulong StagingBufferSize => ref _stagingBufferSizes[_frameIndex];
+    private ref void* StagingMapped => ref _stagingMappeds[_frameIndex];
 
     // 缩放模式（契约层 AspectRatioMode）：软帧尺寸与 SwapChain 不一致时据此适配。
     // 默认 Uniform（信箱）——无畸变、留黑边，与 VideoView/Pipeline 默认一致。
     public AspectRatioMode ScaleMode { get; set; } = AspectRatioMode.Uniform;
 
-    // 缩放 blit 用暂存图像（软帧 1:1 不匹配时经此中转）
-    private Image _stagingImage;
-    private DeviceMemory _stagingImageMem;
-    private uint _stagingImageW;
-    private uint _stagingImageH;
-    private Format _stagingImageFormat;
+    // 缩放 blit 用暂存图像环（软帧 1:1 不匹配时经此中转）；同槽围栏保证复用前 GPU 读取已完成。
+    private readonly Image[] _stagingImages = new Image[FrameRingSize];
+    private readonly DeviceMemory[] _stagingImageMems = new DeviceMemory[FrameRingSize];
+    private readonly uint[] _stagingImageWs = new uint[FrameRingSize];
+    private readonly uint[] _stagingImageHs = new uint[FrameRingSize];
+    private readonly Format[] _stagingImageFormats = new Format[FrameRingSize];
+    private ref Image StagingImage => ref _stagingImages[_frameIndex];
+    private ref DeviceMemory StagingImageMem => ref _stagingImageMems[_frameIndex];
+    private ref uint StagingImageW => ref _stagingImageWs[_frameIndex];
+    private ref uint StagingImageH => ref _stagingImageHs[_frameIndex];
+    private ref Format StagingImageFormat => ref _stagingImageFormats[_frameIndex];
+
+    // 每槽源图像保活：GPU 零拷贝 blit 在提交后仍读源 VkImage，TryRetain 一份引用把寿命延长到
+    // 同槽围栏等待完成（Release），防止帧池提前归还、GPU 仍在读时销毁源图像/解钉源缓冲。
+    private readonly IShareableFrameResource?[] _slotSources = new IShareableFrameResource?[FrameRingSize];
 
     // 诊断计时（定位每帧开销归属，由诊断开关门控）
     // 累加 CPU 转换耗时（UploadSoftwareFrame 全程）与等围栏耗时（BeginFrameRing 等同槽上一帧），

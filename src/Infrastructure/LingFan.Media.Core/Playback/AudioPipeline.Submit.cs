@@ -20,14 +20,21 @@ public sealed partial class AudioPipeline
     /// <returns>false = 已取消且队列已清空（调用方应退出循环）。</returns>
     /// <param name="ct">本轮消费循环的令牌（循环入口固化）。用参数而不是现读 <see cref="_cts"/>，
     /// 否则旧循环在定位复位换掉 <see cref="_cts"/> 后会改用新令牌继续提交。</param>
-    private bool TrySubmitChunk(CancellationToken ct)
+    /// <param name="runId">本轮消费循环的运行代号（循环入口固化）。取消清队前用它区分
+    /// Stop/Dispose（仍属当轮，须归还残留帧）与定位复位（队列已属新一轮，不得抽干新采样）。</param>
+    private bool TrySubmitChunk(CancellationToken ct, int runId)
     {
         // 关闭/停止：不再向渲染线程阻塞提交，直接归还剩余帧。
         // 避免 Stop/Dispose 时 SubmitBatch 卡在 WaitForBufferSpace 2s 超时累加 -> 退出挂起 5s。
         if (ct.IsCancellationRequested)
         {
-            while (_sampleQueue.TryDequeue(out var f) && f != null)
-                ReturnFrame(f);
+            // 仅当轮才清队归还：定位复位后采样队列可能已属新一轮（复位自身会清队），
+            // 旧循环不得抽干新采样；Stop/Dispose 取消时仍由本循环归还残留帧。
+            if (Volatile.Read(ref _runId) == runId)
+            {
+                while (_sampleQueue.TryDequeue(out var f) && f != null)
+                    ReturnFrame(f);
+            }
             return false;
         }
 
@@ -93,9 +100,9 @@ public sealed partial class AudioPipeline
     /// <summary>
     /// 整批提交解码帧。先逐帧做变换链 + 主时钟 + 数据事件（逐帧语义，批量化只折叠输出往返），
     /// 再一次性交给输出（支持 <see cref="IBatchAudioSubmit"/> 时折叠为单次 STA 往返，否则退回逐帧 Submit）。
-    /// 帧所有权始终在本方法（pipeline 线程）内归还到池，绝不跨线程归还（帧池非线程安全）。
+    /// 帧所有权始终在本方法（pipeline 线程）内归还到池，绝不跨线程归还（帧壳与重置回调非线程安全）。
     /// </summary>
-    private void SubmitBatch(List<AudioFrame> batch, CancellationToken ct = default)
+    internal void SubmitBatch(List<AudioFrame> batch, CancellationToken ct = default)
     {
         if (batch.Count == 0) return;
 
@@ -103,6 +110,10 @@ public sealed partial class AudioPipeline
         List<AudioFrame>? toOutput = null;
         bool stretchActive = false;
         int consumed = 0;
+        // 拉伸展开账本：stretched 持已产出的拉伸输出，handedOff 计所有权已移交 Process 的原始帧数。
+        // 两者须在 finally 可见：展开中途异常时只归还本方法仍持有的原始帧，并释放已产出的拉伸输出。
+        var stretched = new List<AudioFrame>();
+        int handedOff = 0;
         try
         {
             // 预处理：变换链 + 主时钟 + 数据事件（逐帧执行，不随批量化改变语义）
@@ -137,9 +148,13 @@ public sealed partial class AudioPipeline
             if (stretchActive)
             {
                 _timeStretch!.Rate = _clock.Speed;
-                var stretched = new List<AudioFrame>(prepared.Count);
                 foreach (var f in prepared)
-                    stretched.AddRange(_timeStretch.Process(f)); // Process 接管并 Dispose 原始帧
+                {
+                    // 所有权在调用瞬间移交：Process 无论正常返回还是抛异常都 Dispose 输入帧，
+                    // 故先计数再调用——否则抛异常的那一帧会在 finally 被再次归还（壳复活入池）。
+                    handedOff++;
+                    stretched.AddRange(_timeStretch.Process(f));
+                }
                 prepared.Clear(); // 原始帧所有权已转移，本方法不再持有
                 toOutput = stretched;
             }
@@ -164,7 +179,7 @@ public sealed partial class AudioPipeline
         }
         finally
         {
-            // 帧所有权始终在 pipeline 线程归还（帧池非线程安全，严禁跨线程归还）。
+            // 帧所有权始终在 pipeline 线程归还（帧壳与重置回调非线程安全，严禁跨线程归还）。
             // 无论成功、失败还是中途异常，凡本方法已取得所有权的帧都必须在此归还，否则原生缓冲泄漏。
             if (toOutput != null)
             {
@@ -178,11 +193,14 @@ public sealed partial class AudioPipeline
             }
             else
             {
-                // 展开完成前中断：已变换完成的帧与尚未处理的批内帧都归本方法。
-                foreach (var f in prepared)
-                    ReturnFrame(f);
+                // 展开完成前中断：只归还所有权未移交的原始帧（已移交的由 Process 释放，再归还会壳复活）；
+                // 已产出的拉伸输出归本方法，同样必须释放。
+                for (int i = handedOff; i < prepared.Count; i++)
+                    ReturnFrame(prepared[i]);
                 for (int i = consumed; i < batch.Count; i++)
                     ReturnFrame(batch[i]);
+                foreach (var f in stretched)
+                    f.Dispose();
             }
         }
     }
@@ -202,6 +220,10 @@ public sealed partial class AudioPipeline
         {
             foreach (var f in tail)
             {
+                // 取消（Stop/定位复位）后不再向设备提交旧轮尾巴，也不得再推进主时钟；
+                // 剩余帧由 finally 统一释放。
+                if (ct.IsCancellationRequested)
+                    break;
                 _synchronizer.OnAudioFrameSubmitted(f);
                 _output.Submit(f);
             }
@@ -273,8 +295,16 @@ public sealed partial class AudioPipeline
 
             if (decodedFrame != null)
             {
-                if (!_sampleQueue.TryEnqueue(decodedFrame))
+                if (ct.IsCancellationRequested)
+                {
+                    // 原生解码不可取消：返回时本轮可能已被定位复位作废（含解码锁超时强清队列路径），
+                    // 迟到帧不得写入新一轮采样队列，直接归还防池壳泄漏。
+                    ReturnFrame(decodedFrame);
+                }
+                else if (!_sampleQueue.TryEnqueue(decodedFrame))
+                {
                     ReturnFrame(decodedFrame); // 队列满，归还帧到池
+                }
             }
         }
         finally

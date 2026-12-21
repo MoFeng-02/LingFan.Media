@@ -20,9 +20,9 @@ internal sealed unsafe partial class VulkanRenderer
         // staging 已持久映射（HOST_COHERENT 内存，见 EnsureStagingBuffer），直接写 _stagingMapped，
         // 免去每帧 MapMemory/UnmapMemory 仪式开销。BGRA/RGBA 单平面路径把源数据拷入 staging 后上传。
         EnsureStagingBuffer((ulong)dataSize);
-        if (_stagingMapped == null)
+        if (StagingMapped == null)
             throw new InvalidOperationException("staging 缓冲未映射（持久映射初始化失败）。");
-        Span<byte> dst = new(_stagingMapped, dataSize);
+        Span<byte> dst = new(StagingMapped, dataSize);
         {
             bool swapchainIsBgra = _swapchainFormat == Format.B8G8R8A8Unorm;
 
@@ -80,7 +80,7 @@ internal sealed unsafe partial class VulkanRenderer
         bool exactMatch = (uint)width == swW && (uint)height == swH;
         if (exactMatch)
         {
-            VulkanNative.CmdCopyBufferToImage(_commandBuffer, _stagingBuffer, dstImage,
+            VulkanNative.CmdCopyBufferToImage(_commandBuffer, StagingBuffer, dstImage,
                 ImageLayout.TransferDstOptimal, 1, &copyRegion);
             return;
         }
@@ -90,13 +90,13 @@ internal sealed unsafe partial class VulkanRenderer
         // Vulkan 规范保证可 blit 的格式，无需着色器，AOT 安全。
         EnsureStagingImage((uint)width, (uint)height, _swapchainFormat);
         // staging buffer -> staging image（TRANSFER_DST）
-        TransitionImageLayout(_stagingImage, ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
+        TransitionImageLayout(StagingImage, ImageLayout.Undefined, ImageLayout.TransferDstOptimal,
             AccessFlags.None, AccessFlags.TransferWriteBit,
             PipelineStageFlags.TransferBit, PipelineStageFlags.TransferBit);
-        VulkanNative.CmdCopyBufferToImage(_commandBuffer, _stagingBuffer, _stagingImage,
+        VulkanNative.CmdCopyBufferToImage(_commandBuffer, StagingBuffer, StagingImage,
             ImageLayout.TransferDstOptimal, 1, &copyRegion);
         // staging image -> TRANSFER_SRC 供 blit 源
-        TransitionImageLayout(_stagingImage, ImageLayout.TransferDstOptimal, ImageLayout.TransferSrcOptimal,
+        TransitionImageLayout(StagingImage, ImageLayout.TransferDstOptimal, ImageLayout.TransferSrcOptimal,
             AccessFlags.TransferWriteBit, AccessFlags.TransferReadBit,
             PipelineStageFlags.TransferBit, PipelineStageFlags.TransferBit);
 
@@ -135,7 +135,7 @@ internal sealed unsafe partial class VulkanRenderer
         blit.SrcOffsets[1] = new Offset3D(sX + sW, sY + sH, 1);
         blit.DstOffsets[0] = new Offset3D(dX, dY, 0);
         blit.DstOffsets[1] = new Offset3D(dX + dW, dY + dH, 1);
-        VulkanNative.CmdBlitImage(_commandBuffer, _stagingImage, ImageLayout.TransferSrcOptimal,
+        VulkanNative.CmdBlitImage(_commandBuffer, StagingImage, ImageLayout.TransferSrcOptimal,
             dstImage, ImageLayout.TransferDstOptimal, 1, &blit, Filter.Linear);
     }
 
@@ -164,8 +164,8 @@ internal sealed unsafe partial class VulkanRenderer
             sw, imageIndex,
             (dX, dY, dW, dH),
             (u0, v0, u1, v1),
-            _stagingBuffer, _stagingMapped, _stagingBufferSize,
-            _commandBuffer, swapchainIsBgra);
+            StagingBuffer, StagingMapped, StagingBufferSize,
+            _commandBuffer, swapchainIsBgra, _frameIndex);
     }
 
     private static int CalculateYuvStagingSize(SoftwareFrameResource sw)
@@ -236,15 +236,15 @@ internal sealed unsafe partial class VulkanRenderer
 
     private void EnsureStagingImage(uint w, uint h, Format fmt)
     {
-        if (_stagingImage.Handle != 0 && _stagingImageW == w && _stagingImageH == h && _stagingImageFormat == fmt)
+        if (StagingImage.Handle != 0 && StagingImageW == w && StagingImageH == h && StagingImageFormat == fmt)
             return;
 
-        if (_stagingImage.Handle != 0)
+        if (StagingImage.Handle != 0)
         {
-            VulkanNative.DestroyImage(_device, _stagingImage, null);
-            VulkanNative.FreeMemory(_device, _stagingImageMem, null);
-            _stagingImage = default;
-            _stagingImageMem = default;
+            VulkanNative.DestroyImage(_device, StagingImage, null);
+            VulkanNative.FreeMemory(_device, StagingImageMem, null);
+            StagingImage = default;
+            StagingImageMem = default;
         }
 
         ImageCreateInfo imgInfo = new()
@@ -262,12 +262,12 @@ internal sealed unsafe partial class VulkanRenderer
             InitialLayout = ImageLayout.Undefined,
         };
 
-        Result result = VulkanNative.CreateImage(_device, ref imgInfo, null, out _stagingImage);
+        Result result = VulkanNative.CreateImage(_device, ref imgInfo, null, out StagingImage);
         if (result != Result.Success)
             throw new InvalidOperationException($"vkCreateImage(staging) 失败: {result}");
 
         MemoryRequirements memReq;
-        VulkanNative.GetImageMemoryRequirements(_device, _stagingImage, &memReq);
+        VulkanNative.GetImageMemoryRequirements(_device, StagingImage, &memReq);
         uint memType = FindMemoryType(memReq.MemoryTypeBits, MemoryPropertyFlags.DeviceLocalBit);
         MemoryAllocateInfo memInfo = new()
         {
@@ -275,15 +275,15 @@ internal sealed unsafe partial class VulkanRenderer
             AllocationSize = memReq.Size,
             MemoryTypeIndex = memType,
         };
-        result = VulkanNative.AllocateMemory(_device, &memInfo, null, out _stagingImageMem);
+        result = VulkanNative.AllocateMemory(_device, &memInfo, null, out StagingImageMem);
         if (result != Result.Success)
             throw new InvalidOperationException($"vkAllocateMemory(staging) 失败: {result}");
-        result = VulkanNative.BindImageMemory(_device, _stagingImage, _stagingImageMem, 0);
+        result = VulkanNative.BindImageMemory(_device, StagingImage, StagingImageMem, 0);
         if (result != Result.Success)
             throw new InvalidOperationException($"vkBindImageMemory(staging) 失败: {result}");
 
-        _stagingImageW = w;
-        _stagingImageH = h;
-        _stagingImageFormat = fmt;
+        StagingImageW = w;
+        StagingImageH = h;
+        StagingImageFormat = fmt;
     }
 }

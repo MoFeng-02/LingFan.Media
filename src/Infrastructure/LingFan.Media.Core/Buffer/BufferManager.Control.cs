@@ -19,21 +19,16 @@ public sealed partial class BufferManager
 
     /// <inheritdoc />
     /// <remarks>
-    /// 「归零统计 + 排空队列」必须在同一把 <c>_stateLock</c> 内完成：读取线程累加
-    /// <c>_bufferedDuration</c>/<c>_bufferedBytes</c> 与判定就绪都在同一把锁内，
-    /// 若在锁外逐包 Dispose，读线程可能把刚被清空的队列重新计入统计，统计与队列实际内容脱节。
-    /// 排空本身不 await（<c>TryRead</c>），不会造成锁内等待；读线程的写入在锁外 await，不会死锁。
+    /// 「排空队列 + 归零统计」必须在同一把 <c>_stateLock</c> 内完成，且先排空再归零：
+    /// 统计由包通道在写入成功/取走时记账，排空逐包扣减，先归零会把统计打成负值；
+    /// 若在锁外逐包 Dispose，并发写入可能把刚被清空的队列重新计入统计，统计与队列实际内容脱节。
+    /// 排空本身不 await（<c>TryRead</c>），不会造成锁内等待；写入在锁外 await，不会死锁。
     /// </remarks>
     public void Clear()
     {
         lock (_stateLock)
         {
-            _state = BufferState.Empty;
-            _bufferedDuration = TimeSpan.Zero;
-            _bufferedBytes = 0;
-            _isReady = false;
-
-            // 清空并 Dispose 所有包
+            // 先排空再归零：排空经包通道逐包扣减统计，先归零会让扣减把统计打成负值。
             while (_videoPacketQueue.Reader.TryRead(out var packet))
                 packet.Dispose();
 
@@ -41,6 +36,11 @@ public sealed partial class BufferManager
                 packet.Dispose();
 
             _subtitlePacketQueue.Clear();
+
+            _state = BufferState.Empty;
+            _bufferedDuration = TimeSpan.Zero;
+            _bufferedBytes = 0;
+            _isReady = false;
         }
 
         OnBufferProgressChanged();
@@ -77,26 +77,9 @@ public sealed partial class BufferManager
         while (_audioPacketQueue.Reader.TryRead(out var aPacket))
             aPacket.Dispose();
 
-        // 重建有界通道（恢复可写，参数与原构造一致）
-        // 队列容量须能容纳「整段媒体」的包（硬件解码器输出缓冲池建立存在显著延迟，
-        // 期间视频解码器 0 帧产出、DecodeLoop 暂停消费；若队列容量太小，demuxer 会因 WriteAsync
-        // 阻塞而停止读包 -> 视频包断供 -> 解码器无输入 -> 永久 0 帧。大容量让 demuxer 持续读完整文件，
-        // 视频解码器恢复输出时随要随有。内存：视频 1024x均值帧大小（~30MB 上限）、音频 4096x~0.4KB）。
-        _videoPacketQueue = Channel.CreateBounded<MediaPacket>(
-            new BoundedChannelOptions(1024)
-            {
-                FullMode = BoundedChannelFullMode.Wait,
-                SingleReader = true,
-                SingleWriter = true
-            });
-
-        _audioPacketQueue = Channel.CreateBounded<MediaPacket>(
-            new BoundedChannelOptions(4096)
-            {
-                FullMode = BoundedChannelFullMode.Wait,
-                SingleReader = true,
-                SingleWriter = true
-            });
+        // 重建有界通道（恢复可写，容量与记账口径与原构造一致）
+        _videoPacketQueue = new StatTrackedPacketChannel(CreateVideoChannel(), AdjustBufferStats);
+        _audioPacketQueue = new StatTrackedPacketChannel(CreateAudioChannel(), AdjustBufferStats);
 
         // 字幕队列重置（重建通道）
         _subtitlePacketQueue.Reset();

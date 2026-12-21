@@ -24,10 +24,17 @@ internal sealed partial class AndroidAudioDecoder
             _logger.LogTrace("[ANDROID-AUD] 收包 #{Count} size={Size} pts={Pts:g}", _packetsFed, packet.Data.Length, packet.Timestamp);
         _packetsFed++;
 
-        _pendingInput.Enqueue(packet);
+        // 包所有权归调用方：Core 在 DecodeAsync 返回后立即释放原包。
+        // 跨调用保留的必须是独立副本，绝不持有调用方包或其原生数据视图。
+        _pendingInput.Enqueue(CopyPacket(packet));
         FeedInput();
         return new ValueTask<AudioFrame?>(ReadOutput());
     }
+
+    /// <summary>把调用方包拷为解码器自有副本（托管数据、无原生所有者）：
+    /// 调用方在 DecodeAsync 返回后释放原包，跨调用保留必须独立副本。</summary>
+    private static MediaPacket CopyPacket(MediaPacket packet)
+        => new(packet.TrackIndex, packet.Data.ToArray(), packet.Timestamp, packet.Duration, packet.KeyFrame);
 
     /// <inheritdoc/>
     public ValueTask<AudioFrame?> FlushAsync()

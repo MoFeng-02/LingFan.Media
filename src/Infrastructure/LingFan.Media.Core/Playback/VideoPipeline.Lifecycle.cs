@@ -201,12 +201,21 @@ public sealed partial class VideoPipeline
     {
         if (_disposed) return;
         _disposed = true;
+        _disposing = true;
 
         // 释放信号量前确保管线线程已退出，避免 SemaphoreSlim.Dispose 与并发 WaitAsync/Release 的未定义行为
-        EnsureThreadStopped();
-
-        _decodeLock.Dispose();
-        _cts.Dispose();
+        if (EnsureThreadStopped())
+        {
+            _decodeLock.Dispose();
+            _cts.Dispose();
+        }
+        else
+        {
+            // join 超时：线程可能仍在 WaitAsync/Release/原生解码内，释放锁/CTS 会与在途操作竞态
+            // （ObjectDisposedException/未定义行为）。有意保留不释放（超时即有意泄漏），
+            // 与后端 NativeCallGate「超时不释放」同哲学；进程退出时由 OS 回收。
+            _logger.LogWarning("视频管线线程 join 超时，有意保留解码锁与 CTS 不释放，避免与在途操作竞态");
+        }
     }
 
     /// <summary>
@@ -214,13 +223,14 @@ public sealed partial class VideoPipeline
     /// 仅当当前不在管线线程自身上调用时才等待，避免自死锁。
     /// 正常流程（MediaPlayer 已先 join）下任务已完成，Wait 立即返回，无阻塞。
     /// </summary>
-    private void EnsureThreadStopped()
+    /// <returns>true = 管线线程已全部退出（或无线程可等）；false = 等待超时，线程可能仍在途。</returns>
+    private bool EnsureThreadStopped()
     {
         if (_pipelineTask is null && _decodeTask is null)
-            return;
-        // 防御：若在任一管线线程自身上调用则不等待（理论上不会发生）
-        if (_pipelineTask != null && Task.CurrentId == _pipelineTask.Id) return;
-        if (_decodeTask != null && Task.CurrentId == _decodeTask.Id) return;
+            return true;
+        // 防御：若在任一管线线程自身上调用则无法等待其退出（理论上不会发生）——按未退出处理。
+        if (_pipelineTask != null && Task.CurrentId == _pipelineTask.Id) return false;
+        if (_decodeTask != null && Task.CurrentId == _decodeTask.Id) return false;
 
         lock (_finaleStateLock)
         {
@@ -235,11 +245,13 @@ public sealed partial class VideoPipeline
         if (_decodeTask != null) tasks.Add(_decodeTask);
         try
         {
-            Task.WaitAll(tasks.ToArray(), TimeSpan.FromSeconds(5));
+            return Task.WaitAll(tasks.ToArray(), TimeSpan.FromSeconds(5));
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "视频管线线程 join 失败，仍继续释放资源");
+            _logger.LogWarning(ex, "视频管线线程 join 异常");
+            // WaitAll 抛异常说明任务已全部完成（故障/取消亦属退出）。
+            return tasks.TrueForAll(t => t.IsCompleted);
         }
     }
 

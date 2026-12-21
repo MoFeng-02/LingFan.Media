@@ -14,4 +14,8 @@
     <PackageReference Include="Microsoft.Extensions.Options" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="LingFan.Media.Core.Tests" />
+  </ItemGroup>
+
 </Project>

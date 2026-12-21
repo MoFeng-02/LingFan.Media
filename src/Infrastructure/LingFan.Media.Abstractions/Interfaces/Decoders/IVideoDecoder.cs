@@ -19,6 +19,10 @@ public interface IVideoDecoder : IMediaComponent
     /// </summary>
     /// <param name="packet">待解码的数据包。</param>
     /// <returns>解码出的视频帧；返回 <see langword="null"/> 表示需要更多数据（如 B 帧延迟）。</returns>
+    /// <remarks>
+    /// <para><b>包所有权</b>：归调用方——调用方在 DecodeAsync 返回后释放包（管线无条件 Dispose）。
+    /// 实现须在调用内完成消费或拷入自有存储，不得跨调用持有包或其数据视图。</para>
+    /// </remarks>
     ValueTask<VideoFrame?> DecodeAsync(MediaPacket packet);
 
     /// <summary>刷新内部缓冲，取出剩余帧。</summary>

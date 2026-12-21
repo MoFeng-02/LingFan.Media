@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
@@ -35,11 +36,15 @@ internal sealed partial class WasapiRenderLoop
                     {
                         if (item.Kind == ItemKind.Frame)
                         {
+                            var f = item.Frame!;
+                            // 调用方已取消（Stop/Seek/Dispose）：旧位置音频不再写入设备；
+                            // 快照缓冲仍经 finally 归还。
+                            if (item.Cancellation.IsCancellationRequested)
+                                continue;
                             // 惰性初始化（采样率延迟填充场景，如 FFmpeg+AAC）：OpenAsync 时刻
                             // OutputSampleRate 可能为 0，无法提前打开 WASAPI 设备。首个音频帧到达渲染
                             // 线程时按帧的真实采样率/声道数打开设备。必须在渲染线程内直接调用
                             // InitializeImpl（禁止 RunControl，否则自死锁）。
-                            var f = item.Frame!;
                             if (!_initialized)
                             {
                                 // 持续失败已锁定：后续帧一律经 Submit 异常通道上报同一故障，
@@ -85,6 +90,9 @@ internal sealed partial class WasapiRenderLoop
                     }
                     finally
                     {
+                        // 快照缓冲单点归还：租借跨线程移交，调用方取消不等待也由此回收，不得泄漏或双重归还。
+                        if (item.PcmBuffer is not null)
+                            ArrayPool<byte>.Shared.Return(item.PcmBuffer);
                         item.Done.Set();
                     }
                 }

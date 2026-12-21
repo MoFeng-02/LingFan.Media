@@ -46,7 +46,11 @@ public interface IAudioOutput : IMediaComponent
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>清空输出缓冲。</summary>
+    /// <summary>
+    /// 清空输出缓冲并复位播放位置：Flush 后 <see cref="GetPlaybackPosition"/> 从零重新起算
+    /// （设备游标经复位归零，或托管消费记账归零、下一帧提交重新锚定），
+    /// 供定位（Seek）后主时钟与新位置对齐。已提交到设备的残留缓冲按各后端语义清空或自然放完。
+    /// </summary>
     void Flush();
 
     /// <summary>获取已播放位置（用于时钟同步）。</summary>

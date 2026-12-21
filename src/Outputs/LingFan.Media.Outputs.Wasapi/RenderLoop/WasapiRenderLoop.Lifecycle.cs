@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Buffers;
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Runtime.Versioning;
@@ -35,8 +36,15 @@ internal sealed partial class WasapiRenderLoop
         }
         else
         {
-            // 极端情况：STA 线程从未创建（InitializeAsync 未被调用），直接释放 COM 对象
+            // 极端情况：STA 线程从未创建（InitializeAsync 未被调用），直接释放 COM 对象；
+            // 回收已投递工作项的快照缓冲并放行等待方（无消费者时不得让调用方挂死或缓冲泄漏）。
             ReleaseComObjects();
+            while (_queue.TryDequeue(out var orphan))
+            {
+                if (orphan.PcmBuffer is not null)
+                    ArrayPool<byte>.Shared.Return(orphan.PcmBuffer);
+                orphan.Done.Set();
+            }
         }
 
         // 释放事件句柄
@@ -74,26 +82,35 @@ internal sealed partial class WasapiRenderLoop
         return ValueTask.CompletedTask;
     }
 
-    private enum ItemKind : byte { Control, Frame, Shutdown }
+    internal enum ItemKind : byte { Control, Frame, Shutdown }
 
     /// <summary>
-    /// 渲染线程工作项：控制消息（Action/Func）或音频帧（Frame）或关闭（Shutdown）。
+    /// 渲染线程工作项：控制消息（Action/Func）或音频帧快照（Frame）或关闭（Shutdown）。
     /// 调用方 Enqueue + Set(_workAvailable) 唤醒渲染线程；渲染线程处理完后 Set(Done) 通知调用方。
     /// </summary>
-    private sealed class RenderItem
+    /// <remarks>
+    /// Frame 项携带提交时刻的 PCM 快照（<see cref="PcmBuffer"/> 为 ArrayPool 租借，渲染线程处理完单点归还）：
+    /// 调用方取消等待后原帧可能立即归池复用，渲染线程只读快照，绝不触碰原帧。
+    /// <see cref="Cancellation"/> 为调用方令牌：已取消的帧不再写入设备（旧位置音频不外泄）。
+    /// </remarks>
+    internal sealed class RenderItem
     {
         public readonly ItemKind Kind;
         public readonly AudioFrame? Frame;
+        public readonly byte[]? PcmBuffer;
+        public readonly CancellationToken Cancellation;
         public Action? Action;
         public Func<object?>? Func;
         public object? Result;
         public Exception? Exception;
         public readonly ManualResetEventSlim Done = new(false);
 
-        public RenderItem(ItemKind kind, AudioFrame? frame)
+        public RenderItem(ItemKind kind, AudioFrame? frame, byte[]? pcmBuffer = null, CancellationToken ct = default)
         {
             Kind = kind;
             Frame = frame;
+            PcmBuffer = pcmBuffer;
+            Cancellation = ct;
         }
 
         public void Invoke()

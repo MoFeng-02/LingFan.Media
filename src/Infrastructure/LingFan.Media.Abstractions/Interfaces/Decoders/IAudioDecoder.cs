@@ -18,6 +18,10 @@ public interface IAudioDecoder : IMediaComponent
     /// 或该包解码失败可跳过），<b>不代表</b>解码器失效——调用方不得据此判定整体失败或丢弃解码器，
     /// 与 <see cref="IVideoDecoder.DecodeAsync"/> 的 null 语义一致。
     /// </returns>
+    /// <remarks>
+    /// <para><b>包所有权</b>：归调用方——调用方在 DecodeAsync 返回后释放包（管线无条件 Dispose）。
+    /// 实现须在调用内完成消费或拷入自有存储，不得跨调用持有包或其数据视图。</para>
+    /// </remarks>
     ValueTask<AudioFrame?> DecodeAsync(MediaPacket packet);
 
     /// <summary>刷新内部缓冲，取出剩余帧。</summary>

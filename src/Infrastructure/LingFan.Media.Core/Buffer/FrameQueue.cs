@@ -34,6 +34,10 @@ public sealed class FrameQueue
     // 账簿锁：多生产者/多消费者并发记账时保证加减与时间戳更新的原子性。
     // 只保护统计字段，不包裹通道操作（通道自身线程安全，包裹会引入不必要的串行化）。
     private readonly object _statsLock = new();
+    // 账簿世代：Clear/Reset 归零时自增。入队记账续体（写入成功后才提交）携带写入前快照的世代，
+    // 提交时世代已变（期间发生 Clear/Reset）则丢弃——否则被清掉的帧的记账迟到落地，统计永久虚增，
+    // 排空的队列被误判满而永久拒收。
+    private long _statsGeneration;
 
     /// <summary>
     /// 初始化 <see cref="FrameQueue"/> 的新实例。
@@ -88,9 +92,15 @@ public sealed class FrameQueue
         // 故不得在写入后再读帧字段。
         long bytes = FrameByteSize(frame.Format, frame.Width, frame.Height);
         TimeSpan timestamp = frame.Timestamp;
+        long generation = Volatile.Read(ref _statsGeneration);
+        // 时长/字节 advisory 上限对生产路径同样生效（与 TryEnqueue 的 IsFull 同口径）：
+        // 容量背压由 WriteAsync 的 Wait 模式承担，此处仅等时长/字节超限被消费者排空。
+        // 消费者持续取走即收敛；取消经 ct 抛出由调用方归还帧。
+        while (IsOverAdvisoryLimits())
+            await Task.Delay(1, ct).ConfigureAwait(false);
         await _channel.Writer.WriteAsync(frame, ct);
         // 写入成功才记账：取消/通道关闭抛出时不得留下虚增的字节与时间戳。
-        CommitEnqueueStats(bytes, timestamp);
+        CommitEnqueueStats(bytes, timestamp, generation);
     }
 
     /// <summary>
@@ -102,9 +112,14 @@ public sealed class FrameQueue
         if (IsFull())
             return false;
 
+        // 写前快照（与 EnqueueAsync 同口径）：写入成功后帧即归消费者，可能被并发出队复用，
+        // 写后再读帧字段会读到回收后的垃圾值。
+        long bytes = FrameByteSize(frame.Format, frame.Width, frame.Height);
+        TimeSpan timestamp = frame.Timestamp;
+        long generation = Volatile.Read(ref _statsGeneration);
         if (_channel.Writer.TryWrite(frame))
         {
-            UpdateStatsOnEnqueue(frame);
+            CommitEnqueueStats(bytes, timestamp, generation);
             return true;
         }
 
@@ -167,6 +182,7 @@ public sealed class FrameQueue
             _firstTimestamp = TimeSpan.Zero;
             _lastTimestamp = TimeSpan.Zero;
             _hasTimestamps = false;
+            _statsGeneration++;
         }
     }
 
@@ -212,6 +228,7 @@ public sealed class FrameQueue
             _firstTimestamp = TimeSpan.Zero;
             _lastTimestamp = TimeSpan.Zero;
             _hasTimestamps = false;
+            _statsGeneration++;
         }
     }
 
@@ -220,6 +237,12 @@ public sealed class FrameQueue
         if (Count >= _capacity)
             return true;
 
+        return IsOverAdvisoryLimits();
+    }
+
+    // 时长/字节 advisory 上限判定（不含容量）：供 IsFull 与 EnqueueAsync 的生产背压共用同一口径。
+    private bool IsOverAdvisoryLimits()
+    {
         lock (_statsLock)
         {
             if (_hasTimestamps && (_lastTimestamp - _firstTimestamp) >= _maxDuration)
@@ -250,15 +273,13 @@ public sealed class FrameQueue
         };
     }
 
-    private void UpdateStatsOnEnqueue(VideoFrame frame)
-    {
-        CommitEnqueueStats(FrameByteSize(frame.Format, frame.Width, frame.Height), frame.Timestamp);
-    }
-
-    private void CommitEnqueueStats(long bytes, TimeSpan timestamp)
+    private void CommitEnqueueStats(long bytes, TimeSpan timestamp, long generation)
     {
         lock (_statsLock)
         {
+            // 世代已变（写入后发生 Clear/Reset）：该帧已被清掉，记账迟到落地会永久虚增，丢弃。
+            if (generation != _statsGeneration)
+                return;
             _totalBytes += bytes;
 
             if (!_hasTimestamps)

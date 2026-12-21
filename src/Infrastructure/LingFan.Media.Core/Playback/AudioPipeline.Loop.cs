@@ -121,7 +121,7 @@ public sealed partial class AudioPipeline
                     // 只在解码阶段采样会让这一类窗口整体缺席。
                     SamplePacketDepth();
                     var subStart = Stopwatch.GetTimestamp();
-                    if (!TrySubmitChunk(ct))
+                    if (!TrySubmitChunk(ct, runId))
                         break;
                     _diagSubmitMs += Stopwatch.GetElapsedTime(subStart).TotalMilliseconds;
                     continue;
@@ -165,6 +165,10 @@ public sealed partial class AudioPipeline
 
                     // 流结束：所有采样已提交，冲刷时间拉伸尾巴后标记自然完成并退出，finally 中触发 Completed 事件。
                     FlushStretchTail(ct);
+                    // 尾巴冲刷可能阻塞于设备背压：期间定位复位可能已作废本轮，
+                    // 旧循环不得关闭新一轮的采样队列或置位新一轮的完成标志。
+                    if (Volatile.Read(ref _runId) != runId)
+                        break;
                     if (EosDiagEnabled)
                         _logger.LogInformation("[AUDIO-EOS] 自然完成 masterTime={Master:g}",
                             _synchronizer.GetCurrentMasterTime());
@@ -212,7 +216,7 @@ public sealed partial class AudioPipeline
                     if (_sampleQueue.Count > 0)
                     {
                         var subStart = Stopwatch.GetTimestamp();
-                        if (!TrySubmitChunk(ct))
+                        if (!TrySubmitChunk(ct, runId))
                             break;
                         _diagSubmitMs += Stopwatch.GetElapsedTime(subStart).TotalMilliseconds;
                     }
@@ -238,7 +242,8 @@ public sealed partial class AudioPipeline
             // 已提交给设备的尾段音频由设备自然放完；主时钟供血自此停止，由上层按错误路径收敛。
             _logger.LogError(ex, "音频管线异常");
             // 复位后旧循环的晚到异常不得污染新一轮：故障标记与上报只对当轮生效（与视频链同口径）。
-            if (Volatile.Read(ref _runId) == runId)
+            // 释放进行中的异常不上报：释放竞态不得经 Faulted 污染播放器状态。
+            if (Volatile.Read(ref _runId) == runId && !_disposing)
             {
                 _faulted = true;
                 Faulted?.Invoke(this, ex);

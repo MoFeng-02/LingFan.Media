@@ -460,7 +460,7 @@
         "OutputSampleRate",
         "OutputChannels"
       ],
-      "sourceHash": "43516b8bcb0d97e84ed8f2f9274732e071534435660b8e7f7ee29567d385888a",
+      "sourceHash": "c9c7b5dc7f52a934c3681cb3fe34211619d4b3994cdbffaa8d898c63400917b3",
       "project": "abstractions"
     },
     {
@@ -516,7 +516,7 @@
         "Latency",
         "Volume"
       ],
-      "sourceHash": "72710ab93ba22c35257b10f9734fbf008a183073f02644a6dedd3e04436064c0",
+      "sourceHash": "1c97dc98be00b54802a441fc9fd215f083120fd6f593be8a5e5a860731ab70f2",
       "project": "abstractions"
     },
     {
@@ -1230,7 +1230,7 @@
         "Codec",
         "IsHardwareAccelerated"
       ],
-      "sourceHash": "be6445b41031e052dc3a882f49abb2d5478805573b2ee21cba715703c5c79114",
+      "sourceHash": "abc1b2e89767d91ad7c9036af9de6afaabf3cd8df14f3e91fd637a5253160661",
       "project": "abstractions"
     },
     {
@@ -2625,7 +2625,7 @@
       "page": "api/abstractions/interfaces-decoders-iaudiodecoder",
       "pageZh": "zh/api/abstractions/interfaces-decoders-iaudiodecoder",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Decoders/IAudioDecoder.cs",
-      "sourceHash": "43516b8bcb0d97e84ed8f2f9274732e071534435660b8e7f7ee29567d385888a",
+      "sourceHash": "c9c7b5dc7f52a934c3681cb3fe34211619d4b3994cdbffaa8d898c63400917b3",
       "project": "abstractions",
       "types": [
         "IAudioDecoder"
@@ -2675,7 +2675,7 @@
       "page": "api/abstractions/interfaces-decoders-ivideodecoder",
       "pageZh": "zh/api/abstractions/interfaces-decoders-ivideodecoder",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Decoders/IVideoDecoder.cs",
-      "sourceHash": "be6445b41031e052dc3a882f49abb2d5478805573b2ee21cba715703c5c79114",
+      "sourceHash": "abc1b2e89767d91ad7c9036af9de6afaabf3cd8df14f3e91fd637a5253160661",
       "project": "abstractions",
       "types": [
         "IVideoDecoder"
@@ -2859,7 +2859,7 @@
       "page": "api/abstractions/interfaces-outputs-iaudiooutput",
       "pageZh": "zh/api/abstractions/interfaces-outputs-iaudiooutput",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Outputs/IAudioOutput.cs",
-      "sourceHash": "72710ab93ba22c35257b10f9734fbf008a183073f02644a6dedd3e04436064c0",
+      "sourceHash": "1c97dc98be00b54802a441fc9fd215f083120fd6f593be8a5e5a860731ab70f2",
       "project": "abstractions",
       "types": [
         "IAudioOutput"

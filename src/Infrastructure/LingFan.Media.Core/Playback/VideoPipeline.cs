@@ -109,6 +109,8 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     private readonly SemaphoreSlim _decodeLock = new(1, 1);
     private volatile bool _pendingDecoderReset;
     private bool _disposed;
+    // 释放进行中：抑制收尾期故障上报（释放竞态引发的异常不得经 Faulted 污染播放器状态）。
+    private volatile bool _disposing;
 
     /// <summary>
     /// 初始化 <see cref="VideoPipeline"/> 的新实例。
