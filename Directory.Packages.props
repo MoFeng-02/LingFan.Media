@@ -17,7 +17,6 @@
     <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="11.0.1" />
     <!-- STJ 须钉在已修复 CVE 的版本：Directory.Build.props 会注入顶层直接引用覆盖传递版本。 -->
     <PackageVersion Include="System.Text.Json" Version="11.0.1" />
@@ -36,45 +35,6 @@
     <PackageVersion Include="Vortice.D3DCompiler" Version="3.9.0" />
     <PackageVersion Include="Silk.NET.Vulkan" Version="2.23.0" />
     <PackageVersion Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
-  </ItemGroup>
-
-  <ItemGroup Label="Avalonia 宿主（UI 层与探针家族共用，家族包保持同版）">
-    <PackageVersion Include="Avalonia" Version="12.2.2" />
-    <PackageVersion Include="Avalonia.Skia" Version="12.2.2" />
-    <PackageVersion Include="Avalonia.Android" Version="12.2.2" />
-    <PackageVersion Include="Avalonia.Browser" Version="12.2.2" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
-    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
-    <PackageVersion Include="Avalonia.X11" Version="12.2.2" />
-    <PackageVersion Include="Avalonia.iOS" Version="12.2.2" />
-    <PackageVersion Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3" />
-  </ItemGroup>
-
-  <ItemGroup Label="MAUI">
-    <!-- MauiProbe/Maui 控件库经 $(MauiVersion) 引用（工作负载注入），
-         中央声明用同一变量保持单一来源；工作负载未装时该变量为空不影响其余工程。 -->
-    <PackageVersion Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
-    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-  </ItemGroup>
-
-  <ItemGroup  Label="Android">
-    <PackageVersion Include="Xamarin.AndroidX.Core.SplashScreen" Version="1.0.1.17" />
-  </ItemGroup>
-
-  <ItemGroup Label="AwAUI">
-    <PackageVersion Include="AwAUI" Version="0.3.0-preview.2" />
-    <PackageVersion Include="AwAUI.Android" Version="0.3.0-preview.2" />
-    <PackageVersion Include="AwAUI.Desktop" Version="0.3.0-preview.2" />
-    <PackageVersion Include="AwAUI.Desktop.Linux" Version="0.3.0-preview.2" />
-    <PackageVersion Include="AwAUI.Desktop.macOS" Version="0.3.0-preview.2" />
-    <PackageVersion Include="AwAUI.Desktop.Windows" Version="0.3.0-preview.2" />
-    <PackageVersion Include="AwAUI.HarmonyOS" Version="0.3.0-preview.2" />
-    <PackageVersion Include="AwAUI.iOS" Version="0.3.0-preview.2" />
-    <PackageVersion Include="AwAUI.Markup" Version="0.3.0-preview.2" />
-    <PackageVersion Include="AwAUI.Rhi.Metal" Version="0.3.0-preview.2" />
-    <PackageVersion Include="AwAUI.Rhi.Gles" Version="0.3.0-preview.2" />
-    <PackageVersion Include="AwAUI.Render" Version="0.3.0-preview.2" />
   </ItemGroup>
 
 </Project>

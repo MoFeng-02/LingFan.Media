@@ -1,7 +1,7 @@
 namespace LingFan.Media.Composition;
 
 /// <summary>
-/// 平台后端注册器：共享层（如 net10.0 的 AvaloniaTools）与平台入口（如 net10.0-android）之间的 DI 注入钩子，
+/// 平台后端注册器：共享层（如 net10.0 的 UI 宿主工程）与平台入口（如 net10.0-android）之间的 DI 注入钩子，
 /// 用于避免共享层耦合「仅特定平台可用」的后端（例如仅 Android 的 MediaCodec）。
 /// </summary>
 /// <remarks>

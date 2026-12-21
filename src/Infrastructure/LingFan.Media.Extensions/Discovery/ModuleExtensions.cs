@@ -20,5 +20,5 @@ public static class ModuleExtensions
     //   不支持后端桩（GStreamer/WebRTC）-> 本层 BackendStubs.cs（注册期 fail-fast）
     //   渲染器（D3D11/Vulkan/Metal/OpenGL）   -> 各 Renderers 项目的 *Extensions.cs
     //   输出（WASAPI/ALSA/CoreAudio/...）      -> 各 Outputs 项目的 *Extensions.cs
-    //   UI（Avalonia）                          -> LingFan.Media.UI.Avalonia/Extensions/
+    //   UI 宿主（Avalonia/AwAUI/MAUI）           -> 独立的 LingFan.Media.UI 仓库
 }

@@ -27,7 +27,6 @@ through dependency injection.
 | Outputs | Audio output: WASAPI, OpenAL, OpenSL ES, AAudio, AVAudioEngine. |
 | Platforms | Runtime platform detection and per-OS platform service packages. |
 | Extensions | DI composition root: `AddLingFanMedia()` and the module registration extensions. |
-| UI (Avalonia) | Optional presentation layer: `VideoView`, presenters, controls. Depends on Core, never the reverse. |
 
 ## Dependency direction
 
@@ -35,7 +34,6 @@ Dependencies point one way, toward the contracts:
 
 ```mermaid
 flowchart TD
-    UI["UI (Avalonia)"] --> Core
     Ext["Extensions (composition root)"] --> Core
     Core --> Abs["Abstractions (contracts)"]
     Sources --> Abs
@@ -52,6 +50,9 @@ flowchart TD
   or UI framework.
 - Backends, renderers and outputs reference `Abstractions` (and GPU glue layers),
   not each other and not the UI.
+- UI host integrations (Avalonia, AwAUI, MAUI) live in the separate
+  [LingFan.Media.UI](https://github.com/MoFeng-02/LingFan.Media.UI) repository;
+  they depend on these packages, never the reverse.
 - A type referenced by two or more layers lives in `Abstractions`; a type used by
   a single module stays inside that module.
 

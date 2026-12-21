@@ -20,6 +20,8 @@
 
 > **Status:** actively developed on .NET 10, and the public API is still evolving. Releases are tag-driven — the badges and the [Releases](https://github.com/MoFeng-02/LingFan.Media/releases) page are the source of truth for the current version.
 
+> **UI host integrations:** Avalonia, AwAUI and .NET MAUI controls, presenters and probes live in the separate [LingFan.Media.UI](https://github.com/MoFeng-02/LingFan.Media.UI) repository.
+
 ## Not a traditional media library
 
 A traditional media library aims to be a batteries-included playback framework: its own compositor, effect chain, transcoding, remuxing and encoder, plus a set of player controls. LingFan.Media does none of that.
@@ -144,9 +146,9 @@ Take what you need; there is no all-in-one package to install:
 | Audio outputs    | `Outputs.Wasapi` · `OpenAL` · `AAudio` · `OpenSles` · `OHAudio` · `CoreAudio` · `AvAudioEngine` · `AppleAudioUnit`           | Pushing PCM to a device                                                               |
 | GPU interop      | `GPUShare.D3D11` · `EGL` · `Vulkan` · `Android` · `Apple`                                                                 | Shared surfaces and device alignment — interop only                                   |
 | Platforms        | `Platforms` · `Platforms.Windows` · `Platforms.Linux` · `Platforms.MacOS` · `Platforms.IOS` · `Platforms.Android` · `Platforms.OpenHarmony` | Runtime platform detection and per-OS platform services                               |
-| Hosts            | `UI.Avalonia` · `UI.Avalonia.Android` · `UI.AwAUI` · `UI.Maui` · `Presenters.Shared` · `Presenters.D3D11` · `Presenters.OpenGL` · `Presenters.Vulkan` · `Presenters.Metal` | The last step to the screen belongs to the host                                       |
+| Presenters       | `Presenters.Shared` · `Presenters.D3D11` · `Presenters.OpenGL` · `Presenters.Vulkan` · `Presenters.Metal` | Host-side presenter helpers                                                           |
 
-Dependencies point one way: `Abstractions ← Interop / GPUShare ← Backends / Renderers / Outputs / Sources / Formats ← Core / Playback / Consumers ← UI`.
+Dependencies point one way: `Abstractions ← Interop / GPUShare ← Backends / Renderers / Outputs / Sources / Formats ← Core / Playback / Consumers`. UI host integrations (Avalonia, AwAUI, MAUI) live in the separate [LingFan.Media.UI](https://github.com/MoFeng-02/LingFan.Media.UI) repository and depend on these packages — never the reverse.
 
 ## Things to know before you ship
 
@@ -160,7 +162,7 @@ Dependencies point one way: `Abstractions ← Interop / GPUShare ← Backends / 
 
 - [Getting Started](https://mofeng-02.github.io/LingFan.Media/guide/getting-started) · [Architecture](https://mofeng-02.github.io/LingFan.Media/guide/architecture) · [Design Philosophy](https://mofeng-02.github.io/LingFan.Media/guide/design-philosophy)
 - [Async & Sync Discipline](https://mofeng-02.github.io/LingFan.Media/guide/async-sync) · [Platform Support](https://mofeng-02.github.io/LingFan.Media/guide/platforms) · [Backends](https://mofeng-02.github.io/LingFan.Media/guide/backends)
-- [Avalonia Integration](https://mofeng-02.github.io/LingFan.Media/guide/avalonia) · [MAUI Integration](https://mofeng-02.github.io/LingFan.Media/guide/maui) · [Linux Deployment](https://mofeng-02.github.io/LingFan.Media/guide/linux)
+- [Linux Deployment](https://mofeng-02.github.io/LingFan.Media/guide/linux) · [UI hosts: LingFan.Media.UI](https://github.com/MoFeng-02/LingFan.Media.UI)
 - [API Reference](https://mofeng-02.github.io/LingFan.Media/api/) — generated from the `///` comments in source
 
 ## License and compliance

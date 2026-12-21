@@ -67,15 +67,4 @@
   <Folder Name="/Apple/">
     <Project Path="src/Apple/LingFan.Media.Apple.Shared/LingFan.Media.Apple.Shared.csproj" />
   </Folder>
-  <Folder Name="/UI/" />
-  <Folder Name="/UI/Avalonia/">
-    <Project Path="src/UI/Avalonia/LingFan.Media.UI.Avalonia/LingFan.Media.UI.Avalonia.csproj" />
-    <Project Path="src/UI/Avalonia/LingFan.Media.UI.Avalonia.Android/LingFan.Media.UI.Avalonia.Android.csproj" />
-  </Folder>
-  <Folder Name="/UI/Maui/">
-    <Project Path="src/UI/Maui/LingFan.Media.UI.Maui/LingFan.Media.UI.Maui.csproj" />
-  </Folder>
-  <Folder Name="/UI/AwAUI/">
-    <Project Path="src/UI/AwAUI/LingFan.Media.UI.AwAUI/LingFan.Media.UI.AwAUI.csproj" />
-  </Folder>
 </Solution>

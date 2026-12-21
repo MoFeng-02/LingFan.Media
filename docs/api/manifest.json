@@ -2166,7 +2166,7 @@
       "pageZh": "zh/api/extensions/discovery-moduleextensions",
       "symbol": "LingFan.Media.Extensions.ModuleExtensions",
       "members": [],
-      "sourceHash": "1ebbb48178f212002ebe089636b905322b8f9e2540ff25c040372899d41ac921",
+      "sourceHash": "eb3a00ef99bc412d515561d89f1189b0eab628e5ee7e98c9fc6bb94c5a40859b",
       "project": "extensions"
     },
     {
@@ -3344,7 +3344,7 @@
       "page": "api/extensions/discovery-moduleextensions",
       "pageZh": "zh/api/extensions/discovery-moduleextensions",
       "source": "src/Infrastructure/LingFan.Media.Extensions/Discovery/ModuleExtensions.cs",
-      "sourceHash": "1ebbb48178f212002ebe089636b905322b8f9e2540ff25c040372899d41ac921",
+      "sourceHash": "eb3a00ef99bc412d515561d89f1189b0eab628e5ee7e98c9fc6bb94c5a40859b",
       "project": "extensions",
       "types": [
         "ModuleExtensions"

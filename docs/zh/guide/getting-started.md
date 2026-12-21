@@ -70,19 +70,9 @@ await player.StopAsync();
 - 传给 `VideoFrameAvailable`（及 `AudioDataAvailable`）的帧是**只读借用**。在回调返回前拷贝所需数据；切勿释放它或跨线程持有。
 - 优先 `await player.DisposeAsync()`；同步 `Dispose()` 是兜底，释放资源但不等待管线线程。
 
-## 3. 有头播放（Avalonia）
+有头呈现由配套的 [LingFan.Media.UI](https://github.com/MoFeng-02/LingFan.Media.UI) 仓库提供 UI 宿主包（Avalonia、AwAUI、MAUI）；本指南保持无头。
 
-使用 Avalonia UI 层时，把播放器绑定到 `VideoView`。请**先**打开播放器再赋值，因为属性变更回调是同步 `void`，无法 await。
-
-```csharp
-await player.OpenAsync(new FileMediaSource("path/to/video.mp4"));
-myVideoView.Player = player;   // VideoView 订阅帧通道并呈现
-await player.PlayAsync();
-```
-
-`VideoView` 与无头消费者订阅同一帧通道，并经平台合成器呈现帧——不存在第二条分歧的投递路径。
-
-## 4. 后端回退
+## 3. 后端回退
 
 注册了多个后端时，默认工厂按注册顺序尝试，并记住某个 `(容器, 编解码)` 组合下成功的后端，后续打开直接跳到可用后端。
 
