@@ -192,7 +192,26 @@ public sealed partial class MediaPlayer
 
     private async Task CleanupAsync()
     {
+        // 重复打开与打开失败共用的会话拆卸：与 Dispose 同口径停掉全部会话资源，
+        // 并把所有会话字段清空——否则旧 host 的定时器、旧管线晚到事件与旧会话元数据
+        // 仍会挂在播放器上，新会话只覆盖自己创建的那部分字段。
         _positionTimer?.Dispose();
+        _positionTimer = null;
+
+        // 时长收尾巡检定时器挂在 host 上：先停 host 再停管线；退订宿主事件并解除管线绑定，
+        // 旧 host 此后不再持有旧管线，晚到的 Completed/Faulted 也不会送回本播放器。
+        try { _pipelineHost?.Stop(); } catch { }
+        if (_pipelineHost is not null)
+        {
+            _pipelineHost.PlaybackCompleted -= OnPlaybackCompleted;
+            _pipelineHost.PlaybackFaulted -= OnPlaybackFaulted;
+            try { _pipelineHost.Detach(); } catch { }
+            _pipelineHost = null;
+        }
+
+        if (_subtitleProcessor is not null)
+            _subtitleProcessor.SubtitleReceived -= OnSubtitleReceived;
+
         try { _bufferManager?.Stop(); } catch { }
         try { _videoPipeline?.Stop(); } catch { }
         try { _audioPipeline?.Stop(); } catch { }
@@ -234,6 +253,38 @@ public sealed partial class MediaPlayer
         try { _demuxer?.Dispose(); } catch { }
         try { _stream?.Close(); } catch { }
         try { _bufferManager?.Clear(); } catch { }
+        try { _clock?.Reset(); } catch { }
+        try
+        {
+            if (_session is not null)
+                await _session.CloseAsync().ConfigureAwait(false);
+        }
+        catch { }
+        try { ReleaseHighPrecisionTimer(); } catch { }
+
+        // 清空全部会话字段：新会话不创建的组件（如切换为纯视频媒体后的音频输出）不得残留旧引用；
+        // 失败重开时公开 Session/Duration/Position 回到「未打开」口径。
+        // 共享单例渲染器只解除会话引用，不 Dispose（生命周期归工厂，见 MediaPlayer.cs 末段说明）。
+        _videoPipeline = null;
+        _audioPipeline = null;
+        _subtitleProcessor = null;
+        _timeStretch = null;
+        _frameQueue = null;
+        _sampleQueue = null;
+        _bufferManager = null;
+        _synchronizer = null;
+        _clock = null;
+        _videoDecoder = null;
+        _audioDecoder = null;
+        _subtitleDecoder = null;
+        _videoRenderer = null;
+        _audioOutput = null;
+        _demuxer = null;
+        _stream = null;
+        _session = null;
+        _videoFramePool = null;
+        _audioFramePool = null;
+        _useAudioPlaybackClock = false;
     }
 
 }
