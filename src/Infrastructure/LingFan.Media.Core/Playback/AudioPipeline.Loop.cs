@@ -181,7 +181,7 @@ public sealed partial class AudioPipeline
                 if (AudioDiagEnabled)
                 {
                     var decStart = Stopwatch.GetTimestamp();
-                    await DecodeAndEnqueueAsync(packet, ct);
+                    await DecodeAndEnqueueAsync(packet, ct, runId);
                     _diagDecodeMs += Stopwatch.GetElapsedTime(decStart).TotalMilliseconds;
                     var decMs = _diagDecodeMs;
                     if (decMs > 80)
@@ -190,7 +190,7 @@ public sealed partial class AudioPipeline
                 else
                 {
                     var decStart = Stopwatch.GetTimestamp();
-                    await DecodeAndEnqueueAsync(packet, ct);
+                    await DecodeAndEnqueueAsync(packet, ct, runId);
                     _diagDecodeMs += Stopwatch.GetElapsedTime(decStart).TotalMilliseconds;
                 }
 
@@ -207,7 +207,7 @@ public sealed partial class AudioPipeline
                     SamplePacketDepth();
                     _supplyDecodedPackets++;
                     var pdStart = Stopwatch.GetTimestamp();
-                    await DecodeAndEnqueueAsync(next, ct);
+                    await DecodeAndEnqueueAsync(next, ct, runId);
                     _diagDecodeMs += Stopwatch.GetElapsedTime(pdStart).TotalMilliseconds;
                     var pdMs = Stopwatch.GetElapsedTime(pdStart).TotalMilliseconds;
                     if (AudioDiagEnabled && pdMs > 80)
