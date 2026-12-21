@@ -112,6 +112,8 @@ internal sealed partial class VLCNativeDemuxer
     private void StartPlayback(nint instance)
     {
         _mediaPlayer = LibVlcNative.libvlc_media_player_new(instance);
+        if (_mediaPlayer == IntPtr.Zero)
+            throw new InvalidOperationException($"libvlc_media_player_new 失败: {LibVlcInstance.LastErrorMessage() ?? "unknown"}");
         LibVlcNative.libvlc_media_player_set_media(_mediaPlayer, _media);
 
         // 无条件注册视频/音频内存回调：索引已固定（视频=0/音频=1），
@@ -140,7 +142,9 @@ internal sealed partial class VLCNativeDemuxer
             Marshal.GetFunctionPointerForDelegate(_audioDrainCb),
             IntPtr.Zero);
 
-        LibVlcNative.libvlc_media_player_play(_mediaPlayer);
+        int playRc = LibVlcNative.libvlc_media_player_play(_mediaPlayer);
+        if (playRc < 0)
+            throw new InvalidOperationException($"libvlc_media_player_play 失败: {LibVlcInstance.LastErrorMessage() ?? "unknown"}");
     }
 
     /// <inheritdoc/>

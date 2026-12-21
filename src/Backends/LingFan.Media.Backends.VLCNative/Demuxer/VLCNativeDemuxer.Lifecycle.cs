@@ -11,7 +11,9 @@ internal sealed partial class VLCNativeDemuxer
     /// <inheritdoc/>
     public void Close()
     {
-        if (!_opened) return;
+        // 无条件回收已取得的资源：OpenAsync 可能在末尾置 _opened 之前就已创建 media/player
+        // 甚至开始播放，中途失败/取消时按 _opened 早退会泄漏原生句柄、VLC 继续播放。
+        // _opened 仅表达就绪（ReadPacket/Seek 守卫），不门控清理；各资源句柄自带零值守卫，重复 Close 幂等。
         _opened = false;
 
         // 取消音频释放线程并等待排空（避免与 VLC 回调并发写通道）。
