@@ -1,8 +1,8 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<!-- 本后端是 100% Android 平台特化（依赖 net-android 的 Android.Media 托管 API），不再提供可移植桩。
-        共享层（如 AvaloniaTools net10.0 工程）不引用本后端；由 net10.0-android 入口工程经
+        共享层（如 net10.0 的 UI 宿主工程）不引用本后端；由 net10.0-android 入口工程经
         Extensions 的平台注册钩子（MediaBuilderPlatformRegistrar）手动注入，避免跨 TFM 传递解析落到桩实现。 -->
 		<TargetFramework>net10.0-android</TargetFramework>
 		<!-- 帧 buffer 拷贝 + 原生互操作需要 unsafe -->

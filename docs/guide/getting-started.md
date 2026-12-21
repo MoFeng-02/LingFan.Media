@@ -86,23 +86,11 @@ Key lifetime rules:
 - Prefer `await player.DisposeAsync()`; the synchronous `Dispose()` is a fallback
   that releases resources without waiting for the pipeline threads.
 
-## 3. Headed playback (Avalonia)
+Headed presentation is provided by the UI host packages in the companion
+[LingFan.Media.UI](https://github.com/MoFeng-02/LingFan.Media.UI) repository
+(Avalonia, AwAUI, MAUI); this guide stays headless.
 
-When you use the Avalonia UI layer, bind a player to a `VideoView`. Open the
-player **before** assigning it, because the property-changed callback is a
-synchronous `void` and cannot await.
-
-```csharp
-await player.OpenAsync(new FileMediaSource("path/to/video.mp4"));
-myVideoView.Player = player;   // VideoView subscribes to the frame channel and presents
-await player.PlayAsync();
-```
-
-The `VideoView` subscribes to the same frame channel as a headless consumer and
-presents frames through the platform compositor — there is no second, divergent
-delivery path.
-
-## 4. Backend fallback
+## 3. Backend fallback
 
 When more than one backend is registered, the default factory tries them in
 registration order and remembers which backend succeeded for a given

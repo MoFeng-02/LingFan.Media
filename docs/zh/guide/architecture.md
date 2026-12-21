@@ -24,7 +24,6 @@ LingFan.Media 是一个分层、契约驱动的系统。契约层是其余各层
 | Outputs | 音频输出：WASAPI、OpenAL、OpenSL ES、AAudio、AVAudioEngine。 |
 | Platforms | 运行时平台检测与按操作系统拆分的平台服务包。 |
 | Extensions | DI 组合根：`AddLingFanMedia()` 与各模块注册扩展。 |
-| UI（Avalonia） | 可选呈现层：`VideoView`、呈现器、控件。依赖 Core，绝不反向。 |
 
 ## 依赖方向
 
@@ -32,7 +31,6 @@ LingFan.Media 是一个分层、契约驱动的系统。契约层是其余各层
 
 ```mermaid
 flowchart TD
-    UI["UI (Avalonia)"] --> Core
     Ext["Extensions (组合根)"] --> Core
     Core --> Abs["Abstractions (契约)"]
     Sources --> Abs
@@ -48,6 +46,8 @@ flowchart TD
 - `Core` 只引用 `Abstractions`——绝不引用后端、渲染器或 UI 框架。
 - 后端、渲染器、输出引用 `Abstractions`（及 GPU 胶水层），彼此不互相引用，也不引用 UI。
 - 被两个以上层引用的类型住在 `Abstractions`；仅单模块使用的类型留在该模块内。
+- UI 宿主集成（Avalonia、AwAUI、MAUI）位于独立的
+  [LingFan.Media.UI](https://github.com/MoFeng-02/LingFan.Media.UI) 仓库；依赖方向是 UI 依赖这些包，绝不反向。
 
 ## 帧路由
 

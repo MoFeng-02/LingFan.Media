@@ -71,9 +71,8 @@
 	<!-- 安全补丁版本钉住：Microsoft.Extensions.Logging.Console 传递引入的
 	     System.Text.Json 11.0.0 有高危 CVE（CVE-2026-128145 / CVE-2026-136570，DoS）。
 	     顶层直接引用覆盖传递版本（NuGet 最近优先）；版本由 Directory.Packages.props
-	     中央管理。AvaloniaTools.Browser/iOS 是 wasm/ios 头，框架自带 STJ 且禁显式引用（NU1510），
-	     仅这两个工程豁免（其 STJ 经 Avalonia 头包传递解析）。 -->
-	<ItemGroup Condition="'$(MSBuildProjectName)' != 'LingFan.Media.AvaloniaTools.Browser' And '$(MSBuildProjectName)' != 'LingFan.Media.AvaloniaTools.iOS'">
+	     中央管理。UI 宿主工程已迁往 LingFan.Media.UI 仓，其豁免规则随之迁移。 -->
+	<ItemGroup>
 		<PackageReference Include="System.Text.Json" />
 	</ItemGroup>
 </Project>

@@ -98,39 +98,6 @@
   <Folder Name="/Tools/OpenHarmonyTools/">
     <Project Path="src/Tools/OpenHarmonyTools/OpenHarmonyDecodeProbe/OpenHarmonyDecodeProbe.csproj" />
   </Folder>
-  <Folder Name="/Tools/AwAUIProbe/">
-    <Project Path="src/Tools/AwAUIProbe/Native/AwAUIProbe.csproj" />
-  </Folder>
-  <Folder Name="/Tools/AwAUITools/">
-    <Project Path="src/Tools/AwAUITools/LingFan.Media.AwAUITools/LingFan.Media.AwAUITools.csproj" />
-    <Project Path="src/Tools/AwAUITools/LingFan.Media.AwAUITools.Android/LingFan.Media.AwAUITools.Android.csproj" />
-    <Project Path="src/Tools/AwAUITools/LingFan.Media.AwAUITools.Windows/LingFan.Media.AwAUITools.Windows.csproj" />
-    <Project Path="src/Tools/AwAUITools/LingFan.Media.AwAUITools.macOS/LingFan.Media.AwAUITools.macOS.csproj" />
-    <Project Path="src/Tools/AwAUITools/LingFan.Media.AwAUITools.iOS/LingFan.Media.AwAUITools.iOS.csproj" />
-    <Project Path="src/Tools/AwAUITools/LingFan.Media.AwAUITools.Linux/LingFan.Media.AwAUITools.Linux.csproj" />
-  </Folder>
-  <Folder Name="/Tools/AvaloniaTools/">
-    <Project Path="src/Tools/AvaloniaTools/LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools.Android/LingFan.Media.AvaloniaTools.Android.csproj">
-      <Deploy />
-    </Project>
-    <Project Path="src/Tools/AvaloniaTools/LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools.Desktop/LingFan.Media.AvaloniaTools.Desktop.csproj" />
-    <Project Path="src/Tools/AvaloniaTools/LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools.iOS/LingFan.Media.AvaloniaTools.iOS.csproj" />
-    <Project Path="src/Tools/AvaloniaTools/LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools/LingFan.Media.AvaloniaTools.csproj" />
-  </Folder>
-  <Folder Name="/Tools/MauiTools/">
-    <Project Path="src/Tools/MauiTools/LingFan.Media.MauiProbe/LingFan.Media.MauiProbe.csproj" />
-  </Folder>
-  <Folder Name="/UI/" />
-  <Folder Name="/UI/Avalonia/">
-    <Project Path="src/UI/Avalonia/LingFan.Media.UI.Avalonia/LingFan.Media.UI.Avalonia.csproj" />
-    <Project Path="src/UI/Avalonia/LingFan.Media.UI.Avalonia.Android/LingFan.Media.UI.Avalonia.Android.csproj" />
-  </Folder>
-  <Folder Name="/UI/Maui/">
-    <Project Path="src/UI/Maui/LingFan.Media.UI.Maui/LingFan.Media.UI.Maui.csproj" />
-  </Folder>
-  <Folder Name="/UI/AwAUI/">
-    <Project Path="src/UI/AwAUI/LingFan.Media.UI.AwAUI/LingFan.Media.UI.AwAUI.csproj" />
-  </Folder>
   <Folder Name="/Test/">
     <Project Path="src/Test/LingFan.Media.Abstractions.Tests/LingFan.Media.Abstractions.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Audio.Tests/LingFan.Media.Audio.Tests.csproj" />
@@ -154,7 +121,6 @@
     <Project Path="src/Test/LingFan.Media.Renderers.Shared.Tests/LingFan.Media.Renderers.Shared.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Sources.Tests/LingFan.Media.Sources.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.TestSupport/LingFan.Media.TestSupport.csproj" />
-    <Project Path="src/Test/LingFan.Media.UI.AwAUI.Tests/LingFan.Media.UI.AwAUI.Tests.csproj" />
     <Project Path="src/Test/LingFan.Media.Video.Tests/LingFan.Media.Video.Tests.csproj" />
   </Folder>
 </Solution>

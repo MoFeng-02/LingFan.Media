@@ -1,9 +1,0 @@
-<Project>
-  <!--
-    本子项目（LingFan.Media.AvaloniaTools 及其各 head：.Desktop/.Android/.iOS/.Browser）
-    已迁入仓库根 Directory.Packages.props 的中央包管理。
-    NuGet 只读最近的 Directory.Packages.props（不链式合并），故此处显式 Import 根中央表，
-    版本仍单一真源在根文件；本文件只做转发，不声明任何 PackageVersion。
-  -->
-  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Packages.props', '$(MSBuildThisFileDirectory)../'))" />
-</Project>

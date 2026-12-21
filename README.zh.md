@@ -20,6 +20,8 @@
 
 > **状态**：基于 .NET 10 活跃开发，公开 API 仍在演进。版本由 tag 驱动发布，当前版本以徽章与 [Releases](https://github.com/MoFeng-02/LingFan.Media/releases) 为准。
 
+> **UI 宿主集成**：Avalonia、AwAUI 与 .NET MAUI 的控件、呈现器与探针位于独立的 [LingFan.Media.UI](https://github.com/MoFeng-02/LingFan.Media.UI) 仓库。
+
 ## 不是传统媒体库
 
 传统媒体库想做的是一台开箱即用的播放框架：自带合成器、特效链、转码、封装写入、编码器，再配一套播放器控件。LingFan.Media 不做这些。
@@ -142,9 +144,9 @@ services.AddLingFanMedia()
 | 音频输出   | `Outputs.Wasapi` · `OpenAL` · `AAudio` · `OpenSles` · `OHAudio` · `CoreAudio` · `AvAudioEngine` · `AppleAudioUnit`         | 把 PCM 推到设备                                    |
 | GPU 互操作 | `GPUShare.D3D11` · `EGL` · `Vulkan` · `Android` · `Apple`                                                                 | 共享表面与设备对齐，只做互操作                     |
 | 平台       | `Platforms` · `Platforms.Windows` · `Platforms.Linux` · `Platforms.MacOS` · `Platforms.IOS` · `Platforms.Android` · `Platforms.OpenHarmony` | 运行时平台检测与各操作系统平台服务实现             |
-| 宿主       | `UI.Avalonia` · `UI.Avalonia.Android` · `UI.AwAUI` · `UI.Maui` · `Presenters.Shared` · `Presenters.D3D11` · `Presenters.OpenGL` · `Presenters.Vulkan` · `Presenters.Metal` | 上屏最后一步在宿主手里                             |
+| 呈现器     | `Presenters.Shared` · `Presenters.D3D11` · `Presenters.OpenGL` · `Presenters.Vulkan` · `Presenters.Metal` | 宿主侧呈现辅助                                     |
 
-依赖方向单向向下：`Abstractions ← Interop / GPUShare ← Backends / Renderers / Outputs / Sources / Formats ← Core / Playback / Consumers ← UI`。
+依赖方向单向向下：`Abstractions ← Interop / GPUShare ← Backends / Renderers / Outputs / Sources / Formats ← Core / Playback / Consumers`。UI 宿主集成（Avalonia、AwAUI、MAUI）位于独立的 [LingFan.Media.UI](https://github.com/MoFeng-02/LingFan.Media.UI) 仓库，依赖这些包，绝不反向。
 
 ## 使用须知
 
@@ -158,7 +160,7 @@ services.AddLingFanMedia()
 
 - [快速开始](https://mofeng-02.github.io/LingFan.Media/zh/guide/getting-started) · [架构总览](https://mofeng-02.github.io/LingFan.Media/zh/guide/architecture) · [设计哲学](https://mofeng-02.github.io/LingFan.Media/zh/guide/design-philosophy)
 - [异步与同步纪律](https://mofeng-02.github.io/LingFan.Media/zh/guide/async-sync) · [平台支持](https://mofeng-02.github.io/LingFan.Media/zh/guide/platforms) · [解码后端](https://mofeng-02.github.io/LingFan.Media/zh/guide/backends)
-- [Avalonia 集成](https://mofeng-02.github.io/LingFan.Media/zh/guide/avalonia) · [MAUI 集成](https://mofeng-02.github.io/LingFan.Media/zh/guide/maui) · [Linux 部署](https://mofeng-02.github.io/LingFan.Media/zh/guide/linux)
+- [Linux 部署](https://mofeng-02.github.io/LingFan.Media/zh/guide/linux) · [UI 宿主：LingFan.Media.UI](https://github.com/MoFeng-02/LingFan.Media.UI)
 - [API 参考](https://mofeng-02.github.io/LingFan.Media/zh/api/)（由源码 `///` 注释生成）
 
 ## 许可证与合规

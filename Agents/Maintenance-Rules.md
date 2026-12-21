@@ -24,7 +24,7 @@ Main data paths:
 - The default `IMediaPlayerFactory` registration is Singleton and the `IMediaPlayer` DI registration is Transient. Every factory `Create()` returns a new player instance. Backend-selection caches may be shared; session state must not be placed in factories or mutable global objects.
 - Audio-only and video-only compositions are valid. Renderer factories and audio output factories may be absent; do not create empty implementations merely to fill the other path.
 - Neutral interfaces, enums and models shared across layers belong in `LingFan.Media.Abstractions`; code reused only within one implementation layer stays in that layer or its shared implementation project. Public frame-resource contracts must not depend on one GPU API. Concrete GPU resources and interop implementations belong in GPUShare or rendering code, and `LingFan.Media.Video` must not reference GPU resources, device contexts or GPU API enums.
-- Renderers do not reference UI projects, and decoders do not reference renderers. `LingFan.Media.Core` and the other libraries under `src/Infrastructure/` do not reference Avalonia. Avalonia adapters live under `src/UI/Avalonia/` and depend on the infrastructure layer, never the reverse. Check dependency direction before adding a project reference.
+- Renderers do not reference UI projects, and decoders do not reference renderers. `LingFan.Media.Core` and the other libraries under `src/Infrastructure/` do not reference Avalonia or any other UI framework. UI host integrations (Avalonia, AwAUI, MAUI) live in the separate `LingFan.Media.UI` repository and depend on the NuGet packages published here, never the reverse. Check dependency direction before adding a project reference.
 
 ## 3. Lifetime, threading and asynchronous code
 
