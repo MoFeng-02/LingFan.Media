@@ -2,6 +2,8 @@
 
 AwAUI integration for LingFan.Media: presents decoded video frames inside an AwAUI `GpuViewport`, either as GPU textures imported through `GpuSurface` or as CPU bitmaps with `PresentSoftwareFallback`.
 
+The package references AwAUI `0.3.0-preview.2`, the current upstream pre-release line; NuGet restores that dependency together with this package.
+
 ## What it provides
 
 - `VideoView` — a reusable AwAUI component that resolves an `IAwAuiVideoRenderer` from DI, owns the `GpuViewport` callbacks and subscribes to `IMediaPlayer.VideoFrameAvailable` for its `Player`. It can be placed in any page like a normal AwAUI node.

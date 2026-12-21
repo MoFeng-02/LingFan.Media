@@ -3,6 +3,10 @@
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsPackable>true</IsPackable>
+    <!-- 上游 AwAUI 只发布预发布版本（0.3.0-preview.2）；稳定版本号的本包引用它会被
+         NU5104 视为警告，并按仓库的警告即错误策略中断打包。依赖版本已由
+         Directory.Packages.props 锁定，在 AwAUI 发布稳定版前只对本工程抑制该警告。 -->
+    <NoWarn>$(NoWarn);NU5104</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
