@@ -1,17 +1,19 @@
+using System.Buffers;
 using System.Runtime.ExceptionServices;
 using System.Runtime.Versioning;
 
 namespace LingFan.Media.Outputs.Wasapi;
 
 // WasapiRenderLoop 的帧提交职责段（部分类，按职责拆分，编译期等价）。
-// 单帧/批量提交（逐帧投递 + 等待渲染线程写入确认）；仅背压超时丢帧继续，参数错误冒泡（契约口径）。
-// 不接管帧所有权；字段与控制编排在主文件。
+// 单帧/批量提交（提交时同步拷 PCM 为快照 + 逐帧投递 + 等待渲染线程写入确认）；
+// 仅背压超时丢帧继续，参数错误冒泡（契约口径）。不接管帧所有权；字段与控制编排在主文件。
 internal sealed partial class WasapiRenderLoop
 {
     /// <inheritdoc cref="WasapiOutput.Submit"/>
     /// <remarks>
-    /// 语义保持：Submit 不接管帧所有权。将帧投递给渲染线程并阻塞等待其写入完成（COM 背压在渲染线程内），
-    /// 故调用方在 Submit 返回后可安全归还帧；不跨越调用方线程做 COM 封送。
+    /// 语义保持：Submit 不接管帧所有权。提交时在调用方线程同步拷贝 PCM，渲染线程只读副本
+    /// （COM 背压在渲染线程内），故调用方在 Submit 返回后（含取消提前返回）可安全归还帧；
+    /// 不跨越调用方线程做 COM 封送。
     /// </remarks>
     public void Submit(AudioFrame frame) => Submit(frame, CancellationToken.None);
 
@@ -21,12 +23,27 @@ internal sealed partial class WasapiRenderLoop
     public void Submit(AudioFrame frame, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        var item = new RenderItem(ItemKind.Frame, frame);
+        var item = CreateFrameItem(frame, ct);
         _queue.Enqueue(item);
         _workAvailable.Set();
         item.Done.Wait(ct);
         if (item.Exception is not null)
             ExceptionDispatchInfo.Throw(item.Exception);
+    }
+
+    /// <summary>
+    /// 构造帧工作项：在调用方线程同步拷贝 PCM 到租借缓冲并建立快照帧。
+    /// 返回后原帧可立即归池复用（重写数据/释放原生所有者），渲染线程只读快照。
+    /// </summary>
+    internal static RenderItem CreateFrameItem(AudioFrame frame, CancellationToken ct)
+    {
+        int length = frame.Data.Length;
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
+        frame.Data.Span.CopyTo(buffer);
+        var snapshot = new AudioFrame();
+        snapshot.Reset(buffer.AsMemory(0, length), frame.SampleRate, frame.Channels,
+            frame.SampleFormat, frame.Timestamp, frame.Duration, frame.FrameCount);
+        return new RenderItem(ItemKind.Frame, snapshot, buffer, ct);
     }
 
     /// <summary>
@@ -50,7 +67,7 @@ internal sealed partial class WasapiRenderLoop
         foreach (var frame in frames)
         {
             if (frame is null) continue;
-            var item = new RenderItem(ItemKind.Frame, frame);
+            var item = CreateFrameItem(frame, ct);
             _queue.Enqueue(item);
             _workAvailable.Set();
             pending.Add(item);
