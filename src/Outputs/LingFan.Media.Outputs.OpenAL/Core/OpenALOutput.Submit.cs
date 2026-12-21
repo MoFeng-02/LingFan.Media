@@ -32,11 +32,17 @@ internal sealed unsafe partial class OpenALOutput
         // （OutputSampleRate=0，见 MediaPlayer.OpenAsync 的显式初始化守卫），首个真实帧携带
         // 采样率/声道数，在此按真实值打开设备（背压依赖真实设备参数）。
         if (_readyForInit && !_initialized)
+        {
+            if (frame.SampleRate <= 0 || frame.Channels <= 0)
+                throw new InvalidOperationException("OpenAL 输出尚未初始化，且音频帧未携带有效采样率/声道数。");
             Initialize(frame.SampleRate, frame.Channels);
+        }
         if (!_initialized || _source == 0)
             throw new InvalidOperationException("OpenAL 输出尚未初始化，无法提交音频帧。");
         if (frame.Channels != _channels)
             throw new ArgumentException($"音频帧声道数 {frame.Channels} 与输出配置 {_channels} 不匹配。", nameof(frame));
+        if (frame.SampleRate != _sampleRate)
+            throw new ArgumentException($"音频帧采样率 {frame.SampleRate} 与输出配置 {_sampleRate} 不匹配。", nameof(frame));
 
         int frameCount = frame.FrameCount;
         int sampleCount = frameCount * _channels;

@@ -26,37 +26,63 @@ public sealed unsafe partial class AudioUnitEngine
     {
         ArgumentNullException.ThrowIfNull(frame);
         ObjectDisposedException.ThrowIf(_disposed, this);
+        // 惰性初始化（与 OpenAL/OHAudio 同契约）：解码器输出采样率/声道数可能首帧才回填，
+        // OpenAsync 时刻未显式 Initialize；首个真实帧携带的参数即设备打开参数。
+        if (_readyForInit && !_initialized)
+        {
+            if (frame.SampleRate <= 0 || frame.Channels <= 0)
+                throw new InvalidOperationException($"{_displayName} 输出尚未初始化，且音频帧未携带有效采样率/声道数。");
+            Initialize(frame.SampleRate, frame.Channels);
+        }
         if (!_initialized || _audioUnit == IntPtr.Zero)
             throw new InvalidOperationException($"{_displayName} 输出尚未初始化，无法提交音频帧。");
         if (frame.Channels != _channels)
             throw new ArgumentException($"音频帧声道数 {frame.Channels} 与输出配置 {_channels} 不匹配。", nameof(frame));
+        if (frame.SampleRate != _sampleRate)
+            throw new ArgumentException($"音频帧采样率 {frame.SampleRate} 与输出配置 {_sampleRate} 不匹配。", nameof(frame));
 
-        // 仅支持 S16（流格式固定 lpcm S16；上游需保证一致，否则由宿主/管线转换）
-        if (frame.SampleFormat != SampleFormat.S16)
-            throw new NotSupportedException($"{_displayName} 输出仅支持 S16，收到 {frame.SampleFormat}。");
-
-        int byteLength = frame.FrameCount * frame.Channels * 2; // S16
-        if (frame.Data.Length < byteLength)
-            throw new ArgumentException($"音频帧数据不足：期望 {byteLength} 字节，实际 {frame.Data.Length} 字节。", nameof(frame));
-
-        ReadOnlySpan<byte> src = frame.Data.Span[..byteLength];
+        // 流格式固定 lpcm S16：S16 直传；S32/F32 经 PcmS16 归一到 S16（租用缓冲，不接管帧所有权）。
+        int byteLength = frame.FrameCount * frame.Channels * 2; // S16 目标字节数
 
         // 本遍播放锚点：首个提交帧的媒体 PTS（Flush/重播后复位，下一帧重新锚定）
         Interlocked.CompareExchange(ref _anchorMediaTicks, frame.Timestamp.Ticks, long.MinValue);
 
-        if (_volume >= 0.999f)
+        if (frame.SampleFormat == SampleFormat.S16)
         {
-            WriteToRing(src);
+            if (frame.Data.Length < byteLength)
+                throw new ArgumentException($"音频帧数据不足：期望 {byteLength} 字节，实际 {frame.Data.Length} 字节。", nameof(frame));
+
+            ReadOnlySpan<byte> src = frame.Data.Span[..byteLength];
+            if (_volume >= 0.999f)
+            {
+                WriteToRing(src);
+                return;
+            }
+
+            // 软件增益：S16 样本缩放到租用缓冲（与 AAudio 一致）
+            byte[] gainBuffer = ArrayPool<byte>.Shared.Rent(byteLength);
+            try
+            {
+                Span<byte> dst = gainBuffer.AsSpan(0, byteLength);
+                src.CopyTo(dst);
+                PcmGain.ApplyS16(dst, _volume);
+                WriteToRing(dst);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(gainBuffer);
+            }
             return;
         }
 
-        // 软件增益：S16 样本缩放到租用缓冲（与 AAudio 一致）
         byte[] rented = ArrayPool<byte>.Shared.Rent(byteLength);
         try
         {
             Span<byte> dst = rented.AsSpan(0, byteLength);
-            src.CopyTo(dst);
-            PcmGain.ApplyS16(dst, _volume);
+            Span<short> samples = MemoryMarshal.Cast<byte, short>(dst);
+            PcmS16.ConvertTo(frame.Data.Span, samples, frame.SampleFormat);
+            if (_volume < 0.999f)
+                PcmGain.ApplyS16(dst, _volume);
             WriteToRing(dst);
         }
         finally

@@ -1,6 +1,8 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using LingFan.Media.Outputs.Shared.Pcm;
 using Microsoft.Extensions.Logging;
 
 namespace LingFan.Media.Outputs.OpenSLES;
@@ -15,6 +17,16 @@ internal sealed unsafe partial class OpenSlesOutput
     {
         ArgumentNullException.ThrowIfNull(frame);
         ObjectDisposedException.ThrowIf(_disposed, this);
+        // 惰性初始化（与 OpenAL/OHAudio 同契约）：解码器输出采样率/声道数可能首帧才回填，
+        // OpenAsync 时刻未显式 Initialize；首个真实帧携带的参数即播放器创建参数。
+        if (!_initialized)
+        {
+            if (_engineItf == IntPtr.Zero)
+                throw new InvalidOperationException("OpenSL ES 输出尚未初始化，无法 Submit。");
+            if (frame.SampleRate <= 0 || frame.Channels <= 0)
+                throw new InvalidOperationException("OpenSL ES 输出尚未初始化，且音频帧未携带有效采样率/声道数。");
+            Initialize(frame.SampleRate, frame.Channels);
+        }
         if (!_initialized || _bqItf == IntPtr.Zero)
             throw new InvalidOperationException("OpenSL ES 输出尚未初始化，无法 Submit。");
 
@@ -28,57 +40,74 @@ internal sealed unsafe partial class OpenSlesOutput
             RecreatePlayer(frame.SampleRate, frame.Channels);
         }
 
-        // 仅支持 S16（OpenSL ES 输出固定 S16；上游需保证一致，否则由宿主/管线转换）
-        if (frame.SampleFormat != SampleFormat.S16)
-            throw new NotSupportedException($"OpenSL ES 输出仅支持 S16，收到 {frame.SampleFormat}。");
-
-        int byteLength = frame.FrameCount * frame.Channels * 2; // S16
-        if (frame.Data.Length < byteLength)
-            throw new ArgumentException($"音频帧数据不足：期望 {byteLength} 字节，实际 {frame.Data.Length} 字节。", nameof(frame));
-
-        // 背压：等待有空闲缓冲（最多 MaxInFlightBuffers 个在途）
-        _backpressure.Wait();
-
-        // 取一个空闲原生缓冲（无则分配；池中缓冲容量不足时按新帧长重新分配并立即释放旧分配，
-        // 否则按新帧长写入旧分配会造成原生堆越界写）
-        NativeBuffer buffer;
-        if (_freeBuffers.TryDequeue(out NativeBuffer pooled) && pooled.Capacity >= byteLength)
+        // 输出固定 S16：S16 直传；S32/F32 经 PcmS16 归一到 S16（租用缓冲，不接管帧所有权）。
+        int byteLength = frame.FrameCount * frame.Channels * 2; // S16 目标字节数
+        ReadOnlySpan<byte> pcm;
+        byte[]? rented = null;
+        if (frame.SampleFormat == SampleFormat.S16)
         {
-            buffer = pooled;
+            if (frame.Data.Length < byteLength)
+                throw new ArgumentException($"音频帧数据不足：期望 {byteLength} 字节，实际 {frame.Data.Length} 字节。", nameof(frame));
+            pcm = frame.Data.Span[..byteLength];
         }
         else
         {
-            if (pooled.Ptr != IntPtr.Zero) Marshal.FreeHGlobal(pooled.Ptr);
-            buffer = new NativeBuffer(Marshal.AllocHGlobal(byteLength), byteLength);
+            rented = ArrayPool<byte>.Shared.Rent(byteLength);
+            Span<short> samples = MemoryMarshal.Cast<byte, short>(rented.AsSpan(0, byteLength));
+            PcmS16.ConvertTo(frame.Data.Span, samples, frame.SampleFormat);
+            pcm = rented.AsSpan(0, byteLength);
         }
 
-        // 先入在途队列再交给原生：完成回调由 OpenSL ES 内部线程触发，可能在 Enqueue 返回前到达，
-        // 先入队可保证回调一定能取到对应的缓冲与采样数。
-        _inFlightBuffers.Enqueue(buffer);
-        _inFlightSamples.Enqueue(frame.FrameCount);
         try
         {
-            // 拷贝 PCM（S16）到原生缓冲
-            var src = frame.Data.Span[..byteLength];
-            var dst = new Span<byte>((void*)buffer.Ptr, byteLength);
-            src.CopyTo(dst);
+            // 背压：等待有空闲缓冲（最多 MaxInFlightBuffers 个在途）
+            _backpressure.Wait();
 
-            // 首帧锚点（一次性）：主时钟 = 锚点 PTS + 已消费采样数/采样率 = 当前「可闻」媒体时间。
-            // 用首帧 PTS 而非 0 作锚：音频管线不等 PTS 直接提交，可闻媒体时间从首帧 PTS 起算
-            // 才与实际听到的内容对齐。
-            Interlocked.CompareExchange(ref _anchorMediaTicks, frame.Timestamp.Ticks, long.MinValue);
+            // 取一个空闲原生缓冲（无则分配；池中缓冲容量不足时按新帧长重新分配并立即释放旧分配，
+            // 否则按新帧长写入旧分配会造成原生堆越界写）
+            NativeBuffer buffer;
+            if (_freeBuffers.TryDequeue(out NativeBuffer pooled) && pooled.Capacity >= byteLength)
+            {
+                buffer = pooled;
+            }
+            else
+            {
+                if (pooled.Ptr != IntPtr.Zero) Marshal.FreeHGlobal(pooled.Ptr);
+                buffer = new NativeBuffer(Marshal.AllocHGlobal(byteLength), byteLength);
+            }
 
-            var enqueue = GetVTable<SLResult_EnqueueDelegate>(_bqItf, SLOT_BQ_Enqueue);
-            int ret = enqueue(_bqItf, buffer.Ptr, (uint)byteLength);
-            if (ret != SL_RESULT_SUCCESS)
-                throw new InvalidOperationException($"BufferQueue Enqueue 失败，code={ret}。");
+            // 先入在途队列再交给原生：完成回调由 OpenSL ES 内部线程触发，可能在 Enqueue 返回前到达，
+            // 先入队可保证回调一定能取到对应的缓冲与采样数。
+            _inFlightBuffers.Enqueue(buffer);
+            _inFlightSamples.Enqueue(frame.FrameCount);
+            try
+            {
+                // 拷贝 PCM（S16）到原生缓冲
+                var dst = new Span<byte>((void*)buffer.Ptr, byteLength);
+                pcm.CopyTo(dst);
+
+                // 首帧锚点（一次性）：主时钟 = 锚点 PTS + 已消费采样数/采样率 = 当前「可闻」媒体时间。
+                // 用首帧 PTS 而非 0 作锚：音频管线不等 PTS 直接提交，可闻媒体时间从首帧 PTS 起算
+                // 才与实际听到的内容对齐。
+                Interlocked.CompareExchange(ref _anchorMediaTicks, frame.Timestamp.Ticks, long.MinValue);
+
+                var enqueue = GetVTable<SLResult_EnqueueDelegate>(_bqItf, SLOT_BQ_Enqueue);
+                int ret = enqueue(_bqItf, buffer.Ptr, (uint)byteLength);
+                if (ret != SL_RESULT_SUCCESS)
+                    throw new InvalidOperationException($"BufferQueue Enqueue 失败，code={ret}。");
+            }
+            catch
+            {
+                // 原生未接手该缓冲：必须从在途队列移除后回池并归还背压，否则同一指针会同时留在
+                // 在途与空闲两处，后续被二次释放。
+                RollbackInFlight(buffer);
+                throw;
+            }
         }
-        catch
+        finally
         {
-            // 原生未接手该缓冲：必须从在途队列移除后回池并归还背压，否则同一指针会同时留在
-            // 在途与空闲两处，后续被二次释放。
-            RollbackInFlight(buffer);
-            throw;
+            if (rented is not null)
+                ArrayPool<byte>.Shared.Return(rented);
         }
     }
 
