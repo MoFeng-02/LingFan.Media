@@ -38,6 +38,9 @@ namespace LingFan.Media.Playback.Tests.Fakes
         /// <summary>打开成功后被赋值的本地设置，按「音量/静音/速率/模式」记录。</summary>
         public (float Volume, bool IsMuted, float Rate, ProcessingMode Mode)? AppliedSettings { get; set; }
 
+        /// <summary>设置音量时要抛出的异常；null 表示正常赋值。用于模拟打开成功后的本地设置回灌失败。</summary>
+        public Exception? ApplySettingsException { get; init; }
+
         /// <inheritdoc />
         public MediaState State { get; set; } = MediaState.Idle;
 
@@ -47,8 +50,20 @@ namespace LingFan.Media.Playback.Tests.Fakes
         /// <inheritdoc />
         public TimeSpan Duration { get; set; } = TimeSpan.Zero;
 
+        private float _volume = 1f;
+
         /// <inheritdoc />
-        public float Volume { get; set; } = 1f;
+        public float Volume
+        {
+            get => _volume;
+            set
+            {
+                ObjectDisposedException.ThrowIf(IsDisposed, this);
+                if (ApplySettingsException is not null)
+                    throw ApplySettingsException;
+                _volume = value;
+            }
+        }
 
         /// <inheritdoc />
         public bool IsMuted { get; set; }
