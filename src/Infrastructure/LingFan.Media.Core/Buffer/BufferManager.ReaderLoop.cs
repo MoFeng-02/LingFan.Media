@@ -7,7 +7,8 @@ namespace LingFan.Media.Core;
 // 分部成员与主文件字段共享同一实例状态（partial 类，编译期等价）。
 public sealed partial class BufferManager
 {
-// 预读取循环：交织读取视频/音频/字幕包写入通道，判定 Buffering/Ready 转换；UpdateBufferStats/CheckReady/OnBufferProgressChanged 均在本循环内调用。
+// 预读取循环：交织读取视频/音频/字幕包写入通道，判定 Buffering/Ready 转换；CheckReady/OnBufferProgressChanged 均在本循环内调用。
+// 缓冲统计由包通道在写入成功/取走时记账（StatTrackedPacketChannel），本循环不再手动累加。
     private async Task ReaderLoopAsync(
         CancellationToken internalCt,
         CancellationToken externalCt,
@@ -46,9 +47,6 @@ public sealed partial class BufferManager
                 // 定位后已读到新包：定位窗口结束，后续流末按正常播放完毕处理。
                 if (_seekPending)
                     _seekPending = false;
-
-                // 更新缓冲统计（在分发前，避免 Dispose 后访问已释放对象属性）
-                UpdateBufferStats(packet);
 
                 // 按 TrackIndex 分发
                 if (packet.TrackIndex == _videoTrackIndex)
@@ -100,16 +98,6 @@ public sealed partial class BufferManager
                 _logger.LogError(handlerEx, "ReaderFaulted 订阅者异常已隔离");
             }
             readyTcs.TrySetException(ex);
-        }
-    }
-
-    private void UpdateBufferStats(MediaPacket packet)
-    {
-        lock (_stateLock)
-        {
-            _bufferedBytes += packet.Data.Length;
-            if (packet.Duration > TimeSpan.Zero)
-                _bufferedDuration += packet.Duration;
         }
     }
 

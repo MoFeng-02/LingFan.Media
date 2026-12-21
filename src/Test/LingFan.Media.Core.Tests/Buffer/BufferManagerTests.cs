@@ -299,4 +299,73 @@ public sealed class BufferManagerTests
         manager.AudioPacketQueue.Writer.TryWrite(Packet(1, 10, 0.1)).Should().BeTrue();
         manager.SubtitlePacketQueue.TryEnqueue(Packet(2, 10, 0.1)).Should().BeTrue();
     }
+
+    /// <summary>缓冲统计是「当前在队量」：包被取走即扣减，取空归零，而不是只增不减的累计读入量。</summary>
+    [Fact]
+    public async Task BufferedStats_DecreaseWhenPacketsConsumed()
+    {
+        // 两包各 300 毫秒：阈值 400 毫秒恰在第二包就绪；脚本用尽后读循环停在阻塞读，无后续包干扰。
+        FakeDemuxer demuxer = new FakeDemuxer()
+            .Enqueue(Packet(0, 10, 0.3))
+            .Enqueue(Packet(0, 10, 0.3));
+        BufferManager manager = Manager(demuxer);
+        manager.SetTrackIndices(0, 1);
+        manager.TargetDuration = TimeSpan.FromSeconds(1);
+
+        await manager.StartAsync(Ct);
+        manager.BufferedDuration.Should().Be(TimeSpan.FromSeconds(0.6));
+        manager.BufferedBytes.Should().Be(20);
+
+        manager.VideoPacketQueue.Reader.TryRead(out _).Should().BeTrue();
+        manager.BufferedDuration.Should().Be(TimeSpan.FromSeconds(0.3));
+        manager.BufferedBytes.Should().Be(10);
+
+        manager.VideoPacketQueue.Reader.TryRead(out _).Should().BeTrue();
+        manager.BufferedDuration.Should().Be(TimeSpan.Zero);
+        manager.BufferedBytes.Should().Be(0);
+    }
+
+    /// <summary>字幕包取走同样扣减缓冲统计。</summary>
+    [Fact]
+    public async Task BufferedStats_SubtitleDequeueDecrements()
+    {
+        FakeDemuxer demuxer = new FakeDemuxer()
+            .Enqueue(Packet(2, 30, 0.5))
+            .Enqueue(Packet(0, 10, 0.5));
+        BufferManager manager = Manager(demuxer);
+        manager.SetTrackIndices(0, 1);
+        manager.TargetDuration = TimeSpan.FromSeconds(1);
+
+        await manager.StartAsync(Ct);
+        manager.BufferedBytes.Should().Be(40);
+        manager.BufferedDuration.Should().Be(TimeSpan.FromSeconds(1.0));
+
+        manager.SubtitlePacketQueue.TryDequeue(out _).Should().BeTrue();
+        manager.BufferedBytes.Should().Be(10);
+        manager.BufferedDuration.Should().Be(TimeSpan.FromSeconds(0.5));
+    }
+
+    /// <summary>字幕队列满被丢弃的包不计入统计：统计只计实际入队的包，丢弃包必须被释放。</summary>
+    [Fact]
+    public async Task BufferedStats_DroppedSubtitlePackets_NotCounted()
+    {
+        // 字幕队列容量 100：前 100 包入队，其余丢弃释放；末尾视频包触发就绪。
+        FakeDemuxer demuxer = new FakeDemuxer();
+        for (int i = 0; i < 100; i++)
+            demuxer.Enqueue(Packet(2, 10, 0));
+        MediaPacket dropped1 = Packet(2, 10, 0);
+        MediaPacket dropped2 = Packet(2, 10, 0);
+        demuxer.Enqueue(dropped1).Enqueue(dropped2);
+        demuxer.Enqueue(Packet(0, 10, 0.5));
+        BufferManager manager = Manager(demuxer);
+        manager.SetTrackIndices(0, 1);
+        manager.TargetDuration = TimeSpan.FromSeconds(1);
+
+        await manager.StartAsync(Ct);
+
+        manager.BufferedBytes.Should().Be(1010); // 100 字幕包 + 1 视频包
+        manager.BufferedDuration.Should().Be(TimeSpan.FromSeconds(0.5));
+        dropped1.IsDisposed.Should().BeTrue();
+        dropped2.IsDisposed.Should().BeTrue();
+    }
 }

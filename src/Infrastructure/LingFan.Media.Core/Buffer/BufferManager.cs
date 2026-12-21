@@ -53,28 +53,41 @@ public sealed partial class BufferManager : IBufferManager
         _demuxer = demuxer;
         _logger = logger;
 
-        // 队列容量须能容纳「整段媒体」的包（硬件解码器输出缓冲池建立存在显著延迟，
-        // 期间视频解码器 0 帧产出、DecodeLoop 暂停消费；若队列容量太小，demuxer 会因 WriteAsync
-        // 阻塞而停止读包 -> 视频包断供 -> 解码器无输入 -> 永久 0 帧。大容量让 demuxer 持续读完整文件，
-        // 视频解码器恢复输出时随要随有。内存：视频 1024x均值帧大小（~30MB 上限）、音频 4096x~0.4KB）。
-        _videoPacketQueue = Channel.CreateBounded<MediaPacket>(
-            new BoundedChannelOptions(1024)
-            {
-                FullMode = BoundedChannelFullMode.Wait,
-                SingleReader = true,
-                SingleWriter = true
-            });
-
-        _audioPacketQueue = Channel.CreateBounded<MediaPacket>(
-            new BoundedChannelOptions(4096)
-            {
-                FullMode = BoundedChannelFullMode.Wait,
-                SingleReader = true,
-                SingleWriter = true
-            });
-
-        _subtitlePacketQueue = new SubtitlePacketQueue();
+        // 统计记账收敛在包通道内：写入成功才计入、取走即扣减，保证统计等于「当前在队量」。
+        _videoPacketQueue = new StatTrackedPacketChannel(CreateVideoChannel(), AdjustBufferStats);
+        _audioPacketQueue = new StatTrackedPacketChannel(CreateAudioChannel(), AdjustBufferStats);
+        _subtitlePacketQueue = new SubtitlePacketQueue(AdjustBufferStats);
     }
+
+    /// <summary>缓冲统计增量入口：包通道写入成功传正增量、取走传负增量（字节, 时长）。</summary>
+    private void AdjustBufferStats(long bytes, TimeSpan duration)
+    {
+        lock (_stateLock)
+        {
+            _bufferedBytes += bytes;
+            _bufferedDuration += duration;
+        }
+    }
+
+    // 队列容量须能容纳「整段媒体」的包（硬件解码器输出缓冲池建立存在显著延迟，
+    // 期间视频解码器 0 帧产出、DecodeLoop 暂停消费；若队列容量太小，demuxer 会因 WriteAsync
+    // 阻塞而停止读包 -> 视频包断供 -> 解码器无输入 -> 永久 0 帧。大容量让 demuxer 持续读完整文件，
+    // 视频解码器恢复输出时随要随有。内存：视频 1024x均值帧大小（~30MB 上限）、音频 4096x~0.4KB）。
+    private static Channel<MediaPacket> CreateVideoChannel()
+        => Channel.CreateBounded<MediaPacket>(new BoundedChannelOptions(1024)
+        {
+            FullMode = BoundedChannelFullMode.Wait,
+            SingleReader = true,
+            SingleWriter = true
+        });
+
+    private static Channel<MediaPacket> CreateAudioChannel()
+        => Channel.CreateBounded<MediaPacket>(new BoundedChannelOptions(4096)
+        {
+            FullMode = BoundedChannelFullMode.Wait,
+            SingleReader = true,
+            SingleWriter = true
+        });
 
     /// <inheritdoc />
     public TimeSpan BufferedDuration
