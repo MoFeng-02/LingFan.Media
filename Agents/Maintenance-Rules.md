@@ -98,7 +98,7 @@ Do not hand-edit `docs/api/`, `docs/zh/api/`, `docs/api/manifest.json` or `docs/
 1. Identify the owning layer, then read its implementation and tests before editing.
 2. Run the full build and affected tests. When public contracts or documentation change, also run documentation checks, generation and the site build.
 3. Review the diff for local paths, credentials, temporary diagnostic text and unrelated formatting. Separate structural changes from behavioral changes.
-4. Follow `Writing-Rules.md` for commit messages. Ordinary commits and pushes are allowed; force pushes and rewriting pushed history require the lead maintainer's explicit approval.
-5. After pushing, check `.github/workflows/test.yml` and relevant documentation workflow results.
+4. Follow `Writing-Rules.md` for commit messages. Work on a topic branch and open a pull request; changes enter `main` only through merged pull requests, never by direct commits or pushes. Force pushes and rewriting pushed history require the lead maintainer's explicit approval.
+5. Before merging, review the pull request's CI results from `.github/workflows/test.yml` and the relevant documentation workflows. Fix failures, or judge per change whether a failing check is non-blocking; do not merge with unexplained failures.
 
 `.github/workflows/nuget_build.yml` handles releases: both stable versions and versions with a prerelease suffix pack from `nuget.slnx`; the suffix only changes the version and marks the GitHub Release as a prerelease. Pushing a `v*` tag creates a GitHub Release; manual runs can pack only or publish. Treat the workflow as the source for versions and exact steps rather than duplicating them in other documents.
