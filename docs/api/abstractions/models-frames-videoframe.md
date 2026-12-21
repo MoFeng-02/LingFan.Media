@@ -173,6 +173,9 @@ public bool TryCopy(out VideoFrame? copy);
 
 Copy one frame (delegate resource layer TryCopy, zero branches); The product is independently owned. Resource does not support copying, returns false.
 
+资源层允许回读副本改变像素格式（如 GPU 帧回读为 BGRA32 CPU 副本），产物帧外壳的
+宽高与像素格式随产物资源如实自报，不沿用原帧的 GPU 格式，保证外壳与资源一致。
+
 ### Constructor
 
 ```csharp

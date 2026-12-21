@@ -151,9 +151,9 @@ internal sealed partial class FFmpegVideoDecoder
     /// GPU 零拷贝帧创建：把 D3D11VA 硬解纹理经 DXGI 共享句柄导入为渲染器 GPU 纹理（<see cref="IGpuTextureResource"/>）。
     /// </summary>
     /// <remarks>
-    /// <para>解码侧先经 GPUShare.D3D11 的 D3D11Nv12ToRgbaConverter 把 NV12 硬解帧 GPU 转 RGBA32
-    /// （VideoProcessorBlt，无 CPU 回读），再以 DXGI 共享 NT 句柄交给渲染器生产者导入；三渲染器统一收 RGBA 走零拷贝。
-    /// 单纹理、ArrayLayers=1（转换器产出即 RGBA 单平面）。</para>
+    /// <para>解码侧先经 GPUShare.D3D11 的 D3D11Nv12ToRgbaConverter 把 NV12 硬解帧 GPU 转 BGRA32
+    /// （VideoProcessorBlt，无 CPU 回读），再以 DXGI 共享 NT 句柄交给渲染器生产者导入；三渲染器统一收 BGRA 走零拷贝。
+    /// 单纹理、ArrayLayers=1（转换器产出即 B8G8R8A8_UNORM 单平面，帧外壳与导入源按真实格式自报 BGRA32）。</para>
     /// <para>导入失败（扩展不可用 / 句柄无效 / 切片不兼容）-> 回落 CPU 传输（<see cref="TransferHardwareFrameToCpu"/>），
     /// 计入 CPU 拷贝计数，绝不误报「零拷贝已生效」（导入成功与否以行为副作用为准）。</para>
     /// </remarks>
@@ -163,7 +163,7 @@ internal sealed partial class FFmpegVideoDecoder
         IntPtr texturePtr = (IntPtr)avFrame->data[0];
         int subresourceIndex = (int)(IntPtr)avFrame->data[1];
 
-        // 解码侧零拷贝统一路径：ffmpeg 双平面硬解帧（NV12 / P010）经 VideoProcessorBlt 转 RGBA32，
+        // 解码侧零拷贝统一路径：ffmpeg 双平面硬解帧（NV12 / P010）经 VideoProcessorBlt 转 BGRA32（B8G8R8A8_UNORM），
         // 导出共享 BGRA 句柄由生产者（Vulkan/GL/D3D11）导入零拷贝（全程 GPU 内、无 CPU 回读）。
         // 转换器按源纹理格式自报位深；转换被拒时回落 CPU 传输（仅作回退）。
         if (texturePtr != IntPtr.Zero && _nv12ToRgbaConverter is not null)
@@ -180,7 +180,7 @@ internal sealed partial class FFmpegVideoDecoder
                         Handle = rgbaHandle,
                         Width = width,
                         Height = height,
-                        Format = PixelFormat.RGBA32,
+                        Format = PixelFormat.BGRA32,
                         SubresourceIndex = 0,
                         ArrayLayers = 1,
                     };
@@ -191,7 +191,7 @@ internal sealed partial class FFmpegVideoDecoder
                         // 共享引用已转移给渲染器；释放解码侧 RGBA 纹理裸指针（底层资源由共享句柄保活）。
                         Marshal.Release(rgbaTexture);
                         var frame = _framePool?.Rent() ?? new VideoFrame();
-                        frame.Reset(width, height, PixelFormat.RGBA32, tex, timestamp, duration, keyFrame);
+                        frame.Reset(width, height, PixelFormat.BGRA32, tex, timestamp, duration, keyFrame);
                         System.Threading.Interlocked.Increment(ref _gpuZeroCopyFrames);
                         return frame;
                     }

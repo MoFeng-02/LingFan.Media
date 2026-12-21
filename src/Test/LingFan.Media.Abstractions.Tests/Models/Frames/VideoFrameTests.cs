@@ -185,6 +185,29 @@ public sealed class VideoFrameTests
         copy.Should().BeNull();
     }
 
+    /// <summary>
+    /// 资源层拷贝产物改变像素格式与尺寸（如 GPU 帧回读为 BGRA32 CPU 副本）时，
+    /// 副本帧外壳须采用产物资源的格式与尺寸，不得沿用原帧的 GPU 格式。
+    /// </summary>
+    [Fact]
+    public void TryCopy_ResourceChangesFormatAndSize_CopyShellAdoptsResourceMetadata()
+    {
+        var source = new ReformattingResource();
+        VideoFrame frame = new(4, 4, PixelFormat.NV12, source,
+            TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(33), true);
+
+        frame.TryCopy(out VideoFrame? copy).Should().BeTrue();
+
+        copy!.Width.Should().Be(8);
+        copy.Height.Should().Be(6);
+        copy.Format.Should().Be(PixelFormat.BGRA32);
+        copy.Resource.Should().BeSameAs(source.CopyResult);
+        copy.Timestamp.Should().Be(frame.Timestamp);
+        copy.Duration.Should().Be(frame.Duration);
+        copy.KeyFrame.Should().Be(frame.KeyFrame);
+        copy.Dispose();
+    }
+
     /// <summary>无参构造出的空壳资源为 null、格式为 YUV420P，供帧池填充。</summary>
     [Fact]
     public void DefaultConstructor_ProducesEmptyShell()
@@ -280,5 +303,28 @@ public sealed class VideoFrameTests
         public bool Disposed { get; private set; }
 
         public void Dispose() => Disposed = true;
+    }
+
+    /// <summary>拷贝产物改变像素格式与尺寸的资源替身（模拟 GPU 帧回读为 BGRA32 CPU 副本）。</summary>
+    private sealed class ReformattingResource : IFrameResource
+    {
+        public SoftwareFrameResource CopyResult { get; } =
+            new(8, 6, PixelFormat.BGRA32, new Memory<byte>(new byte[8 * 6 * 4]));
+
+        public int Width => 4;
+
+        public int Height => 4;
+
+        public PixelFormat Format => PixelFormat.NV12;
+
+        public bool TryCopy(out IFrameResource? copy)
+        {
+            copy = CopyResult;
+            return true;
+        }
+
+        public void Dispose()
+        {
+        }
     }
 }
