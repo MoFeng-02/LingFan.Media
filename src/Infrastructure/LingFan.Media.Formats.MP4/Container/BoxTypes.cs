@@ -7,7 +7,7 @@ namespace LingFan.Media.Formats.MP4.Container;
 /// <para>值为 4 字节 ASCII 按文件字节序打包的大端 uint（首字符在最高字节），
 /// 与 <see cref="BoxHeader.Type"/> 的读出口径一致；行尾注释给出对应 FourCC 文本。</para>
 /// <para>编译期常量（switch case 可用）；<see cref="FourCC"/> 供运行期把文本转同一编码，
-/// 两者一致性由探针用例断言（src/Tools/Mp4DemuxProbe/Cases/OfflineCases.cs 的 FourCC常量一致 一例）。
+/// 两者一致性由探针用例断言（Tools/Mp4DemuxProbe/Cases/OfflineCases.cs 的 FourCC常量一致 一例）。
 /// 仅收录本实现消费的 box；未收录类型按未知 box 跳过。</para>
 /// </remarks>
 internal static class BoxTypes

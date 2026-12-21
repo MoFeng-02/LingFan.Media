@@ -47,7 +47,7 @@ FFmpeg 加载器按序搜索：系统库路径、应用目录、然后递归扫�
 
 ## 验证探针
 
-仓库在 `src/Tools/` 下附带无头探针，跑真实管线并把诊断打印到 stdout。在目标机器上运行：
+仓库在 `Tools/` 下附带无头探针，跑真实管线并把诊断打印到 stdout。在目标机器上运行：
 
 | 探针 | 检查内容 |
 |---|---|
@@ -56,7 +56,7 @@ FFmpeg 加载器按序搜索：系统库路径、应用目录、然后递归扫�
 | `LinuxHeadlessOpenGlProbe` | OpenGL 零拷贝 / 回落路径（`[OPENGL-ZEROCOPY]`）。 |
 
 ```bash
-dotnet run --project src/Tools/LinuxHeadlessVulkanProbe -- --hw
+dotnet run --project Tools/LinuxHeadlessVulkanProbe -- --hw
 ```
 
 ## 已知限制

@@ -56,13 +56,13 @@ Common commands:
 | Purpose | Command |
 |---|---|
 | Full build | `dotnet build LingFan.Media.slnx -c Release` |
-| One test project | `dotnet test --project src/Test/<Name>.Tests/<Name>.Tests.csproj` |
+| One test project | `dotnet test --project Test/<Name>.Tests/<Name>.Tests.csproj` |
 | All tests locally | `dotnet test --solution LingFan.Media.slnx` |
 | Filter tests | Append `--filter "FullyQualifiedName~ParseStts"` |
 | Coverage | `dotnet test --project <csproj> -- --coverlet --coverlet-output-format cobertura` |
-| Run a probe | `dotnet run --project src/Tools/<ProbeProject>` |
+| Run a probe | `dotnet run --project Tools/<ProbeProject>` |
 
-Tests use Microsoft.Testing.Platform. A single project requires `--project`; do not pass a bare `csproj`. `--solution` accepts only `.slnx`, and test commands do not use `--nologo`. CI does not test the whole main solution: on Windows it enumerates `src/Test/*.Tests` and runs each project separately so Android/MAUI workloads do not affect managed tests.
+Tests use Microsoft.Testing.Platform. A single project requires `--project`; do not pass a bare `csproj`. `--solution` accepts only `.slnx`, and test commands do not use `--nologo`. CI does not test the whole main solution: on Windows it enumerates `Test/*.Tests` and runs each project separately so Android workloads do not affect managed tests.
 
 Name code files by responsibility and place them in the corresponding subdirectories. New files should follow the organization of comparable modules at the same layer. A library project root retains its project file, global usings and entry files that must remain at the root; other implementation code belongs in subdirectories. Similar modules should use consistent directory and file names rather than parallel classifications for the same responsibility.
 
@@ -70,12 +70,12 @@ Name code files by responsibility and place them in the corresponding subdirecto
 
 ## 6. Tests and probes
 
-- Test projects live in `src/Test/<AssemblyUnderTest>.Tests/`, one per assembly under test. Register them only in the main solution, not in packaging solutions. Shared fakes belong in `LingFan.Media.TestSupport`, which is not a test project.
-- Keep the existing test stack: `xunit.v3.mtp-v2`, `AwesomeAssertions`, `NSubstitute` and `coverlet.MTP`. Do not add another `global.json` under `src/Test/`.
+- Test projects live in `Test/<AssemblyUnderTest>.Tests/`, one per assembly under test. Probes live under `Tools/`; neither tests nor probes belong under `src/`, which holds production libraries only. Register test projects only in the main solution, not in packaging solutions. Shared fakes belong in `LingFan.Media.TestSupport`, which is not a test project.
+- Keep the existing test stack: `xunit.v3.mtp-v2`, `AwesomeAssertions`, `NSubstitute` and `coverlet.MTP`. Do not add another `global.json` under `Test/`.
 - A nested `Directory.Build.props` must explicitly import the root file. The test directory then disables XML documentation generation and AOT/trimming analysis while retaining warnings as errors.
 - Pass `TestContext.Current.CancellationToken` to test calls that accept a `CancellationToken`. Use `InternalsVisibleTo` for internal implementation tests rather than making types `public`.
 - Define what a failure proves before writing a test. Derive expected values from specifications or independent calculations, not from the implementation under test. For a new test, temporarily introduce the corresponding defect to confirm failure, then restore it and confirm success.
-- Use unit tests for clocks, queues, format parsing and grouping logic. Use probes under `src/Tools/` for real GPUs, audio devices, windows and platform paths. Coverage identifies gaps; it is not a standalone gate.
+- Use unit tests for clocks, queues, format parsing and grouping logic. Use probes under `Tools/` for real GPUs, audio devices, windows and platform paths. Coverage identifies gaps; it is not a standalone gate.
 
 ## 7. Shared build logic and documentation
 

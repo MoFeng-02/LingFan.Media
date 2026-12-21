@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- VLC Native 后端暂停透传探针：真实 libvlc 运行时由 VideoLAN.LibVLC.Windows NuGet 供给
+       （LGPL，仅测试工程携带，不污染库本体）。Windows 腿直接运行；其余平台无对应原生包，
+       运行时门控跳过（置 LINGFAN_VLC_REQUIRED=1 缺席即失败）。 -->
+  <PropertyGroup>
+    <!-- MTP（Microsoft.Testing.Platform）要求测试工程是可执行程序 -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="AwesomeAssertions" />
+    <PackageReference Include="coverlet.MTP" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Backends\LingFan.Media.Backends.VLCNative\LingFan.Media.Backends.VLCNative.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\LingFan.Media.Extensions\LingFan.Media.Extensions.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure\LingFan.Media.Sources\LingFan.Media.Sources.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 入库的自产 CC0 样本复制到输出目录（Assets/），测试按文件名读取。 -->
+    <None Include="../../Resources/Video/CC/synthetic-cc0/*" Link="Assets/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

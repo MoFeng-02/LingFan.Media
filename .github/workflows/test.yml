@@ -1,6 +1,6 @@
 name: Unit Tests
 
-# 测试闸门：在 Linux / Windows / macOS 三平台跑 src/Test/ 下全部测试工程。
+# 测试闸门：在 Linux / Windows / macOS 三平台跑 Test/ 下全部测试工程。
 #
 # 测试工程分两类，均由本闸门执行：
 # - 纯托管判定（时钟/同步/队列/解析/所有权语义等）：零原生句柄，三平台均可跑；
@@ -10,15 +10,15 @@ name: Unit Tests
 # - OpenGL 渲染器软件光栅像素断言（Renderers.OpenGL.Tests）：仅 Linux 腿运行——Xvfb 虚拟显示 +
 #   Mesa llvmpipe 软件光栅真实上屏，X11 回读像素断言色彩换算/通道序/letterbox/Clear；
 #   其余平台运行时跳过。真 GPU/硬解/零拷贝仍归探针，不以 mock 冒充。
-# 真 GPU/声卡/窗口/硬解/零拷贝归探针（见 apple-ci.yml 与 src/Tools/），不在本闸门重复，也不以 mock 冒充。
+# 真 GPU/声卡/窗口/硬解/零拷贝归探针（见 apple-ci.yml 与 Tools/），不在本闸门重复，也不以 mock 冒充。
 #
-# 为什么不用 `dotnet test --solution LingFan.Media.slnx`：该解决方案含 Android / MAUI
-# 工程，需要 `android` 与 `maui` 工作负载，而闸门不该为了跑纯托管测试去装几个 GB 的
-# 工作负载，也不该让移动端工具链问题把逻辑层测试判红。测试工程只依赖 Infrastructure
+# 为什么不用 `dotnet test --solution LingFan.Media.slnx`：该解决方案含 Android 工程，
+# 需要 `android` 工作负载，而闸门不该为了跑纯托管测试去装几个 GB 的工作负载，也不该
+# 让移动端工具链问题把逻辑层测试判红。测试工程只依赖 Infrastructure
 # 下的纯托管程序集，因此按目录枚举逐个 `--project` 调用。
 #
 # 为什么不在仓里再加一个只含测试的 .slnx：那会让「有哪些测试工程」出现两份登记
-# （主 slnx 一份、测试 slnx 一份），新增工程时容易漏改。目录枚举只有 src/Test/ 一个真源。
+# （主 slnx 一份、测试 slnx 一份），新增工程时容易漏改。目录枚举只有 Test/ 一个真源。
 #
 # 为什么排除 TestSupport：它不是测试工程，只是跨工程共用的替身库，`dotnet test` 会
 # 因找不到测试适配器而失败。
@@ -157,14 +157,14 @@ jobs:
           $ErrorActionPreference = 'Stop'
 
           # 测试工程一律以 .Tests 结尾；TestSupport 等共用库不参与。
-          $projects = Get-ChildItem -Path 'src/Test' -Directory |
+          $projects = Get-ChildItem -Path 'Test' -Directory |
             Where-Object { $_.Name -like '*.Tests' } |
             ForEach-Object { Join-Path $_.FullName ($_.Name + '.csproj') } |
             Where-Object { Test-Path $_ } |
             Sort-Object
 
           if (-not $projects) {
-            Write-Error 'src/Test 下没有找到任何 .Tests 工程。'
+            Write-Error 'Test 下没有找到任何 .Tests 工程。'
             exit 1
           }
 

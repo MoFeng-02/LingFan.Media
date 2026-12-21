@@ -532,19 +532,19 @@ ThirdParty/
 
 # Vulkan Video 硬解后端及其专用探针（仅本地开发，不入库、不分发）
 /src/Backends/LingFan.Media.Backends.VulkanVideo/
-/src/Tools/VulkanVideoHardDecodeProbe/
-/src/Tools/H264ReferenceStateProbe/
+/Tools/VulkanVideoHardDecodeProbe/
+/Tools/H264ReferenceStateProbe/
 
 # OpenHarmony 探针 HAP 构建产物与 NativeAOT 暂存 so（构建期产物不入库，由 publish 重新生成）
-/src/Tools/OpenHarmonyTools/hap/entry/libs/
-/src/Tools/OpenHarmonyTools/hap/entry/build/
-/src/Tools/OpenHarmonyTools/hap/entry/.cxx/
-/src/Tools/OpenHarmonyTools/hap/build/
-/src/Tools/OpenHarmonyTools/hap/.hvigor/
-/src/Tools/OpenHarmonyTools/hap/oh_modules/
-/src/Tools/OpenHarmonyTools/hap/entry/oh_modules/
-/src/Tools/OpenHarmonyTools/hap/oh-package-lock.json5
-/src/Tools/OpenHarmonyTools/hap/entry/oh-package-lock.json5
-/src/Tools/OpenHarmonyTools/hap/entry/src/main/resources/rawfile/
+/Tools/OpenHarmonyTools/hap/entry/libs/
+/Tools/OpenHarmonyTools/hap/entry/build/
+/Tools/OpenHarmonyTools/hap/entry/.cxx/
+/Tools/OpenHarmonyTools/hap/build/
+/Tools/OpenHarmonyTools/hap/.hvigor/
+/Tools/OpenHarmonyTools/hap/oh_modules/
+/Tools/OpenHarmonyTools/hap/entry/oh_modules/
+/Tools/OpenHarmonyTools/hap/oh-package-lock.json5
+/Tools/OpenHarmonyTools/hap/entry/oh-package-lock.json5
+/Tools/OpenHarmonyTools/hap/entry/src/main/resources/rawfile/
 # 编辑器本地配置（不入库）
 /.vscode/

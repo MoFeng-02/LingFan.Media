@@ -64,7 +64,7 @@ jobs:
             || echo "screencapture failed (见 stderr)"
 
       - name: Build probe
-        run: dotnet build src/Tools/AppleHeadlessProbe/AppleHeadlessProbe.csproj -c Release --nologo
+        run: dotnet build Tools/AppleHeadlessProbe/AppleHeadlessProbe.csproj -c Release --nologo
 
       # 探针即门禁：退出码非 0 即 job 失败；verdict.json 随证据包上传供下载判读。
       # vt_diag 输入映射为解码器诊断环境变量（单变量对照实验用；诊断档不出帧属预期，判 FAIL 不算回归）。
@@ -80,7 +80,7 @@ jobs:
           # 注意：不可设 DOTNET_DbgEnableMiniDump——createdump 会挂起崩溃进程等待调试器，
           # CI 无 tty 时 SIGABRT 变无限挂死（本轮实证）；改用 macOS 原生 core dump（进程即死，core 落 /cores）。
           ulimit -c unlimited || true
-          dotnet run --project src/Tools/AppleHeadlessProbe -c Release --no-build -- \
+          dotnet run --project Tools/AppleHeadlessProbe -c Release --no-build -- \
             --file "临时资源存放位/m1.mp4" \
             --evidence-dir "$EVIDENCE_DIR" \
             --record-raw --save-every 25 --max-frames 60 --timeout 180 \

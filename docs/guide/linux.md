@@ -66,7 +66,7 @@ renderer GPU are aligned to the same vendor automatically.
 
 ## Verification probes
 
-The repository ships headless probes under `src/Tools/` that exercise the real
+The repository ships headless probes under `Tools/` that exercise the real
 pipeline and print diagnostics to stdout. Run them on the target machine:
 
 | Probe | What it checks |
@@ -76,7 +76,7 @@ pipeline and print diagnostics to stdout. Run them on the target machine:
 | `LinuxHeadlessOpenGlProbe` | OpenGL zero-copy / fallback path (`[OPENGL-ZEROCOPY]`). |
 
 ```bash
-dotnet run --project src/Tools/LinuxHeadlessVulkanProbe -- --hw
+dotnet run --project Tools/LinuxHeadlessVulkanProbe -- --hw
 ```
 
 ## Known limitations
