@@ -45,9 +45,9 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     {
         switch (format)
         {
-            // D3D11 共享纹理恒为 B8G8R8A8_UNORM（见 D3D11Nv12ToRgbaConverter 输出格式）。ffmpeg 导出端标记
-            // RGBA32，但真实 DXGI 格式为 B8G8R8A8_UNORM（BGRA 字节序）；故 RGBA32 与 BGRA32 均须映射为
-            // B8G8R8A8Unorm 以匹配共享纹理，否则 vkBindImageMemory 因格式不匹配而失败（零拷贝未接受）。
+            // D3D11 共享纹理恒为 B8G8R8A8_UNORM（见 D3D11Nv12ToRgbaConverter 输出格式），BGRA32 为真实格式。
+            // 防御：历史上 ffmpeg 导出端曾误标 RGBA32，故 RGBA32 也按 B8G8R8A8Unorm 映射（导入产物统一报告
+            // BGRA32），避免旧标记来源导致 vkCreateImage/vkBindImageMemory 因格式不匹配而拒绝零拷贝。
             case PixelFormat.BGRA32:
             case PixelFormat.RGBA32: vkFormat = Format.B8G8R8A8Unorm; return true;
             default: vkFormat = default; return false;

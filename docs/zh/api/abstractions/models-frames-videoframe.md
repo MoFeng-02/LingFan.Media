@@ -173,6 +173,9 @@ public bool TryCopy(out VideoFrame? copy);
 
 拷贝一帧（委托资源层 TryCopy，零分支）；产物独立拥有。资源不支持拷贝返回 false。
 
+资源层允许回读副本改变像素格式（如 GPU 帧回读为 BGRA32 CPU 副本），产物帧外壳的
+宽高与像素格式随产物资源如实自报，不沿用原帧的 GPU 格式，保证外壳与资源一致。
+
 ### 构造函数
 
 ```csharp

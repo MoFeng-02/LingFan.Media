@@ -35,33 +35,51 @@ internal sealed unsafe partial class OHAudioOutput
             throw new InvalidOperationException("OHAudio 输出尚未初始化，无法提交音频帧。");
         if (frame.Channels != _channels)
             throw new ArgumentException($"音频帧声道数 {frame.Channels} 与输出配置 {_channels} 不匹配。", nameof(frame));
+        if (frame.SampleRate != _sampleRate)
+            throw new ArgumentException($"音频帧采样率 {frame.SampleRate} 与输出配置 {_sampleRate} 不匹配。", nameof(frame));
 
-        // 仅支持 S16（流格式固定 S16LE；上游需保证一致，否则由宿主/管线转换）
-        if (frame.SampleFormat != SampleFormat.S16)
-            throw new NotSupportedException($"OHAudio 输出仅支持 S16，收到 {frame.SampleFormat}。");
-
-        int byteLength = frame.FrameCount * frame.Channels * 2; // S16
-        if (frame.Data.Length < byteLength)
-            throw new ArgumentException($"音频帧数据不足：期望 {byteLength} 字节，实际 {frame.Data.Length} 字节。", nameof(frame));
-
-        ReadOnlySpan<byte> src = frame.Data.Span[..byteLength];
+        // 流格式固定 S16LE：S16 直传；S32/F32 经 PcmS16 归一到 S16（租用缓冲，不接管帧所有权）。
+        int byteLength = frame.FrameCount * frame.Channels * 2; // S16 目标字节数
 
         // 本遍播放锚点：首个提交帧的媒体 PTS（Flush/重播后复位，下一帧重新锚定）
         Interlocked.CompareExchange(ref _anchorMediaTicks, frame.Timestamp.Ticks, long.MinValue);
 
-        if (_volume >= 0.999f)
+        if (frame.SampleFormat == SampleFormat.S16)
         {
-            WriteToRing(src);
+            if (frame.Data.Length < byteLength)
+                throw new ArgumentException($"音频帧数据不足：期望 {byteLength} 字节，实际 {frame.Data.Length} 字节。", nameof(frame));
+
+            ReadOnlySpan<byte> src = frame.Data.Span[..byteLength];
+            if (_volume >= 0.999f)
+            {
+                WriteToRing(src);
+                return;
+            }
+
+            // 软件增益：S16 样本缩放到租用缓冲（与 AAudio / Apple AudioUnit 一致）
+            byte[] gainBuffer = ArrayPool<byte>.Shared.Rent(byteLength);
+            try
+            {
+                Span<byte> dst = gainBuffer.AsSpan(0, byteLength);
+                src.CopyTo(dst);
+                PcmGain.ApplyS16(dst, _volume);
+                WriteToRing(dst);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(gainBuffer);
+            }
             return;
         }
 
-        // 软件增益：S16 样本缩放到租用缓冲（与 AAudio / Apple AudioUnit 一致）
         byte[] rented = ArrayPool<byte>.Shared.Rent(byteLength);
         try
         {
             Span<byte> dst = rented.AsSpan(0, byteLength);
-            src.CopyTo(dst);
-            PcmGain.ApplyS16(dst, _volume);
+            Span<short> samples = MemoryMarshal.Cast<byte, short>(dst);
+            PcmS16.ConvertTo(frame.Data.Span, samples, frame.SampleFormat);
+            if (_volume < 0.999f)
+                PcmGain.ApplyS16(dst, _volume);
             WriteToRing(dst);
         }
         finally
