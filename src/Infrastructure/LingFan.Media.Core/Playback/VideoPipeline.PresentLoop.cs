@@ -270,7 +270,8 @@ public sealed partial class VideoPipeline
         {
             _logger.LogError(ex, "视频管线异常");
             // 呈现侧故障与自然完成互斥：上报 Faulted，finally 不触发 Completed。
-            if (Volatile.Read(ref _runId) == runId)
+            // 释放进行中的异常不上报（与解码侧同口径）。
+            if (Volatile.Read(ref _runId) == runId && !_disposing)
             {
                 _faulted = true;
                 Faulted?.Invoke(this, ex);

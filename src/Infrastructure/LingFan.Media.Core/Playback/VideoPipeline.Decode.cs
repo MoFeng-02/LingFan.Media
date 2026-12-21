@@ -19,13 +19,16 @@ public sealed partial class VideoPipeline
     {
         // 解码循环同样绑定运行代号：包通道被复位重建后，旧循环的收尾不得改动新一轮状态。
         int runId = Volatile.Read(ref _runId);
+        // 本轮令牌在入口固化：定位复位会取消并换掉 _cts 实例，若每次都读字段，
+        // 旧循环会改用新令牌继续存活并入队，取消就不再对它生效（与音频消费循环同口径）。
+        CancellationToken ct = _cts.Token;
         try
         {
             // 解码生产者同样提升优先级，避免被 OS 调度抢占导致前向缓冲断供、呈现侧饿死。
             // 跨平台生效（Thread.Priority 为 BCL API），设置失败静默降级。
             try { System.Threading.Thread.CurrentThread.Priority = System.Threading.ThreadPriority.Highest; }
             catch { }
-            while (!_cts.IsCancellationRequested)
+            while (!ct.IsCancellationRequested)
             {
                 // 复位后旧轮作废：线程尚未退出也不得再从包通道取包。
                 if (Volatile.Read(ref _runId) != runId)
@@ -37,14 +40,14 @@ public sealed partial class VideoPipeline
 
                 if (_isPaused)
                 {
-                    await Task.Delay(10, _cts.Token);
+                    await Task.Delay(10, ct);
                     continue;
                 }
 
                 // 背压：维持固定前向缓冲，避免无限超前占用内存；同时确保呈现侧永不被饿死。
                 if (_frameQueue.Count >= TargetDepth)
                 {
-                    await Task.Delay(1, _cts.Token);
+                    await Task.Delay(1, ct);
                     continue;
                 }
 
@@ -52,7 +55,7 @@ public sealed partial class VideoPipeline
                 try
                 {
                     _decodePhase = DecodePhaseReadPacket;
-                    packet = await _packetQueue.Reader.ReadAsync(_cts.Token);
+                    packet = await _packetQueue.Reader.ReadAsync(ct);
                 }
                     catch (ChannelClosedException)
                     {
@@ -74,7 +77,14 @@ public sealed partial class VideoPipeline
                     {
                         while ((drained = await _decoder.FlushAsync()) != null)
                         {
-                            await _frameQueue.EnqueueAsync(drained, _cts.Token);
+                            // 排空期间定位复位可能已作废本轮：迟到帧不得写入新一轮队列。
+                            if (Volatile.Read(ref _runId) != runId)
+                            {
+                                ReturnFrame(drained);
+                                drained = null;
+                                break;
+                            }
+                            await _frameQueue.EnqueueAsync(drained, ct);
                             drained = null; // 所有权已随入队转移
                         }
                     }
@@ -84,7 +94,10 @@ public sealed partial class VideoPipeline
                         if (drained != null) ReturnFrame(drained);
                         _logger.LogWarning(ex, "视频解码器 EOS 排空异常（末段帧可能丢失）");
                     }
-                    _frameQueue.Complete();
+                    // Complete 前复查运行代号：复位后旧循环不得关闭新一轮的帧队列
+                    // （否则新呈现循环会把「队空 + 已关闭」误判为流末而提前收尾）。
+                    if (Volatile.Read(ref _runId) == runId)
+                        _frameQueue.Complete();
                     break;
                 }
 
@@ -92,7 +105,7 @@ public sealed partial class VideoPipeline
                 _decodePhase = DecodePhaseLock;
                 try
                 {
-                    await _decodeLock.WaitAsync(_cts.Token);
+                    await _decodeLock.WaitAsync(ct);
                 }
                 catch (OperationCanceledException)
                 {
@@ -152,6 +165,14 @@ public sealed partial class VideoPipeline
                     _decodeLock.Release();
                 }
 
+                // 解码返回后复查运行代号：原生解码不可取消，期间定位复位可能已重建队列与令牌
+                // （含解码锁超时强清路径），迟到帧不得写入新一轮，归还防池壳泄漏并就此退场。
+                if (Volatile.Read(ref _runId) != runId)
+                {
+                    if (decodedFrame != null) ReturnFrame(decodedFrame);
+                    break;
+                }
+
                 // 入队在解码锁之外：避免持锁阻塞于满队列（与 定位复位 死锁）；
                 // 满时 BoundedChannelFullMode.Wait 自动背压。
                 if (decodedFrame != null)
@@ -159,7 +180,7 @@ public sealed partial class VideoPipeline
                     try
                     {
                         _decodePhase = DecodePhaseEnqueue;
-                        await _frameQueue.EnqueueAsync(decodedFrame, _cts.Token);
+                        await _frameQueue.EnqueueAsync(decodedFrame, ct);
                     }
                     catch (OperationCanceledException)
                     {
@@ -185,7 +206,8 @@ public sealed partial class VideoPipeline
             _logger.LogError(ex, "视频解码生产者异常");
             // 故障 不等于 流末：不得让呈现循环把「队空 + decodeDone」误判为自然耗尽而假报播放完毕。
             // 标记故障并关闭帧队列（残留帧仍可排空呈现），由呈现循环收尾时上报 Faulted。
-            if (Volatile.Read(ref _runId) == runId)
+            // 释放进行中的异常不上报：释放竞态不得经 Faulted 污染播放器状态。
+            if (Volatile.Read(ref _runId) == runId && !_disposing)
             {
                 _faulted = true;
                 _frameQueue.Complete();
