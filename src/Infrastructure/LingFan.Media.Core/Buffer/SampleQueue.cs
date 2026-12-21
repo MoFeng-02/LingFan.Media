@@ -8,7 +8,8 @@ namespace LingFan.Media.Core;
 /// <remarks>
 /// <para>与 <see cref="FrameQueue"/> 类似，但存放 <see cref="AudioFrame"/>。</para>
 /// <para>关键区别：音频不丢帧（丢帧会导致声音断裂）。</para>
-/// <para>线程安全：使用 <see cref="System.Threading.Channels.Channel{T}"/> 实现。</para>
+/// <para>线程安全：使用 <see cref="System.Threading.Channels.Channel{T}"/> 实现；
+/// 统计账簿（字节/时间戳）由独立锁保护，通道读写不在锁内。</para>
 /// </remarks>
 public sealed class SampleQueue
 {
@@ -21,6 +22,13 @@ public sealed class SampleQueue
     private TimeSpan _firstTimestamp;
     private TimeSpan _lastTimestamp;
     private bool _hasTimestamps;
+
+    // 账簿锁：多生产者/多消费者并发记账时保证加减与时间戳更新的原子性。
+    // 只保护统计字段，不包裹通道操作（通道自身线程安全，包裹会引入不必要的串行化）。
+    private readonly object _statsLock = new();
+    // 账簿世代：Clear/Reset 归零时自增。入队记账在写入成功后才提交，提交时世代已变（期间发生 Clear/Reset）
+    // 则丢弃——否则被清掉的帧的记账迟到落地，统计永久虚增，排空的队列被误判满而永久拒收。
+    private long _statsGeneration;
 
     /// <summary>
     /// 初始化 <see cref="SampleQueue"/> 的新实例。
@@ -65,8 +73,16 @@ public sealed class SampleQueue
     /// </summary>
     public async ValueTask EnqueueAsync(AudioFrame frame, CancellationToken ct = default)
     {
-        UpdateStatsOnEnqueue(frame);
+        // 先快照计费值：写入成功后帧即归消费者，可能随即被出队并归还池复用，故不得在写入后再读帧字段。
+        long bytes = frame.Data.Length;
+        TimeSpan timestamp = frame.Timestamp;
+        long generation = Volatile.Read(ref _statsGeneration);
+        // 时长/字节 advisory 上限对生产路径同样生效（与 TryEnqueue 的 IsFull 同口径）。
+        while (IsOverAdvisoryLimits())
+            await Task.Delay(1, ct).ConfigureAwait(false);
         await _channel.Writer.WriteAsync(frame, ct);
+        // 写入成功才记账：取消或通道关闭抛出时不得留下虚增的字节与时间戳。
+        CommitEnqueueStats(bytes, timestamp, generation);
     }
 
     /// <summary>
@@ -77,9 +93,13 @@ public sealed class SampleQueue
         if (IsFull())
             return false;
 
+        // 写前快照（与 EnqueueAsync 同口径）：写入成功后帧即归消费者，可能被并发出队复用。
+        long bytes = frame.Data.Length;
+        TimeSpan timestamp = frame.Timestamp;
+        long generation = Volatile.Read(ref _statsGeneration);
         if (_channel.Writer.TryWrite(frame))
         {
-            UpdateStatsOnEnqueue(frame);
+            CommitEnqueueStats(bytes, timestamp, generation);
             return true;
         }
 
@@ -135,10 +155,14 @@ public sealed class SampleQueue
                 frame.Dispose();
         }
 
-        _totalBytes = 0;
-        _firstTimestamp = TimeSpan.Zero;
-        _lastTimestamp = TimeSpan.Zero;
-        _hasTimestamps = false;
+        lock (_statsLock)
+        {
+            _totalBytes = 0;
+            _firstTimestamp = TimeSpan.Zero;
+            _lastTimestamp = TimeSpan.Zero;
+            _hasTimestamps = false;
+            _statsGeneration++;
+        }
     }
 
     /// <summary>
@@ -174,10 +198,14 @@ public sealed class SampleQueue
             SingleWriter = false
         });
 
-        _totalBytes = 0;
-        _firstTimestamp = TimeSpan.Zero;
-        _lastTimestamp = TimeSpan.Zero;
-        _hasTimestamps = false;
+        lock (_statsLock)
+        {
+            _totalBytes = 0;
+            _firstTimestamp = TimeSpan.Zero;
+            _lastTimestamp = TimeSpan.Zero;
+            _hasTimestamps = false;
+            _statsGeneration++;
+        }
     }
 
     private bool IsFull()
@@ -185,40 +213,62 @@ public sealed class SampleQueue
         if (Count >= _capacity)
             return true;
 
-        if (_hasTimestamps && (_lastTimestamp - _firstTimestamp) >= _maxDuration)
-            return true;
+        return IsOverAdvisoryLimits();
+    }
 
-        if (_totalBytes >= _maxBytes)
-            return true;
+    // 时长/字节 advisory 上限判定（不含容量）：供 IsFull 与 EnqueueAsync 的生产背压共用同一口径。
+    private bool IsOverAdvisoryLimits()
+    {
+        lock (_statsLock)
+        {
+            if (_hasTimestamps && (_lastTimestamp - _firstTimestamp) >= _maxDuration)
+                return true;
+
+            // 瞬态负值按 0 计：入队记账晚于通道写入，消费者可能先扣减（见 UpdateStatsOnDequeue）。
+            if (Math.Max(0, _totalBytes) >= _maxBytes)
+                return true;
+        }
 
         return false;
     }
 
-    private void UpdateStatsOnEnqueue(AudioFrame frame)
+    private void CommitEnqueueStats(long bytes, TimeSpan timestamp, long generation)
     {
-        _totalBytes += frame.Data.Length;
-
-        if (!_hasTimestamps)
+        lock (_statsLock)
         {
-            _firstTimestamp = frame.Timestamp;
-            _hasTimestamps = true;
-        }
+            // 世代已变（写入后发生 Clear/Reset）：该帧已被清掉，记账迟到落地会永久虚增，丢弃。
+            if (generation != _statsGeneration)
+                return;
+            _totalBytes += bytes;
 
-        _lastTimestamp = frame.Timestamp;
+            if (!_hasTimestamps)
+            {
+                _firstTimestamp = timestamp;
+                _hasTimestamps = true;
+            }
+
+            _lastTimestamp = timestamp;
+        }
     }
 
     private void UpdateStatsOnDequeue(AudioFrame frame)
     {
-        _totalBytes -= frame.Data.Length;
-        if (_totalBytes < 0) _totalBytes = 0;
+        long bytes = frame.Data.Length;
+        lock (_statsLock)
+        {
+            // 允许瞬态负值：入队记账在通道写入成功之后，消费者可能先于生产者完成扣减。
+            // 钳位放在读取侧（IsFull）；在写侧抹平负值会把「先扣后加」的时序差变成永久虚增，
+            // 令排空的队列被误判满而永久拒收。
+            _totalBytes -= bytes;
 
-        if (_channel.Reader.TryPeek(out var next))
-        {
-            _firstTimestamp = next.Timestamp;
-        }
-        else
-        {
-            _hasTimestamps = false;
+            if (_channel.Reader.TryPeek(out var next))
+            {
+                _firstTimestamp = next.Timestamp;
+            }
+            else
+            {
+                _hasTimestamps = false;
+            }
         }
     }
 }

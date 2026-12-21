@@ -1,12 +1,11 @@
 using System;
 using System.Diagnostics;
-using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 
 namespace LingFan.Media.Core;
 
 /// <summary>
-/// AudioPipeline 的提交职责分部：采样提交与解码入队。
+/// AudioPipeline 的提交职责分部：采样提交与批提交。
 /// 音频不丢帧（丢帧致声音断裂），提交后经 Synchronizer.OnAudioFrameSubmitted 更新主时钟。
 /// 字段与生命周期编排在主文件 AudioPipeline.cs。
 /// </summary>
@@ -236,80 +235,6 @@ public sealed partial class AudioPipeline
         {
             foreach (var f in tail)
                 f.Dispose();
-        }
-    }
-
-    /// <summary>
-    /// 解码单个包并入队（与 定位复位/Reset 加锁，防止竞态）。供 PipelineLoop 主解码与前瞻预解码共用。
-    /// </summary>
-    /// <param name="packet">待解码的音频包。所有权归本方法：无论解码成功、取消还是暂停跳过，均由本方法负责 Dispose。</param>
-    /// <param name="ct">本轮消费循环的令牌（循环入口固化）。用参数而不是现读 <see cref="_cts"/>，
-    /// 否则旧循环在定位复位换掉 <see cref="_cts"/> 后会改用新令牌继续解码。</param>
-    private async Task DecodeAndEnqueueAsync(MediaPacket packet, CancellationToken ct)
-    {
-        // 包的所有权在本方法内转移：只要没能把包交给解码器，就必须由这里归还。
-        // 等待锁期间循环被取消（定位复位取消令牌）时不会有任何一方接手该包，故显式归还。
-        try
-        {
-            await _decodeLock.WaitAsync(ct);
-        }
-        catch (OperationCanceledException)
-        {
-            packet.Dispose();
-            throw;
-        }
-
-        try
-        {
-            // 解码锁获取超时期间 定位复位 可能跳过 Reset，此处补做，确保解码器内部状态必然复位
-            if (_pendingDecoderReset)
-            {
-                _decoder.Reset();
-                _pendingDecoderReset = false;
-            }
-
-           // 解码锁超时期间 定位复位 可能跳过效果重置，此处补做，
-            // 确保有状态效果（均衡器 biquad / 混响延迟线 / 压缩器包络）必然复位
-            if (_pendingEffectReset)
-            {
-                _effectReset?.Invoke();
-                _pendingEffectReset = false;
-            }
-
-            // 双重检查：获取锁后确认未暂停（防止在等待锁期间被 定位复位 暂停）
-            if (_isPaused)
-            {
-                packet.Dispose();
-                return; // finally 会释放锁
-            }
-
-            AudioFrame? decodedFrame;
-            try
-            {
-                decodedFrame = await _decoder.DecodeAsync(packet);
-            }
-            finally
-            {
-                packet.Dispose();
-            }
-
-            if (decodedFrame != null)
-            {
-                if (ct.IsCancellationRequested)
-                {
-                    // 原生解码不可取消：返回时本轮可能已被定位复位作废（含解码锁超时强清队列路径），
-                    // 迟到帧不得写入新一轮采样队列，直接归还防池壳泄漏。
-                    ReturnFrame(decodedFrame);
-                }
-                else if (!_sampleQueue.TryEnqueue(decodedFrame))
-                {
-                    ReturnFrame(decodedFrame); // 队列满，归还帧到池
-                }
-            }
-        }
-        finally
-        {
-            _decodeLock.Release();
         }
     }
 }
