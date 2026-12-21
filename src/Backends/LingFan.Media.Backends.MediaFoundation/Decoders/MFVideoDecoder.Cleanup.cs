@@ -33,7 +33,11 @@ internal sealed partial class MFVideoDecoder
         if (Interlocked.Exchange(ref _closed, 1) != 0) return;
         _transformGate.BeginClose();
         if (await _transformGate.WaitDrainAsync(MediaPipelineTimeouts.NativeDrain).ConfigureAwait(false))
+        {
+            // 与 CloseNativeSync 一致：排空成功即无在途解码，积压帧（含 GPU 资源保活引用）须一并释放。
+            DiscardPendingOutputs();
             ReleaseComObjects();
+        }
         else
             LeakTransform();
     }

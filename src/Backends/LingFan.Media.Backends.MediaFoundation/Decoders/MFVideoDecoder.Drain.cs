@@ -92,6 +92,9 @@ internal sealed partial class MFVideoDecoder
     private VideoFrame? DequeuePendingOutput()
         => _pendingOutputs.Count > 0 ? _pendingOutputs.Dequeue() : null;
 
+    /// <summary>积压输出帧的快照（内部诊断与测试断言用；不转移所有权，调用方不得释放其中的帧）。</summary>
+    internal VideoFrame[] SnapshotPendingOutputs() => _pendingOutputs.ToArray();
+
     /// <summary>释放全部积压输出（Seek/Flush/关闭时，这些帧属于作废内容）。</summary>
     private void DiscardPendingOutputs()
     {
