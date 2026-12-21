@@ -15,6 +15,25 @@ public sealed partial class MediaPlayer
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        // 操作级串行化：会话装配与 Play/Seek/Dispose 互斥（装配期间不得有操作触碰半态会话）。
+        // 等锁受理 ct：等待期间取消即抛 OperationCanceledException（锁未取得，无需释放）。
+        await _operationLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            await OpenCoreAsync(source, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _operationLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Open 会话装配体（无操作锁，公开 <see cref="OpenAsync"/> 在锁内调用）。
+    /// </summary>
+    private async Task OpenCoreAsync(IMediaSource source, CancellationToken ct)
+    {
         // 重复打开：先释放上一会话的全部资源。新会话会覆盖全部会话字段，
         // 不先释放会让旧对象失去唯一引用而永久泄漏。
         if (_stream != null || _demuxer != null)

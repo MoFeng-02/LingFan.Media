@@ -9,72 +9,86 @@ namespace LingFan.Media.Core;
 
 // MediaPlayer 的播放控制职责段（部分类）：Play/Pause/Stop/Seek 四个传输操作。
 // 状态前置守卫先于任何管线/时钟动作；Seek 失败路径先收敛包通道写入者再抛出。
+// Play/Seek 参与操作级串行化（_operationLock）；Pause/Stop 契约不阻塞，走轻量分层。
 public sealed partial class MediaPlayer
 {
-        /// <inheritdoc />
+    /// <inheritdoc />
     public async Task PlayAsync()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        // 状态前置守卫（先于任何管线/时钟动作）：
-        //   Playing -> 幂等早退（重复 Play 不重启管线、不重走启动编排）；
-        //   Opening/Buffering/Error/未打开 -> 抛 InvalidOperationException，不得静默启动管线
-        //   造成「状态标签与管线真实状况相反」的半态。
-        var state = _controller.CurrentState;
-        if (state == MediaState.Playing)
-            return;
-        if (!_controller.CanPlay(_demuxer != null))
-            throw new InvalidOperationException($"当前状态 {state} 不允许播放（须先成功打开媒体源，且处于就绪/暂停/停止/结束态）。");
-
+        // 操作级串行化：与 Open/Seek/Dispose 互斥，防止启动编排与定位/释放交错成半态。
+        await _operationLock.WaitAsync().ConfigureAwait(false);
         try
         {
-            // 内部时钟自走的解封装器（VLC 等）须透传恢复，否则时间线停在暂停点。
-            (_demuxer as IPausableDemuxer)?.SetPaused(false);
+            // 取锁后复查：等锁期间 Dispose 可能已完成、前序操作可能已改变状态。
+            ObjectDisposedException.ThrowIf(_disposed, this);
 
-            var currentState = _controller.CurrentState;
-            if (currentState is MediaState.Ended or MediaState.Stopped)
+            // 状态前置守卫（先于任何管线/时钟动作）：
+            //   Playing -> 幂等早退（重复 Play 不重启管线、不重走启动编排）；
+            //   Opening/Buffering/Error/未打开 -> 抛 InvalidOperationException，不得静默启动管线
+            //   造成「状态标签与管线真实状况相反」的半态。
+            var state = _controller.CurrentState;
+            if (state == MediaState.Playing)
+                return;
+            if (!_controller.CanPlay(_demuxer != null))
+                throw new InvalidOperationException($"当前状态 {state} 不允许播放（须先成功打开媒体源，且处于就绪/暂停/停止/结束态）。");
+
+            try
             {
-                // 重播（Ended/Stopped -> Playing 无缝从头）：两条路径的管线都已退出——
-                // Ended 是循环自然排干退出；Stopped 是 Stop 取消退出且帧队列已被关闭。
-                // 直接 Start 会让解码入队命中已关闭的帧队列而故障，必须走完整重播编排：
-                //   1) SeekAsync(0) 回绕 demuxer 到起点、重启读取线程、重填缓冲通道、
-                //      经 Flush 复位帧队列/解码器/时钟基准；
-                //   2) 时钟先归零并启动（用归零后的基准做同步判定，避免首帧被判「过去太久」被 Drop）；
-                //   3) _pipelineHost.StartAsync() 因 _isRunning==false 会重建 CTS 并重启双管线循环
-                //      （VideoPipeline/AudioPipeline 的 Start 可从排干态重启）。
-                await SeekAsync(TimeSpan.Zero);
-                // 重播（Ended->Playing）主时钟武装归零：自然 Ended 时 WASAPI 客户端仍 Running（尾音由设备自然放完），
-                // _startStopwatch 持续累计（数值不随重播归零）；而重播视频门控（MediaPipelineHost.StartAsync 内 SignalAudioReady 放行）
-                // 早于音频启动，若不在此解除武装，预滚动/门控窗口内同步器读到的主时钟是上一遍的陈旧值，
-                // 会把 PTS=0 重播首帧判为「落后过多 -> Drop」，画面冻结较长时间才切入。此处解除武装后，该窗口主时钟恒为 0，
-                // 首帧立即呈现；音频 Start（CaptureStartAnchor）会重新武装。
-                _audioOutput?.ResetPlaybackClock();
-                // 归零必须先于 StartAsync：新启动编排会在 StartAsync 内部等视频预滚动，
-                // 门控放行瞬间就已有帧可判定。若此时 _clock 仍停在上一次播放的结束位置，
-                // 无音频轨场景（主时钟回退到 _clock.Position）会把 PTS=0 的首帧判成落后过多 -> 全部 Drop。
-                // SeekAsync 内 OnSeek->SeekTo(0) 已归零，此处为显式不变量加固（幂等）。
-                _clock?.Reset();
-                if (_pipelineHost != null) await _pipelineHost.StartAsync();   // 视频预滚动 -> 启动音频 -> 放行呈现
-                _clock?.Start();                     // 时钟在音频就绪后启动，避免起播前空走导致首帧被判过期 Drop
+                // 内部时钟自走的解封装器（VLC 等）须透传恢复，否则时间线停在暂停点。
+                (_demuxer as IPausableDemuxer)?.SetPaused(false);
+
+                var currentState = _controller.CurrentState;
+                if (currentState is MediaState.Ended or MediaState.Stopped)
+                {
+                    // 重播（Ended/Stopped -> Playing 无缝从头）：两条路径的管线都已退出——
+                    // Ended 是循环自然排干退出；Stopped 是 Stop 取消退出且帧队列已被关闭。
+                    // 直接 Start 会让解码入队命中已关闭的帧队列而故障，必须走完整重播编排：
+                    //   1) SeekCoreAsync(0) 回绕 demuxer 到起点、重启读取线程、重填缓冲通道、
+                    //      经 Flush 复位帧队列/解码器/时钟基准；
+                    //   2) 时钟先归零并启动（用归零后的基准做同步判定，避免首帧被判「过去太久」被 Drop）；
+                    //   3) _pipelineHost.StartAsync() 因 _isRunning==false 会重建 CTS 并重启双管线循环
+                    //      （VideoPipeline/AudioPipeline 的 Start 可从排干态重启）。
+                    // 持锁内直调无锁体：公开 SeekAsync 会再次取同一把锁（自死锁）。
+                    await SeekCoreAsync(TimeSpan.Zero).ConfigureAwait(false);
+                    // 重播（Ended->Playing）主时钟武装归零：自然 Ended 时 WASAPI 客户端仍 Running（尾音由设备自然放完），
+                    // _startStopwatch 持续累计（数值不随重播归零）；而重播视频门控（MediaPipelineHost.StartAsync 内 SignalAudioReady 放行）
+                    // 早于音频启动，若不在此解除武装，预滚动/门控窗口内同步器读到的主时钟是上一遍的陈旧值，
+                    // 会把 PTS=0 重播首帧判为「落后过多 -> Drop」，画面冻结较长时间才切入。此处解除武装后，该窗口主时钟恒为 0，
+                    // 首帧立即呈现；音频 Start（CaptureStartAnchor）会重新武装。
+                    _audioOutput?.ResetPlaybackClock();
+                    // 归零必须先于 StartAsync：新启动编排会在 StartAsync 内部等视频预滚动，
+                    // 门控放行瞬间就已有帧可判定。若此时 _clock 仍停在上一次播放的结束位置，
+                    // 无音频轨场景（主时钟回退到 _clock.Position）会把 PTS=0 的首帧判成落后过多 -> 全部 Drop。
+                    // SeekCoreAsync 内 OnSeek->SeekTo(0) 已归零，此处为显式不变量加固（幂等）。
+                    _clock?.Reset();
+                    if (_pipelineHost != null) await _pipelineHost.StartAsync();   // 视频预滚动 -> 启动音频 -> 放行呈现
+                    _clock?.Start();                     // 时钟在音频就绪后启动，避免起播前空走导致首帧被判过期 Drop
+                }
+                else
+                {
+                    if (_pipelineHost != null) await _pipelineHost.StartAsync();
+                    _clock?.Start();
+                }
+                EnsureHighPrecisionTimer();
+                TransitionState(MediaState.Playing);
             }
-            else
+            catch (Exception ex)
             {
-                if (_pipelineHost != null) await _pipelineHost.StartAsync();
-                _clock?.Start();
+                _logger.LogError(ex, "播放失败");
+                // 状态与管线对齐：播放失败不能留在原状态标签（管线可能已半启动），
+                // 与其余故障路径同口径收敛到 Error，调用方据此知道播放未成立。
+                var errorArgs = new MediaErrorEventArgs(
+                    MediaErrorCode.Unknown, "播放失败", ex, isFatal: true);
+                _controller.OnError(errorArgs);
+                ErrorOccurred?.Invoke(this, errorArgs);
+                TransitionState(MediaState.Error);
             }
-            EnsureHighPrecisionTimer();
-            TransitionState(MediaState.Playing);
         }
-        catch (Exception ex)
+        finally
         {
-            _logger.LogError(ex, "播放失败");
-            // 状态与管线对齐：播放失败不能留在原状态标签（管线可能已半启动），
-            // 与其余故障路径同口径收敛到 Error，调用方据此知道播放未成立。
-            var errorArgs = new MediaErrorEventArgs(
-                MediaErrorCode.Unknown, "播放失败", ex, isFatal: true);
-            _controller.OnError(errorArgs);
-            ErrorOccurred?.Invoke(this, errorArgs);
-            TransitionState(MediaState.Error);
+            _operationLock.Release();
         }
     }
 
@@ -83,6 +97,9 @@ public sealed partial class MediaPlayer
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        // 轻量分层：契约承诺不阻塞的纯内存状态转换，不参与操作锁——否则长 Seek/Open
+        // 会把 Pause 阻塞数秒。各动作（时钟/管线宿主/状态机）逐组件线程安全；与重操作的
+        // 并发由管线暂停标志与运行代号收敛（定位复位本就先暂停管线再清重置）。
         try
         {
             _clock?.Pause();
@@ -104,6 +121,9 @@ public sealed partial class MediaPlayer
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        // 轻量分层：契约承诺「只下发停止请求、不阻塞」，不参与操作锁（同 PauseAsync）。
+        // 停止是取消信号式收敛：管线/读线程各自按取消退出；与在途 Seek 的交错由
+        // Seek 编排的状态复查收敛（非 Playing 态不恢复消费）。
         try
         {
             _clock?.Reset();
@@ -130,6 +150,26 @@ public sealed partial class MediaPlayer
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
+        // 操作级串行化：并发 Seek 会交错「停读/清缓冲/重填」互相踩踏，与 Open/Play/Dispose 互斥。
+        // 等锁受理 ct：等待期间取消即抛 OperationCanceledException（锁未取得，无需释放）。
+        await _operationLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            await SeekCoreAsync(position, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _operationLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// 定位编排体（无操作锁）：公开 <see cref="SeekAsync"/> 在锁内调用；
+    /// <see cref="PlayAsync"/> 重播分支已持锁时直调本方法（再经公开入口会自死锁）。
+    /// </summary>
+    private async Task SeekCoreAsync(TimeSpan position, CancellationToken ct = default)
+    {
         // 状态前置守卫（先于停读线程/清缓冲等任何动作）：未打开或 Opening/Error 态没有可定位的
         // 解封装器，定位无从执行——抛 InvalidOperationException，不得静默推进时钟/重填缓冲。
         if (!_controller.CanSeek(_demuxer != null))

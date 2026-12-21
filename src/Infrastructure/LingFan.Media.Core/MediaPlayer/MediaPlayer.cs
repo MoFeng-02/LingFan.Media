@@ -58,6 +58,14 @@ public sealed partial class MediaPlayer : IMediaPlayer
     private bool _hpTimerActive;
     private readonly PlaybackController _controller = new();
 
+    // 操作级串行化锁：Open/Play/Seek/Dispose 这类装配/拆卸会话的重操作互斥执行，
+    // 防止并发调用交错「停读线程/清缓冲/重填/复位管线」互相踩踏（状态标签与管线真实状况相反的半态）。
+    // Pause/Stop 契约明文不阻塞（纯内存信号操作），不参与此锁——其动作逐组件线程安全，
+    // 与重操作的并发由管线运行代号/暂停标志收敛。重播分支在持锁内直调 SeekCoreAsync（无锁体），
+    // 不经公开 SeekAsync 入口，避免同锁自死锁。
+    // 本锁不 Dispose：从未使用 AvailableWaitHandle（无原生资源），且释放须避免与迟到等待者竞态。
+    private readonly SemaphoreSlim _operationLock = new(1, 1);
+
     // 帧对象池（Session 级）
     private FramePool<VideoFrame>? _videoFramePool;
     private FramePool<AudioFrame>? _audioFramePool;

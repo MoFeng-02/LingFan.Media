@@ -12,8 +12,30 @@ public sealed partial class MediaPlayer
     public async ValueTask DisposeAsync()
     {
         if (_disposed) return;
-        _disposed = true;
 
+        // 有界等操作锁：常见情形等在途 Open/Play/Seek 收尾后再释放，避免释放与装配/拆卸竞态；
+        // 超时仍继续释放（各步防御式 try-catch + 管线 join 自有超时），保证 Dispose 永不挂起
+        // （含事件回调内同步阻塞 Dispose 的病态重入）。_disposed 在取锁后才置位：
+        // 等锁期间到达的新操作经入口复查拒绝，而不是与释放交错。
+        bool locked = await _operationLock.WaitAsync(MediaPipelineTimeouts.OperationLockWait).ConfigureAwait(false);
+        if (!locked)
+            _logger.LogWarning("DisposeAsync 等操作锁超时（{Timeout}ms），继续释放",
+                MediaPipelineTimeouts.OperationLockWait.TotalMilliseconds);
+        try
+        {
+            if (_disposed) return;
+            _disposed = true;
+            await DisposeStepsAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            if (locked) _operationLock.Release();
+        }
+    }
+
+    /// <summary>DisposeAsync 分步释放体（无操作锁，公开入口在锁内调用）。</summary>
+    private async ValueTask DisposeStepsAsync()
+    {
         _positionTimer?.Dispose();
 
         // 分步释放（下方步骤 1~13），每步独立 try-catch 不中断。
@@ -121,8 +143,28 @@ public sealed partial class MediaPlayer
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true;
 
+        // 有界等操作锁（同步路径同 DisposeAsync 口径）：无在途操作时立即取得；
+        // 超时仍继续释放，保证同步兜底永不挂起。
+        bool locked = _operationLock.Wait(MediaPipelineTimeouts.OperationLockWait);
+        if (!locked)
+            _logger.LogWarning("Dispose 等操作锁超时（{Timeout}ms），继续释放",
+                MediaPipelineTimeouts.OperationLockWait.TotalMilliseconds);
+        try
+        {
+            if (_disposed) return;
+            _disposed = true;
+            DisposeSteps();
+        }
+        finally
+        {
+            if (locked) _operationLock.Release();
+        }
+    }
+
+    /// <summary>同步 Dispose 清理体（无操作锁，公开入口在锁内调用）。</summary>
+    private void DisposeSteps()
+    {
         // 同步快速释放兜底——做自己的同步清理路径
         // 硬性规定：禁止调用 DisposeAsync().GetAwaiter().GetResult()（伪异步）
         try
