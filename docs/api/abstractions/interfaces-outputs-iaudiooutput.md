@@ -99,7 +99,9 @@ WASAPI was rewritten to resolve the silent startup window (the engine fetched re
 void Flush();
 ```
 
-Clear the output buffer.
+清空输出缓冲并复位播放位置：Flush 后 `GetPlaybackPosition` 从零重新起算
+（设备游标经复位归零，或托管消费记账归零、下一帧提交重新锚定），
+供定位（Seek）后主时钟与新位置对齐。已提交到设备的残留缓冲按各后端语义清空或自然放完。
 
 ### GetPlaybackPosition
 
