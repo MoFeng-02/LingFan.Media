@@ -42,9 +42,7 @@ public static class Program
         ILogger hostLogger = loggerFactory.CreateLogger("AwAUI");
 
         return AwAppBuilder.Create()
-            .UsePlatformDetect()
             .UseGpuRenderer(options.GpuRenderer)
-            .UseDefaultTextEngine()
             .ConfigureHost((host, context) =>
             {
                 ProbeRuntime.Host = host;

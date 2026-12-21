@@ -71,8 +71,13 @@ public sealed partial class AwAuiWindowsVideoRenderer
             }
             while (_retiredImported.TryDequeue(out ImportedGpuTexture? texture))
                 imported.Add(texture);
-            while (_retainedBitmaps.Count > 0)
-                bitmaps.Add(_retainedBitmaps.Dequeue());
+            if (_latestBitmap is { } latest)
+            {
+                bitmaps.Add(latest);
+                _latestBitmap = null;
+            }
+            while (_retiredBitmaps.Count > 0)
+                bitmaps.Add(_retiredBitmaps.Dequeue());
 
             try
             {
@@ -138,8 +143,13 @@ public sealed partial class AwAuiWindowsVideoRenderer
                 imported.Add(current);
                 _currentHardware = null;
             }
-            while (_retainedBitmaps.Count > 0)
-                bitmaps.Add(_retainedBitmaps.Dequeue());
+            if (_latestBitmap is { } latest)
+            {
+                bitmaps.Add(latest);
+                _latestBitmap = null;
+            }
+            while (_retiredBitmaps.Count > 0)
+                bitmaps.Add(_retiredBitmaps.Dequeue());
         }
 
         _surface.Dispose();

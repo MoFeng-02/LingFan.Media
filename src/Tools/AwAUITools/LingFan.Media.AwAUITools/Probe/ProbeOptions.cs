@@ -14,10 +14,10 @@ internal sealed class ProbeOptions
     public double DurationSeconds { get; private set; } =
         OperatingSystem.IsMacOS() || OperatingSystem.IsIOS() ? 35 : 12;
 
-    /// <summary>是否启用硬件解码与零拷贝通道（Windows: FFmpeg D3D11VA；Apple: VideoToolbox + Metal）。</summary>
+    /// <summary>是否启用硬件解码与零拷贝通道（Windows: FFmpeg D3D11VA；Apple: VideoToolbox + Metal；Android: MediaCodec + AHB；Linux: FFmpeg VAAPI + Vulkan 共享表面）。</summary>
     public bool HardwareAcceleration { get; private set; } = true;
 
-    /// <summary>AwAUI 是否使用 GPU 渲染后端（D3D11 / Metal）；false 时走软件光栅后端。</summary>
+    /// <summary>AwAUI 是否使用 GPU 渲染后端（D3D11 / Metal / GLES / Vulkan）；false 时走软件光栅后端。</summary>
     public bool GpuRenderer { get; private set; } = true;
 
     /// <summary>截图输出目录；为空时不截图。</summary>
@@ -57,6 +57,28 @@ internal sealed class ProbeOptions
         if (!(options.DurationSeconds > 0) || double.IsInfinity(options.DurationSeconds))
             throw new ArgumentOutOfRangeException(nameof(args), "--duration 必须为正数。");
         return options;
+    }
+
+    /// <summary>Android 宿主按 Intent 选项构造探针参数。</summary>
+    /// <param name="filePath">要播放的本地媒体路径。</param>
+    /// <param name="hardwareAcceleration">是否使用硬件解码与零拷贝。</param>
+    /// <param name="gpuRenderer">AwAUI 是否使用 GLES GPU 后端。</param>
+    /// <param name="durationSeconds">播放总时长（秒）。</param>
+    /// <returns>构造后的选项。</returns>
+    internal static ProbeOptions ForAndroid(
+        string filePath, bool hardwareAcceleration, bool gpuRenderer, double durationSeconds = 12)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
+        if (!(durationSeconds > 0) || double.IsInfinity(durationSeconds))
+            throw new ArgumentOutOfRangeException(nameof(durationSeconds), "durationSeconds 必须为正数。");
+
+        return new ProbeOptions
+        {
+            FilePath = filePath,
+            HardwareAcceleration = hardwareAcceleration,
+            GpuRenderer = gpuRenderer,
+            DurationSeconds = durationSeconds,
+        };
     }
 
     /// <summary>当前运行模式的短标签（用于截图文件名）。</summary>

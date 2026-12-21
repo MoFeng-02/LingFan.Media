@@ -61,7 +61,7 @@ picture is still correct, only the copy path differs.
 |---|---|---|
 | Windows | Media Foundation | Available |
 | Android | MediaCodec | Available (validated on device) |
-| Apple (macOS / iOS) | VideoToolbox / AudioToolbox | macOS: available (Mac Catalyst and native macOS AwAUI/Avalonia validated on x86_64 VM); iOS: simulator validated (x86_64), real-device hardware decode pending |
+| Apple (macOS / iOS) | VideoToolbox / AudioToolbox | macOS: available (validated on x86_64 VM); iOS: simulator validated (x86_64), real-device hardware decode pending |
 | Linux | None native | Uses FFmpeg with VAAPI hardware decode |
 | OpenHarmony / HarmonyOS NEXT | OpenHarmony NDK (AVSource / AVDemuxer + AVCodec, buffer mode) | Emulator-validated (x86_64 API 26); CPU software frames, real-device hardware decode and zero-copy pending |
 

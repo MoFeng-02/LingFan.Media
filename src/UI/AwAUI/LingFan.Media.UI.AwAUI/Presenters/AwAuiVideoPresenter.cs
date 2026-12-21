@@ -11,18 +11,18 @@ namespace LingFan.Media.UI.AwAUI;
 /// <see cref="Surface"/> 绑到 AwAUI <c>GpuViewport</c> 即可完成合成呈现（可叠 UI、圆角、object-fit）。</para>
 /// <para><b>线程安全</b>：<see cref="TryPresent"/> 可在播放器/管线线程调用；<see cref="GpuSurface"/>
 /// 采用 Mailbox 语义，AwAUI 渲染线程读取最新帧，二者无需调用方额外同步。</para>
-/// <para><b>位图生命周期</b>：每帧新建位图并在发布后进入延迟释放队列；保留最近两代位图后才释放更早的，
-/// 避免渲染线程正在读取的画面被立即回收。旧帧被覆盖时由 <see cref="GpuSurface"/> 的 Mailbox 语义跳过。</para>
+/// <para><b>位图生命周期</b>：每帧新建位图并经 Mailbox 发布；被新帧替换的位图进入延迟释放队列，
+/// 只在 UI 线程的下一帧节拍（<see cref="OnRenderTick"/>）开始时释放，此时上一帧渲染已经结束，
+/// 渲染线程不会读到已释放的像素。宿主须在视口渲染节拍回调中调用 <see cref="OnRenderTick"/>
+/// （<c>VideoView</c> 已自动接线）。</para>
 /// <para><b>所有权</b>：不接管 <see cref="VideoFrame"/>，不释放帧；由调用方/播放器归还帧池。</para>
 /// </remarks>
 public sealed partial class AwAuiVideoPresenter : IAwAuiVideoRenderer, IAwAuiVideoStats
 {
-    // 延迟释放代数：发布新帧后保留最近两代位图，更早的一代在下次发布时释放。
-    private const int RetainedGenerations = 2;
-
     private readonly object _gate = new();
     private readonly GpuSurface _surface = new();
-    private readonly Queue<Bitmap> _retained = new();
+    private readonly Queue<Bitmap> _retired = new();
+    private Bitmap? _latestBitmap;
     private long _presentedFrames;
     private long _skippedFrames;
     private bool _disposed;
@@ -70,11 +70,27 @@ public sealed partial class AwAuiVideoPresenter : IAwAuiVideoRenderer, IAwAuiVid
             _surface.PresentSoftwareFallback(bitmap);
             Interlocked.Increment(ref _presentedFrames);
 
-            _retained.Enqueue(bitmap);
-            while (_retained.Count > RetainedGenerations)
-                _retained.Dequeue().Dispose();
+            if (_latestBitmap is { } previous)
+                _retired.Enqueue(previous);
+            _latestBitmap = bitmap;
             return true;
         }
+    }
+
+    /// <summary>UI 线程：释放已被新帧替换的位图；调用时上一帧的渲染已完成。</summary>
+    private void DrainRetiredBitmaps()
+    {
+        List<Bitmap>? retired = null;
+        lock (_gate)
+        {
+            while (_retired.Count > 0)
+                (retired ??= new List<Bitmap>()).Add(_retired.Dequeue());
+        }
+
+        if (retired is null)
+            return;
+        foreach (Bitmap bitmap in retired)
+            bitmap.Dispose();
     }
 
     /// <inheritdoc/>
@@ -87,8 +103,13 @@ public sealed partial class AwAuiVideoPresenter : IAwAuiVideoRenderer, IAwAuiVid
             _disposed = true;
             _attached = false;
             _surface.Dispose();
-            while (_retained.Count > 0)
-                _retained.Dequeue().Dispose();
+            if (_latestBitmap is { } latest)
+            {
+                _latestBitmap = null;
+                latest.Dispose();
+            }
+            while (_retired.Count > 0)
+                _retired.Dequeue().Dispose();
         }
     }
 }

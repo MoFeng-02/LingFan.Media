@@ -29,5 +29,7 @@
     <InternalsVisibleTo Include="LingFan.Media.AwAUITools.Windows" />
     <InternalsVisibleTo Include="LingFan.Media.AwAUITools.macOS" />
     <InternalsVisibleTo Include="LingFan.Media.AwAUITools.iOS" />
+    <InternalsVisibleTo Include="LingFan.Media.AwAUITools.Android" />
+    <InternalsVisibleTo Include="LingFan.Media.AwAUITools.Linux" />
   </ItemGroup>
 </Project>

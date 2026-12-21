@@ -24,7 +24,6 @@ namespace LingFan.Media.UI.AwAUI;
 /// </remarks>
 public sealed partial class AwAuiAppleVideoRenderer : IAwAuiVideoRenderer, IAwAuiVideoStats
 {
-    private const int RetainedBitmapGenerations = 2;
     private static readonly TimeSpan s_presentationLatency = TimeSpan.FromMilliseconds(16);
     private static readonly ExternalGpuFrameSync s_hardwareSync = new()
     {
@@ -37,7 +36,7 @@ public sealed partial class AwAuiAppleVideoRenderer : IAwAuiVideoRenderer, IAwAu
     private readonly object _gate = new();
     private readonly TaskCompletionSource<bool> _interopReady =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly Queue<Bitmap> _retainedBitmaps = new();
+    private readonly Queue<Bitmap> _retiredBitmaps = new();
     private readonly ConcurrentQueue<ImportedGpuTexture> _retiredImported = new();
 
     private volatile GpuInteropFeature? _interop;
@@ -52,6 +51,10 @@ public sealed partial class AwAuiAppleVideoRenderer : IAwAuiVideoRenderer, IAwAu
 
     // 仅 UI 线程读写：当前发布在 GpuSurface 上的硬件导入纹理。
     private ImportedGpuTexture? _currentHardware;
+
+    // 已发布到 GpuSurface 的最新位图（_gate 保护）。被新帧替换后进入 _retiredBitmaps，
+    // 只在 UI 线程的帧节拍开始处释放，此时上一帧渲染（含并行分带）已经结束。
+    private Bitmap? _latestBitmap;
 
     // 仅管线线程使用：Metal 帧 → BGRA8 IOSurface 离屏渲染器（惰性创建）。
     private MetalBgraSurfaceExporter? _exporter;
@@ -200,6 +203,7 @@ public sealed partial class AwAuiAppleVideoRenderer : IAwAuiVideoRenderer, IAwAu
     {
         if (_disposed)
             return;
+        DrainRetiredBitmaps();
         DrainRetiredImported();
         TickHardwarePending();
     }
