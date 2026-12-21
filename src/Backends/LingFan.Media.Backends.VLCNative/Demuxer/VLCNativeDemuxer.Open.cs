@@ -116,6 +116,9 @@ internal sealed partial class VLCNativeDemuxer
             throw new InvalidOperationException($"libvlc_media_player_new 失败: {LibVlcInstance.LastErrorMessage() ?? "unknown"}");
         LibVlcNative.libvlc_media_player_set_media(_mediaPlayer, _media);
 
+        // 订阅播放结束/错误事件：VOD 自然 EOS 必须转为帧通道完成，否则 ReadPacketAsync 永久等待。
+        AttachPlayerEvents(_mediaPlayer);
+
         // 无条件注册视频/音频内存回调：索引已固定（视频=0/音频=1），
         // 回调仅在存在对应轨时由 VLC 触发；缺失对应轨时回调不触发，零副作用。
         LibVlcNative.libvlc_video_set_format_callbacks(
@@ -188,11 +191,31 @@ internal sealed partial class VLCNativeDemuxer
         return await Task.Run(() =>
         {
             // 时间轴重定位：先置基准再 set_time，使 seek 后新帧接在正确时间轴上（flush 触发新帧回调）。
+            // 自然结束后的回跳重播：已完成的两帧通道换新，回跳后的回调才能重新写包。
+            // 先与音频释放线程互斥并停掉它，避免旧时间轴残留的抖动缓冲写入新通道或迟到完成新通道。
+            bool wasEnded;
+            lock (_audioReleaseLock)
+            {
+                StopAudioReleaseLocked();
+                wasEnded = PrepareChannelsForSeek();
+            }
             _ptsBaseTicks = position.Ticks;
             _videoPtsAnchorStarted = false;
             _audioSampleCounter = 0;
             RestartAudioRelease(); // 重置音频释放实时速率锚点，避免 seek 后 PTS 时序错位
-            LibVlcNative.libvlc_media_player_set_time(_mediaPlayer, (long)position.TotalMilliseconds);
+            if (wasEnded)
+            {
+                // libvlc 到达末尾后 play 不会自动复播：先 stop 退出结束态，再 set_time 定位并重新起播。
+                LibVlcNative.libvlc_media_player_stop(_mediaPlayer);
+                LibVlcNative.libvlc_media_player_set_time(_mediaPlayer, (long)position.TotalMilliseconds);
+                int playRc = LibVlcNative.libvlc_media_player_play(_mediaPlayer);
+                if (playRc < 0)
+                    throw new InvalidOperationException($"libvlc_media_player_play 失败（回跳重播）: {LibVlcInstance.LastErrorMessage() ?? "unknown"}");
+            }
+            else
+            {
+                LibVlcNative.libvlc_media_player_set_time(_mediaPlayer, (long)position.TotalMilliseconds);
+            }
             return true;
         }, ct).ConfigureAwait(false);
     }

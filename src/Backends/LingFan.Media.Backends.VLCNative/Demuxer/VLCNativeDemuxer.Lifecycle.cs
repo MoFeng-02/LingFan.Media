@@ -16,6 +16,9 @@ internal sealed partial class VLCNativeDemuxer
         // _opened 仅表达就绪（ReadPacket/Seek 守卫），不门控清理；各资源句柄自带零值守卫，重复 Close 幂等。
         _opened = false;
 
+        // 先退订事件再停止/释放播放器：回调可能仍在 libvlc 线程上运行，退订后不会再有新事件送达。
+        DetachPlayerEvents();
+
         // 取消音频释放线程并等待排空（避免与 VLC 回调并发写通道）。
         // 与 RestartAudioRelease 共用同一把锁：两处的「取消 → 等待 → 释放 → 置空」序列必须互斥。
         lock (_audioReleaseLock)

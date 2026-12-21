@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Channels;
 
 namespace LingFan.Media.Backends.VLCNative.Demuxer;
 
@@ -65,7 +66,21 @@ internal sealed partial class VLCNativeDemuxer
                 if (_audioJitter.TryDequeue(out var pkt))
                 {
                     // 独立音频通道：DropOldest 仅丢最旧音频，不受视频突发影响。
-                    await _audioChannel.Writer.WriteAsync(pkt, ct);
+                    try
+                    {
+                        await _audioChannel.Writer.WriteAsync(pkt, ct);
+                    }
+                    catch (ChannelClosedException)
+                    {
+                        pkt.Dispose();
+                        break;
+                    }
+                }
+                else if (Volatile.Read(ref _endSignaled) != 0)
+                {
+                    // 播放结束且抖动缓冲已排空：完成视频与音频通道，ReadPacketAsync 取完残留后返回 null。
+                    CompleteFrameChannels();
+                    break;
                 }
                 else
                 {
