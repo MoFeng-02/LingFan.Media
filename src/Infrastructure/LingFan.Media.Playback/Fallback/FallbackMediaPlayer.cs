@@ -107,23 +107,25 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
                 // 用命中的 factory 接口组建 Session（lookup->instance，经核心 composer）。
                 inner = _owner.Create(g.Demuxer, g.VideoDecoder, g.AudioDecoder, g.SubtitleDecoder);
                 await inner.OpenAsync(source, ct).ConfigureAwait(false);
-                _active = inner;
                 // 格式记忆：用会话真实视频编码（探测可能不准）写精确 key，
                 // 确保 mp4/H264 与 mp4/H265 各自独立记忆、互不污染；webm/VP9 等回退结果同样被记住。
                 var realVideo = detectedVideo;
                 try
                 {
-                    var videoTrack = _active.Session?.VideoTracks.FirstOrDefault(t => t.Type == TrackType.Video);
+                    var videoTrack = inner.Session?.VideoTracks.FirstOrDefault(t => t.Type == TrackType.Video);
                     if (videoTrack?.VideoCodec is VideoCodec rv && rv != VideoCodec.Unknown)
                         realVideo = rv;
                 }
                 catch { /* 读轨道失败不阻断记忆写入 */ }
+                // 本地设置回灌、事件订阅全部成功后才把 inner 作为活动后端公开：
+                // 任何一步失败都走 catch 释放本次候选，不得先写入 _active 再遗留已释放对象。
+                ApplyLocalSettings(inner);
+                AttachEvents(inner);
+                _active = inner;
                 if (detectedContainer != ContainerFormat.Unknown && realVideo != VideoCodec.Unknown)
                     _owner.FormatCache[new FormatKey(detectedContainer, realVideo)] = i;
                 _owner.Cache[key] = i;          // 单次标记 -> 后续同样源直接命中
                 _logger?.LogInformation("[Playback] 已用后端 {Backend} 打开 {Source}（格式 {Container}/{Video}）", g.Name, key, detectedContainer, realVideo);
-                ApplyLocalSettings(inner);
-                AttachEvents(inner);
                 return;
             }
             catch (OperationCanceledException)
@@ -131,6 +133,7 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
                 // 尊重取消：先释放本次已创建的 inner（避免原生资源泄漏），再原样上抛，不回退。
                 if (inner is not null)
                 {
+                    ReleaseFailedCandidate(inner);
                     try { await inner.DisposeAsync().ConfigureAwait(false); }
                     catch { /* 吞掉清理异常，避免掩盖取消成因 */ }
                 }
@@ -141,6 +144,7 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
                 _logger?.LogWarning(ex, "[Playback] 后端 {Backend} 无法打开 {Source}，回退下一顺位", g.Name, key);
                 if (inner is not null)
                 {
+                    ReleaseFailedCandidate(inner);
                     try { await inner.DisposeAsync().ConfigureAwait(false); }   // NativeCallGate 兜底清理原生资源
                     catch { /* 吞掉清理异常，避免掩盖回退成因 */ }
                 }
@@ -159,6 +163,15 @@ public sealed class FallbackMediaPlayer : IMediaPlayer
             _logger?.LogError(handlerEx, "[Playback] 打开失败事件处理异常（已吞除，不影响失败上抛）");
         }
         throw new MediaBackendUnsupportedException(key);
+    }
+
+    /// <summary>候选后端在本地设置或事件接线阶段失败时，撤回已经写入的活动引用与事件订阅。</summary>
+    private void ReleaseFailedCandidate(IMediaPlayer inner)
+    {
+        if (!ReferenceEquals(_active, inner))
+            return;
+        DetachEvents();
+        _active = null;
     }
 
     /// <inheritdoc />

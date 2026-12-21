@@ -40,6 +40,7 @@ services.AddLingFanMedia()
 
 - **Registration is configuration, not I/O.** Every `AddXxx()` method is synchronous and touches no native library; native work happens at session open.
 - **Defaults are claimed, not overwritten.** With `EnableAutoBackendSelection` on, a renderer extension sets `DefaultVideoRenderer` only when it is still null, so the first renderer you chain claims the default.
+- **Defaults select among registered factories.** `DefaultVideoRenderer` and `DefaultAudioOutput` take a factory type (for example `typeof(D3D11RendererFactory)` or `typeof(WasapiOutputFactory)`). Leaving them null keeps the last registered factory in use; setting a type that is not registered logs a warning and falls back to the last registered factory. A video track without any registered renderer still leaves the video pipeline unbuilt, but the player logs a warning — register `AddHeadlessRenderer()` explicitly for headless consumption.
 - **AOT compatible.** No reflection-based activation; registrations are explicit factory delegates.
 
 See the [main README](https://github.com/MoFeng-02/LingFan.Media#readme) for the full pipeline.

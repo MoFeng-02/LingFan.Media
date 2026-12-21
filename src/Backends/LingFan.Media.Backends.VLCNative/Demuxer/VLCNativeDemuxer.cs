@@ -39,8 +39,8 @@ internal sealed partial class VLCNativeDemuxer : IMediaDemuxer
     private IMediaStream? _sourceStream; // 仅地址式打开时持有，Close 时关闭
 
     // 帧交付 Channel
-    private readonly Channel<MediaPacket> _videoChannel;
-    private readonly Channel<MediaPacket> _audioChannel;
+    private Channel<MediaPacket> _videoChannel;
+    private Channel<MediaPacket> _audioChannel;
 
     // 视频回调委托（存字段防 GC 回收）
     private readonly LibVlcTypes.VideoFormatCb _videoFormatCb;
@@ -57,6 +57,9 @@ internal sealed partial class VLCNativeDemuxer : IMediaDemuxer
     private readonly LibVlcTypes.AudioResumeCb _audioResumeCb;
     private readonly LibVlcTypes.AudioFlushCb _audioFlushCb;
     private readonly LibVlcTypes.AudioDrainCb _audioDrainCb;
+
+    // 播放器事件回调（EndReached / EncounteredError）：存字段防 GC 回收，回调在 libvlc 内部线程触发。
+    private readonly LibVlcTypes.EventCb _eventCb;
 
     // 视频缓冲区管理
     private IntPtr _videoBuffer = IntPtr.Zero;
@@ -114,20 +117,8 @@ internal sealed partial class VLCNativeDemuxer : IMediaDemuxer
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
 
         // 视频(可丢)与音频(不可丢)分走独立有界通道：共享通道时视频突发会经 DropOldest 挤掉音频。
-        _videoChannel = Channel.CreateBounded<MediaPacket>(
-            new BoundedChannelOptions(96)
-            {
-                FullMode = BoundedChannelFullMode.DropOldest,
-                SingleReader = true,
-                SingleWriter = false
-            });
-        _audioChannel = Channel.CreateBounded<MediaPacket>(
-            new BoundedChannelOptions(256)
-            {
-                FullMode = BoundedChannelFullMode.DropOldest,
-                SingleReader = true,
-                SingleWriter = false
-            });
+        _videoChannel = CreateVideoChannel();
+        _audioChannel = CreateAudioChannel();
 
         _videoFormatCb = OnVideoFormat;
         _videoCleanupCb = OnVideoCleanup;
@@ -141,7 +132,26 @@ internal sealed partial class VLCNativeDemuxer : IMediaDemuxer
         _audioResumeCb = OnAudioResume;
         _audioFlushCb = OnAudioFlush;
         _audioDrainCb = OnAudioDrain;
+        _eventCb = OnMediaPlayerEvent;
     }
+
+    private static Channel<MediaPacket> CreateVideoChannel() =>
+        Channel.CreateBounded<MediaPacket>(
+            new BoundedChannelOptions(96)
+            {
+                FullMode = BoundedChannelFullMode.DropOldest,
+                SingleReader = true,
+                SingleWriter = false
+            });
+
+    private static Channel<MediaPacket> CreateAudioChannel() =>
+        Channel.CreateBounded<MediaPacket>(
+            new BoundedChannelOptions(256)
+            {
+                FullMode = BoundedChannelFullMode.DropOldest,
+                SingleReader = true,
+                SingleWriter = false
+            });
 
     /// <inheritdoc/>
     public IReadOnlyList<MediaTrack> Tracks => _tracks;

@@ -191,6 +191,15 @@ public sealed partial class MediaPlayer
             _videoRenderer = _videoRendererFactory?.Create();
             _audioOutput = _audioOutputFactory?.Create();
 
+            // 工厂可缺席是合法的单路/无头边界，但含视频轨却不装配视频管线会让调用方静默拿到零帧；
+            // 在此明确告警并提示无头消费须显式注册渲染器（不自动代注册 NoOp）。
+            if (videoTrack != null && _videoRenderer == null)
+            {
+                _logger.LogWarning(
+                    "媒体含视频轨（{Codec}）但未注册视频渲染器（IVideoRendererFactory），视频管线不会创建且不产生视频帧事件；无头处理请显式注册 AddHeadlessRenderer() 或提供具体渲染器。",
+                    videoTrack.VideoCodec);
+            }
+
             // 音频输出设备必须显式初始化。WASAPI 以固定采样率打开设备，
             // Submit 校验帧采样率/声道数与设备配置一致（不匹配抛 ArgumentException）——
             // 设备率必须与解码器实际输出率一致，否则节奏/音高错乱。
