@@ -73,6 +73,8 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     private readonly SemaphoreSlim _decodeLock = new(1, 1);
     private volatile bool _pendingDecoderReset;
     private bool _disposed;
+    // 释放进行中：抑制收尾期故障上报（释放竞态引发的异常不得经 Faulted 污染播放器状态）。
+    private volatile bool _disposing;
     // 诊断用：上次 SubmitBatch 结束的时间戳（Stopwatch ticks），用于计算「解码阶段间隙」。
     private long _lastSubmitEndTs;
 
@@ -265,12 +267,20 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        _disposing = true;
 
         // 释放信号量前确保管线线程已退出，避免 SemaphoreSlim.Dispose 与并发 WaitAsync/Release 的未定义行为
-        EnsureThreadStopped();
-
-        _decodeLock.Dispose();
-        _cts.Dispose();
+        if (EnsureThreadStopped())
+        {
+            _decodeLock.Dispose();
+            _cts.Dispose();
+        }
+        else
+        {
+            // join 超时：线程可能仍在 WaitAsync/Release/原生解码内，释放锁/CTS 会与在途操作竞态。
+            // 有意保留不释放（超时即有意泄漏），与后端 NativeCallGate「超时不释放」同哲学。
+            _logger.LogWarning("音频管线线程 join 超时，有意保留解码锁与 CTS 不释放，避免与在途操作竞态");
+        }
     }
 
     /// <summary>
@@ -278,23 +288,25 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     /// 仅当当前不在管线线程自身上调用时才等待，避免自死锁。
     /// 正常流程（MediaPlayer 已先 join）下任务已完成，Wait 立即返回，无阻塞。
     /// </summary>
-    private void EnsureThreadStopped()
+    /// <returns>true = 管线线程已退出（或无线程可等）；false = 等待超时，线程可能仍在途。</returns>
+    private bool EnsureThreadStopped()
     {
         if (_pipelineTask is null)
-            return;
+            return true;
         if (Task.CurrentId == _pipelineTask.Id)
-            return; // 防御：若在管线线程自身上调用则不等待（理论上不会发生）
+            return false; // 防御：若在管线线程自身上调用则无法等待（理论上不会发生）——按未退出处理。
 
         _isRunning = false;
         _isPaused = false;
         _cts.Cancel();
         try
         {
-            _pipelineTask.Wait(TimeSpan.FromSeconds(5));
+            return _pipelineTask.Wait(TimeSpan.FromSeconds(5));
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "音频管线线程 join 失败，仍继续释放资源");
+            _logger.LogWarning(ex, "音频管线线程 join 异常");
+            return _pipelineTask.IsCompleted;
         }
     }
 
