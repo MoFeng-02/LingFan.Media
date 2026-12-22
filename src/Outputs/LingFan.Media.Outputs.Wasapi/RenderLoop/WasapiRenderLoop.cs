@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
@@ -42,6 +43,7 @@ internal sealed partial class WasapiRenderLoop
 {
     private readonly WasapiOptions _options;
     private readonly ILogger<WasapiOutput> _logger;
+    private readonly ArrayPool<byte> _pcmPool;
     private readonly bool _exclusiveMode;
     private volatile bool _eventDrivenMode;  // 非 readonly：SetEventHandle 失败时回退到轮询；volatile 确保跨线程可见性
 
@@ -75,7 +77,12 @@ internal sealed partial class WasapiRenderLoop
 
     // 状态
     private bool _initialized;
-    private bool _disposed;
+    private volatile bool _disposed;
+    // 提交与关闭的生命周期锁：锁内完成「检查未释放 + 入队 + 唤醒」与 Dispose 的「置释放标志 + 入队 Shutdown + 唤醒」，
+    // 保证 Shutdown 入队后不再接受新工作项，且所有已入队项都排在 Shutdown 之前。
+    private readonly object _enqueueGate = new();
+    // Dispose 串行化：并发或重复释放等待首个释放完成后再返回。
+    private readonly object _disposeSync = new();
     private int _bufferSize;      // WASAPI 缓冲区大小（帧数）
     private bool _prerollPending;             // BeginStreamingAsync 已 arm（Stop->Reset），等待 WriteFrame 预填达标后自动 Start
     private bool _prerollStarted;             // 已自动 Start（防重复触发）
@@ -161,6 +168,8 @@ internal sealed partial class WasapiRenderLoop
     private readonly ManualResetEventSlim _started = new(false);
     // 关闭信号：Dispose 时置位，使 WaitForBufferSpaceOnce 立即放弃等待（残留帧在关闭期被跳过，不拖慢退出）
     private readonly ManualResetEventSlim _shutdownEvent = new(false);
+    // 渲染线程已进入退出清理（在 finally 中先于队列残余清理置位）；Dispose 据此在无存活消费者时自行清理队列。
+    private volatile bool _renderThreadExited;
 
     /// <summary>
     /// 初始化 <see cref="WasapiRenderLoop"/> 的新实例。
@@ -168,9 +177,21 @@ internal sealed partial class WasapiRenderLoop
     /// <param name="options">WASAPI 配置选项。</param>
     /// <param name="logger">日志器（类型用 WasapiOutput，保持日志归属一致）。</param>
     internal WasapiRenderLoop(WasapiOptions options, ILogger<WasapiOutput> logger)
+        : this(options, logger, ArrayPool<byte>.Shared)
+    {
+    }
+
+    /// <summary>
+    /// 使用指定 PCM 缓冲池初始化 <see cref="WasapiRenderLoop"/> 的新实例。
+    /// </summary>
+    /// <param name="options">WASAPI 配置选项。</param>
+    /// <param name="logger">日志器（类型用 WasapiOutput，保持日志归属一致）。</param>
+    /// <param name="pcmPool">快照 PCM 缓冲的租借与归还池。</param>
+    internal WasapiRenderLoop(WasapiOptions options, ILogger<WasapiOutput> logger, ArrayPool<byte> pcmPool)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _pcmPool = pcmPool ?? throw new ArgumentNullException(nameof(pcmPool));
         _exclusiveMode = options.ExclusiveMode;
         _eventDrivenMode = options.EventDrivenMode;
     }
@@ -250,4 +271,10 @@ internal sealed partial class WasapiRenderLoop
 
     /// <inheritdoc cref="WasapiOutput.DeviceSampleFormat"/>
     public SampleFormat DeviceSampleFormat => _deviceSampleFormat;
+
+    /// <summary>是否已进入释放流程（释放标志在生命周期锁内置位）。</summary>
+    internal bool IsDisposed => _disposed;
+
+    /// <summary>队列中尚未被渲染线程取出的工作项数。</summary>
+    internal int PendingItemCount => _queue.Count;
 }

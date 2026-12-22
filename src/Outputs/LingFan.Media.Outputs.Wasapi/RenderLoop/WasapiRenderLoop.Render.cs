@@ -28,6 +28,8 @@ internal sealed partial class WasapiRenderLoop
                     if (item.Kind == ItemKind.Shutdown)
                     {
                         ReleaseComObjects();
+                        // Shutdown 之后的入队已被生命周期锁禁止；仍清理残余，保证已入队项归还缓冲并唤醒等待方。
+                        DrainPendingItems();
                         item.Done.Set();
                         return;
                     }
@@ -64,7 +66,13 @@ internal sealed partial class WasapiRenderLoop
                                 }
                                 catch (Exception ex)
                                 {
-                                    if (_lazyInitGate.RecordFailure(ex) != null)
+                                    // 关闭导致的释放异常不是设备瞬时故障：直接经 Submit 异常通道上报，
+                                    // 不计入惰性初始化失败阈值，也不静默丢帧。
+                                    if (ex is ObjectDisposedException)
+                                    {
+                                        item.Exception = ex;
+                                    }
+                                    else if (_lazyInitGate.RecordFailure(ex) != null)
                                     {
                                         _logger.LogError(ex,
                                             "[WASAPI] 惰性初始化持续失败（首帧 rate={Rate} ch={Ch}），经 Submit 异常通道上报",
@@ -91,8 +99,7 @@ internal sealed partial class WasapiRenderLoop
                     finally
                     {
                         // 快照缓冲单点归还：租借跨线程移交，调用方取消不等待也由此回收，不得泄漏或双重归还。
-                        if (item.PcmBuffer is not null)
-                            ArrayPool<byte>.Shared.Return(item.PcmBuffer);
+                        item.ReturnPcmBuffer();
                         item.Done.Set();
                     }
                 }
@@ -109,6 +116,10 @@ internal sealed partial class WasapiRenderLoop
         }
         finally
         {
+            // 先标记线程退出再清理：Dispose 看到标记后自行清理队列，不会留下无人消费的工作项。
+            _renderThreadExited = true;
+            ReleaseComObjects();
+            DrainPendingItems();
             ComApartment.CoUninitialize();
         }
     }
