@@ -11,6 +11,7 @@ namespace LingFan.Media.Video.Processors;
 /// <para><see cref="TargetFrameRate"/> 仅用于判定升/降方向；与输入帧率匹配（正负 0.01fps）时透传。
 /// 不做任意比例换算（如 24 到 60 需其他实现）。</para>
 /// <para>仅处理打包软件帧；其余格式透传。同步热路径。</para>
+/// <para>异常路径同样释放已取得的输入帧与局部新建帧，不遗留所有权。</para>
 /// </remarks>
 public sealed class FrameRateConverter : IVideoProcessor
 {
@@ -41,46 +42,48 @@ public sealed class FrameRateConverter : IVideoProcessor
     {
         if (!IsEnabled)
             return frame;
-        if (TargetFrameRate <= 0f)
+        VideoFrame? produced = null;
+        try
         {
-            ReleaseHeld();
-            return frame;
-        }
-        if (!FrameUtil.TryGetPackedSoftware(frame, out _, out _))
-        {
-            // 仅支持打包软件帧的精确插帧/丢帧；其余透传（不 Dispose）
-            ReleaseHeld();
-            return frame;
-        }
-
-        double srcFps = frame.Duration > TimeSpan.Zero
-            ? 1.0 / frame.Duration.TotalSeconds
-            : 30.0;
-        double dstFps = TargetFrameRate;
-
-        if (Math.Abs(srcFps - dstFps) < 0.01)
-        {
-            // 帧率匹配：同步 _held 并透传当前帧
-            _held?.Dispose();
-            _held = CopyFrame(frame);
-            return frame;
-        }
-
-        _counter++;
-        if (dstFps > srcFps)
-        {
-            // 升帧率：插帧（重复上一帧副本）
-            if (_counter % 2 == 0 && _held != null)
+            if (TargetFrameRate <= 0f)
             {
-                return CopyFrame(_held); // 转移副本所有权；_held 仍由本类持有
+                ReleaseHeld();
+                return frame;
             }
-            // 真实帧回合：转移当前帧，保留其副本供下次插帧
-            _held?.Dispose();
-            _held = CopyFrame(frame);
-            return frame;
-        }
-        else
-        {
+            if (!FrameUtil.TryGetPackedSoftware(frame, out _, out _))
+            {
+                // 仅支持打包软件帧的精确插帧/丢帧；其余透传（不 Dispose）
+                ReleaseHeld();
+                return frame;
+            }
+
+            double srcFps = frame.Duration > TimeSpan.Zero
+                ? 1.0 / frame.Duration.TotalSeconds
+                : 30.0;
+            double dstFps = TargetFrameRate;
+
+            if (Math.Abs(srcFps - dstFps) < 0.01)
+            {
+                // 帧率匹配：同步 _held 并透传当前帧
+                ReplaceHeld(frame);
+                return frame;
+            }
+
+            _counter++;
+            if (dstFps > srcFps)
+            {
+                // 升帧率：插帧（重复上一帧副本）
+                if (_counter % 2 == 0 && _held != null)
+                {
+                    produced = CopyFrame(_held); // 转移副本所有权；_held 仍由本类持有
+                    frame.Dispose(); // 输入帧被本回合丢弃，所有权已归处理器
+                    return produced;
+                }
+                // 真实帧回合：转移当前帧，保留其副本供下次插帧
+                ReplaceHeld(frame);
+                return frame;
+            }
+
             // 降帧率：丢帧（每两帧丢一帧）
             if (_counter % 2 != 0)
             {
@@ -89,17 +92,32 @@ public sealed class FrameRateConverter : IVideoProcessor
                 frame.Dispose();
                 return null; // 丢弃此帧（管线已感知 null）
             }
-            _held?.Dispose();
-            _held = CopyFrame(frame);
+            ReplaceHeld(frame);
             return frame;
         }
+        catch
+        {
+            // 输入帧所有权已归处理器：异常路径释放输入与尚未返回的新帧。
+            produced?.Dispose();
+            frame.Dispose();
+            throw;
+        }
+    }
+
+    private void ReplaceHeld(VideoFrame frame)
+    {
+        var previous = _held;
+        _held = null;
+        previous?.Dispose();
+        _held = CopyFrame(frame);
     }
 
     private void ReleaseHeld()
     {
-        _held?.Dispose();
+        var held = _held;
         _held = null;
         _counter = 0;
+        held?.Dispose();
     }
 
     private static VideoFrame CopyFrame(VideoFrame src)
@@ -114,7 +132,15 @@ public sealed class FrameRateConverter : IVideoProcessor
             throw new InvalidOperationException($"CopyFrame 收到未知像素格式 {s.Format}（BytesPerPixel=0），无法复制帧。");
         int len = s.Data.Length;
         var dst = new SoftwareFrameResource(s.Width, s.Height, s.Format, len);
-        s.Data.Span.CopyTo(dst.Data.Span);
-        return new VideoFrame(s.Width, s.Height, s.Format, dst, src.Timestamp, src.Duration, src.KeyFrame);
+        try
+        {
+            s.Data.Span.CopyTo(dst.Data.Span);
+            return new VideoFrame(s.Width, s.Height, s.Format, dst, src.Timestamp, src.Duration, src.KeyFrame);
+        }
+        catch
+        {
+            dst.Dispose();
+            throw;
+        }
     }
 }

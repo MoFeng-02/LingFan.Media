@@ -125,6 +125,48 @@ public sealed class VideoProcessorTests
         chain.Processors.Should().ContainSingle();
     }
 
+    /// <summary>
+    /// 处理器抛异常且未自行释放输入帧时，链兜底释放当前输入帧并原样传播异常，后续处理器不被调用。
+    /// 失败证明异常路径遗留输入帧所有权，帧池壳与资源无法回收。
+    /// </summary>
+    [Fact]
+    public void Process_WhenProcessorThrows_DisposesInputFrameAndPropagates()
+    {
+        var calls = new List<string>();
+        var chain = new VideoProcessor();
+        chain.AddProcessor(new RecordingProcessor("first", calls));
+        chain.AddProcessor(new ThrowingProcessor("boom", calls, disposeInput: false));
+        chain.AddProcessor(new RecordingProcessor("never", calls));
+        var frame = FrameFactory.Solid(2, 2, PixelFormat.BGRA32, 1, 2, 3);
+        var resource = (SoftwareFrameResource)frame.Resource!;
+
+        Action act = () => chain.Process(frame);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("boom");
+        calls.Should().Equal("first", "boom");
+        frame.IsDisposed.Should().BeTrue("处理器取得所有权后抛异常，链须兜底释放输入帧");
+        resource.IsDisposed.Should().BeTrue("输入帧资源须随帧释放");
+    }
+
+    /// <summary>
+    /// 处理器已自行释放输入帧后再抛异常：链的幂等兜底不得重复释放资源。
+    /// </summary>
+    [Fact]
+    public void Process_WhenProcessorThrowsAfterDisposingInput_ReleasesResourceOnce()
+    {
+        var chain = new VideoProcessor();
+        chain.AddProcessor(new ThrowingProcessor("boom", [], disposeInput: true));
+        var resource = new TrackingResource();
+        var frame = new VideoFrame(2, 2, PixelFormat.BGRA32, resource,
+            TimeSpan.Zero, TimeSpan.FromMilliseconds(33), true);
+
+        Action act = () => chain.Process(frame);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("boom");
+        frame.IsDisposed.Should().BeTrue();
+        resource.DisposeCount.Should().Be(1, "处理器已释放输入帧，链的兜底释放须幂等");
+    }
+
     /// <summary>仅记录调用的测试处理器。</summary>
     private sealed class RecordingProcessor(string name, List<string> calls, List<VideoFrame>? seen = null) : IVideoProcessor
     {
@@ -180,5 +222,39 @@ public sealed class VideoProcessorTests
             frame.Dispose();
             return null;
         }
+    }
+
+    /// <summary>抛出异常并可选释放输入帧的测试处理器，用于验证链的异常兜底所有权。</summary>
+    private sealed class ThrowingProcessor(string name, List<string> calls, bool disposeInput) : IVideoProcessor
+    {
+        public string Name => name;
+
+        public bool IsEnabled { get; set; } = true;
+
+        public void Reset()
+        {
+        }
+
+        public VideoFrame? Process(VideoFrame frame)
+        {
+            calls.Add(name);
+            if (disposeInput)
+                frame.Dispose();
+            throw new InvalidOperationException("boom");
+        }
+    }
+
+    /// <summary>记录 Dispose 次数的测试资源。</summary>
+    private sealed class TrackingResource : IFrameResource
+    {
+        public int DisposeCount { get; private set; }
+
+        public int Width => 2;
+
+        public int Height => 2;
+
+        public PixelFormat Format => PixelFormat.BGRA32;
+
+        public void Dispose() => DisposeCount++;
     }
 }

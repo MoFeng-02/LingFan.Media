@@ -52,20 +52,34 @@ public sealed class ScalingProcessor : IVideoProcessor
         int sw = src.Width, sh = src.Height;
         int dw = TargetWidth, dh = TargetHeight;
         int srcStride = src.Stride > 0 ? src.Stride : sw * bpp;
-        var dstRes = new SoftwareFrameResource(dw, dh, src.Format, dw * dh * bpp);
-        var srcSpan = src.Data.Span;
-        var dstSpan = dstRes.Data.Span;
-        int dstStride = dw * bpp;
+        SoftwareFrameResource? dstRes = null;
+        VideoFrame? result = null;
+        try
+        {
+            dstRes = new SoftwareFrameResource(dw, dh, src.Format, dw * dh * bpp);
+            var srcSpan = src.Data.Span;
+            var dstSpan = dstRes.Data.Span;
+            int dstStride = dw * bpp;
 
-        if (Algorithm == ScalingAlgorithm.Nearest)
-            NearestScale(srcSpan, srcStride, sw, sh, bpp, dstSpan, dstStride, dw, dh);
-        else
-            // Bilinear 为默认；Bicubic 当前复用双线性
-            BilinearScale(srcSpan, srcStride, sw, sh, bpp, dstSpan, dstStride, dw, dh);
+            if (Algorithm == ScalingAlgorithm.Nearest)
+                NearestScale(srcSpan, srcStride, sw, sh, bpp, dstSpan, dstStride, dw, dh);
+            else
+                // Bilinear 为默认；Bicubic 当前复用双线性
+                BilinearScale(srcSpan, srcStride, sw, sh, bpp, dstSpan, dstStride, dw, dh);
 
-        var result = new VideoFrame(dw, dh, src.Format, dstRes, frame.Timestamp, frame.Duration, frame.KeyFrame);
-        frame.Dispose(); // 所有权转移
-        return result;
+            result = new VideoFrame(dw, dh, src.Format, dstRes, frame.Timestamp, frame.Duration, frame.KeyFrame);
+            dstRes = null; // 所有权移交给结果帧
+            frame.Dispose(); // 所有权转移
+            return result;
+        }
+        catch
+        {
+            // 输入帧所有权已归处理器：异常路径必须释放输入与尚未移交的局部目标资源。
+            result?.Dispose();
+            dstRes?.Dispose();
+            frame.Dispose();
+            throw;
+        }
     }
 
     private static void BilinearScale(ReadOnlySpan<byte> src, int srcStride, int sw, int sh, int bpp,
