@@ -130,6 +130,7 @@ internal sealed partial class VLCNativeDemuxer
     private void OnAudioFlush(IntPtr data, long pts)
     {
         // flush 即 VLC 丢弃已解码音频：清空抖动缓冲与通道内滞留音频（旧音频不可再释放，避免 seek 后串音）。
+        // 音频通道为 Wait 背压：清空通道释放容量，阻塞在写入上的释放线程随即恢复转交。
         // 播放中途触发意味着真实断音，记 Warning；seek/启动阶段属常规路径。视频通道不干预。
         int cleared = 0;
         while (_audioJitter.TryDequeue(out var stale)) { stale.Dispose(); cleared++; }
@@ -165,9 +166,31 @@ internal sealed partial class VLCNativeDemuxer
             TimeSpan.Zero, keyFrame: true,
             sampleRate: _audioSampleRate, channels: _audioChannels, format: _audioSampleFormat);
 
-        // 入队抖动缓冲（生产者）：释放线程按实时速率稳定释放到共享通道，吸收 VLC amem 突发投递，
-        // 消除 WASAPI 渲染侧欠载间隙。超上限丢弃最旧音频（瞬断劣于长卡，防失控增长）。
-        while (_audioJitter.Count >= AudioJitterMaxPackets && _audioJitter.TryDequeue(out var old)) old.Dispose();
+        // 入队抖动缓冲（生产者）：释放线程经 WriteAsync 等待音频通道容量（真实背压），
+        // 通道满时暂停转交、由抖动缓冲吸收 VLC amem 的突发投递。抖动缓冲达到上限时丢弃最旧音频
+        // 作为最后防线（有界增长，瞬断劣于长卡），丢弃始终计数，告警按间隔限频以免拖慢 VLC 回调线程。
+        int dropped = 0;
+        while (_audioJitter.Count >= AudioJitterMaxPackets && _audioJitter.TryDequeue(out var old))
+        {
+            old.Dispose();
+            dropped++;
+        }
+        if (dropped > 0)
+        {
+            long totalDropped = Interlocked.Add(ref _audioJitterOverflowDrops, dropped);
+            long now = Stopwatch.GetTimestamp();
+            long lastLog = Volatile.Read(ref _audioJitterOverflowLastLogTimestamp);
+            if (lastLog == 0
+                || Stopwatch.GetElapsedTime(lastLog, now).TotalMilliseconds >= AudioJitterOverflowLogIntervalMs)
+            {
+                if (Interlocked.CompareExchange(ref _audioJitterOverflowLastLogTimestamp, now, lastLog) == lastLog)
+                {
+                    _logger.LogWarning(
+                        "VLC 音频抖动缓冲达到上限 {MaxPackets} 包，丢弃最旧音频 {Dropped} 包；累计丢弃 {TotalDropped} 包",
+                        AudioJitterMaxPackets, dropped, totalDropped);
+                }
+            }
+        }
         _audioJitter.Enqueue(packet);
         EnsureAudioReleaseStarted();
     }

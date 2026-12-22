@@ -20,5 +20,6 @@
 
 ## 已知坑（已修复，留痕）
 - `TrackType` 枚举须与 VLC 实际枚举一致：`audio=0 / video=1`。若误写为 `audio=1/video=2`，会导致轨道分类错位、codec 全落 `Unknown`。
-- 帧路由唯一：视频与音频分走独立有界通道（`_videoChannel` / `_audioChannel`，音频不被视频 DropOldest 误删），由 `ReadPacketAsync` 合并；不另开有头分支。
+- 帧路由唯一：视频与音频分走独立有界通道（`_videoChannel` / `_audioChannel`），由 `ReadPacketAsync` 合并；不另开有头分支。视频通道 `DropOldest` 可丢帧；音频通道 `Wait` 背压，由音频释放线程等待容量，不静默丢弃，仅抖动缓冲达到上限时作为最后防线丢弃最旧音频并计数告警。
+- 播放器事件按类型区分：`EndReached` 使 `ReadPacketAsync` 在通道排空后返回 null；`EncounteredError` 登记错误状态并在通道排空后抛出异常，经 Core 的读取故障链路进入 Error；显式 Seek 清除错误状态并重建通道。
 - 本地裸路径（如 `E:\x.mp4`）须走 `libvlc_media_new_path`；合法 MRL（`file:///...` / `http://`）才走 `libvlc_media_new_location`，否则 VLC 拒开报 `unable to open the MRL`。

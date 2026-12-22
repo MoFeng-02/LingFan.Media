@@ -16,7 +16,8 @@ internal sealed partial class VLCNativeDemuxer
         lock (_audioReleaseLock)
         {
             if (_audioReleaseTask is { IsCompleted: false }) return;
-            RestartAudioReleaseLocked();
+            // 只启动释放线程，不清空抖动缓冲：首包在启动前已入队，清空会丢掉它。
+            StartAudioReleaseLocked();
         }
     }
 
@@ -24,15 +25,15 @@ internal sealed partial class VLCNativeDemuxer
     {
         lock (_audioReleaseLock)
         {
-            RestartAudioReleaseLocked();
+            StopAudioReleaseLocked();
+            StartAudioReleaseLocked();
         }
     }
 
-    /// <summary>停掉旧释放线程并起一个新线程。调用方必须持有 <see cref="_audioReleaseLock"/>。</summary>
-    private void RestartAudioReleaseLocked()
+    /// <summary>起一个新释放线程。调用方必须持有 <see cref="_audioReleaseLock"/>。</summary>
+    private void StartAudioReleaseLocked()
     {
-        StopAudioReleaseLocked();
-
+        _audioReleaseCts?.Dispose();
         _audioReleaseCts = new CancellationTokenSource();
         var ct = _audioReleaseCts.Token;
         _audioReleaseTask = Task.Run(() => AudioReleaseLoop(ct), ct);
@@ -42,7 +43,8 @@ internal sealed partial class VLCNativeDemuxer
     /// <remarks>
     /// 重启与关闭共用此序列并互斥：令牌源被并发释放后，释放线程在令牌上注册回调（通道写入与延时）
     /// 会抛 <see cref="ObjectDisposedException"/>，使任务 faulted、线程静默死亡。等待用带超时的同步等待，
-    /// 锁内不 await；释放线程不取本锁，故等待不会死锁。
+    /// 锁内不 await；释放线程不取本锁，故等待不会死锁。释放线程可能因音频通道满而挂在 WriteAsync 上，
+    /// 取消令牌会立即中止该等待，因此背压不会把有界等待拖成无限等待。
     /// </remarks>
     private void StopAudioReleaseLocked()
     {
@@ -65,20 +67,27 @@ internal sealed partial class VLCNativeDemuxer
             {
                 if (_audioJitter.TryDequeue(out var pkt))
                 {
-                    // 独立音频通道：DropOldest 仅丢最旧音频，不受视频突发影响。
+                    // 音频通道为 Wait 背压：通道满时在此等待容量，不丢包；
+                    // 取消、关闭或完成通道会让写入抛出，此时尚未转交的包必须释放。
+                    bool transferred = false;
                     try
                     {
                         await _audioChannel.Writer.WriteAsync(pkt, ct);
+                        transferred = true;
                     }
                     catch (ChannelClosedException)
                     {
-                        pkt.Dispose();
                         break;
                     }
+                    finally
+                    {
+                        if (!transferred) pkt.Dispose();
+                    }
                 }
-                else if (Volatile.Read(ref _endSignaled) != 0)
+                else if (Volatile.Read(ref _terminationState) != 0)
                 {
-                    // 播放结束且抖动缓冲已排空：完成视频与音频通道，ReadPacketAsync 取完残留后返回 null。
+                    // 播放结束或出错且抖动缓冲已排空：完成视频与音频通道，
+                    // ReadPacketAsync 取完残留后返回 null 或按已登记的错误抛出。
                     CompleteFrameChannels();
                     break;
                 }
