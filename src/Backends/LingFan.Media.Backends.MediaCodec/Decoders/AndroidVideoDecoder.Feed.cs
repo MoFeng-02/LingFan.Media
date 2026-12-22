@@ -7,25 +7,91 @@ using AndroidMediaCodec = Android.Media.MediaCodec;
 namespace LingFan.Media.Backends.MediaCodec.Decoders;
 
 /// <summary>
-/// 输入喂入分部：待喂队列 -> 解码器输入槽（含排空后补喂），绝不截断/静默丢包。
+/// 输入喂入分部：有界待喂队列 -> 解码器输入槽（含排空后补喂）；不截断、不跳过压缩包，
+/// 单个包超过输入缓冲容量时抛出带包大小与缓冲容量上下文的不可恢复错误。
 /// </summary>
 internal sealed partial class AndroidVideoDecoder
 {
     private readonly Queue<MediaPacket> _pendingInput = new();
+    private MediaPacket? _deferredInput;   // 待喂队列满时接收的单个交接包（总上界为队列上限 + 1）
+    private long _pendingInputBytes;
+    private int _inputBufferCapacity;      // 已观测到的输入缓冲最小容量（字节），用于入队前校验单包大小
+    private Exception? _feedError;         // 不可恢复的喂入/停滞故障：锁存后每次调用都抛出，Reset 清除
+
+    // 待喂压缩包上限（数量与字节双限）：输入槽不可用或解码停滞时把积压限制在固定窗口内，
+    // 让上游有界包通道的容量继续代表真实积压；满时 DecodeAsync 驱动推进，不丢包。
+    private const int MaxPendingInputPackets = 8;
+    private const long MaxPendingInputBytes = 16L * 1024 * 1024;
+
+    // 内部队列已满且解码器长时间零进展时的等待上限：超时抛出可观测异常，由 Core 管线转为 Faulted。
+    // 该预算小于 Core 定位复位获取解码锁的 2s 等待上限，不会让 Reset 被长期占住。
+    private static readonly TimeSpan StallTimeout = TimeSpan.FromSeconds(1);
+
+    // 推进解码时单次 dequeue 的阻塞等待预算（微秒）：给解码器墙钟时间，同时保持单次调用有界。
+    private const long ProgressWaitUs = 5_000;
+    private const long InputWaitUs = 5_000;
 
     private int _inputQueued;              // 实际入队的输入缓冲数（vs 仅收包）
     private long _inputDequeueBlocked;     // dequeueInputBuffer 返回 -1 的次数（输入槽满）
     private long _inputBufferNull;         // GetInputBuffer 返回 null 的次数（异常，包保留重试）
-    private long _inputTruncated;          // 输入槽装不下整包而被跳过的包数（绝不截断喂入）
     private long _postDrainFed;            // 「排空后补喂」实际入队的包数（>0 证明补喂路径生效）
     private long _postDrainCalls;          // 「排空后补喂」的调用次数
 
-    /// <summary>尽可能把待喂入包拷入解码器输入槽。</summary>
-    private void FeedInput()
+    private bool TryEnqueueInput(MediaPacket packet)
     {
+        int length = packet.Data.Length;
+        if (_pendingInput.Count >= MaxPendingInputPackets) return false;
+        if (_pendingInputBytes + length > MaxPendingInputBytes) return false;
+        _pendingInput.Enqueue(packet);
+        _pendingInputBytes += length;
+        return true;
+    }
+
+    private bool TryDrainDeferredInput()
+    {
+        if (_deferredInput is null) return false;
+        if (!TryEnqueueInput(_deferredInput)) return false;
+        _deferredInput = null;
+        return true;
+    }
+
+    /// <summary>在复制前校验单个压缩包能否被完整接收：超限即锁存并抛出不可恢复的数据错误。</summary>
+    private void ValidateIncomingPacket(int length)
+    {
+        if (length > MaxPendingInputBytes)
+            throw LatchFeedError(new InvalidDataException(
+                $"Android 视频解码器待喂队列字节上限 {MaxPendingInputBytes} 字节，压缩包 {length} 字节无法完整接收。"));
+        if (_inputBufferCapacity > 0 && length > _inputBufferCapacity)
+            throw LatchFeedError(CreateInputBufferTooSmallException(length, _inputBufferCapacity));
+    }
+
+    private static InvalidDataException CreateInputBufferTooSmallException(int packetLength, int capacity)
+        => new($"Android 视频解码器输入缓冲容量 {capacity} 字节，小于压缩包大小 {packetLength} 字节；拒绝截断或跳过该包。");
+
+    private Exception LatchFeedError(Exception error)
+    {
+        _feedError ??= error;
+        return _feedError;
+    }
+
+    private TimeoutException CreateStallException()
+    {
+        var error = new TimeoutException(
+            $"Android 视频解码器内部队列已满（待喂 {_pendingInput.Count} 包/{_pendingInputBytes} 字节，"
+            + $"待取 {_pendingFrames.Count} 帧/{_bufferedFrameBytes} 字节），{StallTimeout.TotalMilliseconds:F0} ms 内无解码进展。");
+        _feedError ??= error;
+        return error;
+    }
+
+    /// <summary>尽可能把待喂入包拷入解码器输入槽；返回是否至少喂入一个包。</summary>
+    /// <param name="waitUs">首次 DequeueInputBuffer 的阻塞等待预算（微秒），后续填充使用非阻塞。</param>
+    private bool FeedInput(long waitUs)
+    {
+        bool fed = false;
         while (_pendingInput.Count > 0)
         {
-            int idx = _codec!.DequeueInputBuffer(0);
+            int idx = _codec!.DequeueInputBuffer(waitUs);
+            waitUs = 0;
             if (idx < 0)
             {
                 // 输入槽暂满：保留包待下次。诊断判定「未入队」而非常见的「入队不出帧」。
@@ -42,30 +108,32 @@ internal sealed partial class AndroidVideoDecoder
                 _inputBufferNull++;
                 if (_inputBufferNull <= 8)
                     _logger.LogWarning(
-                        "[ANDROID-VID] GetInputBuffer({Idx}) 返回 null（共 {N} 次），保留该包待下次重试（绝不静默丢包）",
+                        "[ANDROID-VID] GetInputBuffer({Idx}) 返回 null（共 {N} 次），保留该包待下次重试",
                         idx, _inputBufferNull);
                 break;
             }
 
-            // 先 Peek 不 Dequeue：只有确认能安全喂入才出队，任何分支都不得静默丢包
-            // （先 Dequeue 再校验会让异常分支里的包在 finally 中被 Dispose 掉且无日志）。
+            // 先 Peek 不 Dequeue：只有确认能安全喂入才出队。
             var pkt = _pendingInput.Peek();
+            int capacity = buf.Remaining();
 
-            // 装不下就必须整包跳过、绝不能截断喂入：截断的 H.264 NAL 会让解码器产出
-            // 半帧/错帧。宁可丢这一帧，也不能污染后续帧的参考。
-            if (buf.Remaining() < pkt.Data.Length)
+            // 单个压缩包大于输入缓冲是不可恢复的媒体数据错误：截断喂入会让 H.264/H.265 帧损坏、
+            // 参考链断裂，整包跳过则会让播放器在丢失关键帧的情况下继续显示 Playing。
+            // 出队释放该包并锁存错误，由 DecodeAsync 抛出，经 Core 管线转为 Faulted 与播放器 Error。
+            if (capacity < pkt.Data.Length)
             {
-                _inputTruncated++;
-                if (_inputTruncated <= 8)
-                    _logger.LogWarning(
-                        "[ANDROID-VID] 输入 buffer 容量({Cap})小于包大小({Len})，跳过整包（绝不截断喂入，避免解码错帧）",
-                        buf.Remaining(), pkt.Data.Length);
                 _pendingInput.Dequeue();
+                _pendingInputBytes -= pkt.Data.Length;
+                var error = LatchFeedError(CreateInputBufferTooSmallException(pkt.Data.Length, capacity));
                 pkt.Dispose();
-                continue;
+                throw error;
             }
+            _inputBufferCapacity = _inputBufferCapacity == 0
+                ? capacity
+                : Math.Min(_inputBufferCapacity, capacity);
 
             _pendingInput.Dequeue();
+            _pendingInputBytes -= pkt.Data.Length;
             try
             {
                 int len = pkt.Data.Length;
@@ -78,12 +146,14 @@ internal sealed partial class AndroidVideoDecoder
                 long ptsUs = pkt.Timestamp.Ticks > 0 ? pkt.Timestamp.Ticks / 10 : 0;
                 _codec.QueueInputBuffer(idx, 0, len, ptsUs, (MediaCodecBufferFlags)0);
                 _inputQueued++;
+                fed = true;
             }
             finally
             {
                 pkt.Dispose();
             }
         }
+        return fed;
     }
 
     /// <summary>把调用方包拷为解码器自有副本（托管数据、无原生所有者）：
@@ -104,7 +174,7 @@ internal sealed partial class AndroidVideoDecoder
     {
         _postDrainCalls++;
         int before = _inputQueued;
-        FeedInput();
+        FeedInput(0);
         _postDrainFed += _inputQueued - before;
     }
 }

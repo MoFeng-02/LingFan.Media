@@ -24,7 +24,8 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// </summary>
 /// <remarks>
 /// <para><b>异步策略</b>：<see cref="DecodeAsync"/> / <see cref="FlushAsync"/> 为热路径，内部同步托管调用，
-/// 返回 <see cref="ValueTask.FromResult{TResult}"/>。<see cref="Initialize"/> 为同步初始化。</para>
+/// 返回 <see cref="ValueTask.FromResult{TResult}"/>；内部队列满时在有界预算内驱动解码推进。
+/// <see cref="Initialize"/> 为同步初始化。</para>
 /// <para><b>CPU 回退路径：ByteBuffer + 灵活 YUV420</b>：解码器以 <c>COLOR_FormatYUV420Flexible</c> 配置，输出经
 /// <see cref="AndroidMediaCodec.GetOutputImage"/> 取 <see cref="Image"/>（YUV_420_888），由托管
 /// <see cref="Image.Plane"/> 的 <see cref="Java.Nio.ByteBuffer"/> 经 CPU 提取标准紧凑 I420。平台契约（MediaCodec「原始视频缓冲区」节，
@@ -43,9 +44,9 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// <para><b>色彩随帧透传</b>：<see cref="ReadOutputFormat"/> 读 <c>KEY_COLOR_STANDARD/RANGE/TRANSFER</c> 填
 /// <see cref="VideoColorInfo"/>，随帧交给渲染端选正确的 YUV->RGB 矩阵（避免色彩元数据缺省导致的偏色）。</para>
 /// <para><b>仅 Android 可用</b>：非 Android 运行时 <see cref="Initialize"/> 抛 <see cref="PlatformNotSupportedException"/>。</para>
-/// <para><b>分部划分</b>：Feed 分部管输入喂入与排空后补喂；Drain 分部管 EOS 两阶段排空；
-/// CodecSetup/Output/FrameExtract 分部管解码器创建配置、输出读取与帧提取。
-/// 本文件为初始化、解码入口、重排缓冲状态与生命周期。</para>
+/// <para><b>分部划分</b>：Decode 分部管解码入口与有界队列背压；Feed 分部管输入喂入与排空后补喂；
+/// Drain 分部管待取帧上限、EOS 两阶段排空与故障收敛；CodecSetup/Output/FrameExtract 分部管解码器创建配置、
+/// 输出读取与帧提取。本文件为初始化、重排缓冲状态与生命周期。</para>
 /// </remarks>
 internal sealed partial class AndroidVideoDecoder : IVideoDecoder
 {
@@ -222,42 +223,15 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
     }
 
     /// <inheritdoc/>
-    public ValueTask<VideoFrame?> DecodeAsync(MediaPacket packet)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        EnsureInitialized();
-
-        if (packet is null)
-        {
-            VideoFrame? drained = ReadOutput();
-            FeedAfterDrain(); // 排空后补喂（理由见 FeedAfterDrain 注释）
-            return new ValueTask<VideoFrame?>(drained);
-        }
-
-        // 诊断节流：收包节奏。
-        // Trace 级：解码线程为实时线程，周期性 Information 写 logcat（双 provider）可达数十 ms，
-        // 会周期性延迟解码出帧 -> 队列下探 -> 呈现等帧（卡顿诱因之一），调高日志级别即可查看。
-        if ((_packetsFed % LogInterval) == 0)
-            _logger.LogTrace("[ANDROID-VID] 收包 #{Count} size={Size} pts={Pts:g} key={Key}",
-                _packetsFed, packet.Data.Length, packet.Timestamp, packet.KeyFrame);
-        _packetsFed++;
-
-        // 包所有权归调用方：Core 在 DecodeAsync 返回后立即释放原包。
-        // 跨调用保留的必须是独立副本，绝不持有调用方包或其原生数据视图。
-        _pendingInput.Enqueue(CopyPacket(packet));
-        FeedInput();               // 尽力喂（此时槽位多半仍满）
-        VideoFrame? frame = ReadOutput();  // 排空输出 -> 输入槽位腾出
-        FeedAfterDrain();          // 立刻补喂，否则要等下一个包到来（30 包/秒）
-        return new ValueTask<VideoFrame?>(frame);
-    }
-
-    /// <inheritdoc/>
     public void Reset()
     {
         if (_codec is null) return;
         _codec.Flush();
         _eosQueued = false;
         _eosOutputSeen = false;
+        _feedError = null;
+        _deferredInput?.Dispose();
+        _deferredInput = null;
         _uvClampWarned = false;
         _pendingSurfaceTextureFrame = false; // 清空待闩帧标志，避免 Flush 后误闩旧帧
         _lastPresentationTimeUs = -1;
@@ -269,7 +243,11 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
         DrainAndDispose(_reorder);
         _reorder.Clear();
         DrainAndDispose(_pendingInput);
+        _pendingInput.Clear();
         DrainAndDispose(_pendingFrames);
+        _pendingFrames.Clear();
+        _pendingInputBytes = 0;
+        _bufferedFrameBytes = 0;
     }
 
     // 自适应重排缓冲

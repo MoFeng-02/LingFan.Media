@@ -28,8 +28,15 @@ internal sealed partial class AndroidAudioDecoder
 
     private void DisposeCore()
     {
+        _feedError = null;
+        _deferredInput?.Dispose();
+        _deferredInput = null;
         while (_pendingInput.Count > 0) _pendingInput.Dequeue().Dispose();
         while (_pendingFrames.Count > 0) _pendingFrames.Dequeue().Dispose();
+        _pendingInput.Clear();
+        _pendingFrames.Clear();
+        _pendingInputBytes = 0;
+        _pendingFrameBytes = 0;
         _codec?.Release();
         _codec = null;
     }
