@@ -22,7 +22,11 @@ internal static class EffectSimpleMetrics
             {
                 ["frameArrival"] = MetricsMath.ToStageStats(result.FrameArrivalMs),
                 ["convert"] = MetricsMath.ToStageStats(result.ConvertMs),
-                ["effect"] = MetricsMath.ToStageStats(result.EffectMs),
+                ["effect"] = MetricsMath.ToStageStats(result.GpuMs.Count > 0 ? result.GpuMs : result.EffectMs),
+                ["gpu"] = MetricsMath.ToStageStats(result.GpuMs),
+                ["gpuSubmit"] = MetricsMath.ToStageStats(result.GpuSubmitMs),
+                ["gpuReadback"] = MetricsMath.ToStageStats(result.GpuReadbackMs),
+                ["cpuGrade"] = MetricsMath.ToStageStats(result.EffectMs),
                 ["encodeWrite"] = MetricsMath.ToStageStats(result.EncodeWriteMs),
                 ["encode"] = MetricsMath.ToStageStats(new List<double> { result.EncodeFinalizeMs }),
             },

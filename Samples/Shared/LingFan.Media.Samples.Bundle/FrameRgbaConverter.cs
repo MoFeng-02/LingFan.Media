@@ -118,11 +118,18 @@ public static class FrameRgbaConverter
         height = 0;
         error = null;
         using GpuTextureReadback readback = gpu.ReadbackToCpu();
-        width = readback.Width;
-        height = readback.Height;
         if (readback.Format != PixelFormat.BGRA32)
         {
             error = $"unexpected readback format {readback.Format}";
+            return false;
+        }
+        // Hardware textures may be padded (for example 1080 rows in a 1088-row texture);
+        // crop to the frame dimensions reported by the resource.
+        width = Math.Min(readback.Width, gpu.Width);
+        height = Math.Min(readback.Height, gpu.Height);
+        if (width <= 0 || height <= 0)
+        {
+            error = "readback has no visible pixels";
             return false;
         }
         if (destination.Length < width * height * 4)

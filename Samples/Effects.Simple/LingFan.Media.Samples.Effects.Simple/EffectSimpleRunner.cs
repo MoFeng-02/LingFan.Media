@@ -2,12 +2,15 @@ using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using LingFan.Media.Abstractions;
 using LingFan.Media.Backends.FFmpeg;
+using LingFan.Media.Composition;
 using LingFan.Media.Consumers;
 using LingFan.Media.Extensions;
+using LingFan.Media.GPUShare.D3D11;
 using LingFan.Media.Samples.Bundle;
 using LingFan.Media.Samples.Effects;
 using LingFan.Media.Samples.Metrics;
 using LingFan.Media.Samples.Video;
+using LingFan.Media.Renderers.D3D11;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LingFan.Media.Samples.Effects.Simple;
@@ -28,6 +31,7 @@ internal sealed class EffectSimpleRunner
     private readonly List<string> _measuredDigests = new();
     private string? _captureDigest;
     private long? _captureFrames;
+    private ParityStats? _captureParity;
 
     public EffectSimpleRunner(EffectSimpleOptions options, string ffmpegDir, string inputPath, string configuration, RunBundle bundle, string? repoRoot)
     {
@@ -59,6 +63,7 @@ internal sealed class EffectSimpleRunner
             ["container"] = _options.Container,
             ["videoCodec"] = _options.VideoCodec,
             ["audioMode"] = _options.AudioMode,
+            ["accel"] = _options.Accel,
             ["bitrateKbps"] = _options.BitrateKbps,
             ["brightness"] = _options.Brightness,
             ["contrast"] = _options.Contrast,
@@ -69,15 +74,19 @@ internal sealed class EffectSimpleRunner
             ["sampledFrom"] = _options.SampleFrames > 0 ? "dedicated capture run" : "none",
         };
 
-        var executor = new EffectRunExecutor(_options, _bundle, _inputPath, _inputSha256, _repoRoot, _parameters, _tiles);
+        EffectRunExecutor? executor = null;
+        D3D11GpuFrameProcessor? processor = null;
+        string? processorError = null;
         var checks = new List<CheckResult>();
         foreach (EffectInvariantResult invariant in ColorGradeInvariants.Run())
             checks.Add(new CheckResult { Id = invariant.Id, Passed = invariant.Passed, Detail = invariant.Detail });
 
         var runs = new List<RunMetrics>();
+        var results = new List<EffectRunResult>();
         var pooled = new Dictionary<string, List<double>>
         {
-            ["frameArrival"] = new(), ["convert"] = new(), ["effect"] = new(), ["encodeWrite"] = new(), ["encode"] = new(),
+            ["frameArrival"] = new(), ["convert"] = new(), ["effect"] = new(), ["gpu"] = new(), ["gpuSubmit"] = new(),
+            ["gpuReadback"] = new(), ["cpuGrade"] = new(), ["encodeWrite"] = new(), ["encode"] = new(),
         };
         string status = MetricsSchema.StatusPassed;
         string? error = null;
@@ -93,12 +102,20 @@ internal sealed class EffectSimpleRunner
                 throw new InvalidOperationException($"Encoder '{videoFactory.EncoderId}' is not available on this machine.");
 
             var services = new ServiceCollection();
-            services.AddLingFanMedia()
-                .AddFFmpeg(o => { o.FFmpegLibraryPath = _ffmpegDir; o.LogLevel = 16; })
-                .AddHeadlessRenderer()
-                .AddSilentAudioOutput();
+            MediaBuilder builder = services.AddLingFanMedia()
+                .AddFFmpeg(o => { o.FFmpegLibraryPath = _ffmpegDir; o.LogLevel = 16; });
+            if (_options.Accel == "gpu") builder.AddD3D11Renderer();
+            builder.AddHeadlessRenderer().AddSilentAudioOutput();
             await using ServiceProvider provider = services.BuildServiceProvider();
+            if (_options.Accel == "gpu")
+            {
+                IGpuDeviceContext gpuContext = provider.GetRequiredService<IGpuDeviceContext>();
+                await gpuContext.InitializeAsync(CancellationToken.None);
+                if (!D3D11GpuFrameProcessor.TryCreate(gpuContext, ColorGradeGpuStage.CreateDescriptor(), out processor, out processorError))
+                    processor = null;
+            }
             IMediaPlayerFactory playerFactory = provider.GetRequiredService<IMediaPlayerFactory>();
+            executor = new EffectRunExecutor(_options, _bundle, _inputPath, _inputSha256, _repoRoot, _parameters, _tiles, processor);
 
             for (int i = 0; i < _options.Warmup; i++)
                 await executor.RunOnceAsync(playerFactory, videoFactory, capture: false, "result-warmup");
@@ -109,6 +126,7 @@ internal sealed class EffectSimpleRunner
                 _outputs.Add(captureOutput);
                 _captureDigest = capture.OutputDigest;
                 _captureFrames = capture.FramesDelivered;
+                _captureParity = capture.Parity;
             }
 
             InputInfo? inputInfo = null;
@@ -120,10 +138,15 @@ internal sealed class EffectSimpleRunner
                 inputInfo ??= result.InputInfo;
                 firstMeasuredOutput ??= Path.Combine(_bundle.RunDirectory, relativeOutput);
                 _measuredDigests.Add(result.OutputDigest);
+                results.Add(result);
                 runs.Add(EffectSimpleMetrics.ToRunMetrics(i, result));
                 pooled["frameArrival"].AddRange(result.FrameArrivalMs);
                 pooled["convert"].AddRange(result.ConvertMs);
-                pooled["effect"].AddRange(result.EffectMs);
+                pooled["effect"].AddRange(result.GpuMs.Count > 0 ? result.GpuMs : result.EffectMs);
+                pooled["gpu"].AddRange(result.GpuMs);
+                pooled["gpuSubmit"].AddRange(result.GpuSubmitMs);
+                pooled["gpuReadback"].AddRange(result.GpuReadbackMs);
+                pooled["cpuGrade"].AddRange(result.EffectMs);
                 pooled["encodeWrite"].AddRange(result.EncodeWriteMs);
                 pooled["encode"].Add(result.EncodeFinalizeMs);
             }
@@ -131,6 +154,30 @@ internal sealed class EffectSimpleRunner
 
             long decodedFrames = firstMeasuredOutput is null ? -1 : await executor.CountDecodedFramesAsync(playerFactory, firstMeasuredOutput);
             checks.AddRange(EffectSimpleMetrics.EvaluateChecks(runs, _options.Runs, _captureFrames, _captureDigest, _measuredDigests, _outputs, _bundle.RunDirectory, decodedFrames));
+            if (_options.Accel == "gpu")
+            {
+                bool gpuUsed = results.Any(result => result.GpuFrames > 0);
+                if (gpuUsed && _captureParity is not null)
+                {
+                    ParityStats parity = _captureParity;
+                    checks.Add(new CheckResult
+                    {
+                        Id = "gpu-cpu-parity",
+                        Passed = parity.FramesCompared > 0 && parity.ChannelSamples > 0 && parity.MeanAbsDiff <= 1.0 && parity.MaxAbsDiff <= 3,
+                        Detail = $"frames={parity.FramesCompared} channels={parity.ChannelSamples} meanAbsDiff={parity.MeanAbsDiff:0.####} maxAbsDiff={parity.MaxAbsDiff}",
+                    });
+                }
+                else if (!gpuUsed)
+                {
+                    string reason = results.SelectMany(result => result.FallbackReasons).FirstOrDefault() ?? processorError ?? "no reason recorded";
+                    checks.Add(new CheckResult
+                    {
+                        Id = "gpu-fallback-recorded",
+                        Passed = results.All(result => result.FallbackReasons.Count > 0),
+                        Detail = $"gpuFrames=0 cpuFrames=[{string.Join(",", results.Select(result => result.CpuFrames))}] reason={reason}",
+                    });
+                }
+            }
             bool passed = checks.All(check => check.Passed);
             status = passed ? MetricsSchema.StatusPassed : MetricsSchema.StatusFailed;
             exitCode = passed ? 0 : 1;
@@ -142,7 +189,11 @@ internal sealed class EffectSimpleRunner
             error = ex.Message;
             _bundle.AddLog("error", "effects.simple", ex.ToString());
             checks.Add(new CheckResult { Id = "run-completed", Passed = false, Detail = ex.Message });
-            manifest.Input = executor.BasicInputInfo();
+            manifest.Input = executor?.BasicInputInfo() ?? new InputInfo { Path = Path.GetFileName(_inputPath), Sha256 = _inputSha256 };
+        }
+        finally
+        {
+            processor?.Dispose();
         }
 
         if (_tiles.Count > 0) ContactSheet.Build(_tiles, _bundle.ContactSheetPath);
@@ -157,6 +208,23 @@ internal sealed class EffectSimpleRunner
             ["outputs"] = ToJsonArray(_outputs),
             ["measuredDigests"] = ToJsonArray(_measuredDigests),
             ["captureDigest"] = _captureDigest,
+            ["accel"] = new JsonObject
+            {
+                ["requested"] = _options.Accel,
+                ["effective"] = _options.Accel != "gpu" ? "cpu" : results.Any(r => r.GpuFrames > 0) ? "gpu" : "cpu-fallback",
+                ["processorAvailable"] = processor is null ? null : true,
+                ["processorError"] = processorError,
+                ["gpuFrames"] = new JsonArray(results.Select(r => (JsonNode?)JsonValue.Create(r.GpuFrames)).ToArray()),
+                ["cpuFrames"] = new JsonArray(results.Select(r => (JsonNode?)JsonValue.Create(r.CpuFrames)).ToArray()),
+                ["fallbackReasons"] = ToJsonArray(results.SelectMany(r => r.FallbackReasons).Distinct()),
+                ["parity"] = _captureParity is null ? null : new JsonObject
+                {
+                    ["framesCompared"] = _captureParity.FramesCompared,
+                    ["channelSamples"] = _captureParity.ChannelSamples,
+                    ["meanAbsDiff"] = _captureParity.MeanAbsDiff,
+                    ["maxAbsDiff"] = _captureParity.MaxAbsDiff,
+                },
+            },
         };
         var metrics = new MetricsDocument
         {

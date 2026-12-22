@@ -7,5 +7,7 @@
     <Project Path="../Shared/LingFan.Media.Samples.Bundle/LingFan.Media.Samples.Bundle.csproj" />
     <Project Path="../Shared/LingFan.Media.Samples.Video/LingFan.Media.Samples.Video.csproj" />
     <Project Path="../Shared/LingFan.Media.Samples.Effects/LingFan.Media.Samples.Effects.csproj" />
+    <Project Path="../../src/GPUShare/LingFan.Media.GPUShare.D3D11/LingFan.Media.GPUShare.D3D11.csproj" />
+    <Project Path="../../src/Renderers/LingFan.Media.Renderers.D3D11/LingFan.Media.Renderers.D3D11.csproj" />
   </Folder>
 </Solution>

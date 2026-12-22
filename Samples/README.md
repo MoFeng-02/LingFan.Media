@@ -85,6 +85,7 @@ dotnet run --project Samples/Effects.Hard/LingFan.Media.Samples.Effects.Hard/Lin
 | `--container <name>` | `mp4` | `mp4` 或 `webm` |
 | `--codec <name>` | `h264` | `h264` 或 `vp9` |
 | `--audio <mode>` | `video-only` | `video-only` 或 `passthrough`（仅 `ffmpeg-cli` + `mp4`） |
+| `--accel <mode>` | `cpu` | `cpu` 或 `gpu`：`gpu` 用 D3D11 硬件解码 + 库内 GPU 帧处理阶段（仅 Windows D3D11；不可用或逐帧失败时回退 CPU 并在 `custom.accel` 记录原因） |
 | `--brightness <v>` | 0.08 | 归一化亮度偏移 |
 | `--contrast <v>` | 1.15 | 对比度倍数（围绕 0.5） |
 | `--saturation <v>` | 0.85 | 饱和度倍数 |
@@ -102,10 +103,10 @@ dotnet run --project Samples/Effects.Hard/LingFan.Media.Samples.Effects.Hard/Lin
 
 | 平台 | 示例装配 | `ffmpeg-cli`（`mp4`/`h264`、`webm`/`vp9`、`mp4`+`h264` 音频透传） | `media-foundation` | 其他平台原生编码器 |
 |---|---|---|---|---|
-| Windows x64 | FFmpeg 后端（`AddFFmpeg`） | 已验证：简单特效（默认、WebM VP9、音频透传）；综合 / 难特效（默认 `mp4`+`h264` 仅视频） | 已验证：简单特效 | 不适用 |
-| Linux | FFmpeg 后端（代码跨平台，未实测） | 未实测（取决于该平台 FFmpeg 共享库与 CLI） | 不可用（仅 Windows） | 未实现（VAAPI 等未落地） |
-| macOS | FFmpeg 后端（代码跨平台，未实测） | 未实测（取决于该平台 FFmpeg 共享库与 CLI） | 不可用（仅 Windows） | 未实现（VideoToolbox 未落地） |
-| Android / OpenHarmony | 未实测（示例只注册 FFmpeg 后端） | 未实测 | 不可用（仅 Windows） | 未实现（MediaCodec / AVCodec 编码未落地） |
+| Windows x64 | FFmpeg 后端（`AddFFmpeg`） | 已验证：简单特效（默认、WebM VP9、音频透传）；综合 / 难特效（默认 `mp4`+`h264` 仅视频） | 已验证：简单特效 | 不适用（GPU 帧处理：简单特效 `--accel gpu` 已验证 D3D11 硬件解码 + 库内计算着色器阶段；回读边界见下） |
+| Linux | FFmpeg 后端（代码跨平台，未实测） | 未实测（取决于该平台 FFmpeg 共享库与 CLI） | 不可用（仅 Windows） | 未实现（VAAPI 等未落地）；`--accel gpu` 不可用，回退 CPU |
+| macOS | FFmpeg 后端（代码跨平台，未实测） | 未实测（取决于该平台 FFmpeg 共享库与 CLI） | 不可用（仅 Windows） | 未实现（VideoToolbox 未落地）；`--accel gpu` 不可用，回退 CPU |
+| Android / OpenHarmony | 未实测（示例只注册 FFmpeg 后端） | 未实测 | 不可用（仅 Windows） | 未实现（MediaCodec / AVCodec 编码未落地）；`--accel gpu` 不可用，回退 CPU |
 
 说明：
 
@@ -114,6 +115,7 @@ dotnet run --project Samples/Effects.Hard/LingFan.Media.Samples.Effects.Hard/Lin
 - `ffmpeg-cli` 的音频透传要求原音频与容器兼容（MP4 透传 AAC）；WebM 不支持 AAC 透传，请求时会明确报错，请用 `--audio video-only`。
 - Debug 配置下 CPU 特效明显慢于 Release，可用 `--runs 3` 缩短本地试跑；性能结论以 Release 为准。
 - 输出样例：`--encoder ffmpeg-cli --audio passthrough`、`--container webm --codec vp9`、`--encoder media-foundation --audio video-only`。
+- GPU 加速路径（`--accel gpu`，Windows x64 已实测）：`AddD3D11Renderer()` 注册共享 D3D11 设备后，FFmpeg 后端经 D3D11VA 硬件解码产出 `IGpuTextureResource`（NV12，仍从唯一帧出口 `VideoFrameAvailable` 交付）；库内 `D3D11GpuFrameProcessor` 复用共享设备、`D3D11Nv12ToRgbaConverter`（GPU 内 NV12→BGRA）执行样本提供的调色计算着色器阶段并输出 BGRA32 GPU 纹理。样本只提供效果算法（HLSL 与参数），不创建设备、不直接调 D3D11。当前视频写入器只接受 CPU RGBA，因此在编码边界用库的 `TryReadbackRgba` 显式回读一次（这是唯一的 CPU 边界，尚非全程零拷贝；GPU 纹理直入的硬件编码写入器待补）。`metrics.json` 的 `custom.accel` 记录 `effective`（`gpu` / `cpu-fallback`）、逐轮 `gpuFrames` / `cpuFrames`、`fallbackReasons` 与 `parity`（GPU 结果与 CPU 参考逐通道对比）；`stagesMs.gpu` = `gpuSubmit` + `gpuReadback`（后者包含等待 GPU 完成、staging 拷贝与通道交换）。`--accel gpu` 的断言含 `gpu-cpu-parity`（采样帧对比）或 `gpu-fallback-recorded`（全程回退时记录原因）。
 
 ### 综合特效样例（`effects.composite`）
 
@@ -256,7 +258,7 @@ Samples/artifacts/<sample-id>/<Debug|Release>/<runId>/
 
 无头样例：`runs-completed`、`frames-delivered`、`no-drops`、`frames-consistent`、`capture-frames-match`。
 
-简单特效样例另含：`color-grade-identity`、`color-grade-greyscale`、`color-grade-clamping`、`color-grade-monotonic-brightness`、`effect-deterministic`（各轮输出摘要一致）、`output-files-exist`、`output-decodable`（重新解码输出视频，帧数等于写出帧数）。
+简单特效样例另含：`color-grade-identity`、`color-grade-greyscale`、`color-grade-clamping`、`color-grade-monotonic-brightness`、`effect-deterministic`（各轮输出摘要一致）、`output-files-exist`、`output-decodable`（重新解码输出视频，帧数等于写出帧数）；`--accel gpu` 时另含 `gpu-cpu-parity`（采样帧的 GPU 结果与 CPU 参考逐通道对比，均值 ≤ 1 且最大 ≤ 3）或 `gpu-fallback-recorded`（全程回退 CPU 时记录原因）。
 
 综合特效样例：4 项调色不变量 + 5 项合成参考检查（`blur-matches-reference`、`vignette-matches-reference`、`rounded-mask-shape`、`alpha-blend-matches-reference`、`watermark-badge-layers`）+ `runs-completed`、`frames-delivered`、`no-drops`、`frames-consistent`、`capture-frames-match`、`effect-deterministic`、`output-files-exist`、`output-decodable`、`foreground-sync`（主输入每帧都匹配到最近的前景帧，PTS 距离 ≤ 100 ms）、`refcount-closed`（主输入与前景两路克隆引用计数逐帧闭合）。
 

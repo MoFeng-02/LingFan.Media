@@ -8,6 +8,7 @@ internal sealed class EffectSimpleOptions
     public string Container { get; private set; } = "mp4";
     public string VideoCodec { get; private set; } = "h264";
     public string AudioMode { get; private set; } = "video-only";
+    public string Accel { get; private set; } = "cpu";
     public double Brightness { get; private set; } = 0.08;
     public double Contrast { get; private set; } = 1.15;
     public double Saturation { get; private set; } = 0.85;
@@ -31,6 +32,7 @@ internal sealed class EffectSimpleOptions
                 case "--container": options.Container = Next(args, ref i, arg).ToLowerInvariant(); break;
                 case "--codec": options.VideoCodec = Next(args, ref i, arg).ToLowerInvariant(); break;
                 case "--audio": options.AudioMode = Next(args, ref i, arg).ToLowerInvariant(); break;
+                case "--accel": options.Accel = Next(args, ref i, arg).ToLowerInvariant(); break;
                 case "--brightness": options.Brightness = ParseDouble(Next(args, ref i, arg), arg); break;
                 case "--contrast": options.Contrast = ParseDouble(Next(args, ref i, arg), arg); break;
                 case "--saturation": options.Saturation = ParseDouble(Next(args, ref i, arg), arg); break;
@@ -46,6 +48,8 @@ internal sealed class EffectSimpleOptions
         }
         if (options.AudioMode != "video-only" && options.AudioMode != "passthrough")
             throw new ArgumentException("--audio must be video-only or passthrough.");
+        if (options.Accel != "cpu" && options.Accel != "gpu")
+            throw new ArgumentException("--accel must be cpu or gpu.");
         return options;
     }
 
@@ -57,6 +61,7 @@ internal sealed class EffectSimpleOptions
         Console.WriteLine("  --container <name>   mp4 (default) or webm");
         Console.WriteLine("  --codec <name>       h264 (default) or vp9");
         Console.WriteLine("  --audio <mode>       video-only (default) or passthrough (ffmpeg-cli + mp4)");
+        Console.WriteLine("  --accel <mode>       cpu (default) or gpu (D3D11 hardware decode + library GPU stage, CPU fallback)");
         Console.WriteLine("  --brightness <v>     Normalized brightness offset (default: 0.08)");
         Console.WriteLine("  --contrast <v>       Contrast multiplier around mid-grey (default: 1.15)");
         Console.WriteLine("  --saturation <v>     Saturation multiplier (default: 0.85)");
