@@ -10,9 +10,11 @@
 |---|---|
 | `Shared/LingFan.Media.Samples.Metrics/` | 运行包模型与写入：`manifest.json`、`metrics.json`、`metrics.csv`，以及 `Schema/` 下的 JSON Schema |
 | `Shared/LingFan.Media.Samples.Bundle/` | 运行包目录、`digest.md`、采样帧、带标注联系表、PNG 编码、日志摘要 |
-| `Harness/LingFan.Media.Samples.Harness/` | 无头样例：真实视频解码 → 帧交付量化 → 写出运行包（Debug 与 Release 均可运行） |
+| `Harness/LingFan.Media.Samples.Harness.slnx` + `Harness/LingFan.Media.Samples.Harness/` | 无头样例：真实视频解码 → 帧交付量化 → 写出运行包（Debug 与 Release 均可运行） |
 
-模拟服务器、简单 / 综合 / 难特效、剪辑确定性取帧与 AI 分析示例将在后续阶段加入。
+每个示例独占一个目录、一个独立解决方案（`.slnx`），不并入统一的示例解决方案；可复用的量化与运行包代码放在 `Shared/`，各示例按需引用。
+
+模拟服务器、简单 / 综合 / 难特效、剪辑确定性取帧与 AI 分析示例将在后续阶段加入，同样各自独立成目录与解决方案。
 
 ## 环境要求
 
@@ -24,8 +26,9 @@
 ## 运行无头样例
 
 ```bash
-dotnet run --project Samples/Harness/LingFan.Media.Samples.Harness -c Debug
-dotnet run --project Samples/Harness/LingFan.Media.Samples.Harness -c Release
+dotnet build Samples/Harness/LingFan.Media.Samples.Harness.slnx -c Release
+dotnet run --project Samples/Harness/LingFan.Media.Samples.Harness/LingFan.Media.Samples.Harness.csproj -c Debug
+dotnet run --project Samples/Harness/LingFan.Media.Samples.Harness/LingFan.Media.Samples.Harness.csproj -c Release
 ```
 
 选项：
