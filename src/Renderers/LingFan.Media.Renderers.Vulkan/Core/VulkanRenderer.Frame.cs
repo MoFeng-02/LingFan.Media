@@ -121,8 +121,14 @@ internal sealed unsafe partial class VulkanRenderer
     /// </summary>
     internal void BlitVulkanImageResource(VulkanImageResource src, Image dstImage)
     {
+        // 源布局取自资源当前状态；原始重载先记录 旧布局 -> TransferSrcOptimal 屏障，再拷贝/缩放。
+        // copy/blit 只读源图，不改变源布局，因此命令缓冲执行完成后源图最终处于 TransferSrcOptimal。
         BlitVulkanImageResource(src.Image, src.Format, src.CurrentLayout,
             src.Width, src.Height, (uint)src.SubresourceIndex, dstImage);
+        // 与命令录制同步更新托管侧布局：Present 由 _gate 串行，后续 Present 的命令按队列提交序
+        // 排在本命令缓冲之后，届时以 TransferSrcOptimal 为旧布局录制屏障与 GPU 实际布局一致。
+        // 同一资源若被其它队列或渲染器并发使用，调用方须自行建立跨队列同步并串行化布局访问。
+        src.UpdateCurrentLayout(ImageLayout.TransferSrcOptimal);
     }
 
     /// <summary>

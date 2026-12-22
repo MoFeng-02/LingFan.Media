@@ -10,8 +10,9 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
 
     /// <summary>记录 GPU 纹理帧到共享离屏表面的拷贝（vkCmdCopyImage）。返回是否成功记录。</summary>
     /// <remarks>
-    /// 源图像由生产者交付（<see cref="VulkanImageResource.CurrentLayout"/> 为其交付布局，
-    /// 转换器末态通常已是 TransferSrcOptimal）；与共享表面同格式（BGRA8）故直接拷贝，不经着色器。
+    /// 源图像布局取自 <see cref="VulkanImageResource.CurrentLayout"/>；拷贝记录把源图转到
+    /// TransferSrcOptimal 后同步更新资源布局（copy/blit 只读源图，不改变其布局）。
+    /// 与共享表面同格式（BGRA8）故直接拷贝，不经着色器。
     /// </remarks>
     /// <param name="frame">解码侧交付的 Vulkan GPU 纹理帧。</param>
     /// <param name="w">帧宽。</param>
@@ -33,6 +34,9 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             // 解码侧交付的 Vulkan 图像原点在左下，合成器按左上采样——直拷会上下颠倒，故翻转写入。
             CopyToSharedImage(_commandBuffer, frame.Image, frame.CurrentLayout,
                 AccessFlags.TransferWriteBit, PipelineStageFlags.TransferBit, w, h, flipY: true);
+            // CopyToSharedImage 已记录 源布局 -> TransferSrcOptimal 屏障；本命令缓冲执行完成后源图
+            // 处于 TransferSrcOptimal，后续呈现/拷贝据此录制旧布局。
+            frame.UpdateCurrentLayout(ImageLayout.TransferSrcOptimal);
             return true;
         }
         catch (Exception ex)
