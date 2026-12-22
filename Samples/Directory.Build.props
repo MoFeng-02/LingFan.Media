@@ -1,0 +1,23 @@
+<Project>
+
+  <!-- Chain to the repo-root Directory.Build.props so TargetFramework / LangVersion /
+       TreatWarningsAsErrors still apply to every project under Samples. -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <PropertyGroup>
+    <!-- Samples are runnable consumers of the published contracts, never NuGet packages. -->
+    <IsPackable>false</IsPackable>
+
+    <!-- Sample code is not public API surface: do not emit XML doc files. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+
+    <!-- Samples are host applications, not AOT publishing targets; keep the core analyzers
+         focused on the libraries under src/. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/Shared/">
+    <Project Path="Shared/LingFan.Media.Samples.Metrics/LingFan.Media.Samples.Metrics.csproj" />
+    <Project Path="Shared/LingFan.Media.Samples.Bundle/LingFan.Media.Samples.Bundle.csproj" />
+  </Folder>
+  <Folder Name="/Harness/">
+    <Project Path="Harness/LingFan.Media.Samples.Harness/LingFan.Media.Samples.Harness.csproj" />
+  </Folder>
+</Solution>
