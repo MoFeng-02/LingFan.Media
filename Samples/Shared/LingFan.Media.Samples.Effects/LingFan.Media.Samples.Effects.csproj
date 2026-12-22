@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>LingFan.Media.Samples.Effects</RootNamespace>
+    <AssemblyName>LingFan.Media.Samples.Effects</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LingFan.Media.Samples.Bundle\LingFan.Media.Samples.Bundle.csproj" />
+  </ItemGroup>
+
+</Project>

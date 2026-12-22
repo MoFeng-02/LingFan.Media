@@ -1,9 +1,7 @@
-using LingFan.Media.Samples.Bundle;
+namespace LingFan.Media.Samples.Bundle;
 
-namespace LingFan.Media.Samples.Harness;
-
-/// <summary>Locates the FFmpeg shared libraries used by the sample.</summary>
-internal static class FfmpegLocator
+/// <summary>Locates the FFmpeg shared libraries used by samples.</summary>
+public static class FfmpegLocator
 {
     private static readonly string[] CoreComponents = { "avutil", "swresample", "swscale", "avcodec", "avformat" };
 

@@ -1,9 +1,9 @@
 using System.Diagnostics;
 
-namespace LingFan.Media.Samples.Harness;
+namespace LingFan.Media.Samples.Bundle;
 
 /// <summary>Thread-safe peak tracker for process working set and managed heap.</summary>
-internal sealed class PeakTracker
+public sealed class PeakTracker
 {
     private readonly Process _process = Process.GetCurrentProcess();
     private readonly object _gate = new();

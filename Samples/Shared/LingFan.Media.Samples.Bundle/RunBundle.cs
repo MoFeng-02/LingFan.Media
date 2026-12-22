@@ -20,6 +20,9 @@ public sealed class SampledFrameRecord
     /// <summary>Why the frame was sampled: first, even or last.</summary>
     public string Reason { get; set; } = "";
 
+    /// <summary>Optional variant label such as "input" or "output" when the same frame index has several images.</summary>
+    public string? Variant { get; set; }
+
     /// <summary>PNG path relative to the run bundle directory.</summary>
     public string File { get; set; } = "";
 
@@ -100,9 +103,16 @@ public sealed class RunBundle
     public List<LogEventRecord> LogEvents { get; } = new();
 
     /// <summary>Writes a sampled frame PNG and records its metadata.</summary>
-    public void WriteSampleFrame(int frameIndex, TimeSpan pts, TimeSpan duration, string reason, RgbaImage image)
+    /// <param name="frameIndex">Zero-based frame index in delivery order.</param>
+    /// <param name="pts">Presentation timestamp.</param>
+    /// <param name="duration">Frame duration as reported by the backend; may be zero.</param>
+    /// <param name="reason">Sampling reason: first, even or last.</param>
+    /// <param name="image">RGBA32 image to encode.</param>
+    /// <param name="variant">Optional variant label such as "input" or "output".</param>
+    public void WriteSampleFrame(int frameIndex, TimeSpan pts, TimeSpan duration, string reason, RgbaImage image, string? variant = null)
     {
-        string name = $"frame-{frameIndex:D6}_{reason}.png";
+        string suffix = string.IsNullOrEmpty(variant) ? "" : "_" + variant;
+        string name = $"frame-{frameIndex:D6}_{reason}{suffix}.png";
         string path = Path.Combine(FramesDirectory, name);
         PngWriter.EncodeRgba(path, image.Width, image.Height, image.Pixels);
         string sha = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
@@ -112,6 +122,7 @@ public sealed class RunBundle
             PtsMs = pts.TotalMilliseconds,
             DurationMs = duration.TotalMilliseconds,
             Reason = reason,
+            Variant = variant,
             File = "frames/" + name,
             Sha256 = sha,
         });

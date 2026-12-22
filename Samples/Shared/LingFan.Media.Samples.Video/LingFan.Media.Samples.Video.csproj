@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>LingFan.Media.Samples.Video</RootNamespace>
+    <AssemblyName>LingFan.Media.Samples.Video</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LingFan.Media.Samples.Bundle\LingFan.Media.Samples.Bundle.csproj" />
+    <ProjectReference Include="..\..\..\src\Infrastructure\LingFan.Media.Interop\LingFan.Media.Interop.csproj" />
+  </ItemGroup>
+
+</Project>
