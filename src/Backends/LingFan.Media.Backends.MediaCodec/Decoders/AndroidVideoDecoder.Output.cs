@@ -26,8 +26,9 @@ internal sealed partial class AndroidVideoDecoder
         {
             // 排空只并入 FIFO，不消费：此处必须用 DrainInto 而非 DrainOutput，
             // 后者的返回值一旦丢弃就等于每轮白丢一帧（交付帧率恰为解码帧率的一半）。
+            // 待取帧/重排缓冲已达上限时 DrainInto 不再排空，直接交出一帧腾出槽位。
             DrainInto(0);
-            return _pendingFrames.Count > 0 ? _pendingFrames.Dequeue() : null;
+            return _pendingFrames.Count > 0 ? DequeuePendingFrame() : null;
         }
         // Surface 桥接路径必须阻塞等待输出（SurfaceDrainWaitUs）；ByteBuffer/CPU 路径保持 0 非阻塞。
         // 统一 10ms，与 Grafika 官方范式一致（TIMEOUT_USEC=10000）：非阻塞轮询在「输入槽满+输出未就绪」
@@ -44,6 +45,7 @@ internal sealed partial class AndroidVideoDecoder
         if (i < _reorder.Count)
             _reorderCorrections++; // 真正发生了乱序插入（插到了已有帧之前）
         _reorder.Insert(i, frame);
+        TrackFrameBuffered(frame);
         FlushReorder(force: false);
     }
 
@@ -96,30 +98,43 @@ internal sealed partial class AndroidVideoDecoder
         // 且极易在等待途中被上层误判为「已排空」而提前收尾。
         // 双路径共用此 FIFO：DrainInto 也会往这里并入帧，绕过它取帧会打乱交付序。
         if (_pendingFrames.Count > 0)
-            return _pendingFrames.Dequeue();
+            return DequeuePendingFrame();
 
         if (_useAhbFrames)
             return DrainOutputAhb(timeoutUs);
 
         DrainInto(timeoutUs);
-        return _pendingFrames.Count > 0 ? _pendingFrames.Dequeue() : null;
+        return _pendingFrames.Count > 0 ? DequeuePendingFrame() : null;
     }
 
     /// <summary>排空解码器输出，把可用帧全部并入 FIFO，**不消费 FIFO**。
     /// 与 <see cref="DrainOutput"/> 分开是必须的：需要「顺便排空」的调用方若改用
-    /// <see cref="DrainOutput"/>，其返回值会被丢弃，等于每轮白丢一帧。</summary>
-    private void DrainInto(long timeoutUs)
+    /// <see cref="DrainOutput"/>，其返回值会被丢弃，等于每轮白丢一帧。
+    /// 待取帧与重排缓冲合计达到上限即停止排空；返回是否释放或产出了输出缓冲。</summary>
+    private bool DrainInto(long timeoutUs)
     {
+        if (IsFrameBufferFull())
+        {
+            // 待取帧为空而字节上限已由重排缓冲占满时，先按序强制释放重排帧，避免无法交付而停滞。
+            if (_pendingFrames.Count == 0 && _reorder.Count > 0)
+                FlushReorder(force: true);
+            return false;
+        }
+
         if (_useAhbFrames)
         {
             if (DrainOutputAhb(timeoutUs) is { } ahb)
-                _pendingFrames.Enqueue(ahb);
-            return;
+            {
+                EnqueuePendingFrame(ahb);
+                return true;
+            }
+            return false;
         }
 
+        bool progressed = false;
         _drainCalls++;
         int dequeuedThisCall = 0;
-        while (true)
+        while (!IsFrameBufferFull())
         {
             var info = new AndroidMediaCodec.BufferInfo();
             int idx = _codec!.DequeueOutputBuffer(info, timeoutUs);
@@ -129,20 +144,23 @@ internal sealed partial class AndroidVideoDecoder
                 _outputFormat?.Dispose();
                 _outputFormat = _codec.OutputFormat;
                 ReadOutputFormat(_outputFormat);
+                progressed = true;
                 continue;
             }
-            if (idx == InfoOutputBuffersChanged) continue;
+            if (idx == InfoOutputBuffersChanged) { progressed = true; continue; }
             if (idx < 0) { _drainTryAgain++; break; }
 
             if (((int)info.Flags & FlagEndOfStream) != 0)
             {
                 _codec.ReleaseOutputBuffer(idx, false);
                 _eosOutputSeen = true; // DRAIN 完成判据：此后 FIFO 排尽即无更多帧
+                progressed = true;
                 break;
             }
             if (info.Size <= 0)
             {
                 _codec.ReleaseOutputBuffer(idx, false);
+                progressed = true;
                 continue;
             }
 
@@ -152,6 +170,7 @@ internal sealed partial class AndroidVideoDecoder
             if (image is null)
             {
                 _codec.ReleaseOutputBuffer(idx, false);
+                progressed = true;
                 continue;
             }
             VideoFrame? frame;
@@ -175,7 +194,7 @@ internal sealed partial class AndroidVideoDecoder
                 }
                 _codec.ReleaseOutputBuffer(idx, false);
             }
-            if (frame is null) continue;
+            if (frame is null) { progressed = true; continue; }
 
             // pts 单调性哨兵：MediaCodec 契约要求按呈现序输出，若解码器实际按解码序（B 帧重排）
             // 吐帧，队首会变成一个远未来的 pts，管线据此「等待」而把其后所有帧堵死（队头阻塞），
@@ -199,6 +218,7 @@ internal sealed partial class AndroidVideoDecoder
             _framesProduced++;
             _drainDequeued++;
             PushFrameOrdered(frame);
+            progressed = true;
 
             // 单轮预算：开播期解码器积压时，无上限的排空会把全部就绪帧一次性灌进 _pendingFrames，
             // 使 in-flight 帧数远超帧池每桶容量（maxArraysPerBucket=16）。超额帧每帧都要新分配
@@ -219,6 +239,8 @@ internal sealed partial class AndroidVideoDecoder
                 _drainCalls, _drainDequeued, _drainTryAgain, _inputQueued, _framesProduced, _ptsRegressions,
                 _reorder.Count, _reorderCorrections, _pendingInput.Count,
                 _postDrainFed, _postDrainCalls, _inputDequeueBlocked, _releaseGaps);
+
+        return progressed;
     }
 
     /// <summary>排空解码器输出（GLES 桥接零拷贝路径）：dequeueOutputBuffer -> ReleaseOutputBuffer(render:true)

@@ -17,7 +17,9 @@ namespace LingFan.Media.Platforms;
 /// </list>
 /// <para>范围：<see cref="CreateHardwareDecoder"/> 和 <see cref="GetGPUContext"/> 是未实现的工厂接缝（抛出 <see cref="NotSupportedException"/>）。
 /// 实际可用的硬解 / GPU 互操作由各平台后端提供（Windows D3D11VA、Linux VAAPI、macOS/iOS VideoToolbox、Android MediaCodec），不经本接口；
-/// <see cref="SupportsHardwareDecode"/>/<see cref="SupportsGPUInterop"/> 表示相应后端路径可用，与工厂接缝是否实现无关。</para>
+/// <see cref="SupportsHardwareDecode"/>/<see cref="SupportsGPUInterop"/> 表示相应后端路径已接入，与工厂接缝是否实现无关。
+/// 能力属性是平台级路径声明，不代表当前设备、会话配置或单帧结果：会话是否实际使用硬解以 <see cref="IVideoDecoder.IsHardwareAccelerated"/> 为准，
+/// 零拷贝路径在设备、渲染器或配置不满足条件时可回落到 CPU 拷贝。</para>
 /// <para>AOT 兼容：接口定义无反射，实现为 sealed 类。</para>
 /// </remarks>
 public interface IPlatformServices
@@ -25,10 +27,10 @@ public interface IPlatformServices
     /// <summary>当前平台。</summary>
     OSPlatform Platform { get; }
 
-    /// <summary>是否支持硬件解码。</summary>
+    /// <summary>是否支持硬件解码。表示当前平台已接入可用的硬件解码后端路径，不表示每个会话都实际使用硬解。</summary>
     bool SupportsHardwareDecode { get; }
 
-    /// <summary>是否支持 GPU 互操作（跨 API 资源共享）。</summary>
+    /// <summary>是否支持 GPU 互操作（跨 API 资源共享）。表示当前平台已接入解码输出到 GPU 渲染的零拷贝或共享资源路径，不表示具体设备或每一帧都走该路径。</summary>
     bool SupportsGPUInterop { get; }
 
     /// <summary>

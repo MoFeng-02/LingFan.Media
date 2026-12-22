@@ -101,6 +101,7 @@ public sealed class PlayerNativeTests
         await using IMediaPlayer player = _fixture.CreatePlayer();
 
         int errors = 0;
+        bool seekRequested = false;
         bool afterSeek = false;
         double maxPtsBeforeSeek = 0;
         double minPtsAfterSeek = double.MaxValue;
@@ -118,13 +119,16 @@ public sealed class PlayerNativeTests
         player.VideoFrameAvailable += frame =>
         {
             double pts = frame.Timestamp.TotalSeconds;
-            if (Volatile.Read(ref afterSeek))
+            // 定位恢复后管线线程可先于调用方置位 afterSeek 交付新时间线帧；定位期间旧时间线帧
+            // 可能仍在途（pts 接近 0），不纳入两侧统计。以定位目标前的 8 秒界区分在途帧归属。
+            if (Volatile.Read(ref afterSeek)
+                || (Volatile.Read(ref seekRequested) && pts >= 8.0))
             {
                 Interlocked.Increment(ref framesAfterSeek);
                 Interlocked.Exchange(ref minPtsAfterSeek, Math.Min(Volatile.Read(ref minPtsAfterSeek), pts));
                 Interlocked.Exchange(ref maxPtsAfterSeek, Math.Max(Volatile.Read(ref maxPtsAfterSeek), pts));
             }
-            else
+            else if (!Volatile.Read(ref seekRequested))
             {
                 Interlocked.Exchange(ref maxPtsBeforeSeek, Math.Max(Volatile.Read(ref maxPtsBeforeSeek), pts));
             }
@@ -137,6 +141,7 @@ public sealed class PlayerNativeTests
         Task started = await Task.WhenAny(firstFrame.Task, Task.Delay(TimeSpan.FromSeconds(20), ct));
         started.Should().BeSameAs(firstFrame.Task, "实时播放应在 20 秒内交付首帧");
 
+        Volatile.Write(ref seekRequested, true);
         await player.SeekAsync(TimeSpan.FromSeconds(9), ct);
         Volatile.Write(ref afterSeek, true);
 

@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 
+using LingFan.Media.Apple.Shared;
 using LingFan.Media.Outputs.Shared.Pcm;
 
 namespace LingFan.Media.Outputs.AppleAudioUnit;
@@ -125,7 +126,7 @@ public sealed unsafe partial class AudioUnitEngine
     /// 回调内任何托管异常都会穿透原生边界致 SIGABRT——全体 try/catch 兜底（实时线程绝不让异常逃逸）。</remarks>
     [UnmanagedCallersOnly]
     private static int RenderCallback(IntPtr refCon, IntPtr ioActionFlags, IntPtr inTimeStamp,
-        uint inBusNumber, uint inNumberFrames, AudioBufferList* ioData)
+        uint inBusNumber, uint inNumberFrames, AppleRuntime.AudioBufferList* ioData)
     {
         try
         {
@@ -139,21 +140,21 @@ public sealed unsafe partial class AudioUnitEngine
         }
     }
 
-    private static unsafe int RenderCallbackCore(IntPtr refCon, uint inNumberFrames, AudioBufferList* ioData)
+    private static unsafe int RenderCallbackCore(IntPtr refCon, uint inNumberFrames, AppleRuntime.AudioBufferList* ioData)
     {
         if (ioData == null)
             return NoErr;
 
         var engine = GCHandle.FromIntPtr(refCon).Target as AudioUnitEngine;
-        AudioBuffer* buffers = &ioData->Buffer0;
+        AppleRuntime.AudioBuffer* buffers = &ioData->mBuffers;
 
-        for (uint i = 0; i < ioData->NumberBuffers; i++)
+        for (uint i = 0; i < ioData->mNumberBuffers; i++)
         {
-            AudioBuffer* buf = buffers + i;
-            if (buf->Data == IntPtr.Zero || buf->DataByteSize == 0)
+            AppleRuntime.AudioBuffer* buf = buffers + i;
+            if (buf->mData == IntPtr.Zero || buf->mDataByteSize == 0)
                 continue;
 
-            var dst = new Span<byte>((void*)buf->Data, (int)buf->DataByteSize);
+            var dst = new Span<byte>((void*)buf->mData, (int)buf->mDataByteSize);
             int copied = 0;
 
             if (engine is not null && !engine._disposed)

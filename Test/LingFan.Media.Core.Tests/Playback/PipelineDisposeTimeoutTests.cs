@@ -67,7 +67,7 @@ public sealed class PipelineDisposeTimeoutTests
         int faulted = 0;
         pipeline.Faulted += (_, _) => Interlocked.Increment(ref faulted);
 
-        await pipeline.StartAsync();
+        await pipeline.StartAsync(TestContext.Current.CancellationToken);
         await WaitUntilAsync(() => decoder.Entered);
 
         pipeline.Dispose();

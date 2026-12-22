@@ -10,8 +10,10 @@ namespace LingFan.Media.Renderers.Vulkan;
 /// <remarks>
 /// <para>DI 生命周期：Singleton 工厂。持有共享的 <c>VkInstance</c>、
 /// <c>VkPhysicalDevice</c>、<c>VkDevice</c>、<c>VkQueue</c>；
-/// <see cref="Create"/> 返回<b>缓存单例</b> <see cref="VulkanRenderer"/>
-/// （共享 GPU Device，与 D3D11RendererFactory 模式一致）。</para>
+/// <see cref="Create"/> 每次返回<b>新的</b> <see cref="VulkanRenderer"/> 实例
+/// （共享 GPU Device，独立 SwapChain；与 D3D11RendererFactory 模式一致）。</para>
+/// <para><b>实例所有权</b>：每个渲染器实例归调用方（Core 播放器或 UI Presenter）所有，
+/// 由调用方 Detach 与 Dispose；工厂只持有共享设备，并在自身 Dispose 时释放设备。</para>
 /// <para>Vulkan 是跨平台 API（Windows / Linux / Android；macOS/iOS 经 MoltenVK 覆盖——
 /// 仅引入 MoltenVK 让 Vulkan 后端在 Apple 平台初始化/跑 SwapChain，无空域零拷贝上屏属第二类，待 Apple 合成栈落地）。
 /// Surface 创建用 Vulkan 自己的 WSI 扩展（Win32 / Android / Metal），不需要平台互操作文件。</para>
@@ -27,7 +29,6 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<VulkanRendererFactory> _logger;
     private readonly object _deviceLock = new();
-    private readonly object _singletonLock = new();
 
     // 共享 Vulkan 资源（Singleton，由本工厂管理生命周期）
     private Instance _instance;
@@ -64,11 +65,10 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
     // 无锁快路径发布哨兵（volatile，最后赋值，保证其余字段写入全部可见）
     private volatile bool _deviceReady;
 
-    private VulkanRenderer? _singleton;
     private bool _disposed;
 
     /// <summary>软帧缩放模式（契约层 <see cref="AspectRatioMode"/>）。默认 <see cref="AspectRatioMode.Uniform"/>（信箱）。</summary>
-    /// <remarks>创建渲染器单例时透传至其实例；运行时改此值对缓存单例立即生效。</remarks>
+    /// <remarks>创建渲染器时透传至新实例；运行时改此值只影响之后创建的渲染器。</remarks>
     public AspectRatioMode ScaleMode { get; set; } = AspectRatioMode.Uniform;
 
     /// <summary>
@@ -163,18 +163,12 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDeviceCreated();
-        lock (_singletonLock)
+        return new VulkanRenderer(
+            _instance, _physicalDevice, _device, _queue, _queueFamilyIndex,
+            _loggerFactory.CreateLogger<VulkanRenderer>())
         {
-            if (_singleton is null || _singleton.IsDisposed)
-            {
-                _singleton = new VulkanRenderer(
-                    _instance, _physicalDevice, _device, _queue, _queueFamilyIndex,
-                    _loggerFactory.CreateLogger<VulkanRenderer>());
-                _singleton.ScaleMode = this.ScaleMode;
-                _logger.LogDebug("Vulkan 渲染器单例已创建（ScaleMode={ScaleMode}）", this.ScaleMode);
-            }
-            return _singleton;
-        }
+            ScaleMode = this.ScaleMode
+        };
     }
 
     /// <summary>
@@ -195,7 +189,7 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
     // 队列族查找 / 物理设备身份 / 设备名读取统一走 GPUShare.Vulkan 的 VulkanDeviceSelector（选卡与身份查询唯一实现）。
 
     /// <summary>
-    /// 释放共享 Vulkan 设备、实例与缓存的渲染器单例。
+    /// 释放共享 Vulkan 设备与实例。渲染器实例由各自调用方释放。
     /// </summary>
     /// <remarks>
     /// 已知限制：无 finalizer 兜底。Vulkan 原生资源（VkInstance/VkDevice）不使用 SafeHandle 封装，
@@ -206,9 +200,6 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
     {
         if (_disposed) return;
         _disposed = true;
-
-        _singleton?.Dispose();
-        _singleton = null;
 
         if (_device.Handle != 0)
         {

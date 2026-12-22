@@ -34,7 +34,9 @@ Platform Service Responsibilities:
 
 Range: `CreateHardwareDecoder` and `GetGPUContext` are unrealized factory seams (thrown `NotSupportedException`).
 Actual hardware decoding/GPU interoperability is provided by the backend of each platform (Windows D3D11VA, Linux VAAPI, macOS/iOS VideoToolbox, Android MediaCodec), without going through this interface;
-`SupportsHardwareDecode`/`SupportsGPUInterop` indicate that the corresponding backend path is available and is unrelated to whether the factory seams are implemented.
+`SupportsHardwareDecode`/`SupportsGPUInterop` indicate that the corresponding backend path has been connected, regardless of whether the factory seams are realized.
+Capability attributes are platform-level path declarations and do not represent the current device, session configuration, or single frame result. Whether the session actually uses hardware decryption is based on `IsHardwareAccelerated`.
+zero-copy paths can fall back to CPU copy when the device, renderer, or configuration does not meet the conditions.
 
 AOT compatibility: interface definitions are non-reflective, implemented as sealed classes.
 
@@ -54,7 +56,7 @@ Current platform.
 bool SupportsHardwareDecode { get; }
 ```
 
-Whether hardware decoding is supported.
+Whether hardware decoding is supported. Indicates that the current platform has connected to available hardware decoding backend paths, but does not mean that every session actually uses hardware decoding.
 
 ### SupportsGPUInterop
 
@@ -62,7 +64,7 @@ Whether hardware decoding is supported.
 bool SupportsGPUInterop { get; }
 ```
 
-Whether GPU interoperability is supported (resource sharing across APIs).
+Whether GPU interoperability is supported (resource sharing across APIs). Indicates that the current platform has connected to zero-copy or shared resource paths for decoding output to GPU rendering, but does not indicate that specific devices or frames follow this path.
 
 ### CreateHardwareDecoder
 

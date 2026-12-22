@@ -6,6 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\Apple\LingFan.Media.Apple.Shared\LingFan.Media.Apple.Shared.csproj" />
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Composition\LingFan.Media.Composition.csproj" />
     <ProjectReference Include="..\LingFan.Media.Outputs.Shared\LingFan.Media.Outputs.Shared.csproj" />

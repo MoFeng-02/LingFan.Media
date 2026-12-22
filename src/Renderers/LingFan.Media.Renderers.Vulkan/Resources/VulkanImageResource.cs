@@ -12,6 +12,8 @@ namespace LingFan.Media.Renderers.Vulkan;
 /// <see cref="Dispose"/> 等价于释放创建者那份引用（幂等）。</para>
 /// <para><b>寿命钉扎</b>：导入源若携带 LifetimeOwner（如 VAAPI 克隆帧钉住 VA surface），
 /// 挂接在本资源寿命上，计数归零、Vulkan 资源销毁后一并释放，源缓冲方可回池。</para>
+/// <para><b>布局跟踪</b>：<see cref="CurrentLayout"/> 以原子状态记录图像最近一次已记录的布局；
+/// 渲染器与共享表面拷贝在记录布局转换后更新它，使同一资源重复呈现时以真实布局作为旧布局。</para>
 /// <para><b>异步策略</b>：<see cref="Dispose"/> 为同步（native 分类）——Vulkan 资源释放是同步原生调用，无 I/O await。</para>
 /// <para>AOT 兼容：sealed 类，无反射、无 Silk.NET 运行期依赖（销毁走 <c>VulkanNative</c> 零反射绑定）。</para>
 /// </remarks>
@@ -20,7 +22,7 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     private readonly Device _device;
     private readonly Image _image;
     private readonly DeviceMemory _memory;
-    private readonly ImageLayout _currentLayout;
+    private readonly ImageLayoutState _currentLayout;
     private readonly int _subresourceIndex;
     // GPU->CPU 回读桥（由生产者注入；Android Skia 合成路径经 staging buffer 回读上屏）。
     // null = 生产者未提供（Windows/Linux 导入路径），ReadbackToCpu 按零拷贝路径约定抛 NotSupported。
@@ -75,11 +77,23 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     public DeviceMemory Memory => _memory;
 
     /// <summary>
-    /// 当前图像布局。生产者交付图像时应设置其交付时的布局；
-    /// <see cref="VulkanRenderer"/> 在零拷贝 Present 时会将其转换到
-    /// <c>TransferSrcOptimal</c> 再 blit/copy 到 SwapChain。默认 <c>TransferSrcOptimal</c>。
+    /// 当前图像布局的原子快照。构造时为生产者交付布局；渲染器 Present 或共享表面拷贝
+    /// 记录布局转换后更新为转换后的布局（Present 路径为 <c>TransferSrcOptimal</c>），
+    /// 供同一资源的后续呈现以真实布局作为旧布局。默认 <c>TransferSrcOptimal</c>。
     /// </summary>
-    public ImageLayout CurrentLayout => _currentLayout;
+    /// <remarks>
+    /// 可跨线程读取；写入发生在记录布局转换的渲染线程。共享引用（<see cref="TryRetain"/> 或
+    /// 帧克隆）指向同一实例，因此看到同一布局状态。本属性只反映托管侧已记录的布局，
+    /// 不替代跨队列同步。
+    /// </remarks>
+    public ImageLayout CurrentLayout => _currentLayout.Current;
+
+    /// <summary>
+    /// 把托管侧记录的当前布局更新为 <paramref name="layout"/>（原子写入）。
+    /// 调用方须保证已记录对应的布局转换命令，且后续使用按队列提交序排在该命令之后。
+    /// </summary>
+    /// <param name="layout">命令缓冲执行完成后图像的最终布局。</param>
+    internal void UpdateCurrentLayout(ImageLayout layout) => _currentLayout.Set(layout);
 
     /// <summary>
     /// 初始化 <see cref="VulkanImageResource"/> 的新实例。
@@ -91,7 +105,7 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     /// <param name="height">图像高度。</param>
     /// <param name="format">像素格式。</param>
     /// <param name="subresourceIndex">子资源 / 切片索引（D3D11 纹理数组时为数组索引）。</param>
-    /// <param name="currentLayout">当前图像布局（交付时）。</param>
+    /// <param name="currentLayout">初始图像布局（交付时）；后续布局转换经 <see cref="UpdateCurrentLayout"/> 更新。</param>
     /// <param name="readback">GPU->CPU 回读委托（由创建本资源的生产者注入，如 Android AHB 路径）；缺省 null。</param>
     /// <param name="lifetimeOwner">导入源寿命钉扎所有者（可空，所有权转移给本实例；计数归零释放时一并 Dispose）。</param>
     public VulkanImageResource(Device device, Image image, DeviceMemory memory, int width, int height, PixelFormat format, int subresourceIndex = 0, ImageLayout currentLayout = ImageLayout.TransferSrcOptimal, Func<VulkanImageResource, GpuTextureReadback>? readback = null, IDisposable? lifetimeOwner = null)
@@ -103,7 +117,7 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
         Height = height;
         Format = format;
         _subresourceIndex = subresourceIndex;
-        _currentLayout = currentLayout;
+        _currentLayout = new ImageLayoutState(currentLayout);
         _readback = readback;
         _lifetimeOwner = lifetimeOwner;
     }

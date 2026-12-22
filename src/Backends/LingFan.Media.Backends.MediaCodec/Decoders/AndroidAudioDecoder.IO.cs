@@ -5,8 +5,8 @@ using AndroidMediaCodec = Android.Media.MediaCodec;
 
 namespace LingFan.Media.Backends.MediaCodec.Decoders;
 
-// AndroidAudioDecoder 的 解码输入输出（DecodeAsync/FlushAsync/Reset/FeedInput/ReadOutput/DrainOutput/ReadOutputParams） 职责段（部分类，由 AndroidAudioDecoder.cs 按职责拆分，编译期等价）。
-// 字段/ctor/Initialize 在主文件。
+// AndroidAudioDecoder 的 解码输入输出（DecodeAsync/FlushAsync/Reset/ReadOutput/DrainOutput/ReadOutputParams） 职责段（部分类，由 AndroidAudioDecoder.cs 按职责拆分，编译期等价）。
+// 队列上限、喂入与排空见 AndroidAudioDecoder.Queue.cs；字段/ctor/Initialize 在主文件。
 internal sealed partial class AndroidAudioDecoder
 {
     /// <inheritdoc/>
@@ -14,6 +14,7 @@ internal sealed partial class AndroidAudioDecoder
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureInitialized();
+        if (_feedError is not null) throw _feedError;
 
         if (packet is null) return new ValueTask<AudioFrame?>(ReadOutput());
 
@@ -24,11 +25,76 @@ internal sealed partial class AndroidAudioDecoder
             _logger.LogTrace("[ANDROID-AUD] 收包 #{Count} size={Size} pts={Pts:g}", _packetsFed, packet.Data.Length, packet.Timestamp);
         _packetsFed++;
 
+        // 单包先于复制校验：超过已观测输入缓冲容量或待喂队列字节上限的包是不可恢复的媒体数据错误。
+        ValidateIncomingPacket(packet.Data.Length);
+
         // 包所有权归调用方：Core 在 DecodeAsync 返回后立即释放原包。
         // 跨调用保留的必须是独立副本，绝不持有调用方包或其原生数据视图。
-        _pendingInput.Enqueue(CopyPacket(packet));
-        FeedInput();
-        return new ValueTask<AudioFrame?>(ReadOutput());
+        var copy = CopyPacket(packet);
+        AudioFrame? reserved = null;
+        try
+        {
+            long stallStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            while (true)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                if (_feedError is not null) throw _feedError;
+
+                // 先尽量把已有待喂包送入输入槽，腾出待喂队列容量。
+                FeedInput(0);
+                bool movedDeferred = TryDrainDeferredInput();
+
+                if (_deferredInput is null)
+                {
+                    if (TryEnqueueInput(copy))
+                    {
+                        copy = null;
+                    }
+                    else
+                    {
+                        // 队列满：新包进入单包交接槽，总存储仍受上限约束。
+                        _deferredInput = copy;
+                        copy = null;
+                    }
+                }
+                else if (TryEnqueueInput(copy))
+                {
+                    copy = null;
+                }
+
+                if (copy is null)
+                {
+                    // 新包已拷入自有存储（待喂队列或交接槽）：返回至多一帧给调用方。
+                    FeedInput(0);
+                    AudioFrame? frame = reserved ?? ReadOutput();
+                    return new ValueTask<AudioFrame?>(frame);
+                }
+
+                // 待喂队列与交接槽都满：驱动解码器推进以腾出容量，不丢包。
+                // 待取帧队列满时先保留队首帧，腾出一个槽位继续排空输出、归还解码器缓冲。
+                bool tookReserved = false;
+                if (reserved is null && IsPendingFrameFull() && _pendingFrames.Count > 0)
+                {
+                    reserved = DequeuePendingFrame();
+                    tookReserved = true;
+                }
+
+                bool progressed = DrainInto(ProgressWaitUs);
+                progressed |= FeedInput(InputWaitUs);
+                movedDeferred |= TryDrainDeferredInput();
+
+                if (progressed || movedDeferred || tookReserved)
+                    stallStart = System.Diagnostics.Stopwatch.GetTimestamp();
+                else if (System.Diagnostics.Stopwatch.GetElapsedTime(stallStart) >= StallTimeout)
+                    throw CreateStallException();
+            }
+        }
+        catch
+        {
+            copy?.Dispose();
+            reserved?.Dispose();
+            throw;
+        }
     }
 
     /// <summary>把调用方包拷为解码器自有副本（托管数据、无原生所有者）：
@@ -41,17 +107,28 @@ internal sealed partial class AndroidAudioDecoder
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureInitialized();
+        if (_feedError is not null) throw _feedError;
 
-        // 先排空待喂入队列
-        FeedInput();
+        // 先排空待喂入队列（含交接槽）。
+        FeedInput(0);
+        TryDrainDeferredInput();
 
         // EOS 入队：输入槽满时先排空输出（释放输出->解码器消费输入->槽释放），带重试。
         // 单次尝试即放弃会让槽满时的 EOS 永远入不了队，尾段帧滞留在解码器。
+        // 待喂队列未排空前不入 EOS，否则剩余包永远进不了解码器。
         if (!_eosQueued)
         {
             for (int attempt = 0; attempt < 16 && !_eosQueued; attempt++)
             {
-                FeedInput();
+                FeedInput(0);
+                TryDrainDeferredInput();
+                if (_pendingInput.Count > 0 || _deferredInput is not null)
+                {
+                    // 只排空入队、不消费 FIFO：产出的帧留给下方 DrainOutput 按序交出，不丢弃。
+                    DrainInto(5_000);
+                    continue;
+                }
+
                 int inIdx = _codec!.DequeueInputBuffer(2_000);
                 if (inIdx >= 0)
                 {
@@ -59,7 +136,7 @@ internal sealed partial class AndroidAudioDecoder
                     _eosQueued = true;
                     break;
                 }
-                _ = DrainOutput(5_000); // 排空输出解锁解码器（产帧入 FIFO）
+                DrainInto(5_000); // 排空输出解锁解码器（产帧入有界 FIFO）
             }
         }
 
@@ -73,143 +150,28 @@ internal sealed partial class AndroidAudioDecoder
         _codec.Flush();
         _eosQueued = false;
         _eosOutputSeen = false;
+        _feedError = null;
+        _deferredInput?.Dispose();
+        _deferredInput = null;
         while (_pendingInput.Count > 0) _pendingInput.Dequeue().Dispose();
         while (_pendingFrames.Count > 0) _pendingFrames.Dequeue().Dispose();
         _pendingInput.Clear();
         _pendingFrames.Clear();
-    }
-
-    /// <summary>尽可能把待喂入包拷入解码器输入槽。</summary>
-    private void FeedInput()
-    {
-        while (_pendingInput.Count > 0)
-        {
-            int idx = _codec!.DequeueInputBuffer(0);
-            if (idx < 0)
-            {
-                // 暂无输入槽，保留包待下次。计数并限频告警：若此处长期阻塞，就会表现为
-                // 「解码器收了包却不产帧 -> 主时钟停摆 -> 静音」，必须有可见性。
-                _inputBlocked++;
-                if (_inputBlocked == 1 || (_inputBlocked % 512) == 0)
-                    _logger.LogWarning("[ANDROID-AUD] 输入槽满，喂入被阻（待喂={Pending}, 累计阻={Blk}, 已喂={Fed}）",
-                        _pendingInput.Count, _inputBlocked, _inputQueued);
-                break;
-            }
-
-            ByteBuffer? buf = _codec.GetInputBuffer(idx);
-            if (buf is null)
-            {
-                // 先判空再出队：包保留在队首等待下次重试，任何分支都不得静默丢包。
-                _inputBufferNull++;
-                if (_inputBufferNull <= 8)
-                    _logger.LogWarning(
-                        "[ANDROID-AUD] GetInputBuffer({Idx}) 返回 null（共 {N} 次），保留该包待下次重试（绝不静默丢包）",
-                        idx, _inputBufferNull);
-                break;
-            }
-
-            // 先 Peek 不 Dequeue：只有确认能安全喂入才出队（先 Dequeue 再校验会让异常分支里的包在 finally 中被 Dispose 掉且无日志）。
-            var pkt = _pendingInput.Peek();
-
-            // 装不下就必须整包跳过、绝不能截断喂入：截断的 AAC 帧会让解码器解出残缺或错位的 PCM。
-            if (buf.Remaining() < pkt.Data.Length)
-            {
-                _inputTruncated++;
-                if (_inputTruncated <= 8)
-                    _logger.LogWarning(
-                        "[ANDROID-AUD] 输入 buffer 容量({Cap})小于包大小({Len})，跳过整包（绝不截断喂入，避免解码错位）",
-                        buf.Remaining(), pkt.Data.Length);
-                _pendingInput.Dequeue();
-                pkt.Dispose();
-                continue;
-            }
-
-            _pendingInput.Dequeue();
-            try
-            {
-                int len = pkt.Data.Length;
-                var mem = pkt.Data;
-                if (MemoryMarshal.TryGetArray(mem, out ArraySegment<byte> seg) && seg.Array is not null)
-                    buf.Put(seg.Array, seg.Offset, len);
-                else
-                    buf.Put(mem.ToArray(), 0, len);
-
-                long ptsUs = pkt.Timestamp.Ticks > 0 ? pkt.Timestamp.Ticks / 10 : 0;
-                _codec.QueueInputBuffer(idx, 0, len, ptsUs, (MediaCodecBufferFlags)0);
-                _inputQueued++;
-            }
-            finally
-            {
-                pkt.Dispose();
-            }
-        }
+        _pendingInputBytes = 0;
+        _pendingFrameBytes = 0;
     }
 
     private AudioFrame? ReadOutput()
     {
-        if (_pendingFrames.Count > 0) return _pendingFrames.Dequeue();
-        return DrainOutput(0);
+        if (_pendingFrames.Count > 0) return DequeuePendingFrame();
+        DrainInto(ProgressWaitUs);
+        return _pendingFrames.Count > 0 ? DequeuePendingFrame() : null;
     }
 
     private AudioFrame? DrainOutput(long timeoutUs)
     {
-        _drainCalls++;
-        // 规范：dequeue 用阻塞超时。非阻塞（0）会被解码器视为「当前无输出就绪」而恒返回 TRY_AGAIN，
-        // 打断帧/采样交付（AAC 软解亦受影响）。与视频 Surface 路径同构，给一个正阻塞预算。
-        if (timeoutUs <= 0) timeoutUs = 5_000;
-        while (true)
-        {
-            var info = new AndroidMediaCodec.BufferInfo();
-            int idx = _codec!.DequeueOutputBuffer(info, timeoutUs);
-            if (idx == InfoTryAgainLater) { _drainTryAgain++; break; }
-            if (idx == InfoOutputFormatChanged)
-            {
-                // 音频采样率/声道可能随流变化；重新读取输出格式（无参重载为 OutputFormat 属性）
-                using var outFmt = _codec.OutputFormat;
-                ReadOutputParams(outFmt);
-                continue;
-            }
-            if (idx == InfoOutputBuffersChanged) continue;
-            if (idx < 0) { _drainTryAgain++; break; }
-
-            if (((int)info.Flags & FlagEndOfStream) != 0)
-            {
-                _codec.ReleaseOutputBuffer(idx, false);
-                _eosOutputSeen = true; // DRAIN 完成判据
-                break;
-            }
-
-            // 0 字节 buffer 仅承载 EOS/标记，无有效 PCM，丢弃
-            if (info.Size <= 0)
-            {
-                _codec.ReleaseOutputBuffer(idx, false);
-                continue;
-            }
-
-            AudioFrame frame;
-            try
-            {
-                frame = ExtractFrame(idx, info);
-            }
-            finally
-            {
-                // 输出缓冲必须无条件归还：ExtractFrame 抛异常时若漏掉归还，该索引会被计入
-                // client-held buffer，累计到上限后解码器不再产出任何输出。
-                _codec.ReleaseOutputBuffer(idx, false);
-            }
-            _drainProduced++;
-            _pendingFrames.Enqueue(frame);
-        }
-
-        // 周期性诊断（定位 audio 是否同样 dequeue 恒 TRY_AGAIN）。
-        // Trace 级：音频线程为实时线程，周期性 Information 写 logcat（双 provider）可达数十 ms，
-        // 会周期性延迟 Submit -> 设备欠载（音频咔哒 + 主时钟停走），调高日志级别即可查看。
-        if ((_drainCalls % LogInterval) == 0)
-            _logger.LogTrace(
-                "[ANDROID-AUD] 诊断: 排空={Calls} tryAgain={Try} 累计产帧={Frames} 喂入={Fed} 阻塞={Blk} 待喂={Pending}",
-                _drainCalls, _drainTryAgain, _drainProduced, _inputQueued, _inputBlocked, _pendingInput.Count);
-
-        return _pendingFrames.Count > 0 ? _pendingFrames.Dequeue() : null;
+        DrainInto(timeoutUs);
+        return _pendingFrames.Count > 0 ? DequeuePendingFrame() : null;
     }
 
     private void ReadOutputParams(MediaFormat outFmt)

@@ -11,8 +11,9 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// </summary>
 /// <remarks>
 /// <para><b>异步策略</b>：<see cref="DecodeAsync"/> / <see cref="FlushAsync"/> 为热路径，内部同步托管调用，
-/// 返回 <see cref="ValueTask.FromResult{TResult}"/>。</para>
-/// <para><b>解码循环</b>：<c>_pendingInput</c> + <c>_pendingFrames</c> FIFO；单包解出 0/1 帧。</para>
+/// 返回 <see cref="ValueTask.FromResult{TResult}"/>；队列满时在有界预算内驱动解码推进，不做无界等待。</para>
+/// <para><b>解码循环</b>：<c>_pendingInput</c> + <c>_pendingFrames</c> FIFO，均有明确上限；单包解出 0/1 帧。
+/// 内部队列满时 <see cref="DecodeAsync"/> 继续喂入/排空并返回至多一帧；长时间零进展抛异常交由管线上报故障。</para>
 /// <para><b>输出 PCM</b>：ByteBuffer 模式直接吐解码后 PCM；采样格式由输出格式 <c>pcm-encoding</c> 决定
 /// （16-bit / float / 32-bit -> S16/F32/S32）。8-bit 与 24-bit 打包（3 字节/样本）无对应枚举，
 /// 直接抛 <see cref="NotSupportedException"/>。</para>
@@ -26,6 +27,11 @@ internal sealed partial class AndroidAudioDecoder : IAudioDecoder
     private AndroidMediaCodec? _codec;
     private readonly Queue<MediaPacket> _pendingInput = new();
     private readonly Queue<AudioFrame> _pendingFrames = new();
+    private MediaPacket? _deferredInput;   // 待喂队列满时接收的单个交接包（总上界为队列上限 + 1）
+    private long _pendingInputBytes;
+    private long _pendingFrameBytes;
+    private int _inputBufferCapacity;      // 已观测到的输入缓冲最小容量（字节），用于入队前校验单包大小
+    private Exception? _feedError;         // 不可恢复的喂入/停滞故障：锁存后每次调用都抛出，Reset 清除
 
     private AudioCodec _codecType = AudioCodec.Unknown;
     private AudioSettings _settings = null!;
@@ -49,7 +55,6 @@ internal sealed partial class AndroidAudioDecoder : IAudioDecoder
     // 喂入侧可见性：输入槽阻塞与已喂入计数（诊断「解码器吃包不吐帧」还是「根本喂不进」）。
     private long _inputQueued, _inputBlocked;
     private long _inputBufferNull; // GetInputBuffer 返回 null 的次数（异常，包保留重试）
-    private long _inputTruncated;  // 输入槽装不下整包而被跳过的包数（绝不截断喂入）
     private bool _eosQueued;     // EOS 已入队（FlushAsync 重试语义，Reset 清零）
     private bool _eosOutputSeen; // 解码器已回报输出 EOS（DRAIN 完成判据）
 

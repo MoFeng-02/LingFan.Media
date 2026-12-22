@@ -20,8 +20,16 @@ public sealed partial class SubtitleProcessor
         // 释放信号量前确保处理线程已退出，避免 SemaphoreSlim.Dispose 与并发 WaitAsync/Release 的未定义行为
         EnsureThreadStopped();
 
-        _decodeLock.Dispose();
-        _cts.Dispose();
+        if (IsQuiescent)
+        {
+            _decodeLock.Dispose();
+            _cts.Dispose();
+        }
+        else
+        {
+            // join 超时：处理线程可能仍在解码锁/令牌上操作，释放会与在途调用竞态；有意保留。
+            _logger.LogWarning("字幕处理线程 join 超时，有意保留解码锁与 CTS 不释放，避免与在途操作竞态");
+        }
     }
 
     /// <summary>

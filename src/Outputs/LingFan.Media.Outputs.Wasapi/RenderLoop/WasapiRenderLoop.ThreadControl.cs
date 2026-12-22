@@ -9,23 +9,27 @@ namespace LingFan.Media.Outputs.Wasapi;
 // 线程模型/字段/ctor/属性在主文件。
 internal sealed partial class WasapiRenderLoop
 {
-    private void EnsureRenderThread()
+    internal void EnsureRenderThread()
     {
-        if (_thread is not null) return;
-        _thread = new Thread(RenderThreadProc) { IsBackground = true, Name = "WasapiRenderLoop" };
-        _thread.SetApartmentState(ApartmentState.STA);
-        _thread.Start();
+        lock (_enqueueGate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_thread is not null) return;
+            var thread = new Thread(RenderThreadProc) { IsBackground = true, Name = "WasapiRenderLoop" };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            _thread = thread;
+        }
         _started.Wait();
     }
 
     /// <summary>
     /// 在渲染线程执行控制动作并等待其完成（异常透传）。
     /// </summary>
-    private void RunControl(Action action)
+    internal void RunControl(Action action)
     {
         var item = new RenderItem(ItemKind.Control, null) { Action = action };
-        _queue.Enqueue(item);
-        _workAvailable.Set();
+        EnqueueItem(item);
         item.Done.Wait();
         if (item.Exception is not null)
             ExceptionDispatchInfo.Throw(item.Exception);
@@ -34,11 +38,10 @@ internal sealed partial class WasapiRenderLoop
     /// <summary>
     /// 在渲染线程执行带返回值的控制函数并等待其完成（异常透传）。
     /// </summary>
-    private T RunControl<T>(Func<T> func)
+    internal T RunControl<T>(Func<T> func)
     {
         var item = new RenderItem(ItemKind.Control, null) { Func = () => func()! };
-        _queue.Enqueue(item);
-        _workAvailable.Set();
+        EnqueueItem(item);
         item.Done.Wait();
         if (item.Exception is not null)
             ExceptionDispatchInfo.Throw(item.Exception);

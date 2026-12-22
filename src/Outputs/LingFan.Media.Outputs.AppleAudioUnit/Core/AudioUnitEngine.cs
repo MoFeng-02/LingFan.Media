@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using LingFan.Media.Apple.Shared;
 
 namespace LingFan.Media.Outputs.AppleAudioUnit;
 
@@ -18,12 +19,11 @@ namespace LingFan.Media.Outputs.AppleAudioUnit;
 /// InitializeAsync/DisposeAsync 契约语义由外层包装类承担。</para>
 /// <para><b>音量</b>：软件增益（S16 样本缩放，写入环形缓冲前应用），避免依赖平台差异化音量 API。</para>
 /// <para><b>播放位置</b>：渲染回调累计已消费数据帧数（<see cref="Interlocked"/>），换算时间。</para>
-/// <para><b>AOT 兼容</b>：sealed 类；纯 C API 直接 <c>LibraryImport</c> AudioToolbox.framework；
+/// <para><b>AOT 兼容</b>：sealed 类；AudioToolbox C API 经 Apple.Shared 的 <c>LibraryImport</c> 绑定调用；
 /// 渲染回调用 <c>[UnmanagedCallersOnly]</c> 静态方法 + <c>GCHandle</c> refCon，零反射、零动态代码、零 Obj-C 运行时依赖。</para>
 /// <para><b>平台边界</b>：仅 macOS / iOS / Mac Catalyst 有效；平台守卫由外层包装类负责。编译期跨平台可编译。</para>
 /// <para><b>分部划分</b>：Ring 分部管数据通路（Submit 背压/渲染回调/软件增益）；Clock 分部管播放游标与延迟查询；
-/// Preroll 分部管起播预填充（与 WASAPI preroll 同构）；Native 分部管结构体布局与 P/Invoke。
-/// 本文件为 AudioUnit 生命周期与播放控制。</para>
+/// Preroll 分部管起播预填充（与 WASAPI preroll 同构）。本文件为 AudioUnit 生命周期与播放控制。</para>
 /// </remarks>
 [SupportedOSPlatform("macos")]
 [SupportedOSPlatform("ios")]
@@ -38,8 +38,6 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
 
     private const uint TypeOutput = 0x61756F75;          // kAudioUnitType_Output 'auou'
     private const uint ManufacturerApple = 0x6170706C;   // kAudioUnitManufacturer_Apple 'appl'
-    private const uint FormatLinearPcm = 0x6C70636D;     // kAudioFormatLinearPCM 'lpcm'
-    private const uint FlagsSignedIntPacked = 0x4 | 0x8; // kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked
     private const uint PropertyStreamFormat = 8;         // kAudioUnitProperty_StreamFormat
     private const uint PropertyLatency = 12;             // kAudioUnitProperty_Latency（Float64 秒，Global 只读）
     private const uint PropertySetRenderCallback = 23;   // kAudioUnitProperty_SetRenderCallback
@@ -110,61 +108,62 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
         try
         {
             // 1. 查找输出组件
-            var desc = new AudioComponentDescription
+            var desc = new AppleRuntime.AudioComponentDescription
             {
-                ComponentType = TypeOutput,
-                ComponentSubType = _componentSubType,
-                ComponentManufacturer = ManufacturerApple
+                componentType = TypeOutput,
+                componentSubType = _componentSubType,
+                componentManufacturer = ManufacturerApple
             };
-            IntPtr component = AudioComponentFindNext(IntPtr.Zero, ref desc);
+            IntPtr component = AppleRuntime.AudioComponentFindNext(IntPtr.Zero, in desc);
             if (component == IntPtr.Zero)
                 throw new InvalidOperationException($"AudioComponentFindNext 未找到 {_displayName} 输出组件。");
 
             // 2. 实例化 AudioUnit
-            int status = AudioComponentInstanceNew(component, out _audioUnit);
+            int status = AppleRuntime.AudioComponentInstanceNew(component, out _audioUnit);
             if (status != NoErr || _audioUnit == IntPtr.Zero)
                 throw new InvalidOperationException($"AudioComponentInstanceNew 失败，OSStatus={status}。");
 
             // 3. 设置输入侧流格式（交错 S16 lpcm）
-            var asbd = new AudioStreamBasicDescription
+            var asbd = new AppleRuntime.AudioStreamBasicDescription
             {
-                SampleRate = sampleRate,
-                FormatId = FormatLinearPcm,
-                FormatFlags = FlagsSignedIntPacked,
-                BytesPerPacket = (uint)_bytesPerFrame,
-                FramesPerPacket = 1,
-                BytesPerFrame = (uint)_bytesPerFrame,
-                ChannelsPerFrame = (uint)channels,
-                BitsPerChannel = 16
+                mSampleRate = sampleRate,
+                mFormatID = AppleRuntime.kAudioFormatLinearPCM,
+                mFormatFlags = AppleRuntime.kAudioFormatFlagIsSignedInteger | AppleRuntime.kAudioFormatFlagIsPacked,
+                mBytesPerPacket = (uint)_bytesPerFrame,
+                mFramesPerPacket = 1,
+                mBytesPerFrame = (uint)_bytesPerFrame,
+                mChannelsPerFrame = (uint)channels,
+                mBitsPerChannel = 16
             };
-            status = AudioUnitSetPropertyFormat(_audioUnit, PropertyStreamFormat, ScopeInput, 0,
-                ref asbd, (uint)sizeof(AudioStreamBasicDescription));
+            status = AppleRuntime.AudioUnitSetProperty(_audioUnit, PropertyStreamFormat, ScopeInput, 0,
+                (IntPtr)(&asbd), (uint)sizeof(AppleRuntime.AudioStreamBasicDescription));
             if (status != NoErr)
                 throw new InvalidOperationException($"AudioUnitSetProperty(StreamFormat) 失败，OSStatus={status}。");
 
             // 4. 注册渲染回调（UnmanagedCallersOnly 静态方法 + GCHandle refCon，AOT 安全）
             _selfHandle = GCHandle.Alloc(this, GCHandleType.Normal);
-            var cb = new AURenderCallbackStruct
+            var cb = new AppleRuntime.AURenderCallbackStruct
             {
-                InputProc = (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, uint, uint, AudioBufferList*, int>)&RenderCallback,
-                InputProcRefCon = GCHandle.ToIntPtr(_selfHandle)
+                inputProc = (IntPtr)(delegate* unmanaged<IntPtr, IntPtr, IntPtr, uint, uint, AppleRuntime.AudioBufferList*, int>)&RenderCallback,
+                inputProcRefCon = GCHandle.ToIntPtr(_selfHandle)
             };
-            status = AudioUnitSetPropertyCallback(_audioUnit, PropertySetRenderCallback, ScopeInput, 0,
-                ref cb, (uint)sizeof(AURenderCallbackStruct));
+            status = AppleRuntime.AudioUnitSetProperty(_audioUnit, PropertySetRenderCallback, ScopeInput, 0,
+                (IntPtr)(&cb), (uint)sizeof(AppleRuntime.AURenderCallbackStruct));
             if (status != NoErr)
                 throw new InvalidOperationException($"AudioUnitSetProperty(SetRenderCallback) 失败，OSStatus={status}。");
 
             // 5. 初始化（不启动：起播走 BeginStreaming 预填充，首段真实 PCM 入缓冲后再 Start，
             //    与 WASAPI preroll 同构——设备启动即抓取真实数据，无起播静默窗）
-            status = AudioUnitInitialize(_audioUnit);
+            status = AppleRuntime.AudioUnitInitialize(_audioUnit);
             if (status != NoErr)
                 throw new InvalidOperationException($"AudioUnitInitialize 失败，OSStatus={status}。");
 
             // 设备处理延迟（秒，Global scope 只读）：渲染回调消费后数据仍在设备段在途，
             // CurrentLatency 叠加它才是完整可闻延迟。读失败不致命（按 0 计，仅少扣设备段）。
             uint latSize = sizeof(double);
-            if (AudioUnitGetPropertyLatency(_audioUnit, PropertyLatency, ScopeGlobal, 0,
-                    out double lat, ref latSize) == NoErr && lat >= 0 && lat < 5)
+            double lat = 0;
+            if (AppleRuntime.AudioUnitGetProperty(_audioUnit, PropertyLatency, ScopeGlobal, 0,
+                    (IntPtr)(&lat), ref latSize) == NoErr && lat >= 0 && lat < 5)
                 _deviceLatencySeconds = lat;
 
             _initialized = true;
@@ -181,7 +180,7 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_initialized || _audioUnit == IntPtr.Zero) return;
-        _ = AudioOutputUnitStop(_audioUnit);
+        _ = AppleRuntime.AudioOutputUnitStop(_audioUnit);
     }
 
     /// <summary>恢复播放（AudioOutputUnitStart，同步）。</summary>
@@ -189,7 +188,7 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_initialized || _audioUnit == IntPtr.Zero) return;
-        _ = AudioOutputUnitStart(_audioUnit);
+        _ = AppleRuntime.AudioOutputUnitStart(_audioUnit);
     }
 
     /// <summary>清空环形缓冲中未播放的数据并复位播放游标（同步、纯内存）。</summary>
@@ -242,9 +241,9 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
         if (_audioUnit == IntPtr.Zero) return;
         try
         {
-            _ = AudioOutputUnitStop(_audioUnit);
-            _ = AudioUnitUninitialize(_audioUnit);
-            _ = AudioComponentInstanceDispose(_audioUnit);
+            _ = AppleRuntime.AudioOutputUnitStop(_audioUnit);
+            _ = AppleRuntime.AudioUnitUninitialize(_audioUnit);
+            _ = AppleRuntime.AudioComponentInstanceDispose(_audioUnit);
         }
         catch { /* 忽略释放错误 */ }
         _audioUnit = IntPtr.Zero;

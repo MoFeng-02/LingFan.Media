@@ -23,9 +23,9 @@ internal sealed partial class WasapiRenderLoop
     public void Submit(AudioFrame frame, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        var item = CreateFrameItem(frame, ct);
-        _queue.Enqueue(item);
-        _workAvailable.Set();
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var item = CreateFrameItem(frame, ct, _pcmPool);
+        EnqueueItem(item);
         item.Done.Wait(ct);
         if (item.Exception is not null)
             ExceptionDispatchInfo.Throw(item.Exception);
@@ -36,14 +36,20 @@ internal sealed partial class WasapiRenderLoop
     /// 返回后原帧可立即归池复用（重写数据/释放原生所有者），渲染线程只读快照。
     /// </summary>
     internal static RenderItem CreateFrameItem(AudioFrame frame, CancellationToken ct)
+        => CreateFrameItem(frame, ct, ArrayPool<byte>.Shared);
+
+    /// <summary>
+    /// 使用指定缓冲池构造帧工作项：同步拷贝 PCM 到租借缓冲并建立快照帧。
+    /// </summary>
+    internal static RenderItem CreateFrameItem(AudioFrame frame, CancellationToken ct, ArrayPool<byte> pcmPool)
     {
         int length = frame.Data.Length;
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
+        byte[] buffer = pcmPool.Rent(length);
         frame.Data.Span.CopyTo(buffer);
         var snapshot = new AudioFrame();
         snapshot.Reset(buffer.AsMemory(0, length), frame.SampleRate, frame.Channels,
             frame.SampleFormat, frame.Timestamp, frame.Duration, frame.FrameCount);
-        return new RenderItem(ItemKind.Frame, snapshot, buffer, ct);
+        return new RenderItem(ItemKind.Frame, snapshot, buffer, ct, pcmPool);
     }
 
     /// <summary>
@@ -61,15 +67,16 @@ internal sealed partial class WasapiRenderLoop
     public void SubmitBatch(IEnumerable<AudioFrame> frames, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(frames);
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
         // 逐帧投递 + 等待：保持阻塞语义与异常可观测性；不接管帧所有权（调用方在返回后归还）。
         var pending = new List<RenderItem>();
         foreach (var frame in frames)
         {
             if (frame is null) continue;
-            var item = CreateFrameItem(frame, ct);
-            _queue.Enqueue(item);
-            _workAvailable.Set();
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var item = CreateFrameItem(frame, ct, _pcmPool);
+            EnqueueItem(item);
             pending.Add(item);
         }
 
@@ -95,6 +102,25 @@ internal sealed partial class WasapiRenderLoop
             {
                 ExceptionDispatchInfo.Throw(item.Exception);
             }
+        }
+    }
+
+    /// <summary>
+    /// 在生命周期锁内检查释放状态并把工作项排入渲染队列。
+    /// 未释放时入队并唤醒渲染线程；已释放时归还该项已租借的 PCM 缓冲并抛
+    /// <see cref="ObjectDisposedException"/>，不入队、不唤醒、不等待。
+    /// </summary>
+    private void EnqueueItem(RenderItem item)
+    {
+        lock (_enqueueGate)
+        {
+            if (_disposed)
+            {
+                item.ReturnPcmBuffer();
+                throw new ObjectDisposedException(GetType().FullName);
+            }
+            _queue.Enqueue(item);
+            _workAvailable.Set();
         }
     }
 }

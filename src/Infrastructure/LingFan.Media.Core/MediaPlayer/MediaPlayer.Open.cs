@@ -13,14 +13,14 @@ public sealed partial class MediaPlayer
     /// <inheritdoc />
     public async Task OpenAsync(IMediaSource source, CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ThrowIfDisposedOrDisposing();
 
         // 操作级串行化：会话装配与 Play/Seek/Dispose 互斥（装配期间不得有操作触碰半态会话）。
         // 等锁受理 ct：等待期间取消即抛 OperationCanceledException（锁未取得，无需释放）。
         await _operationLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
+            ThrowIfDisposedOrDisposing();
             await OpenCoreAsync(source, ct).ConfigureAwait(false);
         }
         finally
