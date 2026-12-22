@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using LingFan.Media.Apple.Shared;
 
 namespace LingFan.Media.Outputs.AppleAudioUnit;
 
@@ -49,7 +50,7 @@ public sealed partial class AudioUnitEngine
             {
                 if (_prerollPending && !_prerollStarted && !_disposed && _audioUnit != IntPtr.Zero)
                 {
-                    if (AudioOutputUnitStart(_audioUnit) == NoErr)
+                    if (AppleRuntime.AudioOutputUnitStart(_audioUnit) == NoErr)
                     {
                         _prerollStarted = true;
                         _prerollPending = false;
@@ -67,7 +68,7 @@ public sealed partial class AudioUnitEngine
         {
             if (!_prerollPending || _prerollStarted || _disposed || _audioUnit == IntPtr.Zero) return;
             if (_count < _ring.Length / PrerollFillDivisor) return;
-            if (AudioOutputUnitStart(_audioUnit) != NoErr) return;
+            if (AppleRuntime.AudioOutputUnitStart(_audioUnit) != NoErr) return;
             _prerollStarted = true;
             _prerollPending = false;
             _primeTcs?.TrySetResult(true);

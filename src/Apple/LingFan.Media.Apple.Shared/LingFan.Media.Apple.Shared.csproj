@@ -2,15 +2,15 @@
 
   <PropertyGroup>
     <!--
-      Apple 共享互操作层（全仓唯一 Apple objc / Core* 绑定源）。
-      Metal 渲染器、Backends.Apple、Platforms 的 VideoToolbox / Metal interop 全部消费本层，
-      消除 Apple 绑定分叉（原先 MetalNative 内部 + Platforms VT/Metal 桩三处分叉）。
+      Apple 共享互操作层（全仓唯一 Apple objc / Core* / AudioToolbox 绑定源）。
+      Metal 渲染器、Backends.Apple、Outputs.AppleAudioUnit 与探针的 Apple interop 全部消费本层，
+      消除 Apple 绑定分叉。
       仅依赖 BCL（System.Runtime.InteropServices），零 Abstractions / Renderers / Platforms 反向引用，严守 DIP。
       不设置 SupportedOSPlatform：避免 TreatWarningsAsErrors 下跨平台构建因 CA1416 失败；
       平台安全性由 OpenAsync / Attach 内的 OperatingSystem.IsMacOS() / IsIOS() / IsMacCatalyst() 运行时门控保障。
     -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- 独立发包：Backends.Apple / Renderers.Metal / GPUShare.Apple 的 NuGet 依赖均指向本包，
+    <!-- 独立发包：Backends.Apple / Renderers.Metal / GPUShare.Apple / Outputs.AppleAudioUnit 的 NuGet 依赖均指向本包，
          不随包发布会使上述包的安装依赖断链。 -->
     <IsPackable>true</IsPackable>
   </PropertyGroup>
