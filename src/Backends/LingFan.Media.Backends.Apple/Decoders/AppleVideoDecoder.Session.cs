@@ -113,18 +113,47 @@ internal sealed unsafe partial class AppleVideoDecoder
         if (s_diagForceSw) Console.WriteLine($"[VT-DIAG] usingHw={_usingHardwareDecoder}");
     }
 
-    /// <summary>替换当前解码会话（先排空并失效旧会话，再按现有格式描述创建新会话）。</summary>
+    /// <summary>替换当前解码会话（先等待并失效旧会话，再按现有格式描述创建新会话）。</summary>
     /// <param name="softwareOnly">新会话是否禁用硬件加速解码器。</param>
     private void ReplaceSession(bool softwareOnly)
     {
-        if (_session != nint.Zero)
-        {
-            AppleRuntime.VTDecompressionSessionWaitForAsynchronousFrames(_session);
-            AppleRuntime.VTDecompressionSessionInvalidate(_session);
-            AppleRuntime.CFRelease(_session);
-            _session = nint.Zero;
-        }
+        ReleaseSession(completePending: false);
         CreateDecompressionSession(softwareOnly);
+    }
+
+    /// <summary>等待并失效旧会话后释放其引用。</summary>
+    /// <param name="completePending">为真时先要求会话完成全部待定帧并触发回调，再等待异步回调结束。</param>
+    private void ReleaseSession(bool completePending)
+    {
+        nint session = _session;
+        if (session == nint.Zero) return;
+        _session = nint.Zero;
+
+        if (completePending)
+            _ = AppleRuntime.VTDecompressionSessionCompleteFrames(session, AppleRuntime.CMTime.Invalid());
+        _ = AppleRuntime.VTDecompressionSessionWaitForAsynchronousFrames(session);
+        AppleRuntime.VTDecompressionSessionInvalidate(session);
+        AppleRuntime.CFRelease(session);
+    }
+
+    /// <summary>流末排空：要求会话完成全部待定帧并等待异步回调，使尾帧经回调进入托管重排队列。</summary>
+    /// <remarks>任一原生返回码非零或回调记录了错误时抛出对应异常，由 FlushAsync 冒泡。</remarks>
+    private void CompleteSessionFrames()
+    {
+        if (_session == nint.Zero) return;
+
+        int status = AppleRuntime.VTDecompressionSessionCompleteFrames(
+            _session, AppleRuntime.CMTime.Invalid());
+        if (status != AppleRuntime.noErr)
+            ThrowOrRecordDecodeError(new InvalidOperationException(
+                $"[APPLE-VID] VTDecompressionSessionCompleteFrames 失败 (status={status})。"));
+
+        status = AppleRuntime.VTDecompressionSessionWaitForAsynchronousFrames(_session);
+        if (status != AppleRuntime.noErr)
+            ThrowOrRecordDecodeError(new InvalidOperationException(
+                $"[APPLE-VID] VTDecompressionSessionWaitForAsynchronousFrames 失败 (status={status})。"));
+
+        ThrowIfDecodeError();
     }
 
     /// <summary>读取会话实际使用的解码器是否为硬件解码器；属性缺失或读取失败按非硬件解码处理。</summary>

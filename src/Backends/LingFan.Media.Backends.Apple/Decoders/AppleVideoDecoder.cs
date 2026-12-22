@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Runtime.Versioning;
 using LingFan.Media.Abstractions;
 using LingFan.Media.Apple.Shared;
@@ -22,9 +23,9 @@ namespace LingFan.Media.Backends.Apple.Decoders;
 /// <para><b>仅 Apple 可用</b>：非 Apple 运行时 <see cref="Initialize"/> 抛 <see cref="PlatformNotSupportedException"/>。</para>
 /// <para><b>硬件解码防护</b>：硬件解码 + GPU 零拷贝交付前抽检亮度平面，发现亮度全零的空缓冲即丢弃该帧，
 /// 并在当前会话内回落软件解码、从最近关键帧重放重建参考帧（见 Fallback 分部）。</para>
-/// <para><b>分部划分</b>：Session 分部管解码会话构建与替换，Decode 分部管解码通路（喂入/同步回调/软件帧拷贝），
-/// Reorder 分部管呈现序重排（VideoToolbox 按解码序回调，含 B 帧时帧 PTS 非单调），Fallback 分部管空亮度帧防护与软件回落。
-/// 本文件为契约入口与生命周期。</para>
+/// <para><b>分部划分</b>：Session 分部管解码会话构建、排空与替换，Decode 分部管解码通路（喂入/同步回调），
+/// FrameCopy 分部管零拷贝导入与软件帧拷贝，Reorder 分部管呈现序重排（VideoToolbox 按解码序回调，含 B 帧时帧 PTS 非单调），
+/// Fallback 分部管空亮度帧防护与软件回落，Errors 分部管解码错误记录与重新抛出。本文件为契约入口与生命周期。</para>
 /// </remarks>
 [UnconditionalSuppressMessage("Trimming", "IL2050",
     Justification = "无 [ComImport]，使用原始 [LibraryImport] P/Invoke，不会被裁剪器移除。仅 Apple 运行时使用。")]
@@ -53,6 +54,9 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     private TimeSpan _currentPts;
     private TimeSpan _currentDur;
     private bool _currentKey;
+
+    // 解码失败状态：原生回调内不能抛托管异常，首个错误记录于此，由 DecodeAsync/FlushAsync 重新抛出。
+    private ExceptionDispatchInfo? _decodeError;
 
     private bool _initialized;
     private bool _disposed;
@@ -144,11 +148,13 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureInitialized();
+        ThrowIfDecodeError();
 
         if (packet is null) return new ValueTask<VideoFrame?>(ReadOutput());
 
         _pendingInput.Enqueue(packet);
         FeedAndDecode();
+        ThrowIfDecodeError();
         return new ValueTask<VideoFrame?>(ReadOutput());
     }
 
@@ -158,7 +164,10 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureInitialized();
 
+        ThrowIfDecodeError();
         FeedAndDecode(); // 排空剩余输入（同步解码下通常已空）
+        ThrowIfDecodeError();
+        CompleteSessionFrames(); // 强制会话交出全部待定尾帧，回调先进入托管重排队列
         FlushReorder(force: true); // 流末不再有新帧到达，重排缓冲里的尾帧按序全部交出
         return new ValueTask<VideoFrame?>(ReadOutput());
     }
@@ -167,11 +176,23 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     public void Reset()
     {
         if (_session == nint.Zero) return;
+
+        // 先等待并失效旧会话，阻断旧时间线回调继续写入，再清理托管队列/重排/GOP。
+        ReleaseSession(completePending: true);
+
         DrainAndDispose(_pendingInput);
         DrainAndDispose(_pendingFrames);
         _pendingInput.Clear();
         _pendingFrames.Clear();
         ClearReorder();
+
+        Interlocked.Exchange(ref _decodeError, null);
+        _currentPts = default;
+        _currentDur = default;
+        _currentKey = false;
+
+        // 软件回落状态在本解码器实例内保持：重建会话继续禁用硬件解码器。
+        CreateDecompressionSession(softwareOnly: s_diagForceSw || _softwareFallbackActive);
         ResetGopCache();
     }
 
@@ -219,6 +240,9 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
 
     private void DisposeCore()
     {
+        // 先等待、失效并释放会话，确保不再有回调访问托管状态，再清理队列与回调句柄。
+        ReleaseSession(completePending: false);
+
         DrainAndDispose(_pendingInput);
         DrainAndDispose(_pendingFrames);
         ClearReorder();
@@ -230,15 +254,6 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
         if (_blankFrameCount > 0)
             _logger.LogInformation("[APPLE-VID] 硬件解码空亮度帧丢弃={Blank} 软件回落={Fallback}", _blankFrameCount, _softwareFallbackActive);
 
-        if (_session != nint.Zero)
-        {
-            // 异步档：invalidate 前排空在途帧（同步档逐帧已排空，此调用为无害空转）
-            if (s_diagAsync)
-                AppleRuntime.VTDecompressionSessionWaitForAsynchronousFrames(_session);
-            AppleRuntime.VTDecompressionSessionInvalidate(_session);
-            AppleRuntime.CFRelease(_session);
-            _session = nint.Zero;
-        }
         if (_formatDescription != nint.Zero)
         {
             AppleRuntime.CFRelease(_formatDescription);
