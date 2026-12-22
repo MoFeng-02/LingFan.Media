@@ -49,7 +49,7 @@ public sealed class AudioPipelineBackpressureTests
         pipeline.Completed += (_, _) => completed.TrySetResult();
         pipeline.Faulted += (_, ex) => completed.TrySetException(ex);
 
-        await pipeline.StartAsync();
+        await pipeline.StartAsync(TestContext.Current.CancellationToken);
         packetQueue.Writer.TryComplete();
         await completed.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
 
@@ -88,7 +88,7 @@ public sealed class AudioPipelineBackpressureTests
             packetQueue, decoder, output, sampleQueue,
             new Synchronizer(clock), clock, NullLogger<AudioPipeline>.Instance, pool);
 
-        await pipeline.StartAsync();
+        await pipeline.StartAsync(TestContext.Current.CancellationToken);
         try
         {
             // 首帧入队后前瞻解码第二帧：队列满 → 背压提交首帧并阻塞在输出 Submit 上。

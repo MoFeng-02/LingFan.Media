@@ -126,6 +126,9 @@ public sealed class PlaybackController
             // Idle -> Playing (从就绪状态播放)
             (MediaState.Idle, MediaState.Playing) => true,
 
+            // Idle -> Stopped（已就绪但尚未开始播放，或播放启动编排在途时收到停止请求）
+            (MediaState.Idle, MediaState.Stopped) => true,
+
             // Playing -> Paused / Stopped / Ended
             (MediaState.Playing, MediaState.Paused) => true,
             (MediaState.Playing, MediaState.Stopped) => true,

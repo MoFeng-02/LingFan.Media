@@ -17,6 +17,9 @@ public sealed partial class BufferManager
     /// <summary>内部读取任务（供 DisposeAsync join）。</summary>
     internal Task? ReaderTask => _readerTask;
 
+    /// <summary>预读取循环是否已退出（无线程在途）。释放路径据此决定是否可安全关闭解封装器与流。</summary>
+    internal bool IsQuiescent => _readerTask is null || _readerTask.IsCompleted;
+
     /// <inheritdoc />
     /// <remarks>
     /// 「排空队列 + 归零统计」必须在同一把 <c>_stateLock</c> 内完成，且先排空再归零：

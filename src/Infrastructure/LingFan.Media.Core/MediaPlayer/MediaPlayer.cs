@@ -85,7 +85,21 @@ public sealed partial class MediaPlayer : IMediaPlayer
     private bool _isMuted;
     private float _playbackRate = 1.0f;
     private Timer? _positionTimer;
-    private bool _disposed;
+    private volatile bool _disposed;
+    // 释放已开始（等待操作锁之前即置位）：新到达的公开操作据此拒绝，不与释放交错。
+    private volatile bool _disposeRequested;
+
+    // 控制状态锁：保护会话组件字段的读取/应用与释放，以及 Stop/Pause 的控制请求世代与播放启动状态。
+    // Open/Play/Seek/Dispose 由 _operationLock 串行化；Stop/Pause/属性 setter 契约要求不阻塞，
+    // 不等待 _operationLock，改为在本锁内登记请求或快照组件引用，持锁期间只做短同步调用、不跨 await。
+    private readonly object _stateLock = new();
+    // 停止/暂停请求世代：非阻塞入口递增，持操作锁的启动/定位编排在每个异步边界后复查，
+    // 使晚到的请求不被启动收尾覆盖（停止请求优先于播放状态发布）。
+    private long _stopRequestCount;
+    private long _pauseRequestCount;
+    private bool _playStarting;
+    // 当前播放启动编排的取消源：Stop/Dispose 取消它，使启动等待（预滚动/首帧/音频预热）及时退出。
+    private CancellationTokenSource? _playStartCts;
 
     /// <summary>
     /// 初始化 <see cref="MediaPlayer"/> 的新实例。
@@ -155,9 +169,12 @@ public sealed partial class MediaPlayer : IMediaPlayer
         get => _volume;
         set
         {
-            _volume = Math.Clamp(value, 0f, 1f);
-            if (_audioOutput != null)
-                _audioOutput.Volume = _isMuted ? 0f : _volume;
+            lock (_stateLock)
+            {
+                _volume = Math.Clamp(value, 0f, 1f);
+                if (_audioOutput != null)
+                    _audioOutput.Volume = _isMuted ? 0f : _volume;
+            }
         }
     }
 
@@ -167,9 +184,12 @@ public sealed partial class MediaPlayer : IMediaPlayer
         get => _isMuted;
         set
         {
-            _isMuted = value;
-            if (_audioOutput != null)
-                _audioOutput.Volume = _isMuted ? 0f : _volume;
+            lock (_stateLock)
+            {
+                _isMuted = value;
+                if (_audioOutput != null)
+                    _audioOutput.Volume = _isMuted ? 0f : _volume;
+            }
         }
     }
 
@@ -183,24 +203,31 @@ public sealed partial class MediaPlayer : IMediaPlayer
             // Pause 都抛异常，+Infinity 使 atempo 分解死循环，公开入口必须显式拒绝。
             if (!float.IsFinite(value) || value <= 0f)
                 throw new ArgumentOutOfRangeException(nameof(value), value, "播放速率必须是大于 0 的有限值。");
-            _playbackRate = value;
-            if (_clock != null)
-                _clock.Speed = value;
-
-            bool rateNonUnity = Math.Abs(value - 1.0f) > float.Epsilon;
-            bool stretching = _timeStretch != null && _timeStretch.IsAvailable && rateNonUnity;
-            // 拉伸不可用且有音频时如实告警披露限制（契约见 IMediaPlayer.PlaybackRate remarks）。
-            if (_audioOutput != null && rateNonUnity && !stretching)
-                _logger.LogWarning("倍速 {Rate} 已设置，但音频时间拉伸不可用：有音频会话倍速暂不生效（回退限制）", value);
-
-            // 拉伸 engaged 时旁路设备游标主钟：设备游标读的是拉伸后输出时长（= 原始媒体/Rate），
-            // 直接读会慢 Rate 倍；回退提交进度 SyncTo（按原始媒体时间锚定）。Rate 回 1 恢复设备游标。
-            if (_synchronizer != null)
+            lock (_stateLock)
             {
-                if (stretching)
-                    _synchronizer.SetMasterClockProvider(null);
-                else if (_useAudioPlaybackClock)
-                    _synchronizer.SetMasterClockProvider(() => _audioOutput?.GetPlaybackPositionDirect() ?? TimeSpan.Zero);
+                _playbackRate = value;
+                if (_clock != null)
+                    _clock.Speed = value;
+
+                bool rateNonUnity = Math.Abs(value - 1.0f) > float.Epsilon;
+                bool stretching = _timeStretch != null && _timeStretch.IsAvailable && rateNonUnity;
+                // 拉伸不可用且有音频时如实告警披露限制（契约见 IMediaPlayer.PlaybackRate remarks）。
+                if (_audioOutput != null && rateNonUnity && !stretching)
+                    _logger.LogWarning("倍速 {Rate} 已设置，但音频时间拉伸不可用：有音频会话倍速暂不生效（回退限制）", value);
+
+                // 拉伸 engaged 时旁路设备游标主钟：设备游标读的是拉伸后输出时长（= 原始媒体/Rate），
+                // 直接读会慢 Rate 倍；回退提交进度 SyncTo（按原始媒体时间锚定）。Rate 回 1 恢复设备游标。
+                if (_synchronizer != null)
+                {
+                    if (stretching)
+                        _synchronizer.SetMasterClockProvider(null);
+                    else if (_useAudioPlaybackClock)
+                    {
+                        // 快照当前输出实例：时钟提供者可能被管线线程在会话释放后调用，不得再读可被清空的字段。
+                        IAudioOutput? output = _audioOutput;
+                        _synchronizer.SetMasterClockProvider(() => output?.GetPlaybackPositionDirect() ?? TimeSpan.Zero);
+                    }
+                }
             }
         }
     }
@@ -211,8 +238,11 @@ public sealed partial class MediaPlayer : IMediaPlayer
         get => _mode;
         set
         {
-            _mode = value;
-            ApplyMode();
+            lock (_stateLock)
+            {
+                _mode = value;
+                ApplyMode();
+            }
         }
     }
 
@@ -223,16 +253,19 @@ public sealed partial class MediaPlayer : IMediaPlayer
     /// </summary>
     private void ApplyMode()
     {
-        if (_synchronizer != null)
-            _synchronizer.RealTimeSync = (_mode == ProcessingMode.RealTime);
-        if (_audioOutput is IRealtimePacedOutput paced)
-            paced.PaceRealTime = (_mode == ProcessingMode.RealTime);
-        // 模式切换同步时长收尾门控：最快模式不判丢帧、无收尾拖延问题，门控应随模式关闭/开启。
-        if (_pipelineHost != null && _session != null)
-            _pipelineHost.ConfigureDurationFinale(
-                _session.IsLive ? TimeSpan.Zero : _session.Duration,
-                () => _synchronizer?.CurrentMasterTime ?? TimeSpan.Zero,
-                enabled: _mode == ProcessingMode.RealTime);
+        lock (_stateLock)
+        {
+            if (_synchronizer != null)
+                _synchronizer.RealTimeSync = (_mode == ProcessingMode.RealTime);
+            if (_audioOutput is IRealtimePacedOutput paced)
+                paced.PaceRealTime = (_mode == ProcessingMode.RealTime);
+            // 模式切换同步时长收尾门控：最快模式不判丢帧、无收尾拖延问题，门控应随模式关闭/开启。
+            if (_pipelineHost != null && _session != null)
+                _pipelineHost.ConfigureDurationFinale(
+                    _session.IsLive ? TimeSpan.Zero : _session.Duration,
+                    () => _synchronizer?.CurrentMasterTime ?? TimeSpan.Zero,
+                    enabled: _mode == ProcessingMode.RealTime);
+        }
     }
 
     /// <summary>
@@ -242,10 +275,13 @@ public sealed partial class MediaPlayer : IMediaPlayer
     /// </summary>
     private void ApplyLocalSettings()
     {
-        ApplyMode();
-        Volume = _volume;
-        IsMuted = _isMuted;
-        PlaybackRate = _playbackRate;
+        lock (_stateLock)
+        {
+            ApplyMode();
+            Volume = _volume;
+            IsMuted = _isMuted;
+            PlaybackRate = _playbackRate;
+        }
     }
 
     /// <inheritdoc />
@@ -381,12 +417,23 @@ public sealed partial class MediaPlayer : IMediaPlayer
 
     // === DisposeAsync 分步释放实现 ===
 
-    // 共享单例渲染器生命周期说明：
-    // _videoRenderer 是 D3D11RendererFactory 的缓存单例，Core 视频管线与 UI 层 D3D11GpuPresenter
-    // 通过同一工厂解析到同一 D3D11Renderer 实例。其生命周期由工厂（DI Singleton）持有，
-    // SwapChain 与 HWND 的绑定由 UI Presenter.Detach 管理。
-    // 因此 MediaPlayer 绝不能 Detach/Dispose 共享单例——否则会释放 UI 层正在使用（或待重开复用）的
-    // 同一实例，导致重开后管线 Present 命中未附加/已释放的渲染器（D3D11 不显示）。
-    // 此处刻意不处置渲染器：共享单例由工厂在容器释放时 Dispose，SwapChain 由 UI Presenter 释放。
+    // 渲染器生命周期：IVideoRendererFactory.Create() 每次返回新实例（共享工厂持有的 GPU 设备，
+    // 独立 SwapChain/Attach 状态）。本播放器创建的 _videoRenderer 归本会话所有，释放时
+    // Detach + Dispose；UI 层的 Presenter 持有各自 Create 出的实例，互不共享 Attach 状态。
 
+    /// <summary>已释放或释放已开始时拒绝新的公开操作（与 Dispose 的等待窗口不交错）。</summary>
+    private void ThrowIfDisposedOrDisposing()
+    {
+        if (_disposed || _disposeRequested)
+            throw new ObjectDisposedException(nameof(MediaPlayer));
+    }
+
+    /// <summary>取消当前播放启动编排的等待（不等待操作锁，供 Stop/Dispose 及时中止启动）。</summary>
+    private void CancelPlayStart()
+    {
+        // 无锁读取：释放入口在第一个 await 之前同步执行，不得被正持有状态锁的属性 setter 阻塞。
+        CancellationTokenSource? cts = Volatile.Read(ref _playStartCts);
+        try { cts?.Cancel(); }
+        catch (ObjectDisposedException) { }
+    }
 }

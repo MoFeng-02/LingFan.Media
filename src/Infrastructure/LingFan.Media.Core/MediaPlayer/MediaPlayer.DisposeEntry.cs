@@ -13,10 +13,13 @@ public sealed partial class MediaPlayer
     {
         if (_disposed) return;
 
+        // 释放意图先于等锁登记：在途的播放启动编排经取消源尽快退出；新到达的公开操作被拒绝。
+        _disposeRequested = true;
+        CancelPlayStart();
+
         // 有界等操作锁：常见情形等在途 Open/Play/Seek 收尾后再释放，避免释放与装配/拆卸竞态；
         // 超时仍继续释放（各步防御式 try-catch + 管线 join 自有超时），保证 Dispose 永不挂起
-        // （含事件回调内同步阻塞 Dispose 的病态重入）。_disposed 在取锁后才置位：
-        // 等锁期间到达的新操作经入口复查拒绝，而不是与释放交错。
+        // （含事件回调内同步阻塞 Dispose 的病态重入）。_disposed 在取锁后才置位。
         bool locked = await _operationLock.WaitAsync(MediaPipelineTimeouts.OperationLockWait).ConfigureAwait(false);
         if (!locked)
             _logger.LogWarning("DisposeAsync 等操作锁超时（{Timeout}ms），继续释放",
@@ -70,7 +73,7 @@ public sealed partial class MediaPlayer
         Step_ClearFrameQueues();
         LogStepTiming("清队列", stepQpc);
 
-        // 3. 刷新解码器 (FlushAsync 取剩余帧并 Dispose)
+        // 3. 刷新解码器 (FlushAsync 取剩余帧并 Dispose；仅对已退出消费线程的解码器执行)
         stepQpc = System.Diagnostics.Stopwatch.GetTimestamp();
         StepEnter("刷解码器");
         await Step_FlushDecodersAsync();
@@ -82,7 +85,7 @@ public sealed partial class MediaPlayer
         Step_DisposeDecoders();
         LogStepTiming("释放解码器", stepQpc);
 
-        // 5. 释放渲染器 (Detach + 释放 SwapChain + GPU Flush)
+        // 5. 释放渲染器 (Detach + Dispose 本会话创建的实例)
         stepQpc = System.Diagnostics.Stopwatch.GetTimestamp();
         StepEnter("渲染器");
         Step_DisposeRenderer();
@@ -144,6 +147,10 @@ public sealed partial class MediaPlayer
     {
         if (_disposed) return;
 
+        // 释放意图先于等锁登记：在途播放启动尽快退出；新到达的公开操作被拒绝。
+        _disposeRequested = true;
+        CancelPlayStart();
+
         // 有界等操作锁（同步路径同 DisposeAsync 口径）：无在途操作时立即取得；
         // 超时仍继续释放，保证同步兜底永不挂起。
         bool locked = _operationLock.Wait(MediaPipelineTimeouts.OperationLockWait);
@@ -169,17 +176,20 @@ public sealed partial class MediaPlayer
         // 硬性规定：禁止调用 DisposeAsync().GetAwaiter().GetResult()（伪异步）
         try
         {
-            _positionTimer?.Dispose();
+            lock (_stateLock)
+            {
+                _positionTimer?.Dispose();
 
-            // 时长收尾巡检定时器挂在 host 上：只停管线不会销毁它，释放后它仍会周期性回调
-            // 已释放的主时钟与管线，故必须先停 host。
-            try { _pipelineHost?.Stop(); } catch { }
+                // 时长收尾巡检定时器挂在 host 上：只停管线不会销毁它，释放后它仍会周期性回调
+                // 已释放的主时钟与管线，故必须先停 host。
+                try { _pipelineHost?.Stop(); } catch { }
 
-            // 同步停止管线（发 cts.Cancel）
-            try { _bufferManager?.Stop(); } catch { }
-            try { _videoPipeline?.Stop(); } catch { }
-            try { _audioPipeline?.Stop(); } catch { }
-            try { _subtitleProcessor?.Stop(); } catch { }
+                // 同步停止管线（发 cts.Cancel）
+                try { _bufferManager?.Stop(); } catch { }
+                try { _videoPipeline?.Stop(); } catch { }
+                try { _audioPipeline?.Stop(); } catch { }
+                try { _subtitleProcessor?.Stop(); } catch { }
+            }
 
             // 等待管线线程退出（同步，2s 超时）
             // 确保 SemaphoreSlim.Dispose 不与正在进行的 WaitAsync/Release 并发
@@ -200,34 +210,78 @@ public sealed partial class MediaPlayer
             }
             catch { } // AggregateException（线程异常）或 TimeoutException 均忽略
 
-            // 线程已退出（或超时），安全释放管线内部资源（解码锁和 CTS）
+            // 释放管线内部资源（解码锁和 CTS；管线自身保证 join 超时不释放）
             try { _videoPipeline?.Dispose(); } catch { }
             try { _audioPipeline?.Dispose(); } catch { }
-            try { _timeStretch?.Dispose(); } catch { }
             try { _subtitleProcessor?.Dispose(); } catch { }
 
             // 同步清空帧队列（归还到池）
             try { _frameQueue?.Clear(_videoFramePool); } catch { }
             try { _sampleQueue?.Clear(_audioFramePool); } catch { }
 
-            // 同步释放原生资源（每步独立 try-catch）
-            try { _videoDecoder?.Dispose(); } catch { }
-            try { _audioDecoder?.Dispose(); } catch { }
-            try { _subtitleDecoder?.Dispose(); } catch { }
-            // 注意：共享单例渲染器（D3D11RendererFactory 缓存单例）不在此处置——
-            // 其生命周期归工厂，SwapChain 由 UI Presenter.Detach 释放（缓存单例模式）。
-            try { _audioOutput?.Dispose(); } catch { }
-            try { _demuxer?.Close(); } catch { }
-            try { _demuxer?.Dispose(); } catch { }
-            try { _stream?.Close(); } catch { }
-            try { _bufferManager?.Clear(); } catch { }
+            // 原生资源释放与字段清空在状态锁内完成，与属性 setter / Pause / Stop 的组件访问互斥；
+            // 对应消费线程未退出的资源有意保留不释放，避免与在途原生调用竞态。
+            lock (_stateLock)
+            {
+                if (AudioConsumersQuiescent)
+                {
+                    try { _timeStretch?.Dispose(); } catch { }
+                }
+                else
+                {
+                    _logger.LogError("音频管线线程未退出，跳过释放时间拉伸引擎（有意保留）");
+                }
 
-            // 归还高精度定时器（与 PlayAsync 配对，避免整机定时器泄漏）
-            try { ReleaseHighPrecisionTimer(); } catch { }
+                if (VideoConsumersQuiescent)
+                {
+                    try { _videoDecoder?.Dispose(); } catch { }
+                    try { _videoFramePool?.Dispose(); } catch { }
+                }
+                else
+                {
+                    _logger.LogError("视频管线线程未退出，跳过释放视频解码器与帧池（有意保留，避免释放仍在使用的原生上下文）");
+                }
 
-            // 释放帧对象池
-            try { _videoFramePool?.Dispose(); } catch { }
-            try { _audioFramePool?.Dispose(); } catch { }
+                if (AudioConsumersQuiescent)
+                {
+                    try { _audioDecoder?.Dispose(); } catch { }
+                    try { _audioOutput?.Dispose(); } catch { }
+                    try { _audioFramePool?.Dispose(); } catch { }
+                }
+                else
+                {
+                    _logger.LogError("音频管线线程未退出，跳过释放音频解码器、输出与帧池（有意保留，避免与在途调用竞态）");
+                }
+
+                if (SubtitleConsumersQuiescent)
+                {
+                    try { _subtitleDecoder?.Dispose(); } catch { }
+                }
+                else
+                {
+                    _logger.LogError("字幕处理线程未退出，跳过释放字幕解码器（有意保留）");
+                }
+
+                // 渲染器归本会话所有：Detach 解绑后 Dispose。
+                try { _videoRenderer?.Detach(); } catch { }
+                try { _videoRenderer?.Dispose(); } catch { }
+
+                if (ReaderQuiescent)
+                {
+                    try { _demuxer?.Close(); } catch { }
+                    try { _demuxer?.Dispose(); } catch { }
+                    try { _stream?.Close(); } catch { }
+                }
+                else
+                {
+                    _logger.LogError("缓冲读取线程未退出，跳过关闭解封装器与媒体流（有意保留，避免与在途读取竞态）");
+                }
+
+                try { _bufferManager?.Clear(); } catch { }
+
+                // 归还高精度定时器（与 PlayAsync 配对，避免整机定时器泄漏）
+                try { ReleaseHighPrecisionTimer(); } catch { }
+            }
         }
         catch (Exception ex)
         {

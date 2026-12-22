@@ -94,7 +94,7 @@ public sealed partial class VideoPipeline
 
     /// <summary>
     /// 等待视频帧队列预滚动到 <see cref="VideoPrerollFrames"/> 帧（或超时/解码结束）。
-    /// 由 <see cref="MediaPipelineHost.StartAsync"/> 在 <see cref="Start"/> 之后、**启动音频设备之前** await，
+    /// 由 <see cref="MediaPipelineHost.StartAsync(CancellationToken)"/> 在 <see cref="Start"/> 之后、**启动音频设备之前** await，
     /// 使主时钟（取自音频播放游标）在视频已有帧可呈现后才起跑。
     /// </summary>
     /// <remarks>
@@ -141,7 +141,7 @@ public sealed partial class VideoPipeline
 
     /// <summary>
     /// 等待视频首帧真正上屏（<see cref="ProcessFrame"/> 首次 Present 调用返回）。供
-    /// <see cref="MediaPipelineHost.StartAsync"/> 在启动音频前 await，使音频 WASAPI 出声不早于
+    /// <see cref="MediaPipelineHost.StartAsync(CancellationToken)"/> 在启动音频前 await，使音频 WASAPI 出声不早于
     /// 视频首帧上屏（A/V 启动对齐）。带超时兜底，绝不阻塞播放。
     /// </summary>
     /// <remarks>无视频轨（<c>VideoPipeline</c> 为 null）或被提前释放时，调用方判空不会走到这里。</remarks>

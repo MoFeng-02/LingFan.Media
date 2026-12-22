@@ -102,15 +102,52 @@ public sealed partial class VideoPipeline
         // 双线程解耦：解码生产者 + 呈现消费者。两者经 FrameQueue 通信，解码延迟不阻塞呈现节拍。
         // 呈现消费者用 LongRunning 专用实时线程：避免 async 续体被线程池调度延迟（正负 50ms 抖动脉冲），
         // 且线程全程保持 Highest 优先级（不被 OS 抢占）。解码生产者保持 Task.Run（缓冲生产者，延迟不影响呈现节拍）。
-        _pipelineTask = Task.Factory.StartNew(PipelineLoop, CancellationToken.None,
-            TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        _pipelineTask = StartPresentLoop();
         _decodeLoopAlive = true;
-        _decodeTask = Task.Run(DecodeLoop);
+        _decodeTask = StartDecodeLoop();
         StartFreezeWatchdog();
     }
 
+    /// <summary>启动呈现循环并把它计入在途循环计数（循环退出时递减）。</summary>
+    private Task StartPresentLoop()
+    {
+        Interlocked.Increment(ref _activeLoopCount);
+        try
+        {
+            return Task.Factory.StartNew(() =>
+            {
+                try { PipelineLoop(); }
+                finally { Interlocked.Decrement(ref _activeLoopCount); }
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        }
+        catch
+        {
+            Interlocked.Decrement(ref _activeLoopCount);
+            throw;
+        }
+    }
+
+    /// <summary>启动解码循环并把它计入在途循环计数（循环退出时递减）。</summary>
+    private Task StartDecodeLoop()
+    {
+        Interlocked.Increment(ref _activeLoopCount);
+        try
+        {
+            return Task.Run(async () =>
+            {
+                try { await DecodeLoop().ConfigureAwait(false); }
+                finally { Interlocked.Decrement(ref _activeLoopCount); }
+            });
+        }
+        catch
+        {
+            Interlocked.Decrement(ref _activeLoopCount);
+            throw;
+        }
+    }
+
     /// <summary>
-    /// 放行呈现循环的首帧门控。由 <see cref="MediaPipelineHost.StartAsync"/> 在视频预滚动后、
+    /// 放行呈现循环的首帧门控。由 <see cref="MediaPipelineHost.StartAsync(CancellationToken)"/> 在视频预滚动后、
     /// **音频管线启动前**调用（首帧在主时钟 约等于0 的起跑瞬态同刻呈现，与音频无缝对齐）；
     /// 放行后主时钟仍冻结的窗口由 <see cref="WaitUntilDue"/> 的起播保持兜住。
     /// </summary>
@@ -143,6 +180,9 @@ public sealed partial class VideoPipeline
             _isRunning = false;
             _isPaused = false;
         }
+        // 作废尚在等待旧解码循环收尾的重建链：停止之后不得再由它拉起新的解码循环。
+        Interlocked.Increment(ref _decodeRestartId);
+        _decodeRestarting = false;
         _cts.Cancel();
         // 解码循环可能在取消生效前已从包通道读到「通道关闭」并进入 EOS 排空分支——
         // 排空的 EnqueueAsync 不响应取消（通道关闭后写入立即返回），会持续入队直到解码器排干。
@@ -238,6 +278,8 @@ public sealed partial class VideoPipeline
         }
         _isRunning = false;
         _isPaused = false;
+        Interlocked.Increment(ref _decodeRestartId);
+        _decodeRestarting = false;
         _cts.Cancel();
 
         var tasks = new List<Task>(2);
