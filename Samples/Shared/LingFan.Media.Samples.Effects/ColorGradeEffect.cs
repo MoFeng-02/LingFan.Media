@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using LingFan.Media.Samples.Bundle;
 
 namespace LingFan.Media.Samples.Effects;
@@ -22,6 +23,7 @@ public sealed record ColorGradeParameters
 public static class ColorGradeEffect
 {
     /// <summary>Applies the effect in place to an RGBA32 image; alpha is preserved.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void ApplyInPlace(RgbaImage image, ColorGradeParameters parameters)
     {
         byte[] pixels = image.Pixels;

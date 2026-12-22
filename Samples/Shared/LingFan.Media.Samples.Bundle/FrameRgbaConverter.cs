@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using LingFan.Media.Abstractions;
 
 namespace LingFan.Media.Samples.Bundle;
@@ -132,6 +133,7 @@ public static class FrameRgbaConverter
         return TryFromBgra(readback.Data.Span, width, height, readback.Stride, destination, out error);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static bool TryFromBgra(ReadOnlySpan<byte> data, int w, int h, int strideHint, byte[] destination, out string? error)
     {
         error = null;
@@ -195,6 +197,7 @@ public static class FrameRgbaConverter
         return true;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void Yuv420PToRgba(ReadOnlySpan<byte> data, int w, int h, byte[] rgba)
     {
         int ySize = w * h;
@@ -221,6 +224,7 @@ public static class FrameRgbaConverter
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private static void SemiPlanarToRgba(ReadOnlySpan<byte> data, int w, int h, bool nv21, byte[] rgba)
     {
         int ySize = w * h;

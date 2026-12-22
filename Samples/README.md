@@ -14,11 +14,13 @@
 | `Shared/LingFan.Media.Samples.Bundle/` | 运行包目录、`digest.md`、采样帧、带标注联系表、PNG 编码、日志摘要、FFmpeg 定位、内存峰值跟踪 |
 | `Shared/LingFan.Media.Samples.Video/` | 下游视频输出：外部 FFmpeg CLI 写入器与 Windows Media Foundation 写入器、RGBA→NV12 转换 |
 | `Shared/LingFan.Media.Samples.Effects/` | 特效实现：颜色矩阵调色与不变量自检 |
+| `Shared/LingFan.Media.Samples.ServerSimulation.Contracts/` | 模拟服务器与模拟客户端共用的 HTTP DTO 与 JSON 选项 |
 | `Harness/LingFan.Media.Samples.Harness.slnx` + `Harness/LingFan.Media.Samples.Harness/` | 无头样例：真实视频解码 → 帧交付量化 → 写出运行包 |
 | `Effects.Simple/LingFan.Media.Samples.Effects.Simple.slnx` + `Effects.Simple/LingFan.Media.Samples.Effects.Simple/` | 简单特效样例：颜色矩阵调色 → 编码为真实视频 → 断言与量化 |
 | `DeterministicFrames/LingFan.Media.Samples.DeterministicFrames.slnx` + `DeterministicFrames/LingFan.Media.Samples.DeterministicFrames/` | 确定性取帧样例：离线顺序取帧、重复运行哈希对账、定位前滚对账、引用计数闭合、时间线映射 |
+| `ServerSimulation/LingFan.Media.Samples.ServerSimulation.slnx` + `.../LingFan.Media.Samples.ServerSimulation/` + `.../LingFan.Media.Samples.ServerClient/` | 模拟服务器样例：无头 Kestrel 服务（媒体 / 作业 / 指标端点）+ 模拟客户端（七个场景） |
 
-模拟服务器、综合 / 难特效与 AI 分析示例将在后续阶段加入，同样各自独立成目录与解决方案。
+综合 / 难特效与 AI 分析示例将在后续阶段加入，同样各自独立成目录与解决方案。
 
 ## 环境要求
 
@@ -42,6 +44,10 @@ dotnet run --project Samples/Effects.Simple/LingFan.Media.Samples.Effects.Simple
 # 确定性取帧样例
 dotnet build Samples/DeterministicFrames/LingFan.Media.Samples.DeterministicFrames.slnx -c Release
 dotnet run --project Samples/DeterministicFrames/LingFan.Media.Samples.DeterministicFrames/LingFan.Media.Samples.DeterministicFrames.csproj -c Release
+
+# 模拟服务器样例（默认：进程内起服务并跑全部七个场景）
+dotnet build Samples/ServerSimulation/LingFan.Media.Samples.ServerSimulation.slnx -c Release
+dotnet run --project Samples/ServerSimulation/LingFan.Media.Samples.ServerSimulation/LingFan.Media.Samples.ServerSimulation.csproj -c Release
 ```
 
 各示例均支持 `--input <path>`、`--out <dir>`、`--help`；完整选项见各自 `--help`。
@@ -100,6 +106,54 @@ dotnet run --project Samples/DeterministicFrames/LingFan.Media.Samples.Determini
 
 产物 `output/`：`determinism.json`（两遍哈希与 PTS 列表、定位对账、引用计数记录）、`frame-metadata.csv`（逐帧 PTS / 有效时长 / 关键帧 / 尺寸 / 格式 / 旋转 / 哈希）、`timeline-map.csv`（每 500 ms 的时间线 → 帧号映射）。有效时长：相邻 PTS 差；末帧取容器时长与末帧 PTS 之差。
 
+### 模拟服务器样例（`server.simulation`）
+
+进程内启动无头 Kestrel 服务（`AddHeadlessRenderer` + `AddSilentAudioOutput`，不依赖窗口或显示服务器），模拟客户端通过真实 HTTP 驱动服务并验证行为。每个作业创建独立的 `IMediaPlayer` 会话与独立输出文件，不共享可变播放状态；并发槽由 `--concurrency` 控制。
+
+| 选项 | 默认值 | 说明 |
+|---|---|---|
+| `--mode <mode>` | `simulate` | `simulate`：进程内起服务并运行场景；`serve`：只运行 HTTP 服务直到 Ctrl+C |
+| `--url <url>` | `http://127.0.0.1:5080` | `serve` 模式的监听地址 |
+| `--scenario <name\|all>` | `all` | `smoke`、`concurrency`、`slow-client`、`cancel`、`disconnect`、`soak`、`bad-input` |
+| `--concurrency <n>` | 3 | 并发作业数 / soak 批次大小（最小 2） |
+| `--soak-seconds <s>` | 20 | soak 场景持续秒数 |
+| `--samples <n>` | 12 | 从代表性结果视频采样的联系表帧数；0 禁用 |
+| `--input <path>` | 仓库合成 CC0 样片 | 服务对外提供的媒体文件（其所在目录即媒体目录） |
+| `--out <dir>` | `Samples/artifacts` | 产物根目录 |
+
+`serve` 模式可配合独立客户端使用：
+
+```bash
+dotnet run --project Samples/ServerSimulation/LingFan.Media.Samples.ServerSimulation/LingFan.Media.Samples.ServerSimulation.csproj -c Release -- --mode serve --url http://127.0.0.1:5080
+dotnet run --project Samples/ServerSimulation/LingFan.Media.Samples.ServerClient/LingFan.Media.Samples.ServerClient.csproj -c Release -- --server http://127.0.0.1:5080 --scenario smoke
+```
+
+HTTP 端点：
+
+| 方法与路径 | 作用 |
+|---|---|
+| `GET /health` | 存活与负载快照（activeJobs、queuedJobs、内存读数） |
+| `GET /metrics` | 累计计数、峰值并发、当前作业列表快照 |
+| `GET /media/{name}` | 从媒体目录提供文件，支持 HTTP Range |
+| `POST /jobs` | 提交作业 `{ input, effect: "color-grade", brightness, contrast, saturation }` → `202 { jobId }`；非法输入 `400` |
+| `GET /jobs/{id}` | 作业状态（queued / running / succeeded / failed / cancelled、进度、帧数、输出字节数） |
+| `GET /jobs/{id}/result` | 下载成功作业的结果视频（支持 Range）；未成功 `409`，不存在 `404` |
+| `DELETE /jobs/{id}` | 取消排队或运行中的作业；已结束的作业幂等返回当前状态 |
+
+模拟场景：
+
+| 场景 | 模拟什么 | 主要断言 |
+|---|---|---|
+| `smoke` | 单个作业完整跑通并下载结果 | health / metrics 可用、作业成功、360 帧交付与输出一致、0 丢帧、结果字节数一致 |
+| `concurrency` | 同时提交 N 个作业 | 全部成功、帧数完整、0 丢帧、客户端观测到并发峰值 = N |
+| `slow-client` | 客户端慢慢读媒体 / 打开结果流后提前关闭 | 慢读期间作业照常成功、提前关闭结果流不拖垮服务、health 正常 |
+| `cancel` | 作业运行中 `DELETE` | 状态变为 cancelled、取消延迟有界、活动作业归零、之后提交的新作业成功 |
+| `disconnect` | 提交后立即断开客户端连接；媒体传输中途中断 | 作业在服务端继续完成；中断后 Range 请求返回 `206` 与正确字节数 |
+| `soak` | 持续提交批次作业约 `--soak-seconds` 秒 | 全部成功、至少 2 个作业、服务进程托管堆与工作集峰值低于粗检上限 |
+| `bad-input` | 未知媒体、缺字段、未知效果、畸形 JSON、未知作业、路径穿越 | 全部被拒绝（`400` / `404`，不得 `200`）、服务保持健康 |
+
+每个场景写出一个独立运行包（`sample.id = "server.simulation"`，`manifest.config.scenario` 区分）。代表性作业的结果视频会下载到 `output/result-<jobId>.mp4` 并重新解码校验帧数，联系表取自该结果视频；`bad-input` 不产生视频，因此没有 `output/` 与 `contact-sheet.png`。`soak` 的内存上限（托管堆 512 MB、工作集 1.5 GB）仅用于捕捉明显无界增长，不是性能门槛。Debug 配置全场景明显更慢，可只跑单个 `--scenario` 或缩短 `--soak-seconds`。
+
 ## 产出：运行包
 
 每次运行写出一个运行包：
@@ -134,6 +188,8 @@ Samples/artifacts/<sample-id>/<Debug|Release>/<runId>/
 简单特效样例另含：`color-grade-identity`、`color-grade-greyscale`、`color-grade-clamping`、`color-grade-monotonic-brightness`、`effect-deterministic`（各轮输出摘要一致）、`output-files-exist`、`output-decodable`（重新解码输出视频，帧数等于写出帧数）。
 
 确定性取帧样例：`runs-completed`、`frames-delivered`、`no-drops`、`frames-consistent`、`pts-monotonic`、`repeat-hashes-identical`、`repeat-pts-identical`、`seek-matches`、`refcount-closed`、`capture-frames-match`、`timeline-mapping`。
+
+模拟服务器样例：各场景的客户端断言（见上表）加 `result-decoded`（重新解码下载的结果视频，帧数等于作业写出帧数）。
 
 `status` 为 `passed` 时退出码 0；有断言失败为 `failed`（退出码 1）；运行异常为 `error`（退出码 2）。异常时仍会写出运行包，错误记入 `metrics.json` 的 `error` 与 `logs/events.jsonl`。
 

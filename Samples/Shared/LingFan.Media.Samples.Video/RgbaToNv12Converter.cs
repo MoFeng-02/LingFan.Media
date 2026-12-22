@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using LingFan.Media.Samples.Bundle;
 
 namespace LingFan.Media.Samples.Video;
@@ -6,6 +7,7 @@ namespace LingFan.Media.Samples.Video;
 public static class RgbaToNv12Converter
 {
     /// <summary>Converts into the supplied NV12 buffer, which must hold width * height * 3 / 2 bytes.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static void Convert(RgbaImage image, Span<byte> nv12)
     {
         int width = image.Width;
