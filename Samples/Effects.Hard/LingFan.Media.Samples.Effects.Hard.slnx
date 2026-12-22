@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/Effects.Hard/">
+    <Project Path="LingFan.Media.Samples.Effects.Hard/LingFan.Media.Samples.Effects.Hard.csproj" />
+  </Folder>
+  <Folder Name="/Shared/">
+    <Project Path="../Shared/LingFan.Media.Samples.Metrics/LingFan.Media.Samples.Metrics.csproj" />
+    <Project Path="../Shared/LingFan.Media.Samples.Bundle/LingFan.Media.Samples.Bundle.csproj" />
+    <Project Path="../Shared/LingFan.Media.Samples.Video/LingFan.Media.Samples.Video.csproj" />
+    <Project Path="../Shared/LingFan.Media.Samples.Effects/LingFan.Media.Samples.Effects.csproj" />
+  </Folder>
+</Solution>

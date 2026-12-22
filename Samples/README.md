@@ -4,6 +4,8 @@
 
 示例不随 NuGet 发布，也不修改核心库；发现核心缺口时先在内部登记，再按仓库维护规则处理。
 
+所有示例只通过库的帧出口 `IMediaPlayer.VideoFrameAvailable` 取帧（与渲染器相同的帧通道），需要跨回调持有帧时使用 `VideoFrame.TryClone` / `TryCopy`；seek 使用 `IMediaPlayer.SeekAsync`。示例不直接调用解码器或解封装器，也不另建取帧路径。
+
 ## 结构约定
 
 每个示例独占一个目录、一个独立解决方案（`.slnx`），互不合并；可复用的量化、运行包、视频输出与特效代码放在 `Shared/`，各示例按需引用。
@@ -13,14 +15,16 @@
 | `Shared/LingFan.Media.Samples.Metrics/` | 运行包模型与写入：`manifest.json`、`metrics.json`、`metrics.csv`，以及 `Schema/` 下的 JSON Schema |
 | `Shared/LingFan.Media.Samples.Bundle/` | 运行包目录、`digest.md`、采样帧、带标注联系表、PNG 编码、日志摘要、FFmpeg 定位、内存峰值跟踪 |
 | `Shared/LingFan.Media.Samples.Video/` | 下游视频输出：外部 FFmpeg CLI 写入器与 Windows Media Foundation 写入器、RGBA→NV12 转换 |
-| `Shared/LingFan.Media.Samples.Effects/` | 特效实现：颜色矩阵调色与不变量自检 |
+| `Shared/LingFan.Media.Samples.Effects/` | 特效实现：颜色矩阵调色、box blur、暗角、画中画 / 水印叠加、块匹配运动估计与运动补偿插帧，以及不变量自检 |
 | `Shared/LingFan.Media.Samples.ServerSimulation.Contracts/` | 模拟服务器与模拟客户端共用的 HTTP DTO 与 JSON 选项 |
 | `Harness/LingFan.Media.Samples.Harness.slnx` + `Harness/LingFan.Media.Samples.Harness/` | 无头样例：真实视频解码 → 帧交付量化 → 写出运行包 |
 | `Effects.Simple/LingFan.Media.Samples.Effects.Simple.slnx` + `Effects.Simple/LingFan.Media.Samples.Effects.Simple/` | 简单特效样例：颜色矩阵调色 → 编码为真实视频 → 断言与量化 |
 | `DeterministicFrames/LingFan.Media.Samples.DeterministicFrames.slnx` + `DeterministicFrames/LingFan.Media.Samples.DeterministicFrames/` | 确定性取帧样例：离线顺序取帧、重复运行哈希对账、定位前滚对账、引用计数闭合、时间线映射 |
 | `ServerSimulation/LingFan.Media.Samples.ServerSimulation.slnx` + `.../LingFan.Media.Samples.ServerSimulation/` + `.../LingFan.Media.Samples.ServerClient/` | 模拟服务器样例：无头 Kestrel 服务（媒体 / 作业 / 指标端点）+ 模拟客户端（七个场景） |
+| `Effects.Composite/LingFan.Media.Samples.Effects.Composite.slnx` + `Effects.Composite/LingFan.Media.Samples.Effects.Composite/` | 综合特效样例：调色 → 模糊 → 暗角链，再叠加第二路输入画中画与 alpha 水印 |
+| `Effects.Hard/LingFan.Media.Samples.Effects.Hard.slnx` + `Effects.Hard/LingFan.Media.Samples.Effects.Hard/` | 难特效样例：块匹配运动估计 + 运动补偿中点插帧，输出 2 倍帧率视频 |
 
-综合 / 难特效与 AI 分析示例将在后续阶段加入，同样各自独立成目录与解决方案。
+AI 分析示例将在后续阶段加入，同样各自独立成目录与解决方案。
 
 ## 环境要求
 
@@ -28,6 +32,7 @@
 - FFmpeg 共享库（LGPL 共享构建，不入库）：设置环境变量 `LINGFAN_FFMPEG_LIB_DIR` 指向包含 `avutil`、`avcodec`、`avformat`、`swscale`、`swresample` 的目录；或使用仓库 `ThirdParty/ffmpeg/` 下已有的本地构建，样例会自动查找。
 - 视频输出用外部 FFmpeg CLI：与共享库同目录的 `ffmpeg`（Windows 为 `ffmpeg.exe`）会自动使用；也可用 `LINGFAN_FFMPEG_EXE` 指定。
 - 平台原生视频编码器：当前实现为 Windows Media Foundation（仅 Windows 可用）。
+- 当前仅 Windows x64 上实跑验证过全部示例；其他平台的代码路径未实测，见下文「平台与组合状态」。
 
 ## 运行
 
@@ -48,6 +53,14 @@ dotnet run --project Samples/DeterministicFrames/LingFan.Media.Samples.Determini
 # 模拟服务器样例（默认：进程内起服务并跑全部七个场景）
 dotnet build Samples/ServerSimulation/LingFan.Media.Samples.ServerSimulation.slnx -c Release
 dotnet run --project Samples/ServerSimulation/LingFan.Media.Samples.ServerSimulation/LingFan.Media.Samples.ServerSimulation.csproj -c Release
+
+# 综合特效样例
+dotnet build Samples/Effects.Composite/LingFan.Media.Samples.Effects.Composite.slnx -c Release
+dotnet run --project Samples/Effects.Composite/LingFan.Media.Samples.Effects.Composite/LingFan.Media.Samples.Effects.Composite.csproj -c Release
+
+# 难特效样例（运动补偿插帧）
+dotnet build Samples/Effects.Hard/LingFan.Media.Samples.Effects.Hard.slnx -c Release
+dotnet run --project Samples/Effects.Hard/LingFan.Media.Samples.Effects.Hard/LingFan.Media.Samples.Effects.Hard.csproj -c Release
 ```
 
 各示例均支持 `--input <path>`、`--out <dir>`、`--help`；完整选项见各自 `--help`。
@@ -82,8 +95,17 @@ dotnet run --project Samples/ServerSimulation/LingFan.Media.Samples.ServerSimula
 
 | 编码器 | 容器 / 编码 | 仅视频轨 | 音频透传 | 平台 |
 |---|---|---|---|---|
-| `ffmpeg-cli` | `mp4` + `h264`（libopenh264）、`webm` + `vp9`（libvpx-vp9） | 支持 | 仅 `mp4` + `h264` | 有 FFmpeg CLI 的平台 |
-| `media-foundation` | `mp4` + `h264` | 支持 | 不支持 | 仅 Windows |
+| `ffmpeg-cli` | `mp4` + `h264`（libopenh264）、`webm` + `vp9`（libvpx-vp9） | 支持 | 仅 `mp4` + `h264` | 有 FFmpeg CLI 的平台（仅 Windows x64 实测） |
+| `media-foundation` | `mp4` + `h264` | 支持 | 不支持 | 仅 Windows（Windows x64 实测） |
+
+平台与组合状态（只列已实现与已核实的范围；未实测的组合不写成已验证）：
+
+| 平台 | 示例装配 | `ffmpeg-cli`（`mp4`/`h264`、`webm`/`vp9`、`mp4`+`h264` 音频透传） | `media-foundation` | 其他平台原生编码器 |
+|---|---|---|---|---|
+| Windows x64 | FFmpeg 后端（`AddFFmpeg`） | 已验证：简单特效（默认、WebM VP9、音频透传）；综合 / 难特效（默认 `mp4`+`h264` 仅视频） | 已验证：简单特效 | 不适用 |
+| Linux | FFmpeg 后端（代码跨平台，未实测） | 未实测（取决于该平台 FFmpeg 共享库与 CLI） | 不可用（仅 Windows） | 未实现（VAAPI 等未落地） |
+| macOS | FFmpeg 后端（代码跨平台，未实测） | 未实测（取决于该平台 FFmpeg 共享库与 CLI） | 不可用（仅 Windows） | 未实现（VideoToolbox 未落地） |
+| Android / OpenHarmony | 未实测（示例只注册 FFmpeg 后端） | 未实测 | 不可用（仅 Windows） | 未实现（MediaCodec / AVCodec 编码未落地） |
 
 说明：
 
@@ -92,6 +114,54 @@ dotnet run --project Samples/ServerSimulation/LingFan.Media.Samples.ServerSimula
 - `ffmpeg-cli` 的音频透传要求原音频与容器兼容（MP4 透传 AAC）；WebM 不支持 AAC 透传，请求时会明确报错，请用 `--audio video-only`。
 - Debug 配置下 CPU 特效明显慢于 Release，可用 `--runs 3` 缩短本地试跑；性能结论以 Release 为准。
 - 输出样例：`--encoder ffmpeg-cli --audio passthrough`、`--container webm --codec vp9`、`--encoder media-foundation --audio video-only`。
+
+### 综合特效样例（`effects.composite`）
+
+多级链：颜色矩阵调色 → box blur → 径向暗角；随后叠加第二路输入视频解码得到的圆角画中画（默认 384 px 宽、右下角 40 px 边距）与左上角半透明文字水印徽标（alpha 混合 + 圆角遮罩）。第二路输入默认与主输入相同，可用 `--foreground` 指定其他视频；前景先独立解码为缩略图列表，再在主输入回调里按 PTS 取最近帧合成。
+
+| 选项 | 默认值 | 说明 |
+|---|---|---|
+| `--input <path>` | 仓库合成 CC0 样片 | 主输入视频 |
+| `--foreground <path>` | 同 `--input` | 画中画第二路输入 |
+| `--encoder` / `--container` / `--codec` / `--audio` | `ffmpeg-cli` / `mp4` / `h264` / `video-only` | 同简单特效样例 |
+| `--brightness` / `--contrast` / `--saturation` | 0.05 / 1.1 / 0.9 | 调色参数 |
+| `--blur <radius>` | 4 | box blur 半径（px），0 关闭 |
+| `--vignette <v>` | 0.35 | 四角暗角强度 0..1 |
+| `--vignette-start <v>` | 0.5 | 暗角起始归一化半径 |
+| `--pip-width <px>` | 384 | 画中画宽度 |
+| `--margin <px>` | 40 | 画中画与水印距画布边缘的距离 |
+| `--watermark <text>` | `LINGFAN` | 水印文字，空字符串关闭 |
+| `--bitrate <kbps>` | 4000 | 目标视频码率 |
+| `--runs <n>` / `--warmup <n>` / `--samples <n>` | 5 / 1 / 12 | `--samples` 为「输入 / 输出」帧对数，另存每对对应的前景缩略图 |
+
+说明：
+
+- 每轮先独立解码前景输入为缩略图（耗时计入 `wall_ms`，并在 `stagesMs.foregroundDecode` 单列），再运行主输入；主输入帧在回调内 `TryClone` 持有、处理完释放，前景与主输入两条链路的引用计数逐帧对账（afterClone=2 → afterRelease=1 → 播放器释放后 0）。
+- 输出：`output/result-*.mp4`（与简单特效相同的命名）；`frames/` 采样帧含 `input` / `output` / `foreground` 三种 variant；联系表为输入/输出成对缩略图。
+- 输出为恒定帧率（输入帧率）视频；要求帧宽高为偶数。
+- Debug 明显慢于 Release，本地可用 `--runs 1 --warmup 0 --samples 4` 缩短试跑。
+
+### 难特效样例（`effects.hard`）
+
+跨帧有状态：把亮度降到 1/8 分辨率做块匹配运动估计（默认 8×8 块、搜索半径 6 → 最大 48 px 位移），再按像素双线性插值运动场，向前/向后各采样半条运动矢量后取平均，生成相邻两帧中点的新帧；输出帧率为输入的 2 倍（默认 60 fps）。跨回调持有前后帧使用 `frame.TryClone`，每帧克隆在下一帧处理完成后释放并逐帧记录引用计数。
+
+| 选项 | 默认值 | 说明 |
+|---|---|---|
+| `--input <path>` | 仓库合成 CC0 样片 | 输入视频 |
+| `--encoder` / `--container` / `--codec` / `--audio` | `ffmpeg-cli` / `mp4` / `h264` / `video-only` | 同简单特效样例 |
+| `--flow-scale <n>` | 8 | 运动估计降采样倍率 |
+| `--flow-block <n>` | 8 | 运动网格上的块边长（像素） |
+| `--flow-search <n>` | 6 | 运动网格上的搜索半径（像素） |
+| `--bitrate <kbps>` | 4000 | 目标视频码率 |
+| `--runs <n>` / `--warmup <n>` / `--samples <n>` | 2 / 1 / 6 | `--samples` 为「输入 / 插值」帧对数 |
+
+说明：
+
+- 输出帧数 = 2 × 输入帧数：首帧原样输出，其后每对相邻帧输出「中点插值帧 + 后一原始帧」，末尾补一帧末帧副本以保持时长（12 s → 60 fps、720 帧）。
+- `framesDelivered` 为输入帧数，`framesOutput` 为输出帧数（2 倍）；`stagesMs.estimate` 与 `stagesMs.interpolate` 分别记录运动估计与运动补偿耗时，`effect` 为两者之和（每对相邻帧一次）；`custom.interpolation` 记录算法参数与输出帧率。
+- 跨回调持有：`TryClone` 后引用计数 2，释放后归 0（克隆持有的是最后一帧引用），播放器释放后仍为 0；`checks` 的 `refcount-closed` 逐帧核对闭合。
+- 采样：`frames/` 中每对为 `input`（输入帧）与 `interpolated`（该帧与下一帧的中点帧）；末帧采样时为 `input` 与 `output`（末帧副本）。
+- 输出为恒定帧率视频；要求帧宽高为偶数。Debug 明显慢于 Release，本地可用 `--runs 1 --warmup 0 --samples 2` 缩短试跑。
 
 ### 确定性取帧样例（`editing.deterministic-frames`）
 
@@ -174,18 +244,23 @@ Samples/artifacts/<sample-id>/<Debug|Release>/<runId>/
 
 ### 量化口径
 
-- 预热轮次不计入聚合；默认 5 个测量轮次（确定性取帧样例默认 2 遍）。
+- 预热轮次不计入聚合；默认 5 个测量轮次（确定性取帧样例默认 2 遍，难特效样例默认 2 轮）。
 - 运行级样本少，报告 `min / median / max`；帧级 / 阶段级样本多，报告 `count / mean / p50 / p95 / p99 / max`。
 - 采样帧的转换与 PNG 写入在**独立的捕获轮次 / 遍次**中进行，不计入量化，避免采样开销污染测量结果。
 - Debug 数据用于诊断，Release 数据用于性能结论；跨机器比较仅作参考。
-- `framesDecoded` 当前为 `null`（公开契约未暴露独立解码计数）；`framesDelivered` 为帧回调计数，`framesOutput` 为样例处理后的输出帧数。
+- `framesDecoded` 当前为 `null`（公开契约未暴露独立解码计数）；`framesDelivered` 为帧回调计数，`framesOutput` 为样例处理后的输出帧数。难特效样例的 `framesOutput` 为 `framesDelivered` 的 2 倍（中点插值帧 + 原始帧 + 末尾副本）。
 - `metrics.csv` 固定核心列：`run_index, wall_ms, throughput_fps, frames_decoded, frames_delivered, frames_dropped, frames_output, peak_working_set_bytes, peak_managed_heap_bytes, frame_arrival_p50_ms, frame_arrival_p95_ms, effect_p50_ms, effect_p95_ms, encode_ms`；样例未产生的阶段留空。各阶段完整数据在 `metrics.json` 的 `stagesMs`。
+- 综合特效样例的 `wall_ms` 包含每轮的前景解码准备（`stagesMs.foregroundDecode` 单列）；难特效样例的 `effect` 为每对相邻帧的运动估计 + 运动补偿耗时。
 
 ### 断言（checks）
 
 无头样例：`runs-completed`、`frames-delivered`、`no-drops`、`frames-consistent`、`capture-frames-match`。
 
 简单特效样例另含：`color-grade-identity`、`color-grade-greyscale`、`color-grade-clamping`、`color-grade-monotonic-brightness`、`effect-deterministic`（各轮输出摘要一致）、`output-files-exist`、`output-decodable`（重新解码输出视频，帧数等于写出帧数）。
+
+综合特效样例：4 项调色不变量 + 5 项合成参考检查（`blur-matches-reference`、`vignette-matches-reference`、`rounded-mask-shape`、`alpha-blend-matches-reference`、`watermark-badge-layers`）+ `runs-completed`、`frames-delivered`、`no-drops`、`frames-consistent`、`capture-frames-match`、`effect-deterministic`、`output-files-exist`、`output-decodable`、`foreground-sync`（主输入每帧都匹配到最近的前景帧，PTS 距离 ≤ 100 ms）、`refcount-closed`（主输入与前景两路克隆引用计数逐帧闭合）。
+
+难特效样例：`interpolation-static-identity`（相邻帧相同则输出等于输入）、`interpolation-motion-compensated`（合成平移物体：块匹配找到位移、中点帧边缘位置正确且比直接平均更锐利）+ `runs-completed`、`frames-delivered`（输出帧数 = 2 × 输入帧数）、`no-drops`、`frames-consistent`、`capture-frames-match`、`effect-deterministic`、`output-files-exist`、`output-decodable`（重新解码输出视频，帧数等于写出帧数）、`refcount-closed`（跨回调 `TryClone` 的引用计数逐帧闭合）。
 
 确定性取帧样例：`runs-completed`、`frames-delivered`、`no-drops`、`frames-consistent`、`pts-monotonic`、`repeat-hashes-identical`、`repeat-pts-identical`、`seek-matches`、`refcount-closed`、`capture-frames-match`、`timeline-mapping`。
 
