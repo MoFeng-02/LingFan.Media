@@ -1868,6 +1868,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "41114987baf5b7da6b76767fe4bdd06d18c151a9": {
+      "src": "是否支持硬件解码。表示当前平台已接入可用的硬件解码后端路径，不表示每个会话都实际使用硬解。",
+      "dst": "Whether hardware decoding is supported. Indicates that the current platform has connected to available hardware decoding backend paths, but does not mean that every session actually uses hardware decoding.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "412bd9bfd03bd391d0bf88c0c925dd6d423abcb6": {
       "src": "Singleton 工厂，无状态。每次 Create() 返回新实例。\n\n优先使用 `CreateAsync`（硬解 GPU 设备初始化可能 I/O，支持 CT）。",
       "dst": "Singleton factory, statusless. Each time Create() returns a new instance.\n\nPrioritize using `CreateAsync` (hardware decoded GPU device initialization possible I/O, supports CT).",
@@ -6596,6 +6602,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "e704e79a7516fb2655726b28ec4f02d8d7d8a4f3": {
+      "src": "是否支持 GPU 互操作（跨 API 资源共享）。表示当前平台已接入解码输出到 GPU 渲染的零拷贝或共享资源路径，不表示具体设备或每一帧都走该路径。",
+      "dst": "Whether GPU interoperability is supported (resource sharing across APIs). Indicates that the current platform has connected to zero-copy or shared resource paths for decoding output to GPU rendering, but does not indicate that specific devices or frames follow this path.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "e7125edffd88ed9b1e89cd33fe08ffdfeabe9610": {
       "src": "退订一个 Sink（按引用/相等性匹配）。",
       "dst": "Unsubscribe from a Sink (matched by reference/equivalence).",
@@ -6623,6 +6635,12 @@
     "e7f4f94d3497e6035c0001ae07f521140402d3e1": {
       "src": "视频分量的取值区间（Full 或 Limited），决定 YUV→RGB 转换前是否需要偏移/缩放补偿。",
       "dst": "The value range of the video component (Full or Limited) determines whether offset/scaling compensation is needed before YUV → RGB conversion.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "e7f7e3bc2d4b7fb424081c2bb6cd94a4fb286507": {
+      "src": "平台服务职责：\n\n- 硬件解码桥接——将平台硬解输出（D3D11VA / VAAPI / VideoToolbox / MediaCodec）转换为 `IFrameResource`。\n- GPU 资源跨 API 共享——如 D3D11 -> Vulkan -> OpenGL。\n- 系统媒体 API 对接——如 Windows Media Foundation。\n- 设备枚举——音频设备、显示设备。\n- 电源管理——播放时阻止休眠。\n\n范围：`CreateHardwareDecoder` 和 `GetGPUContext` 是未实现的工厂接缝（抛出 `NotSupportedException`）。\n实际可用的硬解 / GPU 互操作由各平台后端提供（Windows D3D11VA、Linux VAAPI、macOS/iOS VideoToolbox、Android MediaCodec），不经本接口；\n`SupportsHardwareDecode`/`SupportsGPUInterop` 表示相应后端路径已接入，与工厂接缝是否实现无关。\n能力属性是平台级路径声明，不代表当前设备、会话配置或单帧结果：会话是否实际使用硬解以 `IsHardwareAccelerated` 为准，\n零拷贝路径在设备、渲染器或配置不满足条件时可回落到 CPU 拷贝。\n\nAOT 兼容：接口定义无反射，实现为 sealed 类。",
+      "dst": "Platform Service Responsibilities:\n\n- Hardware decoding bridging — converts platform hardware output (D3D11VA / VAAPI / VideoToolbox / MediaCodec) into `IFrameResource`.\n- GPU resources are shared across APIs—such as D3D11 -> Vulkan-> OpenGL.\n- System media API integration—such as Windows Media Foundation.\n- Device enumeration — audio devices, display devices.\n- Power management — prevents sleep during playback.\n\nRange: `CreateHardwareDecoder` and `GetGPUContext` are unrealized factory seams (thrown `NotSupportedException`).\nActual hardware decoding/GPU interoperability is provided by the backend of each platform (Windows D3D11VA, Linux VAAPI, macOS/iOS VideoToolbox, Android MediaCodec), without going through this interface;\n`SupportsHardwareDecode`/`SupportsGPUInterop` indicate that the corresponding backend path has been connected, regardless of whether the factory seams are realized.\nCapability attributes are platform-level path declarations and do not represent the current device, session configuration, or single frame result. Whether the session actually uses hardware decryption is based on `IsHardwareAccelerated`.\nzero-copy paths can fall back to CPU copy when the device, renderer, or configuration does not meet the conditions.\n\nAOT compatibility: interface definitions are non-reflective, implemented as sealed classes.",
       "engine": "edge-free",
       "reviewed": false
     },
