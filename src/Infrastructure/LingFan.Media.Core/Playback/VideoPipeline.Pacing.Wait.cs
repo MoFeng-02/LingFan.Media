@@ -33,7 +33,7 @@ public sealed partial class VideoPipeline
         // 追帧）-> 截止时刻取当前时刻，自旋立即退出，本帧即时呈现。
         long nowQpc = System.Diagnostics.Stopwatch.GetTimestamp();
         double remainingAtEntry = (frameTimestamp - threshold - _synchronizer.GetCurrentMasterTime()).TotalMilliseconds;
-        long dueWallQpc = nowQpc + (long)(Math.Max(remainingAtEntry, 0) * 10_000);
+        long dueWallQpc = nowQpc + StopwatchTime.FromMilliseconds(Math.Max(remainingAtEntry, 0));
 
         // 停摆看门狗锚点：首次调用建立，之后跨调用累计（见方法 remarks）。
         if (!_stallWatchAnchored)
@@ -49,7 +49,7 @@ public sealed partial class VideoPipeline
         {
             if (ct.IsCancellationRequested) return;
             nowQpc = System.Diagnostics.Stopwatch.GetTimestamp();
-            double wallRemainingMs = (dueWallQpc - nowQpc) / 10_000.0;
+            double wallRemainingMs = StopwatchTime.ToMilliseconds(dueWallQpc - nowQpc);
             if (wallRemainingMs <= tailMs)
             {
                 // 尾部自旋收口目标 = 绝对墙钟截止时刻（进入时定格）：master 的窗内摆动不推迟醒点。
@@ -73,7 +73,7 @@ public sealed partial class VideoPipeline
                         _logger.LogInformation(
                             "[SYNC] 主时钟起跑（起播保持 {HeldMs:F0}ms），呈现回到 PTS 同步。", waitedMs);
                     // 保持期的旧截止时刻已失效（按冻结 master 换算），按当前 master 重算后正常等待。
-                    dueWallQpc = nowQpc + (long)(Math.Max((frameTimestamp - threshold - master).TotalMilliseconds, tailMs) * 10_000);
+                    dueWallQpc = nowQpc + StopwatchTime.FromMilliseconds(Math.Max((frameTimestamp - threshold - master).TotalMilliseconds, tailMs));
                     continue;
                 }
 
@@ -99,7 +99,7 @@ public sealed partial class VideoPipeline
                         targetQpc = nowQpc;
                         break;
                     }
-                    dueWallQpc = nowQpc + (long)(remainingNowMs * 10_000);
+                    dueWallQpc = nowQpc + StopwatchTime.FromMilliseconds(remainingNowMs);
                     Thread.Sleep(segmentMs);
                     segmentMs = Math.Max(1, segmentMs / 2);
                     continue;

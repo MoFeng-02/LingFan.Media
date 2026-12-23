@@ -149,6 +149,32 @@ public sealed class BoxReaderTests
         await act.Should().ThrowAsync<NotSupportedException>().WithMessage("*流提前结束*");
     }
 
+    /// <summary>父容器只剩 8 字节时，largesize 必须在第二次读取前被拒绝。</summary>
+    [Fact]
+    public async Task ReadHeaderAsync_TruncatedLargeSizeHeader_ThrowsBeforeReadingPayload()
+    {
+        byte[] data = Box(1, FtypType);
+        var stream = new MemoryMediaStream(data);
+
+        Func<Task> act = async () => await BoxReader.ReadHeaderAsync(stream, data.Length, CancellationToken.None);
+
+        await act.Should().ThrowAsync<NotSupportedException>().WithMessage("*largesize 头越过容器边界*");
+        stream.Position.Should().Be(8);
+    }
+
+    /// <summary>起始偏移与声明末端相加溢出时，仍须按越界拒绝。</summary>
+    [Fact]
+    public async Task ReadHeaderAsync_LengthEndOverflow_ThrowsNotSupported()
+    {
+        byte[] data = Box(1, FtypType, [0, 0, 0, 0, 0, 0, 0, 0]);
+        BinaryPrimitives.WriteUInt64BigEndian(data.AsSpan(8), ulong.MaxValue - 1);
+        var stream = new MemoryMediaStream(data);
+
+        Func<Task> act = async () => await BoxReader.ReadHeaderAsync(stream, data.Length, CancellationToken.None);
+
+        await act.Should().ThrowAsync<NotSupportedException>();
+    }
+
     /// <summary>SkipBox 应把流定位到 box 之后的下一 box 起点。</summary>
     [Fact]
     public async Task SkipBox_MovesToNextBoxStart()

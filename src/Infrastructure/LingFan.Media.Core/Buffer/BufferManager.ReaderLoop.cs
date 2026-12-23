@@ -11,16 +11,19 @@ public sealed partial class BufferManager
 // 缓冲统计由包通道在写入成功/取走时记账（StatTrackedPacketChannel），本循环不再手动累加。
     private async Task ReaderLoopAsync(
         CancellationToken internalCt,
-        CancellationToken externalCt,
         TaskCompletionSource<bool> readyTcs)
     {
         try
         {
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(internalCt, externalCt);
-
-            while (!linkedCts.Token.IsCancellationRequested)
+            while (true)
             {
-                var packet = await _demuxer.ReadPacketAsync(linkedCts.Token);
+                internalCt.ThrowIfCancellationRequested();
+                var packet = await _demuxer.ReadPacketAsync(internalCt);
+                if (internalCt.IsCancellationRequested)
+                {
+                    packet?.Dispose();
+                    internalCt.ThrowIfCancellationRequested();
+                }
                 if (packet == null)
                 {
                     // 定位后未读到任何包即遇流末：落点可能超出可解码范围，或读链路已经断开。
@@ -51,13 +54,13 @@ public sealed partial class BufferManager
                 // 按 TrackIndex 分发
                 if (packet.TrackIndex == _videoTrackIndex)
                 {
-                    try { await _videoPacketQueue.Writer.WriteAsync(packet, linkedCts.Token); }
+                    try { await _videoPacketQueue.Writer.WriteAsync(packet, internalCt); }
                     catch (OperationCanceledException) { packet.Dispose(); throw; }
                     catch (ChannelClosedException) { packet.Dispose(); throw; }
                 }
                 else if (packet.TrackIndex == _audioTrackIndex)
                 {
-                    try { await _audioPacketQueue.Writer.WriteAsync(packet, linkedCts.Token); }
+                    try { await _audioPacketQueue.Writer.WriteAsync(packet, internalCt); }
                     catch (OperationCanceledException) { packet.Dispose(); throw; }
                     catch (ChannelClosedException) { packet.Dispose(); throw; }
                 }
@@ -77,8 +80,8 @@ public sealed partial class BufferManager
         }
         catch (OperationCanceledException)
         {
-            // 正常取消
-            readyTcs.TrySetCanceled();
+            // 会话停止或定位重启不是媒体流末，通道保持开放，由消费管线按自身令牌退出。
+            readyTcs.TrySetCanceled(internalCt);
         }
         catch (Exception ex)
         {

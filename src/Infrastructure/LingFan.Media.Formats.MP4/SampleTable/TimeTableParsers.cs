@@ -89,7 +89,9 @@ internal static class TimeTableParsers
         {
             uint first = r.ReadU32();
             uint perChunk = r.ReadU32();
-            r.Skip(4); // sample_description_index：多描述形态当前不支持，恒 1 消费
+            uint descriptionIndex = r.ReadU32();
+            if (descriptionIndex != 1)
+                throw new NotSupportedException($"stsc 第 {i} 条 run 引用不支持的 sample description {descriptionIndex}。");
             if (first == 0 || first <= prevFirst || perChunk == 0)
                 throw new NotSupportedException($"stsc 第 {i} 条 run 非法（first={first}, perChunk={perChunk}）。");
             entries[i] = new StscEntry(first, perChunk);
