@@ -105,12 +105,22 @@ internal sealed unsafe partial class AppleVideoDecoder
         }
 
         AppleRuntime.CFRelease(destAttrs); // session 已按需在内部 retain
+        if (vst != AppleRuntime.noErr || _session == nint.Zero)
+        {
+            ReleaseCallbackHandle();
+        }
 
         if (vst != AppleRuntime.noErr || _session == nint.Zero)
             throw new NotSupportedException($"[APPLE-VID] VTDecompressionSession 创建失败 (status={vst})。");
 
         _usingHardwareDecoder = ReadUsingHardwareDecoder(_session);
         if (s_diagForceSw) Console.WriteLine($"[VT-DIAG] usingHw={_usingHardwareDecoder}");
+    }
+
+    /// <summary>释放回调对当前实例的 GC 引用。</summary>
+    private void ReleaseCallbackHandle()
+    {
+        if (_gcHandle.IsAllocated) _gcHandle.Free();
     }
 
     /// <summary>替换当前解码会话（先等待并失效旧会话，再按现有格式描述创建新会话）。</summary>
@@ -130,8 +140,7 @@ internal sealed unsafe partial class AppleVideoDecoder
         _session = nint.Zero;
 
         if (completePending)
-            _ = AppleRuntime.VTDecompressionSessionCompleteFrames(session, AppleRuntime.CMTime.Invalid());
-        _ = AppleRuntime.VTDecompressionSessionWaitForAsynchronousFrames(session);
+            _ = AppleRuntime.VTDecompressionSessionWaitForAsynchronousFrames(session);
         AppleRuntime.VTDecompressionSessionInvalidate(session);
         AppleRuntime.CFRelease(session);
     }
@@ -142,16 +151,10 @@ internal sealed unsafe partial class AppleVideoDecoder
     {
         if (_session == nint.Zero) return;
 
-        int status = AppleRuntime.VTDecompressionSessionCompleteFrames(
-            _session, AppleRuntime.CMTime.Invalid());
+        int status = AppleRuntime.VTDecompressionSessionWaitForAsynchronousFrames(_session);
         if (status != AppleRuntime.noErr)
             ThrowOrRecordDecodeError(new InvalidOperationException(
-                $"[APPLE-VID] VTDecompressionSessionCompleteFrames 失败 (status={status})。"));
-
-        status = AppleRuntime.VTDecompressionSessionWaitForAsynchronousFrames(_session);
-        if (status != AppleRuntime.noErr)
-            ThrowOrRecordDecodeError(new InvalidOperationException(
-                $"[APPLE-VID] VTDecompressionSessionWaitForAsynchronousFrames 失败 (status={status})。"));
+                $"[APPLE-VID] 排空待定帧失败 (status={status})。"));
 
         ThrowIfDecodeError();
     }

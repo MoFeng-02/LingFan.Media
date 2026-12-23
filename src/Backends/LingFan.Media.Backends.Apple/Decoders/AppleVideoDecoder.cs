@@ -21,8 +21,9 @@ namespace LingFan.Media.Backends.Apple.Decoders;
 /// <c>VTDecompressionSessionDecodeFrame</c> 返回前同步触发（Apple 文档保证），故热路径返回
 /// <see cref="ValueTask.FromResult{TResult}"/>，无伪异步。</para>
 /// <para><b>仅 Apple 可用</b>：非 Apple 运行时 <see cref="Initialize"/> 抛 <see cref="PlatformNotSupportedException"/>。</para>
-/// <para><b>硬件解码防护</b>：硬件解码 + GPU 零拷贝交付前抽检亮度平面，发现亮度全零的空缓冲即丢弃该帧，
-/// 并在当前会话内回落软件解码、从最近关键帧重放重建参考帧（见 Fallback 分部）。</para>
+/// <para><b>空亮度诊断</b>：显式启用诊断开关时，硬件解码与 GPU 零拷贝路径在交付前抽检亮度平面；
+/// 发现亮度全零的空缓冲即丢弃该帧，并在当前会话内回落软件解码、从最近关键帧重放重建参考帧
+/// （见 Fallback 分部）。正常 GPU 热路径不做 CPU 像素映射。</para>
 /// <para><b>分部划分</b>：Session 分部管解码会话构建、排空与替换，Decode 分部管解码通路（喂入/同步回调），
 /// FrameCopy 分部管零拷贝导入与软件帧拷贝，Reorder 分部管呈现序重排（VideoToolbox 按解码序回调，含 B 帧时帧 PTS 非单调），
 /// Fallback 分部管空亮度帧防护与软件回落，Errors 分部管解码错误记录与重新抛出。本文件为契约入口与生命周期。</para>
@@ -70,6 +71,7 @@ internal sealed unsafe partial class AppleVideoDecoder : IVideoDecoder
     // LINGFAN_APPLE_VT_POOL_SIZE=1 会话属性显式声明 Width/Height
     // LINGFAN_APPLE_VT_FORCE_SW=1  会话禁用硬件加速解码器（VM 无 GPU 时强制软解路径）
     // LINGFAN_APPLE_VT_NO_CALLBACK=1 会话不注册输出回调（解码照常、无帧输出）
+    private static readonly bool s_diagBlankLumaProbe = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_BLANK_LUMA_PROBE") == "1";
     private static readonly bool s_diagAsync = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_ASYNC") == "1";
     private static readonly bool s_diagIdrOnly = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_IDR_ONLY") == "1";
     private static readonly bool s_diagNoCopy = Environment.GetEnvironmentVariable("LINGFAN_APPLE_VT_NO_COPY") == "1";

@@ -37,17 +37,13 @@ public static unsafe partial class AppleRuntime
     public static partial int VTDecompressionSessionDecodeFrame(
         nint session, nint sampleBuffer, uint decodeFlags, nint sourceFrameRefCon, nint infoFlagsOut);
 
-    /// <summary>VideoToolbox：<c>VTDecompressionSessionWaitForAsynchronousFrames</c>——阻塞等待全部异步帧回调完成（排空/Flush 用）。</summary>
+    /// <summary>VideoToolbox：<c>VTDecompressionSessionWaitForAsynchronousFrames</c>——等待全部异步与延迟帧完成。</summary>
+    /// <remarks>官方头文件明确说明本函数会自动调用 FinishDelayedFrames，因此它是跨系统版本统一的排空入口，
+    /// 不需要额外调用 CompleteFrames 或 FinishDelayedFrames。</remarks>
+    /// <param name="session">VTDecompressionSessionRef。</param>
+    /// <returns>OSStatus（0=成功）。</returns>
     [LibraryImport("VideoToolbox", EntryPoint = "VTDecompressionSessionWaitForAsynchronousFrames")]
     public static partial int VTDecompressionSessionWaitForAsynchronousFrames(nint session);
-
-    /// <summary>VideoToolbox：<c>VTDecompressionSessionCompleteFrames</c>——要求会话完成截至指定呈现时间的待定帧并触发回调。</summary>
-    /// <param name="session">VTDecompressionSessionRef。</param>
-    /// <param name="completeUntilPresentationTimeStamp">完成到该呈现时间戳；传 <see cref="CMTime.Invalid"/>（kCMTimeInvalid）强制交出全部待定帧。</param>
-    /// <returns>OSStatus（0=成功）。</returns>
-    [LibraryImport("VideoToolbox", EntryPoint = "VTDecompressionSessionCompleteFrames")]
-    public static partial int VTDecompressionSessionCompleteFrames(
-        nint session, CMTime completeUntilPresentationTimeStamp);
 
     /// <summary>VideoToolbox：<c>VTDecompressionSessionInvalidate</c>——使会话失效（停止回调；随后仍须 CFRelease 平衡创建引用）。</summary>
     [LibraryImport("VideoToolbox", EntryPoint = "VTDecompressionSessionInvalidate")]
