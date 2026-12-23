@@ -38,20 +38,34 @@ public sealed class Deinterlacer : IVideoProcessor
 
         int w = src.Width, h = src.Height;
         int srcStride = src.Stride > 0 ? src.Stride : w * bpp;
-        var srcSpan = src.Data.Span;
-        var dstRes = new SoftwareFrameResource(w, h, src.Format, w * h * bpp);
-        var dstSpan = dstRes.Data.Span;
-        int dstStride = w * bpp;
+        SoftwareFrameResource? dstRes = null;
+        VideoFrame? result = null;
+        try
+        {
+            var srcSpan = src.Data.Span;
+            dstRes = new SoftwareFrameResource(w, h, src.Format, w * h * bpp);
+            var dstSpan = dstRes.Data.Span;
+            int dstStride = w * bpp;
 
-        if (Mode == DeinterlaceMode.Bob)
-            BobDeinterlace(srcSpan, srcStride, w, h, bpp, dstSpan, dstStride);
-        else
-            // Blend 为默认；Yadif 复用 Blend（可选增强）
-            BlendDeinterlace(srcSpan, srcStride, w, h, bpp, dstSpan, dstStride);
+            if (Mode == DeinterlaceMode.Bob)
+                BobDeinterlace(srcSpan, srcStride, w, h, bpp, dstSpan, dstStride);
+            else
+                // Blend 为默认；Yadif 复用 Blend（可选增强）
+                BlendDeinterlace(srcSpan, srcStride, w, h, bpp, dstSpan, dstStride);
 
-        var result = new VideoFrame(w, h, src.Format, dstRes, frame.Timestamp, frame.Duration, frame.KeyFrame);
-        frame.Dispose(); // 所有权转移
-        return result;
+            result = new VideoFrame(w, h, src.Format, dstRes, frame.Timestamp, frame.Duration, frame.KeyFrame);
+            dstRes = null; // 所有权移交给结果帧
+            frame.Dispose(); // 所有权转移
+            return result;
+        }
+        catch
+        {
+            // 输入帧所有权已归处理器：异常路径必须释放输入与尚未移交的局部目标资源。
+            result?.Dispose();
+            dstRes?.Dispose();
+            frame.Dispose();
+            throw;
+        }
     }
 
     private static void BobDeinterlace(ReadOnlySpan<byte> src, int srcStride, int w, int h, int bpp,

@@ -1,5 +1,6 @@
 using System.Runtime.Versioning;
 using System.Runtime.InteropServices;
+using System.Runtime.ExceptionServices;
 using LingFan.Media.Abstractions;
 using LingFan.Media.Apple.Shared;
 
@@ -16,9 +17,9 @@ namespace LingFan.Media.Backends.Apple.Demuxer;
 /// <para><b>关键帧判定</b>：<c>kCMSampleAttachmentKey_NotSync</c> 标记非同步帧（与 FFmpeg / Mozilla 判定一致）。</para>
 /// <para><b>定位（Seek）</b>：AVAssetReader 不支持在读过程中改 timeRange，故 Seek 重建 Reader（保留 asset 与轨道句柄），
 /// 经 <c>setTimeRange:</c> 设定 <c>[position, 无穷)</c> 后重新 startReading。</para>
-/// <para><b>异步策略</b>（与 MFBackend 对称）：<see cref="OpenAsync"/> 混合 <c>await stream.ConnectAsync</c> +
-/// <c>Task.Run</c> 伪异步；<see cref="ReadPacketAsync"/> / <see cref="SeekAsync"/> 经 <c>Task.Run</c> 卸载同步原生调用；
-/// <see cref="Close"/> / <see cref="Dispose"/> 同步原生释放。</para>
+/// <para><b>生命周期</b>：所有原生操作按登记顺序串行执行；关闭先拒绝新操作并取消当前读取，
+/// 同步释放在有界等待内完成，异步释放真正异步等待。取消后未交付的包由实现负责释放。</para>
+/// <para><b>重复打开</b>：先关闭并等待上一会话的全部原生资源释放，再连接新媒体流。</para>
 /// <para><b>仅 Apple 可用</b>：非 Apple 运行时 OpenAsync 抛 <see cref="PlatformNotSupportedException"/>。</para>
 /// <para><b>地址限制</b>：AVAssetReader 仅支持按地址（文件/URL）打开；内存/透传流（<see cref="IMediaStream.Location"/> 为 null）
 /// 抛 <see cref="PlatformNotSupportedException"/>（失败即抛，不静默降级）。</para>
@@ -30,6 +31,8 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
 {
     private readonly AppleBackend _backend;
     private readonly ILogger<AppleDemuxer> _logger;
+    private readonly NativeOperationCoordinator _lifecycle;
+    private static readonly TimeSpan CloseWaitTimeout = TimeSpan.FromSeconds(5);
 
     private IMediaStream? _stream;
     private nint _asset;            // AVURLAsset（+1 自有）
@@ -67,6 +70,8 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
     {
         _backend = backend ?? throw new ArgumentNullException(nameof(backend));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _lifecycle = new NativeOperationCoordinator(CancelActiveReader, ReleaseSessionResources,
+            ex => _logger.LogError(ex, "[APPLE-DEMUX] 取消 AVAssetReader 读取失败，继续等待安全释放。"));
     }
 
     /// <inheritdoc/>
@@ -87,8 +92,8 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
     {
         ArgumentNullException.ThrowIfNull(stream);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_opened)
-            throw new InvalidOperationException("AppleDemuxer 实例已打开，不可重复打开；请新建实例。");
+        Task previousClose = _lifecycle.RequestClose();
+        ObjectDisposedException.ThrowIf(_disposed, this);
 
         if (!OperatingSystem.IsMacOS() && !OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())
             throw new PlatformNotSupportedException(
@@ -100,18 +105,30 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
                 "Apple 解封装器（AVAssetReader）仅支持按地址打开（文件路径或 http(s) URL），不支持内存/透传流。");
 
         ct.ThrowIfCancellationRequested();
-        _stream = stream;
-
-        await stream.ConnectAsync(ct).ConfigureAwait(false); // 文件流为无操作
+        await stream.ConnectAsync(ct).ConfigureAwait(false);
 
         try
         {
-            await Task.Run(() => OpenCore(location!), ct).ConfigureAwait(false);
+            _stream = stream;
+            await _lifecycle.RunReopenedAsync(previousClose, _ =>
+            {
+                OpenCore(location!);
+                return true;
+            }, ct).ConfigureAwait(false);
             _opened = true;
         }
-        catch
+        catch (Exception openError)
         {
-            CloseSync();
+            // 清理失败单独记录，不能覆盖真实的打开失败。
+            try
+            {
+                await _lifecycle.CloseAsync().ConfigureAwait(false);
+            }
+            catch (Exception closeError)
+            {
+                _logger.LogError(closeError, "[APPLE-DEMUX] 打开失败后的原生资源清理失败");
+            }
+            ExceptionDispatchInfo.Capture(openError).Throw();
             throw;
         }
 
@@ -127,10 +144,10 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
             throw new InvalidOperationException("解封装器未打开，请先调用 OpenAsync。");
         ct.ThrowIfCancellationRequested();
 
-        return await Task.Run(() => ReadPacketCore(), ct).ConfigureAwait(false);
+        return await _lifecycle.RunAsync(ReadPacketCore, ct, static packet => packet?.Dispose()).ConfigureAwait(false);
     }
 
-    private MediaPacket? ReadPacketCore()
+    private MediaPacket? ReadPacketCore(CancellationToken ct)
     {
         var outputs = _outputs!;
         if (outputs.Count == 0) return null;
@@ -148,6 +165,7 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
             {
                 // nil 不总是流末：reader 失败（文件损坏/网络断）也返回 nil，必须区分，
                 // 否则读取失败被误报为自然播完。
+                ct.ThrowIfCancellationRequested();
                 if (AppleAvFoundation.AssetReaderStatus(_reader) == AppleRuntime.AVAssetReaderStatusFailed)
                     throw new InvalidOperationException("[APPLE-DEMUX] AVAssetReader 读取失败（资产损坏或 I/O 错误）。");
                 o.Eof = true;
@@ -210,7 +228,7 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
         if (!_opened || _sourceTracks is null) return false;
         ct.ThrowIfCancellationRequested();
 
-        return await Task.Run(() =>
+        return await _lifecycle.RunAsync(_ =>
         {
             try
             {
@@ -220,15 +238,28 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
             catch (Exception ex)
             {
                 _logger.LogError(ex, "[APPLE-DEMUX] Seek 到 {Position} 失败", position);
+                CloseReaderOnly();
                 return false;
             }
         }, ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc/>
-    public void Close() => CloseSync();
+    public void Close()
+    {
+        if (!_lifecycle.WaitForClose(CloseWaitTimeout))
+            _logger.LogError("[APPLE-DEMUX] 原生读取未在有界时间内退出；已取消读取并延迟资源释放。");
+    }
 
-    private void CloseSync()
+    private void CancelActiveReader()
+    {
+        // reader 与输出只在读取任务退出后释放，取消时两者仍有效。
+        nint reader = Volatile.Read(ref _reader);
+        if (reader != nint.Zero)
+            AppleAvFoundation.AssetReaderCancelReading(reader);
+    }
+
+    private void ReleaseSessionResources()
     {
         _opened = false;
         CloseReaderOnly();
@@ -255,17 +286,18 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
 
     private void CloseReaderOnly()
     {
-        if (_reader != nint.Zero)
-        {
-            AppleAvFoundation.AssetReaderCancelReading(_reader);
-            AppleRuntime.CFRelease(_reader);
-            _reader = nint.Zero;
-        }
+        // reader 与其输出都仍在有效期内；先解除输出引用，再释放 reader。
+        // 取消只由生命周期协调器发起一次，不能在输出已释放后再次调用 cancelReading。
         if (_outputs is not null)
         {
             foreach (var o in _outputs)
                 if (o.Output != nint.Zero) AppleRuntime.CFRelease(o.Output);
             _outputs = null;
+        }
+        if (_reader != nint.Zero)
+        {
+            AppleRuntime.CFRelease(_reader);
+            _reader = nint.Zero;
         }
     }
 
@@ -274,8 +306,13 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
     {
         if (_disposed) return ValueTask.CompletedTask;
         _disposed = true;
-        CloseSync();
-        return ValueTask.CompletedTask;
+        return new ValueTask(WaitForDisposeAsync());
+    }
+
+    private async Task WaitForDisposeAsync()
+    {
+        if (!await _lifecycle.WaitForCloseAsync(CloseWaitTimeout).ConfigureAwait(false))
+            _logger.LogError("[APPLE-DEMUX] 原生读取未在有界时间内退出；已取消读取并延迟资源释放。");
     }
 
     /// <inheritdoc/>
@@ -283,6 +320,6 @@ internal sealed partial class AppleDemuxer : IMediaDemuxer
     {
         if (_disposed) return;
         _disposed = true;
-        CloseSync();
+        Close();
     }
 }

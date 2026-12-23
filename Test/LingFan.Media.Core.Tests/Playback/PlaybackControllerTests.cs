@@ -23,6 +23,7 @@ public sealed class PlaybackControllerTests
         (MediaState.Opening, MediaState.Idle),
         (MediaState.Buffering, MediaState.Idle),
         (MediaState.Idle, MediaState.Playing),
+        (MediaState.Idle, MediaState.Stopped),
         (MediaState.Playing, MediaState.Paused),
         (MediaState.Playing, MediaState.Stopped),
         (MediaState.Playing, MediaState.Ended),

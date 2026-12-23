@@ -37,6 +37,19 @@ public static unsafe partial class AppleRuntime
     [LibraryImport("AudioToolbox", EntryPoint = "AudioComponentGetDescription")]
     public static partial int AudioComponentGetDescription(nint component, out AudioComponentDescription desc);
 
+    /// <summary>AudioToolbox：<c>AudioComponentInstanceNew</c>——实例化音频组件（+1 实例，须以 <see cref="AudioComponentInstanceDispose"/> 释放）。</summary>
+    /// <param name="component">AudioComponent（<see cref="AudioComponentFindNext"/> 返回的借入引用）。</param>
+    /// <param name="outInstance">输出 AudioComponentInstance。</param>
+    /// <returns>OSStatus（0=成功）。</returns>
+    [LibraryImport("AudioToolbox", EntryPoint = "AudioComponentInstanceNew")]
+    public static partial int AudioComponentInstanceNew(nint component, out nint outInstance);
+
+    /// <summary>AudioToolbox：<c>AudioComponentInstanceDispose</c>——销毁音频组件实例（与 <see cref="AudioComponentInstanceNew"/> 配对）。</summary>
+    /// <param name="instance">AudioComponentInstance。</param>
+    /// <returns>OSStatus（0=成功）。</returns>
+    [LibraryImport("AudioToolbox", EntryPoint = "AudioComponentInstanceDispose")]
+    public static partial int AudioComponentInstanceDispose(nint instance);
+
     /// <summary>AudioToolbox 音频流基本描述（ASBD）：40 字节（mSampleRate f64 + 5xu32 + mReserved u32）。</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct AudioStreamBasicDescription
@@ -81,6 +94,16 @@ public static unsafe partial class AppleRuntime
         public uint mNumberBuffers;
         /// <summary>首个缓冲（交错 PCM 单缓冲即全部）。</summary>
         public AudioBuffer mBuffers;
+    }
+
+    /// <summary>AudioToolbox AudioUnit 渲染回调结构：函数指针 + refCon（各 8 字节）。</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct AURenderCallbackStruct
+    {
+        /// <summary>AURenderCallback 函数指针（AURenderCallback 签名：OSStatus (*)(void *inRefCon, AudioUnitRenderActionFlags *ioActionFlags, const AudioTimeStamp *inTimeStamp, UInt32 inBusNumber, UInt32 inNumberFrames, AudioBufferList *ioData)）。</summary>
+        public nint inputProc;
+        /// <summary>回调用户数据（void*）。</summary>
+        public nint inputProcRefCon;
     }
 
     /// <summary>VBR 音频（AAC 等）每包描述：mStartOffset SInt64 + mVariableFramesInPacket u32 + mDataByteSize u32 = 16 字节。</summary>
@@ -149,4 +172,52 @@ public static unsafe partial class AppleRuntime
 
     /// <summary>音频格式：MPEG Layer 3（FourCharCode '.mp3'）。</summary>
     public const uint kAudioFormatMPEGLayer3 = 0x2E6D7033u; // '.mp3'
+
+    /// <summary>AudioToolbox：<c>AudioUnitSetProperty</c>——设置 AudioUnit 属性（inData 指向属性值，inDataSize 为其字节数）。</summary>
+    /// <param name="unit">AudioUnit。</param>
+    /// <param name="propertyId">属性 ID（kAudioUnitProperty_*）。</param>
+    /// <param name="scope">作用域（kAudioUnitScope_*）。</param>
+    /// <param name="element">元素（总线）索引。</param>
+    /// <param name="data">属性值指针（如 AudioStreamBasicDescription* 或 AURenderCallbackStruct*）。</param>
+    /// <param name="dataSize">属性值字节数。</param>
+    /// <returns>OSStatus（0=成功）。</returns>
+    [LibraryImport("AudioToolbox", EntryPoint = "AudioUnitSetProperty")]
+    public static partial int AudioUnitSetProperty(
+        nint unit, uint propertyId, uint scope, uint element, nint data, uint dataSize);
+
+    /// <summary>AudioToolbox：<c>AudioUnitGetProperty</c>——读取 AudioUnit 属性（ioDataSize 入参为缓冲容量、出参为实际字节数）。</summary>
+    /// <param name="unit">AudioUnit。</param>
+    /// <param name="propertyId">属性 ID（kAudioUnitProperty_*）。</param>
+    /// <param name="scope">作用域（kAudioUnitScope_*）。</param>
+    /// <param name="element">元素（总线）索引。</param>
+    /// <param name="data">输出缓冲指针。</param>
+    /// <param name="ioDataSize">入参容量 / 出参实际字节数。</param>
+    /// <returns>OSStatus（0=成功）。</returns>
+    [LibraryImport("AudioToolbox", EntryPoint = "AudioUnitGetProperty")]
+    public static partial int AudioUnitGetProperty(
+        nint unit, uint propertyId, uint scope, uint element, nint data, ref uint ioDataSize);
+
+    /// <summary>AudioToolbox：<c>AudioUnitInitialize</c>——初始化 AudioUnit（分配资源并准备渲染）。</summary>
+    /// <param name="unit">AudioUnit。</param>
+    /// <returns>OSStatus（0=成功）。</returns>
+    [LibraryImport("AudioToolbox", EntryPoint = "AudioUnitInitialize")]
+    public static partial int AudioUnitInitialize(nint unit);
+
+    /// <summary>AudioToolbox：<c>AudioUnitUninitialize</c>——反初始化 AudioUnit（释放其内部资源）。</summary>
+    /// <param name="unit">AudioUnit。</param>
+    /// <returns>OSStatus（0=成功）。</returns>
+    [LibraryImport("AudioToolbox", EntryPoint = "AudioUnitUninitialize")]
+    public static partial int AudioUnitUninitialize(nint unit);
+
+    /// <summary>AudioToolbox：<c>AudioOutputUnitStart</c>——启动输出 AudioUnit 的渲染。</summary>
+    /// <param name="unit">AudioUnit。</param>
+    /// <returns>OSStatus（0=成功）。</returns>
+    [LibraryImport("AudioToolbox", EntryPoint = "AudioOutputUnitStart")]
+    public static partial int AudioOutputUnitStart(nint unit);
+
+    /// <summary>AudioToolbox：<c>AudioOutputUnitStop</c>——停止输出 AudioUnit 的渲染。</summary>
+    /// <param name="unit">AudioUnit。</param>
+    /// <returns>OSStatus（0=成功）。</returns>
+    [LibraryImport("AudioToolbox", EntryPoint = "AudioOutputUnitStop")]
+    public static partial int AudioOutputUnitStop(nint unit);
 }

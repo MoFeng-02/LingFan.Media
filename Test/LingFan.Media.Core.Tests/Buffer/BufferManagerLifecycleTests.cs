@@ -278,6 +278,67 @@ public sealed class BufferManagerLifecycleTests
         manager.State.Should().Be(BufferState.Empty);
     }
 
+    /// <summary>启动返回后，旧操作令牌不得切断仍在运行的读取循环。</summary>
+    [Fact]
+    public async Task StartAsync_OperationTokenCanceledAfterReady_KeepsSessionReaderAlive()
+    {
+        FakeDemuxer demuxer = new FakeDemuxer().Enqueue(Packet(0, 10));
+        BufferManager manager = Manager(demuxer);
+        manager.SetTrackIndices(0, 1);
+        manager.TargetDuration = TimeSpan.FromSeconds(0.5);
+        using var operationCts = new CancellationTokenSource();
+
+        await manager.StartAsync(operationCts.Token);
+        operationCts.Cancel();
+        await Task.Delay(100, Ct);
+
+        manager.ReaderTask.Should().NotBeNull();
+        manager.ReaderTask!.IsCompleted.Should().BeFalse();
+        int reads = demuxer.ReadCount;
+        manager.Stop();
+        try { await manager.ReaderTask; } catch (OperationCanceledException) { }
+        demuxer.ReadCount.Should().Be(reads);
+    }
+
+    /// <summary>启动等待取消会停止该轮读取，但不会把取消伪装成流末。</summary>
+    [Fact]
+    public async Task StartAsync_OperationTokenCanceledBeforeReady_CancelsWithoutClosingQueues()
+    {
+        FakeDemuxer demuxer = new FakeDemuxer();
+        BufferManager manager = Manager(demuxer);
+        manager.SetTrackIndices(0, 1);
+        using var operationCts = new CancellationTokenSource();
+        Task start = manager.StartAsync(operationCts.Token);
+        await WaitUntilAsync(() => demuxer.ReadCount > 0);
+
+        operationCts.Cancel();
+        Func<Task> act = () => start;
+        await act.Should().ThrowAsync<OperationCanceledException>();
+
+        manager.VideoPacketQueue.Writer.TryWrite(Packet(0, 1)).Should().BeTrue();
+        manager.AudioPacketQueue.Writer.TryWrite(Packet(1, 1)).Should().BeTrue();
+        manager.SubtitlePacketQueue.TryEnqueue(Packet(2, 1)).Should().BeTrue();
+        manager.Stop();
+    }
+
+    /// <summary>内部 Stop 只停止读取，不关闭仍可被下一轮使用的包通道。</summary>
+    [Fact]
+    public async Task Stop_DoesNotCloseOpenPacketQueues()
+    {
+        FakeDemuxer demuxer = new FakeDemuxer();
+        BufferManager manager = Manager(demuxer);
+        manager.SetTrackIndices(0, 1);
+        Task start = manager.StartAsync(Ct);
+        await WaitUntilAsync(() => demuxer.ReadCount > 0);
+
+        manager.Stop();
+        try { await start; } catch (OperationCanceledException) { }
+
+        manager.VideoPacketQueue.Writer.TryWrite(Packet(0, 1)).Should().BeTrue();
+        manager.AudioPacketQueue.Writer.TryWrite(Packet(1, 1)).Should().BeTrue();
+        manager.SubtitlePacketQueue.TryEnqueue(Packet(2, 1)).Should().BeTrue();
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(5));

@@ -30,7 +30,7 @@ internal static class BoxReader
     public static async ValueTask<BoxHeader> ReadHeaderAsync(IMediaStream stream, long limit, CancellationToken ct)
     {
         long start = stream.Position;
-        if (start + 8 > limit)
+        if (start < 0 || start > limit || limit - start < 8)
             throw new NotSupportedException($"box 头越过容器边界（offset={start}, limit={limit}）。");
 
         var head = new byte[8];
@@ -42,7 +42,9 @@ internal static class BoxReader
         long totalLength;
         if (size32 == 1)
         {
-            // largesize：64 位完整长度（含 16 字节头）
+            // largesize 扩展头必须先完整落在父容器内，再发起第二次读取。
+            if (limit - start < 16)
+                throw new NotSupportedException($"box largesize 头越过容器边界（offset={start}, limit={limit}）。");
             var large = new byte[8];
             await ReadExactAsync(stream, large, ct).ConfigureAwait(false);
             headerLength = 16;
@@ -65,8 +67,8 @@ internal static class BoxReader
 
         if (totalLength < headerLength)
             throw new NotSupportedException($"box size 小于头长（type={type:X8}, size={totalLength}）。");
-        if (start + totalLength > limit)
-            throw new NotSupportedException($"box 越过容器边界（type={type:X8}, end={start + totalLength}, limit={limit}）。");
+        if (totalLength > limit - start)
+            throw new NotSupportedException($"box 越过容器边界（type={type:X8}, size={totalLength}, limit={limit}）。");
 
         return new BoxHeader(type, start + headerLength, totalLength - headerLength, totalLength);
     }
@@ -86,6 +88,8 @@ internal static class BoxReader
     /// <exception cref="NotSupportedException">载荷超过上限。</exception>
     public static async ValueTask<byte[]> ReadPayloadAsync(IMediaStream stream, BoxHeader header, int maxBytes, CancellationToken ct)
     {
+        if (header.PayloadLength < 0 || header.PayloadOffset < 0)
+            throw new NotSupportedException($"box 载荷范围非法（type={header.Type:X8}）。");
         if (header.PayloadLength > maxBytes)
             throw new NotSupportedException($"box 载荷 {header.PayloadLength} 字节超过上限 {maxBytes}（type={header.Type:X8}）。");
         stream.Seek(header.PayloadOffset, SeekOrigin.Begin);

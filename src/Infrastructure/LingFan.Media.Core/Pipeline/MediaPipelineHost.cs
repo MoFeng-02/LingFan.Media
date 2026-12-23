@@ -120,8 +120,12 @@ public sealed partial class MediaPipelineHost
     /// 启动两条管线（异步编排：视频先起 -> 预滚动 -> 放行首帧门控并等首帧上屏 -> 再启动音频，见方法体注释）。
     /// 同时重置完成门控标志，使重播（Ended -> Playing）能再次正确触发 PlaybackCompleted。
     /// </summary>
-    public async Task StartAsync()
+    public Task StartAsync() => StartAsync(CancellationToken.None);
+
+    /// <summary>启动两条管线；<paramref name="ct"/> 取消启动编排等待（预滚动/首帧/音频预热）并停止已启动的管线。</summary>
+    public async Task StartAsync(CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         lock (_completionLock)
         {
             _videoCompleted = false;
@@ -154,8 +158,10 @@ public sealed partial class MediaPipelineHost
         // （首帧 delta约等于0）的无缝行为一致；重播衔接处从 0.0 续上，不会跳到较晚位置。
         // GetPlaybackPositionDirect 在设备未开/瞬态期返回 0（不抛），故提前放行安全。
         _videoPipeline?.Start();
+        ct.ThrowIfCancellationRequested();
         if (_videoPipeline != null)
-            await _videoPipeline.WaitForPrerollAsync();
+            await _videoPipeline.WaitForPrerollAsync(ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
 
         // (3) 在主时钟约等于0（音频设备即将启动的瞬态期）先行放开视频门控。
         _videoPipeline?.SignalAudioReady();
@@ -165,11 +171,13 @@ public sealed partial class MediaPipelineHost
         // 等待期间视频首帧(PTS约等于0)在「主时钟约等于0 瞬态期」已先行呈现，(4) 启动音频时主时钟仍约等于0 -> 音画同源对齐。
         // 带超时兜底(1.5s)，绝不阻塞播放（超时则照常启动音频）。
         if (_videoPipeline != null)
-            await _videoPipeline.WaitForFirstFramePresentedAsync(TimeSpan.FromMilliseconds(1500));
+            await _videoPipeline.WaitForFirstFramePresentedAsync(TimeSpan.FromMilliseconds(1500), ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
 
         // (4) 启动音频设备；主时钟随其从 0 起跑。音频失败也保留已放行的视频门控（画面仍能播）。
         if (_audioPipeline != null)
-            await _audioPipeline.StartAsync();
+            await _audioPipeline.StartAsync(ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
 
         _subtitleProcessor?.Start();
     }

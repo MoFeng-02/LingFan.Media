@@ -36,6 +36,11 @@ public sealed partial class SubtitleProcessor : IAsyncDisposable, IDisposable
     private readonly SemaphoreSlim _decodeLock = new(1, 1);
     private volatile bool _pendingDecoderReset;
     private bool _disposed;
+    // 在途处理循环计数：归零表示字幕处理线程已退出，释放路径才可安全释放解码器。
+    private int _activeLoopCount;
+
+    /// <summary>字幕处理循环是否已退出（无在途解码线程）。释放路径用它作为释放解码器的安全判据。</summary>
+    internal bool IsQuiescent => System.Threading.Volatile.Read(ref _activeLoopCount) == 0;
 
     private readonly object _subtitleLock = new();
     private readonly List<SubtitleFrame> _cachedSubtitles = new();
@@ -84,7 +89,20 @@ public sealed partial class SubtitleProcessor : IAsyncDisposable, IDisposable
             _cts = new CancellationTokenSource();
         }
 
-        _processTask = Task.Run(SubtitleLoop);
+        Interlocked.Increment(ref _activeLoopCount);
+        try
+        {
+            _processTask = Task.Run(async () =>
+            {
+                try { await SubtitleLoop().ConfigureAwait(false); }
+                finally { Interlocked.Decrement(ref _activeLoopCount); }
+            });
+        }
+        catch
+        {
+            Interlocked.Decrement(ref _activeLoopCount);
+            throw;
+        }
     }
 
     /// <summary>

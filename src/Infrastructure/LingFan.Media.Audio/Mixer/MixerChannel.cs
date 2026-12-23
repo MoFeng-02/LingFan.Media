@@ -95,6 +95,7 @@ public sealed class MixerChannel : IDisposable
 
         lock (_lock)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             _inputChannels = frame.Channels;
             EnsureCapacity(_count + sampleCount);
             DecodeIntoRing(bytes[..(sampleCount * bps)], fmt, sampleCount);

@@ -111,6 +111,14 @@ public sealed partial class VideoPipeline : IAsyncDisposable, IDisposable
     private bool _disposed;
     // 释放进行中：抑制收尾期故障上报（释放竞态引发的异常不得经 Faulted 污染播放器状态）。
     private volatile bool _disposing;
+    // 在途消费循环计数（呈现循环 + 解码循环）。归零表示两条循环都已退出，
+    // 外部（MediaPlayer 释放路径）据此判定解码器不再被任何线程使用，才可 Flush/Dispose。
+    private int _activeLoopCount;
+
+    /// <summary>
+    /// 消费循环是否已全部退出（无在途解码/呈现线程）。释放路径用它作为释放解码器的安全判据。
+    /// </summary>
+    internal bool IsQuiescent => System.Threading.Volatile.Read(ref _activeLoopCount) == 0;
 
     /// <summary>
     /// 初始化 <see cref="VideoPipeline"/> 的新实例。

@@ -75,6 +75,11 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     private bool _disposed;
     // 释放进行中：抑制收尾期故障上报（释放竞态引发的异常不得经 Faulted 污染播放器状态）。
     private volatile bool _disposing;
+    // 在途消费循环计数：归零表示提交/解码循环已退出，外部释放路径才可安全释放解码器与输出。
+    private int _activeLoopCount;
+
+    /// <summary>消费循环是否已退出（无在途解码/提交线程）。释放路径用它作为释放解码器与输出的安全判据。</summary>
+    internal bool IsQuiescent => Volatile.Read(ref _activeLoopCount) == 0;
     // 诊断用：上次 SubmitBatch 结束的时间戳（Stopwatch ticks），用于计算「解码阶段间隙」。
     private long _lastSubmitEndTs;
 
@@ -178,8 +183,12 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     /// StartAsync() 同时处理首次启动和恢复：首启走 BeginStreamingAsync preroll（写满设备缓冲后自动出声）；
     /// 恢复（Pause 后再启动）立即调用 audioOutput.Resume()。
     /// </summary>
-    public async Task StartAsync()
+    public Task StartAsync() => StartAsync(CancellationToken.None);
+
+    /// <summary>启动或恢复管线；<paramref name="ct"/> 取消启动等待（设备预热）并回收已拉起的循环。</summary>
+    public async Task StartAsync(CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         if (_isRunning)
         {
             _isPaused = false;
@@ -212,17 +221,46 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
         if (resuming)
         {
             _output.Resume();
-            Func<Task> loop = () => PipelineLoop();
-            _pipelineTask = Task.Factory.StartNew(loop, CancellationToken.None,
-                TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
+            _pipelineTask = StartLoop();
         }
         else
         {
             var prime = _output.BeginStreamingAsync(_cts.Token);
-            Func<Task> loop = () => PipelineLoop();
-            _pipelineTask = Task.Factory.StartNew(loop, CancellationToken.None,
-                TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
-            await prime;
+            _pipelineTask = StartLoop();
+            try
+            {
+                // 启动编排可被外部停止/释放取消：放弃等待设备预热并回收已拉起的循环。
+                await prime.AsTask().WaitAsync(ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                Stop();
+                throw;
+            }
+            if (ct.IsCancellationRequested)
+            {
+                Stop();
+                throw new OperationCanceledException(ct);
+            }
+        }
+    }
+
+    /// <summary>启动消费循环并把它计入在途循环计数（循环退出时递减）。</summary>
+    private Task StartLoop()
+    {
+        Interlocked.Increment(ref _activeLoopCount);
+        try
+        {
+            return Task.Factory.StartNew(async () =>
+            {
+                try { await PipelineLoop().ConfigureAwait(false); }
+                finally { Interlocked.Decrement(ref _activeLoopCount); }
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
+        }
+        catch
+        {
+            Interlocked.Decrement(ref _activeLoopCount);
+            throw;
         }
     }
 

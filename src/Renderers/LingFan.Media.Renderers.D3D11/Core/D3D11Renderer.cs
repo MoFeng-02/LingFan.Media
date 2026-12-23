@@ -28,7 +28,7 @@ namespace LingFan.Media.Renderers.D3D11;
 /// <para>软件帧支持 GPU Shader 缩放（帧尺寸 不等于 目标尺寸）与
 /// YUV 像素格式（YUV420P/YUV422P/YUV444P/NV12/NV21，PS 内 BT.601 全范围转换）——
 /// 经 <see cref="D3D11ShaderPipeline"/>。BGRA32/RGBA32 且尺寸一致仍走 CopyResource 快路径。
-/// GPU 纹理帧（硬解共享纹理）维持 CopyResource 尺寸一致要求（硬解纹理无 SRV 绑定保证）。</para>
+/// NV12/P010 GPU 纹理经显存内复制和分平面 SRV 呈现，BGRA/RGBA 尺寸一致时仍走 CopyResource 快路径。</para>
 /// </remarks>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed partial class D3D11Renderer : IVideoRenderer

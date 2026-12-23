@@ -68,11 +68,8 @@ public sealed class GpuTextureReadback : IDisposable
     {
         // 非池化：数据为托管 byte[]，GC 自动回收，本类不持有原生句柄。
         // 池化：归还 ArrayPool，幂等（二次 Dispose 为 no-op）。
-        var arr = _pooledArray;
+        var arr = System.Threading.Interlocked.Exchange(ref _pooledArray, null);
         if (arr is not null)
-        {
-            _pooledArray = null;
             System.Buffers.ArrayPool<byte>.Shared.Return(arr);
-        }
     }
 }

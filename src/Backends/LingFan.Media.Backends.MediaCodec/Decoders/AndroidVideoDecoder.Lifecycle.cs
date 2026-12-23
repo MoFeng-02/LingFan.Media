@@ -52,10 +52,17 @@ internal sealed partial class AndroidVideoDecoder
 
     private void DisposeCore()
     {
+        _feedError = null;
+        _deferredInput?.Dispose();
+        _deferredInput = null;
         DrainAndDispose(_reorder);
         _reorder.Clear();
         DrainAndDispose(_pendingInput);
+        _pendingInput.Clear();
         DrainAndDispose(_pendingFrames);
+        _pendingFrames.Clear();
+        _pendingInputBytes = 0;
+        _bufferedFrameBytes = 0;
         // 先释放编解码器，再释放桥接（Surface 须活得比编解码器久；桥接 Dispose 会一并释放其 Surface/SurfaceTexture）。
         _codec?.Release();
         _codec = null;

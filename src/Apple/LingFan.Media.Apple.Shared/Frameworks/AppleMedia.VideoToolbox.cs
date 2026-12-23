@@ -22,6 +22,10 @@ public static unsafe partial class AppleRuntime
     /// 排空须调 <see cref="VTDecompressionSessionWaitForAsynchronousFrames"/>。</remarks>
     public const uint kVTDecodeFrame_EnableAsynchronousDecompression = 0x00000001u;
     /// <summary>VTDecompressionSessionDecodeFrame 标志：解码但不输出该帧（DPB/参考管理照常，回调收到空 imageBuffer）。</summary>
+    public const uint kVTDecodeFrame_DoNotOutputFrame = 0x00000010u;
+    /// <summary>解码输出回调 infoFlags：该帧被解码器丢弃，此时回调的 imageBuffer 为空属预期。</summary>
+    public const uint kVTDecodeInfo_FrameDropped = 0x00000002u;
+
     /// <summary>VideoToolbox：<c>VTDecompressionSessionCreate</c>——创建硬解会话（+1；outputCallback 指向回调记录，生命周期须覆盖会话）。</summary>
     [LibraryImport("VideoToolbox", EntryPoint = "VTDecompressionSessionCreate")]
     public static partial int VTDecompressionSessionCreate(
@@ -33,7 +37,11 @@ public static unsafe partial class AppleRuntime
     public static partial int VTDecompressionSessionDecodeFrame(
         nint session, nint sampleBuffer, uint decodeFlags, nint sourceFrameRefCon, nint infoFlagsOut);
 
-    /// <summary>VideoToolbox：<c>VTDecompressionSessionWaitForAsynchronousFrames</c>——阻塞等待全部异步帧回调完成（排空/Flush 用）。</summary>
+    /// <summary>VideoToolbox：<c>VTDecompressionSessionWaitForAsynchronousFrames</c>——等待全部异步与延迟帧完成。</summary>
+    /// <remarks>官方头文件明确说明本函数会自动调用 FinishDelayedFrames，因此它是跨系统版本统一的排空入口，
+    /// 不需要额外调用 CompleteFrames 或 FinishDelayedFrames。</remarks>
+    /// <param name="session">VTDecompressionSessionRef。</param>
+    /// <returns>OSStatus（0=成功）。</returns>
     [LibraryImport("VideoToolbox", EntryPoint = "VTDecompressionSessionWaitForAsynchronousFrames")]
     public static partial int VTDecompressionSessionWaitForAsynchronousFrames(nint session);
 

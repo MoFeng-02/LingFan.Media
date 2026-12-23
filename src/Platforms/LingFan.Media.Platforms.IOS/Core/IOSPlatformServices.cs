@@ -1,18 +1,17 @@
 namespace LingFan.Media.Platforms.IOS;
 
 /// <summary>
-/// iOS 平台服务（工厂接缝为桩）。
+/// iOS 平台服务。
 /// </summary>
 /// <remarks>
 /// <para>桩——<see cref="CreateHardwareDecoder"/> 和 <see cref="GetGPUContext"/> 抛出 <see cref="NotSupportedException"/>。
-/// 实际 iOS 硬解由 Apple 后端提供（VideoToolbox），不经本接口；IOSurface -> Metal 零拷贝路径尚未接线。</para>
+/// 实际 iOS 硬解由 Apple 后端提供（VideoToolbox），GPU 互操作由 Apple 后端经 IOSurface 交付、Metal 渲染器导入为 MTLTexture，均不经本接口。</para>
+/// <para><b>能力属性</b>：<see cref="SupportsHardwareDecode"/> 与 <see cref="SupportsGPUInterop"/> 为 true，表示上述已接入的 VideoToolbox 解码与 IOSurface -> Metal 路径。
+/// 零拷贝由 Apple 后端选项 <c>EnableVideoToolboxZeroCopy</c> 控制且默认开启；Metal 生产者缺失、预检未过或单帧导入失败时回落 CPU 软拷贝。
+/// 能力属性声明平台路径，模拟器等环境没有硬件解码器时会话仍回落到软件解码。</para>
 /// <para><b>GPU 零拷贝路径</b>：
 /// VideoToolbox -> CVPixelBuffer -> IOSurface -> MTLTexture -> MetalRenderer -> CAMetalLayer -> Display</para>
-/// <para><b>与 macOS 的差异</b>：iOS 不需要单独的 IOSurfaceInterop——iOS 上 CVPixelBuffer 可直接
-/// 传入 <c>MTLTexture</c> 创建方法（<c>id&lt;MTLDevice&gt;::newTextureWithDescriptor:offset:</c>），
-/// IOSurface 在 iOS 上是 CVPixelBuffer 的内部实现，无需显式操作。</para>
-/// <para><b>异步策略</b>：全部同步——属性为纯读取，方法为桩抛异常，无 I/O。
-/// 不声明 <c>async</c>：方法体无 <c>await</c>，加了也只是伪异步。</para>
+/// <para><b>异步策略</b>：全部同步——属性为纯读取，方法为桩抛异常，无 I/O。</para>
 /// <para>AOT 兼容：sealed 类，无反射。</para>
 /// </remarks>
 public sealed class IOSPlatformServices : IPlatformServices
@@ -21,13 +20,14 @@ public sealed class IOSPlatformServices : IPlatformServices
     public OSPlatform Platform => OSPlatform.Create("iOS");
 
     /// <inheritdoc/>
-    /// <remarks>能力指本工厂接缝自身：iOS 硬解由 Apple 后端（VideoToolbox）提供，
-    /// 本接缝未实现硬解工厂，自报 false（能力自报与行为一致，不假绿）。</remarks>
-    public bool SupportsHardwareDecode => false;
+    /// <remarks>iOS 硬解由 Apple 后端（VideoToolbox）提供，该路径已接入，故报 true；
+    /// 逐会话是否实际硬解以解码器的 <see cref="IVideoDecoder.IsHardwareAccelerated"/> 为准。</remarks>
+    public bool SupportsHardwareDecode => true;
 
     /// <inheritdoc/>
-    /// <remarks>本接缝未实现 GPU 上下文工厂，自报 false；IOSurface 零拷贝由 Apple 后端与 Metal 渲染器承担。</remarks>
-    public bool SupportsGPUInterop => false;
+    /// <remarks>Apple 后端经 IOSurface 交付解码帧、Metal 渲染器零拷贝导入，该互操作路径已接入，故报 true；
+    /// 是否启用取决于零拷贝选项与 Metal 生产者，不可用时回落 CPU 软拷贝。</remarks>
+    public bool SupportsGPUInterop => true;
 
     /// <inheritdoc/>
     public IVideoDecoder? CreateHardwareDecoder(VideoCodec codec)

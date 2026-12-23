@@ -27,7 +27,7 @@ internal sealed partial class MP4Demuxer
         if (best < 0) return null; // 全轨耗尽：流结束
 
         var vt = _videoTracks[best];
-        SampleEntry sample = vt.Samples[_cursors[best]++];
+        SampleEntry sample = vt.Samples[_cursors[best]];
 
         // 采样字节租自共享池（ArrayPool）：高码率素材单包可达大对象堆阈值，逐包
         // new byte[] 会触发高频 Gen2 GC，停顿与解码/呈现线程争抢造成供帧抖动。
@@ -50,13 +50,23 @@ internal sealed partial class MP4Demuxer
             throw;
         }
 
-        return new MediaPacket(
-            vt.Track.Index,
-            new ReadOnlyMemory<byte>(data, 0, sampleSize),
-            TimeSpan.FromTicks(ToTicks(sample.Pts, vt.Timescale) + vt.PtsOffsetTicks),
-            TimeSpan.FromTicks(ToTicks(sample.Duration, vt.Timescale)),
-            sample.IsSync,
-            dataOwner: new PooledBufferOwner(data));
+        try
+        {
+            var packet = new MediaPacket(
+                vt.Track.Index,
+                new ReadOnlyMemory<byte>(data, 0, sampleSize),
+                TimeSpan.FromTicks(checked(ToTicks(sample.Pts, vt.Timescale) + vt.PtsOffsetTicks)),
+                TimeSpan.FromTicks(ToTicks(sample.Duration, vt.Timescale)),
+                sample.IsSync,
+                dataOwner: new PooledBufferOwner(data));
+            _cursors[best]++;
+            return packet;
+        }
+        catch
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(data);
+            throw;
+        }
     }
 
     /// <summary>ArrayPool 租借缓冲的归还所有者（MediaPacket.Dispose 级联调用）。</summary>

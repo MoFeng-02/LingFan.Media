@@ -440,7 +440,7 @@
         "GpuTextureReadback",
         "Dispose"
       ],
-      "sourceHash": "9747e177a22f6d6ce3a424bec4918d557f87d8eacaf07ce0e23eb92f7ccfb878",
+      "sourceHash": "09fbec45d78f8ef9123c2d3203c26c5660982ea240f96461069124f455efd9b2",
       "project": "abstractions"
     },
     {
@@ -2213,7 +2213,7 @@
         "CreateHardwareDecoder",
         "GetGPUContext"
       ],
-      "sourceHash": "d94a86f706cb9a851cd17d2cdd7fea1a70f37c221c311ed20205b6bebe467d97",
+      "sourceHash": "b993ea892967edfadd395b00dc81a5a1141c7663139cfc47c1c1af1b1922296e",
       "project": "abstractions"
     },
     {
@@ -2889,7 +2889,7 @@
       "page": "api/abstractions/interfaces-platforms-iplatformservices",
       "pageZh": "zh/api/abstractions/interfaces-platforms-iplatformservices",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Platforms/IPlatformServices.cs",
-      "sourceHash": "d94a86f706cb9a851cd17d2cdd7fea1a70f37c221c311ed20205b6bebe467d97",
+      "sourceHash": "b993ea892967edfadd395b00dc81a5a1141c7663139cfc47c1c1af1b1922296e",
       "project": "abstractions",
       "types": [
         "IPlatformServices"
@@ -3099,7 +3099,7 @@
       "page": "api/abstractions/models-frames-gputexturereadback",
       "pageZh": "zh/api/abstractions/models-frames-gputexturereadback",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/GpuTextureReadback.cs",
-      "sourceHash": "9747e177a22f6d6ce3a424bec4918d557f87d8eacaf07ce0e23eb92f7ccfb878",
+      "sourceHash": "09fbec45d78f8ef9123c2d3203c26c5660982ea240f96461069124f455efd9b2",
       "project": "abstractions",
       "types": [
         "GpuTextureReadback"

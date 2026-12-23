@@ -125,14 +125,15 @@ internal sealed unsafe partial class AppleVideoDecoder
             "[APPLE-VID] 硬件解码输出空亮度帧（累计 {Blank} 帧），本会话回落软件解码并从当前 GOP 起点重放 {Count} 帧。",
             _blankFrameCount, replay.Count);
 
-        // 丢弃硬件会话尚未交付的帧与重排缓冲，按已交付水位从关键帧重放重建同一段呈现序。
+        // 先切换并失效旧会话，待旧回调全部结束后再丢弃其尚未交付的帧与重排缓冲。
+        _softwareFallbackActive = true;
+        ReplaceSession(softwareOnly: true);
+
+        // 按已交付水位从关键帧重放重建同一段呈现序。
         while (_pendingFrames.Count > 0) _pendingFrames.Dequeue().Dispose();
         ClearReorder();
         _lastReleasedPts = _lastDeliveredPts;
         _lastReleasedDuration = _lastDeliveredDuration;
-
-        ReplaceSession(softwareOnly: true);
-        _softwareFallbackActive = true;
         _gopPackets = null;
         _gopBytes = 0;
 

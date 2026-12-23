@@ -24,6 +24,8 @@ internal static class StsdParser
         uint entryCount = r.ReadU32();
         if (entryCount == 0)
             throw new NotSupportedException("stsd 为空表（无采样描述）。");
+        if (entryCount != 1)
+            throw new NotSupportedException($"stsd 含 {entryCount} 条采样描述；当前仅支持单描述轨道。");
 
         // 条目本身也是 box：size(32) + format(32) + 条目体
         uint entrySize = r.ReadU32();

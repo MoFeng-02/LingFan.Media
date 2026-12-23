@@ -215,7 +215,7 @@ public sealed partial class VideoPipeline
             // 到这里才真正有解码循环在跑：存活标志延迟到启动前后置位，避免重建窗口内自述健康。
             _decodeLoopAlive = true;
             _decodeRestarting = false;
-            await Task.Run(DecodeLoop).ConfigureAwait(false);
+            await StartDecodeLoop().ConfigureAwait(false);
         }
         finally
         {

@@ -116,7 +116,8 @@ internal sealed partial class VLCNativeDemuxer
             throw new InvalidOperationException($"libvlc_media_player_new 失败: {LibVlcInstance.LastErrorMessage() ?? "unknown"}");
         LibVlcNative.libvlc_media_player_set_media(_mediaPlayer, _media);
 
-        // 订阅播放结束/错误事件：VOD 自然 EOS 必须转为帧通道完成，否则 ReadPacketAsync 永久等待。
+        // 订阅播放结束/错误事件：VOD 自然 EOS 必须转为帧通道完成，否则 ReadPacketAsync 永久等待；
+        // EncounteredError 另登记错误状态，由 ReadPacketAsync 抛出异常。
         AttachPlayerEvents(_mediaPlayer);
 
         // 无条件注册视频/音频内存回调：索引已固定（视频=0/音频=1），
@@ -153,29 +154,38 @@ internal sealed partial class VLCNativeDemuxer
     /// <inheritdoc/>
     public async ValueTask<MediaPacket?> ReadPacketAsync(CancellationToken ct = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
         if (!_opened)
             throw new InvalidOperationException("解封装器尚未打开");
 
         ct.ThrowIfCancellationRequested();
 
-        // 合并两独立通道：优先音频（不可丢，避免被视频淹没），两者皆空则等待任一可读。
-        while (!ct.IsCancellationRequested)
+        // 合并两独立通道：优先音频（通道满时由释放线程背压等待，不静默丢弃），两者皆空则等待任一可读。
+        while (true)
         {
-            if (_audioChannel.Reader.TryPeek(out _))
-                return _audioChannel.Reader.TryRead(out var ap) ? ap : null;
-            if (_videoChannel.Reader.TryPeek(out _))
-                return _videoChannel.Reader.TryRead(out var vp) ? vp : null;
+            ct.ThrowIfCancellationRequested();
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
+
+            if (_audioChannel.Reader.TryRead(out var ap))
+                return ap;
+            if (_videoChannel.Reader.TryRead(out var vp))
+                return vp;
 
             if (_audioChannel.Reader.Completion.IsCompleted && _videoChannel.Reader.Completion.IsCompleted)
+            {
+                // 通道已排空且完成：登记过播放错误则抛出带上下文的异常，让上层经读取故障链路进入 Error；
+                // 正常 EndReached 仍以 null 表示流结束。
+                if ((Volatile.Read(ref _terminationState) & TerminationError) != 0)
+                    throw new InvalidOperationException("VLC 播放器报告播放错误（EncounteredError），读取链路已终止。");
                 return null;
+            }
 
             var audioWait = _audioChannel.Reader.WaitToReadAsync(ct).AsTask();
             var videoWait = _videoChannel.Reader.WaitToReadAsync(ct).AsTask();
             await Task.WhenAny(audioWait, videoWait).ConfigureAwait(false);
+            // WhenAny 不传播子任务异常：取消令牌触发时须显式抛出 OCE，不能落回循环末尾当正常结束。
+            ct.ThrowIfCancellationRequested();
         }
-
-        return null;
     }
 
     /// <inheritdoc/>
@@ -191,21 +201,21 @@ internal sealed partial class VLCNativeDemuxer
         return await Task.Run(() =>
         {
             // 时间轴重定位：先置基准再 set_time，使 seek 后新帧接在正确时间轴上（flush 触发新帧回调）。
-            // 自然结束后的回跳重播：已完成的两帧通道换新，回跳后的回调才能重新写包。
+            // 结束或出错后的回跳重播：清除终止/错误状态并把已完成的帧通道换新，回跳后的回调才能重新写包。
             // 先与音频释放线程互斥并停掉它，避免旧时间轴残留的抖动缓冲写入新通道或迟到完成新通道。
-            bool wasEnded;
+            bool wasTerminated;
             lock (_audioReleaseLock)
             {
                 StopAudioReleaseLocked();
-                wasEnded = PrepareChannelsForSeek();
+                wasTerminated = PrepareChannelsForSeek();
             }
             _ptsBaseTicks = position.Ticks;
             _videoPtsAnchorStarted = false;
             _audioSampleCounter = 0;
             RestartAudioRelease(); // 重置音频释放实时速率锚点，避免 seek 后 PTS 时序错位
-            if (wasEnded)
+            if (wasTerminated)
             {
-                // libvlc 到达末尾后 play 不会自动复播：先 stop 退出结束态，再 set_time 定位并重新起播。
+                // libvlc 到达末尾或出错后 play 不会自动复播：先 stop 退出结束/错误态，再 set_time 定位并重新起播。
                 LibVlcNative.libvlc_media_player_stop(_mediaPlayer);
                 LibVlcNative.libvlc_media_player_set_time(_mediaPlayer, (long)position.TotalMilliseconds);
                 int playRc = LibVlcNative.libvlc_media_player_play(_mediaPlayer);

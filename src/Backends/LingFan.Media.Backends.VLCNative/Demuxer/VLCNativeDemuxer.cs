@@ -83,10 +83,18 @@ internal sealed partial class VLCNativeDemuxer : IMediaDemuxer
     private long _audioSampleCounter;
 
     // 音频抖动缓冲（吸收 VLC amem 突发投递，防 WASAPI 渲染欠载）：
-    // 生产者 OnAudioPlay 入队；专用释放线程按「共享通道水位」维持稳定释放到共享通道，
-    // 突发被缓冲吸收、停产被缓冲覆盖，WASAPI 得连续供给、消除间隙。后端内作用域，不影响 MF/FFmpeg。
+    // 生产者 OnAudioPlay 入队；专用释放线程经 WriteAsync 等待音频通道容量（真实背压），
+    // 通道满时暂停转交、由抖动缓冲吸收突发；超过上限时丢弃最旧音频并计数告警（最后防线）。
+    // 后端内作用域，不影响 MF/FFmpeg。
     private readonly ConcurrentQueue<MediaPacket> _audioJitter = new();
     private const int AudioJitterMaxPackets = 2000; // ~40s@44.1k 上限，防失控增长
+    private const int AudioJitterOverflowLogIntervalMs = 1000;
+    private long _audioJitterOverflowDrops;
+    private long _audioJitterOverflowLastLogTimestamp;
+
+    /// <summary>抖动缓冲溢出累计丢弃的音频包数。</summary>
+    internal long AudioJitterOverflowDrops => Volatile.Read(ref _audioJitterOverflowDrops);
+
     // 同步 Close 等待音频释放线程排空的宽限上限：超时即放弃等待继续释放，
     // 避免 Close 被释放线程无限阻塞（同步边界兜底，正常排空远小于此值）。
     private const int AudioReleaseDrainTimeoutMs = 500;
@@ -112,11 +120,27 @@ internal sealed partial class VLCNativeDemuxer : IMediaDemuxer
     /// 初始化 <see cref="VLCNativeDemuxer"/> 的新实例。
     /// </summary>
     public VLCNativeDemuxer(VLCNativeBackend backend, ILogger<VLCNativeDemuxer> logger)
+        : this(logger)
     {
         _backend = backend ?? throw new ArgumentNullException(nameof(backend));
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _opened = false;
+    }
 
-        // 视频(可丢)与音频(不可丢)分走独立有界通道：共享通道时视频突发会经 DropOldest 挤掉音频。
+    /// <summary>
+    /// 仅初始化托管帧通道、事件状态与回调委托，不接触原生引擎。
+    /// </summary>
+    /// <remarks>
+    /// 供不加载 libvlc 的单元测试构造解封装器；打开标志置真以允许 <see cref="ReadPacketAsync"/> 访问通道。
+    /// 该实例不持有任何原生句柄，<see cref="Close"/> 与 <see cref="Dispose"/> 对空句柄安全。
+    /// </remarks>
+    internal VLCNativeDemuxer(ILogger<VLCNativeDemuxer> logger)
+    {
+        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _backend = null!;
+        _opened = true;
+
+        // 视频与音频分走独立有界通道：视频通道 DropOldest 可丢帧；
+        // 音频通道 Wait 背压，由释放线程等待容量，避免视频突发挤掉音频或音频被静默丢弃。
         _videoChannel = CreateVideoChannel();
         _audioChannel = CreateAudioChannel();
 
@@ -135,7 +159,7 @@ internal sealed partial class VLCNativeDemuxer : IMediaDemuxer
         _eventCb = OnMediaPlayerEvent;
     }
 
-    private static Channel<MediaPacket> CreateVideoChannel() =>
+    internal static Channel<MediaPacket> CreateVideoChannel() =>
         Channel.CreateBounded<MediaPacket>(
             new BoundedChannelOptions(96)
             {
@@ -144,11 +168,13 @@ internal sealed partial class VLCNativeDemuxer : IMediaDemuxer
                 SingleWriter = false
             });
 
-    private static Channel<MediaPacket> CreateAudioChannel() =>
+    // 音频通道满时写入方必须等待（真实背压），不得静默丢弃已解码 PCM；
+    // 仅抖动缓冲达到上限时允许有界丢弃并计数告警。视频通道仍可丢。
+    internal static Channel<MediaPacket> CreateAudioChannel() =>
         Channel.CreateBounded<MediaPacket>(
             new BoundedChannelOptions(256)
             {
-                FullMode = BoundedChannelFullMode.DropOldest,
+                FullMode = BoundedChannelFullMode.Wait,
                 SingleReader = true,
                 SingleWriter = false
             });

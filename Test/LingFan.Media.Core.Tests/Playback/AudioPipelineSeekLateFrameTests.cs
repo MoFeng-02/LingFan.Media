@@ -33,7 +33,7 @@ public sealed class AudioPipelineSeekLateFrameTests
             packetQueue, decoder, Substitute.For<IAudioOutput>(), sampleQueue,
             new Synchronizer(clock), clock, NullLogger<AudioPipeline>.Instance, pool);
 
-        await pipeline.StartAsync();
+        await pipeline.StartAsync(TestContext.Current.CancellationToken);
         await WaitUntilAsync(() => decoder.Entered1);
 
         // 旧解码钉在 DecodeAsync 内（持解码锁）：循环停止等待与解码锁等待均超时，
@@ -74,7 +74,7 @@ public sealed class AudioPipelineSeekLateFrameTests
             packetQueue, decoder, Substitute.For<IAudioOutput>(), sampleQueue,
             new Synchronizer(clock), clock, NullLogger<AudioPipeline>.Instance, pool);
 
-        await pipeline.StartAsync();
+        await pipeline.StartAsync(TestContext.Current.CancellationToken);
         // 首帧直出入队；前瞻取第二包钉在门闩旧（持解码锁），首帧留在采样队列。
         await WaitUntilAsync(() => decoder.EnteredOld);
 

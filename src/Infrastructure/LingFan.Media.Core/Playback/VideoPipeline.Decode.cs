@@ -88,11 +88,25 @@ public sealed partial class VideoPipeline
                             drained = null; // 所有权已随入队转移
                         }
                     }
+                    catch (Exception ex) when (ex is not OperationCanceledException and not ChannelClosedException)
+                    {
+                        // 解码器排空失败是解码故障：不得以普通流末收尾（否则播放器误报 Ended）。
+                        // 入队失败的那帧仍归本循环，归还防池壳泄漏。
+                        if (drained != null) ReturnFrame(drained);
+                        _logger.LogError(ex, "视频解码器 EOS 排空异常");
+                        if (Volatile.Read(ref _runId) == runId && !_disposing)
+                        {
+                            _faulted = true;
+                            _frameQueue.Complete();
+                            Faulted?.Invoke(this, ex);
+                        }
+                        return;
+                    }
                     catch (Exception ex)
                     {
-                        // 入队失败的那帧仍归本循环：归还防池壳泄漏（取消/通道关闭均属此路径）。
+                        // 取消或帧队列关闭属停止/复位路径：归还未入队帧并结束本轮。
                         if (drained != null) ReturnFrame(drained);
-                        _logger.LogWarning(ex, "视频解码器 EOS 排空异常（末段帧可能丢失）");
+                        _logger.LogWarning(ex, "视频解码器 EOS 排空被取消或帧队列关闭（末段帧可能丢失）");
                     }
                     // Complete 前复查运行代号：复位后旧循环不得关闭新一轮的帧队列
                     // （否则新呈现循环会把「队空 + 已关闭」误判为流末而提前收尾）。
@@ -154,7 +168,20 @@ public sealed partial class VideoPipeline
                         // 经过视频后处理链（所有权转移）
                         foreach (var processor in _processors)
                         {
-                            decodedFrame = processor(decodedFrame);
+                            var input = decodedFrame;
+                            try
+                            {
+                                decodedFrame = processor(input);
+                            }
+                            catch
+                            {
+                                // 处理器取得输入所有权后即使抛异常也不得遗留帧：兜底归还当前输入
+                                //（VideoFrame.Dispose 与资源释放幂等，处理器已释放亦无害），
+                                // 清空本地引用后由外层故障通道上报。
+                                ReturnFrame(input);
+                                decodedFrame = null;
+                                throw;
+                            }
                             if (decodedFrame == null)
                                 break; // 处理器丢弃帧（已 Dispose 输入帧）
                         }

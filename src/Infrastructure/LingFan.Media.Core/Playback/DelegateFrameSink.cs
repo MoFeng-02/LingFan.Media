@@ -14,7 +14,20 @@ internal sealed class DelegateFrameSink : IFrameSink
 
     public DelegateFrameSink(Action<VideoFrame> handler) => _handler = handler;
 
-    public void OnFrame(VideoFrame frame) => _handler(frame);
+    public void OnFrame(VideoFrame frame)
+    {
+        foreach (Action<VideoFrame> handler in _handler.GetInvocationList())
+        {
+            try
+            {
+                handler(frame);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"VideoFrameAvailable 订阅者异常已隔离：{ex}");
+            }
+        }
+    }
 
     public override bool Equals(object? obj) => obj is DelegateFrameSink d && d._handler == _handler;
 

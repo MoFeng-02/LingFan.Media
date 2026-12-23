@@ -119,7 +119,7 @@ public sealed partial class OpenGLGpuFrameProducer : IGpuFrameProducer, IDisposa
         if (OperatingSystem.IsWindows() && source.Kind == GpuFrameImportKind.D3D11SharedHandle)
             CloseHandle(source.Handle);
         else if (OperatingSystem.IsLinux() && source.Kind == GpuFrameImportKind.LinuxDmaBufFd)
-            CloseFd((int)source.Handle);
+            CloseAllSourceFds(source);
     }
 
     /// <inheritdoc/>
