@@ -62,6 +62,17 @@ public static unsafe partial class VulkanNative
     public static unsafe Result WaitForFences(Device device, uint fenceCount, Fence* pFences, uint waitAll, ulong timeout)
         => _waitForFences(device, fenceCount, pFences, waitAll, timeout);
 
+    /// <summary>非阻塞查询围栏是否已完成。</summary>
+    /// <param name="device">逻辑设备。</param>
+    /// <param name="fence">待查询围栏。</param>
+    /// <returns>Success 表示已 signaled，NotReady 表示仍在执行。</returns>
+    public static unsafe Result GetFenceStatus(Device device, Fence fence)
+    {
+        nint proc = GetDeviceProcAddress((nint)device.Handle, "vkGetFenceStatus");
+        if (proc == 0) throw new InvalidOperationException("当前 Vulkan 设备未提供 vkGetFenceStatus。");
+        return ((delegate* unmanaged[Stdcall]<Device, Fence, Result>)proc)(device, fence);
+    }
+
     /// <summary>复位围栏为 unsignaled（vkResetFences；复用前必须复位）。</summary>
     public static unsafe Result ResetFences(Device device, uint fenceCount, Fence* pFences)
         => _resetFences(device, fenceCount, pFences);

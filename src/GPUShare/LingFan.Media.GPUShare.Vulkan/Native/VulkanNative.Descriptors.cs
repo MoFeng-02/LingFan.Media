@@ -105,6 +105,10 @@ public static unsafe partial class VulkanNative
     public static unsafe Result AllocateDescriptorSets(Device device, DescriptorSetAllocateInfo* pAllocateInfo, DescriptorSet* pDescriptorSets)
         => _allocateDescriptorSets(device, pAllocateInfo, pDescriptorSets);
 
+    /// <summary>归还已完成的槽内描述符集；调用方必须保证 GPU 已不再读取它。</summary>
+    public static unsafe Result FreeDescriptorSets(Device device, DescriptorPool descriptorPool, uint descriptorSetCount, DescriptorSet* pDescriptorSets)
+        => _freeDescriptorSets(device, descriptorPool, descriptorSetCount, pDescriptorSets);
+
     /// <summary>写入/复制描述符绑定（vkUpdateDescriptorSets；把图像视图/采样器/缓冲绑定到描述符集）。</summary>
     public static unsafe void UpdateDescriptorSets(Device device, uint descriptorWriteCount, WriteDescriptorSet* pDescriptorWrites, uint descriptorCopyCount, CopyDescriptorSet* pDescriptorCopies)
         => _updateDescriptorSets(device, descriptorWriteCount, pDescriptorWrites, descriptorCopyCount, pDescriptorCopies);

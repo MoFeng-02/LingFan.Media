@@ -14,8 +14,8 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     /// </summary>
     /// <remarks>
     /// <para>RGBA 目标由本方法创建并所有权转移给调用方（经 <see cref="VulkanImageResource"/> 释放）；
-    /// NV12 外部图像转码后即销毁并关闭原生句柄（单一责任人）；寿命钉扎所有者（解码侧克隆帧）
-    /// 在转换完成、源图像销毁后即归还——RGBA 产物独立于源内存，无需钉扎到纹理寿命。
+    /// NV12 外部图像及视图按转换 fence 完成回收；寿命钉扎所有者（解码侧克隆帧）
+    /// 只在转换完成后归还，RGBA 产物独立于源内存，可继续由纹理引用计数管理。
     /// 转换器/命令池/图形队列惰性创建，随 <see cref="Dispose"/> 释放。</para>
     /// <para>句柄所有权契约（单一责任人）：无论成功/失败，本方法在返回前关闭原生句柄（NT HANDLE / fd），防内核泄漏。</para>
     /// </remarks>
@@ -69,7 +69,8 @@ public sealed unsafe partial class VulkanGpuFrameProducer
         Image rgbaImage = default;
         DeviceMemory rgbaMemory = default;
         ImageView rgbaView = default;
-        bool imported = false, rgbaBuilt = false;
+        bool imported = false, rgbaBuilt = false, slotOwned = false;
+        ImportCommandSlot? importSlot = null;
 
         try
         {
@@ -138,14 +139,16 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             }
             rgbaBuilt = true;
 
-            // 3) 记录转换命令 + 提交 + 等待（NV12 平面视图须存活至提交完成）
-            //    提交段持 _queueGate：与 AHB 转换/回读路径共用图形队列，VkQueue 须宿主同步。
+            // 槽接管后由槽统一清理，外层失败路径只处理尚未移交的资源。
             lock (_queueGate)
             {
                 if (!EnsureConvertResources() ||
-                    !TryConvertNv12(nv12Image, ref planeViews, rgbaImage, rgbaView, (uint)source.Width, (uint)source.Height, rgbaFormat, tenBit))
+                    !TryConvertNv12(nv12Image, ref planeViews, rgbaImage, rgbaView, (uint)source.Width, (uint)source.Height, rgbaFormat, tenBit,
+                        out Fence completionFence, out CommandBuffer submittedCommand, out Framebuffer framebuffer,
+                        out importSlot))
                 {
-                    if (planeViews.Y.Handle != 0 || planeViews.UV.Handle != 0) _converter?.DestroyPlaneViews(planeViews);
+                    if (!slotOwned && (planeViews.Y.Handle != 0 || planeViews.UV.Handle != 0))
+                        _converter?.DestroyPlaneViews(planeViews);
                     ReleaseRgbaTarget(rgbaImage, rgbaMemory, rgbaView);
                     rgbaBuilt = false;
                     VulkanNative.DestroyImage(_device, nv12Image, null);
@@ -153,18 +156,36 @@ public sealed unsafe partial class VulkanGpuFrameProducer
                     if (isWindows) CloseHandleIfNeeded(source, isWindows);
                     return false;
                 }
+
+                RegisterImportSlot(completionFence, submittedCommand,
+                    release: () =>
+                    {
+                        importSlot = null;
+                        _converter!.ReleaseExternalFramebuffer(framebuffer);
+                        _converter.DestroyPlaneViews(planeViews);
+                    VulkanNative.DestroyImage(_device, nv12Image, null);
+                    VulkanNative.FreeMemory(_device, nv12Memory, null);
+                    if (isWindows) CloseHandleIfNeeded(source, isWindows);
+                        source.LifetimeOwner?.Dispose();
+                    },
+                    abort: () =>
+                    {
+                        importSlot = null;
+                        if (framebuffer.Handle != 0) _converter!.ReleaseExternalFramebuffer(framebuffer);
+                        if (planeViews.Y.Handle != 0 || planeViews.UV.Handle != 0) _converter!.DestroyPlaneViews(planeViews);
+                        ReleaseRgbaTarget(rgbaImage, rgbaMemory, rgbaView);
+                        VulkanNative.DestroyImage(_device, nv12Image, null);
+                        VulkanNative.FreeMemory(_device, nv12Memory, null);
+                        if (isWindows) CloseHandleIfNeeded(source, isWindows);
+                        source.LifetimeOwner?.Dispose();
+                    });
+                slotOwned = true;
+                rgbaBuilt = false;
+                imported = false;
+                planeViews = default;
             }
 
-            // 4) 清理 NV12 外部图像（转码已完成，RGBA 已独立）并关闭原生句柄（单一责任人）
-            _converter!.DestroyPlaneViews(planeViews);
-            VulkanNative.DestroyImage(_device, nv12Image, null);
-            VulkanNative.FreeMemory(_device, nv12Memory, null);
-            if (isWindows) CloseHandleIfNeeded(source, isWindows);
-            // 钉扎的克隆帧此刻归还：Vulkan 已不再引用源内存，VA surface 可回池。
-            // 失败出口的归还由 TryImport 分派统一负责（SafeHandle 释放幂等）。
-            source.LifetimeOwner?.Dispose();
-
-            // 5) 交付 RGBA 资源（所有权转移给调用方；当前处 TransferSrcOptimal，供渲染器 blit）
+            // 交付独立 RGBA 资源；它不依赖转换源内存，可立即按提交序被渲染器消费。
             texture = new VulkanImageResource(_device, rgbaImage, rgbaMemory,
                 source.Width, source.Height, PixelFormat.BGRA32, 0, ImageLayout.TransferSrcOptimal,
                 readback: r => ReadbackRgbaToCpu(r));
@@ -172,7 +193,10 @@ public sealed unsafe partial class VulkanGpuFrameProducer
         }
         catch
         {
-            if (planeViews.Y.Handle != 0 || planeViews.UV.Handle != 0) _converter?.DestroyPlaneViews(planeViews);
+            if (importSlot is not null)
+                AbortImportSlot(importSlot);
+            if (importSlot is null && !slotOwned && (planeViews.Y.Handle != 0 || planeViews.UV.Handle != 0))
+                _converter?.DestroyPlaneViews(planeViews);
             if (rgbaBuilt) ReleaseRgbaTarget(rgbaImage, rgbaMemory, rgbaView);
             if (imported) VulkanNative.FreeMemory(_device, nv12Memory, null);
             VulkanNative.DestroyImage(_device, nv12Image, null);

@@ -11,6 +11,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="LingFan.Media.Renderers.Vulkan" />
+    <InternalsVisibleTo Include="LingFan.Media.GPUShare.Vulkan.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\Infrastructure\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
   </ItemGroup>
 

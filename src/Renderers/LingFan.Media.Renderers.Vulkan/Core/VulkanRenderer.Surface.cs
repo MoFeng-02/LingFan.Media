@@ -159,6 +159,16 @@ internal sealed unsafe partial class VulkanRenderer
                 System.Math.Clamp(width, caps.MinImageExtent.Width, caps.MaxImageExtent.Width),
                 System.Math.Clamp(height, caps.MinImageExtent.Height, caps.MaxImageExtent.Height));
         }
+        if (OperatingSystem.IsAndroid())
+        {
+            // Android 驱动的 CurrentExtent 可能为零，交换链必须使用宿主实际非零尺寸。
+            _swapchainExtent = new Extent2D(
+                System.Math.Clamp(width, caps.MinImageExtent.Width, caps.MaxImageExtent.Width),
+                System.Math.Clamp(height, caps.MinImageExtent.Height, caps.MaxImageExtent.Height));
+        }
+        _logger.LogInformation("[VULKAN-SWAPCHAIN] 格式={Format}，尺寸={Width}x{Height}，CompositeAlpha={Alpha}，当前变换={Transform}",
+            _swapchainFormat, _swapchainExtent.Width, _swapchainExtent.Height,
+            SelectCompositeAlpha(caps.SupportedCompositeAlpha), caps.CurrentTransform);
 
         // MinImageCount 下限保护——至少双缓冲（某些驱动返回 0 或 1）
         // 上限保护——不超过 MaxImageCount（MaxImageCount=0 表示无限制）
