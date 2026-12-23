@@ -69,7 +69,7 @@ internal sealed partial class D3D11Renderer
 
                 case IGpuTextureResource gpu:
                     // GPU 纹理帧（DXVA 硬解输出）
-                    // NV12/NV21：无 SRV 绑定，经中间 SRV 纹理 + Shader 缩放/转换
+                    // NV12/P010：显存内复制到可采样纹理，再经分平面 SRV 缩放/转换
                     // BGRA32/RGBA32：尺寸一致时 CopySubresourceRegion 快路径（支持纹理数组）；
                     //   尺寸不符窗口（源分辨率 不等于 渲染目标，属正常缩放场景）时经 Shader 采样缩放（零 CPU 往返）
                     if (D3D11ShaderPipeline.IsYuvFormat(gpu.Format))
