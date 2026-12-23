@@ -440,7 +440,7 @@
         "GpuTextureReadback",
         "Dispose"
       ],
-      "sourceHash": "9747e177a22f6d6ce3a424bec4918d557f87d8eacaf07ce0e23eb92f7ccfb878",
+      "sourceHash": "09fbec45d78f8ef9123c2d3203c26c5660982ea240f96461069124f455efd9b2",
       "project": "abstractions"
     },
     {
@@ -3099,7 +3099,7 @@
       "page": "api/abstractions/models-frames-gputexturereadback",
       "pageZh": "zh/api/abstractions/models-frames-gputexturereadback",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/GpuTextureReadback.cs",
-      "sourceHash": "9747e177a22f6d6ce3a424bec4918d557f87d8eacaf07ce0e23eb92f7ccfb878",
+      "sourceHash": "09fbec45d78f8ef9123c2d3203c26c5660982ea240f96461069124f455efd9b2",
       "project": "abstractions",
       "types": [
         "GpuTextureReadback"
