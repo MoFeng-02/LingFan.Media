@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>LingFan.Media.Samples.ServerSimulation.Contracts</RootNamespace>
+    <AssemblyName>LingFan.Media.Samples.ServerSimulation.Contracts</AssemblyName>
+  </PropertyGroup>
+
+</Project>

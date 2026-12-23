@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/ServerSimulation/">
+    <Project Path="LingFan.Media.Samples.ServerSimulation/LingFan.Media.Samples.ServerSimulation.csproj" />
+    <Project Path="LingFan.Media.Samples.ServerClient/LingFan.Media.Samples.ServerClient.csproj" />
+  </Folder>
+  <Folder Name="/Shared/">
+    <Project Path="../Shared/LingFan.Media.Samples.ServerSimulation.Contracts/LingFan.Media.Samples.ServerSimulation.Contracts.csproj" />
+    <Project Path="../Shared/LingFan.Media.Samples.Metrics/LingFan.Media.Samples.Metrics.csproj" />
+    <Project Path="../Shared/LingFan.Media.Samples.Bundle/LingFan.Media.Samples.Bundle.csproj" />
+    <Project Path="../Shared/LingFan.Media.Samples.Video/LingFan.Media.Samples.Video.csproj" />
+    <Project Path="../Shared/LingFan.Media.Samples.Effects/LingFan.Media.Samples.Effects.csproj" />
+  </Folder>
+</Solution>

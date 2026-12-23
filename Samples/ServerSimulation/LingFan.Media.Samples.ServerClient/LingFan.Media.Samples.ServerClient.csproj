@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>LingFan.Media.Samples.ServerClient</RootNamespace>
+    <AssemblyName>LingFan.Media.Samples.ServerClient</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Shared\LingFan.Media.Samples.ServerSimulation.Contracts\LingFan.Media.Samples.ServerSimulation.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

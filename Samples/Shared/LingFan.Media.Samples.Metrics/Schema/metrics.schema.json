@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MoFeng-02/LingFan.Media/samples/metrics.schema.json",
+  "title": "LingFan.Media sample metrics",
+  "description": "Quantitative measurements of one sample invocation: per-run samples, aggregates, code-evaluated checks and sample-specific data.",
+  "type": "object",
+  "required": ["schemaVersion", "kind", "runId", "sampleId", "configuration", "status", "exitCode", "error", "measurement", "runs", "aggregate", "checks", "custom"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "kind": { "const": "metrics" },
+    "runId": { "type": "string", "minLength": 1 },
+    "sampleId": { "type": "string", "minLength": 1 },
+    "configuration": { "enum": ["Debug", "Release"] },
+    "status": { "enum": ["passed", "failed", "error"] },
+    "exitCode": { "type": "integer" },
+    "error": { "type": ["string", "null"] },
+    "measurement": {
+      "type": "object",
+      "required": ["warmupRuns", "measuredRuns"],
+      "properties": {
+        "warmupRuns": { "type": "integer", "minimum": 0 },
+        "measuredRuns": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "runs": { "type": "array", "items": { "$ref": "#/$defs/run" } },
+    "aggregate": { "$ref": "#/$defs/aggregate" },
+    "checks": { "type": "array", "items": { "$ref": "#/$defs/check" } },
+    "custom": { "type": "object" }
+  },
+  "$defs": {
+    "stage": {
+      "type": "object",
+      "required": ["count", "mean", "p50", "p95", "p99", "max"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "mean": { "type": "number" },
+        "p50": { "type": "number" },
+        "p95": { "type": "number" },
+        "p99": { "type": "number" },
+        "max": { "type": "number" }
+      }
+    },
+    "run": {
+      "type": "object",
+      "required": ["index", "wallMs", "throughputFps", "framesDecoded", "framesDelivered", "framesDropped", "framesOutput", "peakWorkingSetBytes", "peakManagedHeapBytes", "stagesMs"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "wallMs": { "type": "number", "minimum": 0 },
+        "throughputFps": { "type": "number", "minimum": 0 },
+        "framesDecoded": { "type": ["integer", "null"] },
+        "framesDelivered": { "type": "integer", "minimum": 0 },
+        "framesDropped": { "type": "integer", "minimum": 0 },
+        "framesOutput": { "type": "integer", "minimum": 0 },
+        "peakWorkingSetBytes": { "type": "integer", "minimum": 0 },
+        "peakManagedHeapBytes": { "type": "integer", "minimum": 0 },
+        "stagesMs": { "type": "object", "additionalProperties": { "$ref": "#/$defs/stage" } }
+      }
+    },
+    "range": {
+      "type": "object",
+      "required": ["min", "median", "max"],
+      "properties": {
+        "min": { "type": "number" },
+        "median": { "type": "number" },
+        "max": { "type": "number" }
+      }
+    },
+    "aggregateStage": {
+      "type": "object",
+      "required": ["p50", "p95", "p99"],
+      "properties": {
+        "p50": { "type": "number" },
+        "p95": { "type": "number" },
+        "p99": { "type": "number" }
+      }
+    },
+    "aggregate": {
+      "type": "object",
+      "required": ["wallMs", "throughputFps", "framesDecoded", "framesDelivered", "framesDropped", "framesOutput", "peakWorkingSetBytes", "peakManagedHeapBytes", "stagesMs"],
+      "properties": {
+        "wallMs": { "$ref": "#/$defs/range" },
+        "throughputFps": { "$ref": "#/$defs/range" },
+        "framesDecoded": { "type": ["integer", "null"] },
+        "framesDelivered": { "type": "integer", "minimum": 0 },
+        "framesDropped": { "type": "integer", "minimum": 0 },
+        "framesOutput": { "type": "integer", "minimum": 0 },
+        "peakWorkingSetBytes": { "type": "integer", "minimum": 0 },
+        "peakManagedHeapBytes": { "type": "integer", "minimum": 0 },
+        "stagesMs": { "type": "object", "additionalProperties": { "$ref": "#/$defs/aggregateStage" } }
+      }
+    },
+    "check": {
+      "type": "object",
+      "required": ["id", "passed", "detail"],
+      "properties": {
+        "id": { "type": "string" },
+        "passed": { "type": "boolean" },
+        "detail": { "type": "string" }
+      }
+    }
+  }
+}

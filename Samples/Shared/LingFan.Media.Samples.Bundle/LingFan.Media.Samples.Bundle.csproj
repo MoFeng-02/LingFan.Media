@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>LingFan.Media.Samples.Bundle</RootNamespace>
+    <AssemblyName>LingFan.Media.Samples.Bundle</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LingFan.Media.Samples.Metrics\LingFan.Media.Samples.Metrics.csproj" />
+    <ProjectReference Include="..\..\..\src\Infrastructure\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
+  </ItemGroup>
+
+</Project>

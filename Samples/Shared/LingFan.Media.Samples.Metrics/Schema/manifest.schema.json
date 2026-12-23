@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MoFeng-02/LingFan.Media/samples/manifest.schema.json",
+  "title": "LingFan.Media sample run manifest",
+  "description": "Identity, environment, input fingerprint, configuration and artifact index of one sample run bundle.",
+  "type": "object",
+  "required": ["schemaVersion", "kind", "runId", "sample", "build", "runtime", "input", "config", "startedAtUtc", "finishedAtUtc", "artifacts"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "kind": { "const": "manifest" },
+    "runId": { "type": "string", "minLength": 1 },
+    "sample": {
+      "type": "object",
+      "required": ["id", "name", "version"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "build": {
+      "type": "object",
+      "required": ["configuration", "commit", "dirty"],
+      "properties": {
+        "configuration": { "enum": ["Debug", "Release"] },
+        "commit": { "type": ["string", "null"] },
+        "dirty": { "type": ["boolean", "null"] }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "required": ["dotnetVersion", "os", "osVersion", "arch", "cpuModel", "logicalCores", "totalMemoryBytes", "gpus"],
+      "properties": {
+        "dotnetVersion": { "type": "string" },
+        "os": { "type": "string" },
+        "osVersion": { "type": "string" },
+        "arch": { "type": "string" },
+        "cpuModel": { "type": ["string", "null"] },
+        "logicalCores": { "type": "integer", "minimum": 1 },
+        "totalMemoryBytes": { "type": "integer", "minimum": 0 },
+        "gpus": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": ["string", "null"] },
+              "api": { "type": ["string", "null"] },
+              "driver": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": ["path", "sha256", "container", "videoCodec", "width", "height", "frameRate", "durationMs"],
+      "properties": {
+        "path": { "type": "string" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "container": { "type": ["string", "null"] },
+        "videoCodec": { "type": ["string", "null"] },
+        "width": { "type": ["integer", "null"] },
+        "height": { "type": ["integer", "null"] },
+        "frameRate": { "type": ["number", "null"] },
+        "durationMs": { "type": ["number", "null"] }
+      }
+    },
+    "config": { "type": "object" },
+    "startedAtUtc": { "type": "string", "format": "date-time" },
+    "finishedAtUtc": { "type": "string", "format": "date-time" },
+    "artifacts": {
+      "type": "object",
+      "required": ["metricsJson", "metricsCsv", "digest", "contactSheet", "framesDir", "logs", "outputs"],
+      "properties": {
+        "metricsJson": { "type": "string" },
+        "metricsCsv": { "type": "string" },
+        "digest": { "type": "string" },
+        "contactSheet": { "type": "string" },
+        "framesDir": { "type": "string" },
+        "logs": { "type": "string" },
+        "outputs": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>LingFan.Media.Samples.Metrics</RootNamespace>
+    <AssemblyName>LingFan.Media.Samples.Metrics</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="Schema\*.schema.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
