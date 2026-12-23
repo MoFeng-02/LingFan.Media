@@ -21,6 +21,7 @@ internal sealed partial class AppleDemuxer
 
         int count = AppleAvFoundation.GetArrayCount(_tracksArray);
         var source = new List<SourceTrack>(count);
+        _sourceTracks = source;
         var mediaTracks = new List<MediaTrack>(count);
 
         for (int i = 0; i < count; i++)
@@ -100,7 +101,6 @@ internal sealed partial class AppleDemuxer
             source.Add(st);
         }
 
-        _sourceTracks = source;
         _tracks = mediaTracks;
 
         // 元数据：时长 + 容器格式

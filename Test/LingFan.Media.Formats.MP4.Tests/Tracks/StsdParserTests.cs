@@ -181,6 +181,18 @@ public sealed class StsdParserTests
         act.Should().Throw<NotSupportedException>().WithMessage("*空表*");
     }
 
+    /// <summary>多描述轨道必须显式拒绝，不能静默按第一条配置解码全部采样。</summary>
+    [Fact]
+    public void Parse_MultipleSampleDescriptions_Throws()
+    {
+        var track = new TrackModel();
+        byte[] payload = StsdPayload(2, BoxTypes.Avc1, VisualEntryBody(1920, 1080));
+
+        var act = () => StsdParser.Parse(payload, track);
+
+        act.Should().Throw<NotSupportedException>().WithMessage("*仅支持单描述轨道*");
+    }
+
     /// <summary>条目尺寸声明超出剩余字节时拒绝，避免把后续 box 误读成条目体。</summary>
     [Fact]
     public void Parse_EntrySizeBeyondPayload_Throws()

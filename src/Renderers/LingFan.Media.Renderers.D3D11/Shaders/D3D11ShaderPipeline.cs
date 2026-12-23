@@ -147,8 +147,9 @@ internal sealed partial class D3D11ShaderPipeline : IDisposable
     private int _cachedHeight;
     private PixelFormat _cachedFormat = (PixelFormat)(-1);
 
-    // GPU 纹理缓存
-    private ID3D11Texture2D? _gpuStagingTexture;
+    // NV12/P010 GPU 中转纹理及亮度、色度平面视图
+    private ID3D11Texture2D? _gpuSamplingTexture;
+    private readonly ID3D11ShaderResourceView?[] _gpuPlaneSrvs = new ID3D11ShaderResourceView?[2];
     private int _gpuCachedWidth;
     private int _gpuCachedHeight;
     private Format _gpuCachedFormat;

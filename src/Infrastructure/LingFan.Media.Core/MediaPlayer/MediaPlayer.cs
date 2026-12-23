@@ -363,9 +363,20 @@ public sealed partial class MediaPlayer : IMediaPlayer
 
     private void OnPositionTimer(object? state)
     {
-        if (_clock != null)
+        if (_clock is null) return;
+        var handlers = PositionChanged;
+        if (handlers is null) return;
+        var position = _clock.Position;
+        foreach (EventHandler<TimeSpan> handler in handlers.GetInvocationList())
         {
-            PositionChanged?.Invoke(this, _clock.Position);
+            try
+            {
+                handler(this, position);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "PositionChanged 订阅者异常已隔离");
+            }
         }
     }
 
@@ -401,8 +412,8 @@ public sealed partial class MediaPlayer : IMediaPlayer
             var errorArgs = new MediaErrorEventArgs(
                 MediaErrorCode.DecoderError, "解码失败，播放中止", ex, isFatal: true);
             _controller.OnError(errorArgs);
-            ErrorOccurred?.Invoke(this, errorArgs);
             TransitionState(MediaState.Error);
+            RaiseErrorOccurred(errorArgs);
         }
         catch (Exception handlerEx)
         {
@@ -410,9 +421,38 @@ public sealed partial class MediaPlayer : IMediaPlayer
         }
     }
 
+    private void RaiseErrorOccurred(MediaErrorEventArgs e)
+    {
+        var handlers = ErrorOccurred;
+        if (handlers is null) return;
+        foreach (EventHandler<MediaErrorEventArgs> handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                handler(this, e);
+            }
+            catch (Exception handlerEx)
+            {
+                _logger.LogWarning(handlerEx, "ErrorOccurred 订阅者异常已隔离");
+            }
+        }
+    }
+
     private void OnSubtitleReceived(object? sender, SubtitleFrame? frame)
     {
-        SubtitleReceived?.Invoke(this, frame);
+        var handlers = SubtitleReceived;
+        if (handlers is null) return;
+        foreach (EventHandler<SubtitleFrame?> handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                handler(this, frame);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "SubtitleReceived 订阅者异常已隔离");
+            }
+        }
     }
 
     // === DisposeAsync 分步释放实现 ===

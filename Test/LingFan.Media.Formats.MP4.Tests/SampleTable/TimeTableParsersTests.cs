@@ -187,6 +187,20 @@ public sealed class TimeTableParsersTests
         act.Should().Throw<NotSupportedException>().WithMessage("*stsc 第 0 条 run 非法*");
     }
 
+    /// <summary>当前只支持单描述轨道，不得静默按第一条描述解码索引为 2 的采样。</summary>
+    [Fact]
+    public void ParseStsc_UnsupportedDescriptionIndex_Throws()
+    {
+        byte[] payload = new FullBoxPayload()
+            .U32(1)
+            .U32(1).U32(4).U32(2)
+            .ToArray();
+
+        Action act = () => TimeTableParsers.ParseStsc(payload);
+
+        act.Should().Throw<NotSupportedException>().WithMessage("*sample description 2*");
+    }
+
     /// <summary>stsc 每 chunk 采样数为 0 无法展开采样，须拒绝。</summary>
     [Fact]
     public void ParseStsc_ZeroSamplesPerChunk_Throws()

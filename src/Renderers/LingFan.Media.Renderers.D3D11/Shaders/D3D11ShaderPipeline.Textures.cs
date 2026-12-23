@@ -1,7 +1,7 @@
 namespace LingFan.Media.Renderers.D3D11.Shaders;
 
 // D3D11ShaderPipeline 的帧纹理职责段。平面纹理/SRV 的创建、mip 链重建、软帧平面上传与释放；
-// GPU staging 纹理在主文件。全部同步 GPU 调用（调用方持 D3D11Renderer._gate 锁）。
+// 半平面 GPU 中转纹理在 Sampling 段。全部同步 GPU 调用（调用方持 D3D11Renderer._gate 锁）。
 internal sealed partial class D3D11ShaderPipeline
 {
     /// <summary>确保帧纹理与 SRV 匹配当前帧的尺寸/格式，不匹配则重建。</summary>

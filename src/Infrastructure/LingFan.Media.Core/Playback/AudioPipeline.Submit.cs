@@ -101,17 +101,19 @@ public sealed partial class AudioPipeline
     /// 再一次性交给输出（支持 <see cref="IBatchAudioSubmit"/> 时折叠为单次 STA 往返，否则退回逐帧 Submit）。
     /// 帧所有权始终在本方法（pipeline 线程）内归还到池，绝不跨线程归还（帧壳与重置回调非线程安全）。
     /// </summary>
-    internal void SubmitBatch(List<AudioFrame> batch, CancellationToken ct = default)
+    internal void SubmitBatch(List<AudioFrame> batch, CancellationToken ct = default,
+        Action<AudioFrame>? audioDataObserver = null)
     {
         if (batch.Count == 0) return;
 
         var prepared = new List<AudioFrame>(batch.Count);
+        var observer = audioDataObserver ?? _audioDataSink;
         List<AudioFrame>? toOutput = null;
         bool stretchActive = false;
         int consumed = 0;
         // 拉伸展开账本：stretched 持已产出的拉伸输出，handedOff 计所有权已移交 Process 的原始帧数。
         // 两者须在 finally 可见：展开中途异常时只归还本方法仍持有的原始帧，并释放已产出的拉伸输出。
-        var stretched = new List<AudioFrame>();
+        List<AudioFrame>? stretched = null;
         int handedOff = 0;
         try
         {
@@ -134,7 +136,14 @@ public sealed partial class AudioPipeline
                 }
 
                 _synchronizer.OnAudioFrameSubmitted(f);
-                _audioDataSink?.Invoke(f);
+                if (observer is not null)
+                {
+                    foreach (Action<AudioFrame> handler in observer.GetInvocationList())
+                    {
+                        try { handler(f); }
+                        catch (Exception ex) { _logger.LogWarning(ex, "AudioDataAvailable 订阅者异常已隔离"); }
+                    }
+                }
                 prepared.Add(f);
             nextFrame: ;
             }
@@ -146,6 +155,7 @@ public sealed partial class AudioPipeline
                 && Math.Abs(_clock.Speed - 1.0f) > float.Epsilon;
             if (stretchActive)
             {
+                stretched = new List<AudioFrame>();
                 _timeStretch!.Rate = _clock.Speed;
                 foreach (var f in prepared)
                 {
@@ -198,8 +208,9 @@ public sealed partial class AudioPipeline
                     ReturnFrame(prepared[i]);
                 for (int i = consumed; i < batch.Count; i++)
                     ReturnFrame(batch[i]);
-                foreach (var f in stretched)
-                    f.Dispose();
+                if (stretched is not null)
+                    foreach (var f in stretched)
+                        f.Dispose();
             }
         }
     }

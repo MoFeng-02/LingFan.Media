@@ -12,7 +12,7 @@ internal sealed partial class D3D11ShaderPipeline
         if (_disposed) return;
         _disposed = true;
 
-        ReleaseGpuStagingTexture();
+        ReleaseGpuSamplingTexture();
         ReleaseFrameTextures();
         _sampler?.Dispose();
         _sampler = null;

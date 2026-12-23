@@ -107,7 +107,7 @@ internal sealed partial class D3D11Renderer
     }
 
     /// <summary>
-    /// GPU 纹理渲染路径（NV12/NV21）：经中间 SRV 纹理 + Shader 缩放/转换（DXVA 硬解）。
+    /// GPU 纹理渲染路径（NV12/P010）：显存内复制到可采样纹理，再经分平面 SRV 缩放和转换。
     /// </summary>
     private void PresentGpuTextureViaShader(IGpuTextureResource gpu, int targetWidth, int targetHeight, AspectRatioMode mode)
     {

@@ -207,7 +207,7 @@ public sealed partial class BufferManager : IBufferManager
     /// 启动（或定位后重启）预读取循环：停止并等待旧读线程退出、重建 CTS、
     /// 按需重建包通道，进入 Buffering 状态并拉起后台读取循环。
     /// </summary>
-    /// <param name="ct">外部取消令牌；与内部 CTS 链接后传入读取循环。</param>
+    /// <param name="ct">启动阶段的取消令牌；只控制等待旧读取退出和缓冲 Ready，不绑定常驻读取循环。</param>
     /// <returns>缓冲 Ready、流结束或取消时完成的任务；读取循环本身继续在后台运行。</returns>
     /// <remarks>定位场景须先调用 <see cref="PrepareForSeek"/>，通道重建判断才反映定位前的真实状态。</remarks>
     public async Task StartAsync(CancellationToken ct = default)
@@ -218,13 +218,17 @@ public sealed partial class BufferManager : IBufferManager
         {
             // 取消是预期退出；其余异常说明读线程已因真实 I/O 故障死亡——留痕供诊断，
             // 不在此抛出（启动编排继续，故障由 ReaderFaulted 事件链路上报）。
-            try { await _readerTask; }
+            try { await _readerTask.WaitAsync(ct); }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (OperationCanceledException) { }
             catch (Exception ex) { _logger.LogWarning(ex, "旧读取线程非取消退出（Seek 重启前），故障详情见 ReaderFaulted 链路"); }
         }
 
-        // 重建 CTS
+        ct.ThrowIfCancellationRequested();
+
+        // 后台读取只服从会话生命周期；Open/Seek 调用方的操作令牌不得在其返回后切断供包。
         _cts = new CancellationTokenSource();
+        var internalToken = _cts.Token;
 
         // 定位前由 PrepareForSeek 显式设定：播放中定位时通道仍然可写，不需要重建；
         // 只有流已结束（通道曾关闭）时才重建，避免把仍在消费的管线连到已关闭的通道上。
@@ -247,10 +251,18 @@ public sealed partial class BufferManager : IBufferManager
         // 完成源必须异步续传：同步续传会让 StartAsync 的 await 在读取循环的线程上内联恢复，
         // 故障分支里 TrySetException 之后的内联抛出会截断后续的故障上报，订阅方收不到通知。
         var readyTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _readerTask = Task.Run(() => ReaderLoopAsync(_cts.Token, ct, readyTcs));
+        _readerTask = Task.Run(() => ReaderLoopAsync(internalToken, readyTcs));
 
-        // 等待 Ready 或流结束或取消
-        await readyTcs.Task;
+        // 等待 Ready 或流结束；取消只中止本次启动等待，读取循环由会话 Stop 负责回收。
+        try
+        {
+            await readyTcs.Task.WaitAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            _cts.Cancel();
+            throw;
+        }
     }
 
 

@@ -17,26 +17,44 @@ namespace LingFan.Media.Core;
 internal sealed class FrameChannel : IFrameChannel
 {
     private readonly List<IFrameSink> _sinks = new();
+    private IFrameSink[] _snapshot = [];
+    private bool _snapshotDirty = true;
     private readonly object _gate = new();
 
     public IDisposable Subscribe(IFrameSink sink)
     {
         ArgumentNullException.ThrowIfNull(sink);
-        lock (_gate) _sinks.Add(sink);
+        lock (_gate)
+        {
+            _sinks.Add(sink);
+            _snapshotDirty = true;
+        }
         return new Subscription(this, sink);
     }
 
     public void Emit(VideoFrame frame)
     {
         IFrameSink[] snapshot;
-        lock (_gate) snapshot = _sinks.ToArray();
+        lock (_gate)
+        {
+            if (_snapshotDirty)
+            {
+                _snapshot = _sinks.ToArray();
+                _snapshotDirty = false;
+            }
+            snapshot = _snapshot;
+        }
         foreach (var sink in snapshot)
             sink.OnFrame(frame);
     }
 
     public void Unsubscribe(IFrameSink sink)
     {
-        lock (_gate) _sinks.Remove(sink);
+        lock (_gate)
+        {
+            if (_sinks.Remove(sink))
+                _snapshotDirty = true;
+        }
     }
 
     private sealed class Subscription : IDisposable

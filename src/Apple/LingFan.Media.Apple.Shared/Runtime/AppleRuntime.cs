@@ -100,7 +100,9 @@ public static unsafe partial class AppleRuntime
         string? path = _FrameworkPath(framework);
         if (path is null) return nint.Zero;
         if (!NativeLibrary.TryLoad(path, typeof(AppleRuntime).Assembly, null, out nint h)) return nint.Zero;
-        return NativeLibrary.GetExport(h, symbol);
+        // 符号可能在新系统被移除（例如 macOS 26 移除了 VTDecompressionSessionCompleteFrames），
+        // 缺失时返回 Zero 供调用方做能力判定，不抛异常。
+        return NativeLibrary.TryGetExport(h, symbol, out nint address) ? address : nint.Zero;
     }
 
     /// <summary>

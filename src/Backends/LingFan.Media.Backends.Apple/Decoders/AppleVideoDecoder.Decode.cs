@@ -197,9 +197,8 @@ internal sealed unsafe partial class AppleVideoDecoder
         // 软件回落重放：已交付过的帧不重复交付（水位随 ReadOutput 推进）。
         if (_softwareFallbackActive && pts <= _lastDeliveredPts) return;
 
-        // 硬件解码输出在部分虚拟化显卡上会偶发空亮度帧（亮度平面全零、色度残影）：
-        // 交付前抽检，命中即丢弃该帧并触发本会话软件解码回落。
-        if (_zeroCopyActive && _usingHardwareDecoder && !_softwareFallbackActive && IsBlankLumaFrame(imageBuffer))
+        // 空亮度抽检只用于显式诊断：正常 GPU 路径不得为检查像素而映射整帧到 CPU。
+        if (s_diagBlankLumaProbe && _zeroCopyActive && _usingHardwareDecoder && !_softwareFallbackActive && IsBlankLumaFrame(imageBuffer))
         {
             _blankFrameCount++;
             _fallbackPending = true;
