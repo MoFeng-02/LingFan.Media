@@ -135,10 +135,10 @@ public sealed partial class OpenGLGpuFrameProducer
                     glContext: _glContext,
                     lifetimeOwner: source.LifetimeOwner,
                     uvSingleChannel: uvSingleChannel,
-                    uvTextureWidth: uvImageWidth);
+                    uvTextureWidth: uvImageWidth,
+                    ownedFds: GetUniqueSourceFds(source));
 
                 // fd 已被两个 EGLImage 导入（dma_buf 由 EGLImage 持有独立引用），关闭 fd 防泄漏（单一责任人）
-                CloseAllSourceFds(source);
                 return true;
             }
             catch
@@ -241,18 +241,25 @@ public sealed partial class OpenGLGpuFrameProducer
         if (fd >= 0) _ = close(fd);
     }
 
-    /// <summary>关闭导入源携带的全部 dma_buf fd（以 PlaneFds 为准，含 Handle；去重防双关）。</summary>
+    /// <summary>收集导入源携带的全部 dma_buf fd，按数值去重。</summary>
     /// <param name="source">解码侧交付的导入源（fd 所有权自 TryImport 调用起归本生产者）。</param>
-    private static void CloseAllSourceFds(GpuFrameImportSource source)
+    /// <returns>每个有效 fd 只出现一次的所有权列表。</returns>
+    internal static int[] GetUniqueSourceFds(GpuFrameImportSource source)
     {
         int handle = source.Handle == IntPtr.Zero ? -1 : (int)source.Handle;
-        if (source.PlaneFds is not { Length: > 0 } fds)
-        {
-            CloseFd(handle);
-            return;
-        }
-        foreach (int f in fds) CloseFd(f);
-        if (handle >= 0 && Array.IndexOf(fds, handle) < 0) CloseFd(handle);
+        var unique = new List<int>();
+        if (handle >= 0) unique.Add(handle);
+        if (source.PlaneFds is { Length: > 0 } fds)
+            foreach (int fd in fds)
+                if (fd >= 0 && !unique.Contains(fd)) unique.Add(fd);
+        return unique.ToArray();
+    }
+
+    /// <summary>失败路径立即关闭全部源 fd；成功导入的 fd 随纹理最终销毁释放。</summary>
+    /// <param name="source">所有权已转移的导入源。</param>
+    private static void CloseAllSourceFds(GpuFrameImportSource source)
+    {
+        foreach (int fd in GetUniqueSourceFds(source)) CloseFd(fd);
     }
 
     /// <summary>解析导入源的双平面 EGL fourcc（fail-closed 判据）。</summary>
