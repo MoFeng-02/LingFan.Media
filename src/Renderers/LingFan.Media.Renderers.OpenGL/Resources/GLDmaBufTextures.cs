@@ -113,7 +113,7 @@ public sealed unsafe class GLEglDmaBufTexture : IFrameResource, IGpuTextureResou
 /// 下游（AI 推理 / 特效 / 分析）可 Retain/Clone 跨回调零拷贝持有，最后一份释放才真正归还。</para>
 /// <para>AOT 兼容：sealed 类，无反射。</para>
 /// </remarks>
-public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureResource, IShareableFrameResource
+public sealed unsafe partial class GLDmaBufNv12Texture : IFrameResource, IGpuTextureResource, IShareableFrameResource
 {
     private readonly uint _yTexture;
     private readonly uint _uvTexture;
@@ -124,6 +124,7 @@ public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureReso
     private readonly IDisposable? _lifetimeOwner;
     private readonly bool _uvSingleChannel;
     private readonly int _uvTextureWidth;
+    private readonly int[] _ownedFds;
     private int _refCount = 1;
     private Action? _onLastRelease;
     private bool _disposed;
@@ -163,12 +164,13 @@ public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureReso
     /// <param name="uvSingleChannel">UV 平面是否为单通道纹理（P010）。</param>
     /// <param name="uvTextureWidth">UV 平面纹理宽度（像素）。</param>
     /// <param name="subresourceIndex">子资源索引。</param>
+    /// <param name="ownedFds">最终销毁 EGLImage 后须关闭的 dma_buf fd，调用前已去重。</param>
     public GLDmaBufNv12Texture(
         int width, int height, PixelFormat format, uint yTexture, uint uvTexture,
         nint eglDisplay, nint eglImageY, nint eglImageUV,
         OpenGLOffscreenDeviceContext glContext, IDisposable? lifetimeOwner = null,
         bool uvSingleChannel = false, int uvTextureWidth = 0,
-        int subresourceIndex = 0)
+        int subresourceIndex = 0, int[]? ownedFds = null)
     {
         Width = width;
         Height = height;
@@ -182,6 +184,7 @@ public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureReso
         _lifetimeOwner = lifetimeOwner;
         _uvSingleChannel = uvSingleChannel;
         _uvTextureWidth = uvTextureWidth;
+        _ownedFds = ownedFds ?? [];
     }
 
     IntPtr IGpuTextureResource.NativeTextureHandle => _disposed ? IntPtr.Zero : (IntPtr)_yTexture;
@@ -245,7 +248,22 @@ public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureReso
     private void ReleaseUnderlying()
     {
         _disposed = true;
+        try
+        {
+            ReleaseGlResources();
+        }
+        finally
+        {
+            foreach (int fd in _ownedFds)
+                if (fd >= 0) _ = close(fd);
+            _lifetimeOwner?.Dispose();
+            _onLastRelease?.Invoke();
+        }
+    }
 
+    /// <summary>在当前 EGL/GL 上下文销毁纹理与视图。</summary>
+    private void ReleaseGlResources()
+    {
         _glContext.EnsureCreated();
         lock (_glContext.GlAccessLock)
         {
@@ -264,9 +282,8 @@ public sealed unsafe class GLDmaBufNv12Texture : IFrameResource, IGpuTextureReso
 
         if (_eglImageY != nint.Zero) EglDmaBufImport.EglDestroyImageKHR(_eglDisplay, _eglImageY);
         if (_eglImageUV != nint.Zero) EglDmaBufImport.EglDestroyImageKHR(_eglDisplay, _eglImageUV);
-
-        // 最后释放源缓冲钉扎：EGLImage 已销毁，GL 不再采样该内存，此时方可让 VA surface 回池。
-        _lifetimeOwner?.Dispose();
-        _onLastRelease?.Invoke();
     }
+
+    [System.Runtime.InteropServices.LibraryImport("libc")]
+    private static partial int close(int fd);
 }

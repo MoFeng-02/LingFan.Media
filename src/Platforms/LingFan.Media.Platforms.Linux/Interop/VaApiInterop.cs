@@ -34,7 +34,8 @@ public sealed partial class VaApiInterop : IVaApiExport
         // VAAPI 契约：外部消费 surface（导出/映射）前必须 vaSyncSurface——解码是异步流水，
         // 不同步会间歇性读到解码中途的 surface 内容（呈现表现为偶发性画面闪动/局部花屏）。
         // ffmpeg 的 avcodec_receive_frame 对硬件 surface 不隐式同步，导出侧负责这道栅栏。
-        _ = vaSyncSurface(vaDisplay, surfaceId);
+        if (vaSyncSurface(vaDisplay, surfaceId) != VA_STATUS_SUCCESS)
+            return false;
 
         // 清零描述符（libva 负责填充 num_objects/num_layers 与各层 num_planes）。
         var desc = new VADRMPRIMESurfaceDescriptor();
