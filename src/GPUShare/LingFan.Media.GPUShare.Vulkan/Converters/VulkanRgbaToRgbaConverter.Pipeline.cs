@@ -58,11 +58,12 @@ public sealed unsafe partial class VulkanRgbaToRgbaConverter : IDisposable
     private void EnsureDescriptorPoolAndSet()
     {
         if (_descriptorPool.Handle != 0) return;
-        DescriptorPoolSize poolSize = new() { Type = DescriptorType.CombinedImageSampler, DescriptorCount = 1 };
+        DescriptorPoolSize poolSize = new() { Type = DescriptorType.CombinedImageSampler, DescriptorCount = 4 };
         DescriptorPoolCreateInfo poolInfo = new()
         {
             SType = StructureType.DescriptorPoolCreateInfo,
-            MaxSets = 1,
+            MaxSets = 4,
+            Flags = DescriptorPoolCreateFlags.FreeDescriptorSetBit,
             PoolSizeCount = 1,
             PPoolSizes = &poolSize,
         };
@@ -80,7 +81,7 @@ public sealed unsafe partial class VulkanRgbaToRgbaConverter : IDisposable
             throw new InvalidOperationException("vkAllocateDescriptorSets（RGBA 转换）失败。");
     }
 
-    private void UpdateDescriptorSet(ImageView sourceView)
+    private void UpdateDescriptorSet(ImageView sourceView, DescriptorSet targetSet)
     {
         var info = new DescriptorImageInfo
         {
@@ -91,7 +92,7 @@ public sealed unsafe partial class VulkanRgbaToRgbaConverter : IDisposable
         var write = new WriteDescriptorSet
         {
             SType = StructureType.WriteDescriptorSet,
-            DstSet = _descriptorSet,
+            DstSet = targetSet,
             DstBinding = 0,
             DstArrayElement = 0,
             DescriptorCount = 1,

@@ -92,18 +92,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
         if (_commandPool.Handle != 0)
             return true;
 
-        // 查找图形队列族
-        uint count = 0;
-        VulkanNative.GetPhysicalDeviceQueueFamilyProperties(_physicalDevice, ref count, null);
-        if (count == 0) return false;
-        var props = stackalloc QueueFamilyProperties[(int)count];
-        VulkanNative.GetPhysicalDeviceQueueFamilyProperties(_physicalDevice, ref count, props);
-        uint gq = uint.MaxValue;
-        for (uint i = 0; i < count; i++)
-            if ((props[(int)i].QueueFlags & QueueFlags.GraphicsBit) != 0) { gq = i; break; }
-        if (gq == uint.MaxValue) return false;
-        _graphicsQueueFamily = gq;
-        VulkanNative.GetDeviceQueue(_device, gq, 0, out _graphicsQueue);
+        uint gq = _graphicsQueueFamily;
 
         var poolInfo = new CommandPoolCreateInfo
         {
@@ -119,21 +108,21 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             SType = StructureType.CommandBufferAllocateInfo,
             CommandPool = _commandPool,
             Level = CommandBufferLevel.Primary,
-            CommandBufferCount = 1,
+            CommandBufferCount = 3,
         };
-        CommandBuffer cb;
-        if (VulkanNative.AllocateCommandBuffers(_device, ref allocInfo, &cb) != Result.Success)
+        var commands = stackalloc CommandBuffer[3];
+        if (VulkanNative.AllocateCommandBuffers(_device, ref allocInfo, commands) != Result.Success)
         {
             VulkanNative.DestroyCommandPool(_device, _commandPool, null);
             _commandPool = default;
             return false;
         }
-        _cmdBuffer = cb;
+        for (int i = 0; i < 3; i++) _convertCommands[i].Command = commands[i];
         return true;
     }
 
     /// <summary>
-    /// 在一次性命令缓冲内记录双平面 YUV->RGBA 转换，提交并等待 GPU 完成。平面视图须于提交完成后经
+    /// 在独立命令缓冲内记录并提交双平面 YUV->RGBA 转换，不等待全图形队列。平面视图须于提交完成后经
     /// <see cref="VulkanNv12ToRgbaConverter.DestroyPlaneViews"/> 销毁。
     /// </summary>
     /// <param name="nv12Image">导入的双平面源图像（8-bit NV12 或 10-bit P010）。</param>
@@ -144,31 +133,53 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     /// <param name="height">高度（像素）。</param>
     /// <param name="targetFormat">RGBA 目标格式。</param>
     /// <param name="tenBit">源为 10-bit（P010）时为 <see langword="true"/>，平面视图取 R16/R16G16。</param>
-    private unsafe bool TryConvertNv12(Image nv12Image, ref (ImageView Y, ImageView UV) planeViews, Image rgbaImage, ImageView rgbaView, uint width, uint height, Format targetFormat, bool tenBit)
+    /// <param name="completionFence">输出：本次提交的独立围栏。</param>
+    /// <param name="submittedCommand">输出：本次提交的命令缓冲。</param>
+    /// <param name="framebuffer">输出：本槽 framebuffer。</param>
+    /// <param name="importSlot">输出：已选择、可用于登记清理责任的槽。</param>
+    private unsafe bool TryConvertNv12(Image nv12Image, ref (ImageView Y, ImageView UV) planeViews, Image rgbaImage, ImageView rgbaView, uint width, uint height, Format targetFormat, bool tenBit,
+        out Fence completionFence, out CommandBuffer submittedCommand, out Framebuffer framebuffer,
+        out ImportCommandSlot importSlot)
     {
+        completionFence = default;
+        submittedCommand = default;
+        framebuffer = default;
+        importSlot = null!;
         planeViews = _converter!.CreatePlaneViews(nv12Image, tenBit);
-
-        VulkanNative.ResetCommandBuffer(_cmdBuffer, CommandBufferResetFlags.None);
+        _convertCommandIndex = (_convertCommandIndex + 1) % _convertCommands.Length;
+        ImportCommandSlot slot = _convertCommands[_convertCommandIndex];
+        if (!ReclaimImportSlot(slot, block: true)) return false;
+        CommandBuffer command = slot.Command;
+        if (slot.Fence.Handle == 0)
+        {
+            FenceCreateInfo fenceInfo = new() { SType = StructureType.FenceCreateInfo };
+            if (VulkanNative.CreateFence(_device, &fenceInfo, null, out slot.Fence) != Result.Success)
+                return false;
+        }
+        Fence fenceToReset = slot.Fence;
+        VulkanNative.ResetFences(_device, 1, &fenceToReset);
+        VulkanNative.ResetCommandBuffer(command, CommandBufferResetFlags.None);
         var beginInfo = new CommandBufferBeginInfo
         {
             SType = StructureType.CommandBufferBeginInfo,
             Flags = CommandBufferUsageFlags.OneTimeSubmitBit,
         };
-        if (VulkanNative.BeginCommandBuffer(_cmdBuffer, ref beginInfo) != Result.Success)
+        if (VulkanNative.BeginCommandBuffer(command, ref beginInfo) != Result.Success)
             return false;
 
         try
         {
-            _converter.Convert(_cmdBuffer, nv12Image, planeViews, ImageLayout.Undefined, width, height, targetFormat, rgbaImage, rgbaView);
+            framebuffer = _converter.Convert(command, nv12Image, planeViews, ImageLayout.Undefined,
+                width, height, targetFormat, rgbaImage, rgbaView, _drainImports);
         }
         catch
         {
             // 把命令缓冲移出 recording 状态（参考渲染器异常恢复手法），避免 ResetCommandBuffer 返回 VK_NOT_READY
-            VulkanNative.EndCommandBuffer(_cmdBuffer);
+            VulkanNative.EndCommandBuffer(command);
             return false;
         }
 
-        if (VulkanNative.EndCommandBuffer(_cmdBuffer) != Result.Success)
+        if (VulkanNative.EndCommandBuffer(command) != Result.Success)
             return false;
 
         var submitInfo = new SubmitInfo
@@ -176,12 +187,15 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             SType = StructureType.SubmitInfo,
             CommandBufferCount = 1,
         };
-        CommandBuffer cb = _cmdBuffer;
-        submitInfo.PCommandBuffers = &cb;
-        if (VulkanNative.QueueSubmit(_graphicsQueue, 1, &submitInfo, IntPtr.Zero) != Result.Success)
+        submitInfo.PCommandBuffers = &command;
+        importSlot = slot;
+        if (_queueSubmit(_graphicsQueue, 1, &submitInfo, (nint)slot.Fence.Handle) != Result.Success)
+        {
+            AbortImportSlot(slot);
             return false;
-        if (VulkanNative.QueueWaitIdle(_graphicsQueue) != Result.Success)
-            return false;
+        }
+        completionFence = slot.Fence;
+        submittedCommand = command;
         return true;
     }
 }

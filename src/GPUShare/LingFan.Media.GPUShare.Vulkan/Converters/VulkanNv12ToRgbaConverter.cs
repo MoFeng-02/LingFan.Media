@@ -50,6 +50,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
     // NV12 平面视图缓存（按 (源图像句柄, layer)；DPB 为单一 arrayed 图像，各槽 = 不同层，故按层区分）。
     // 视图在命令记录后即被 GPU 引用，须存活至命令执行完毕（渲染器每帧 QueueWaitIdle），故缓存而非每帧销毁。
     private readonly Dictionary<(ulong ImageHandle, uint Layer), (ImageView Y, ImageView UV)> _planeViews = new();
+    private readonly HashSet<ulong> _externalFramebuffers = [];
 
     private bool _disposed;
 
@@ -116,33 +117,31 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
     /// <param name="targetFormat">目标 RGBA 格式（须与下游 SwapChain 一致）。</param>
     /// <param name="rgbaTarget">调用方提供的 RGBA VkImage（转后处于 TransferSrcOptimal）。</param>
     /// <param name="rgbaView">调用方提供的 RGBA 图像视图（绑定临时帧缓冲）。</param>
-    public void Convert(CommandBuffer cmd, Image nv12Source, (ImageView Y, ImageView UV) planeViews, ImageLayout srcLayout, uint width, uint height, Format targetFormat, Image rgbaTarget, ImageView rgbaView)
+    /// <param name="drainImports">目标格式变化前完成旧转换的回调；全部成功回收时返回 true。</param>
+    /// <returns>本次转换使用的 framebuffer，须随提交槽在 fence 完成后释放。</returns>
+    public Framebuffer Convert(CommandBuffer cmd, Image nv12Source, (ImageView Y, ImageView UV) planeViews, ImageLayout srcLayout, uint width, uint height, Format targetFormat, Image rgbaTarget, ImageView rgbaView, Func<bool>? drainImports = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_pipelineTargetFormat != targetFormat && _renderPass.Handle != 0 &&
+            (drainImports is null || !drainImports()))
+            throw new InvalidOperationException("NV12 转换目标格式变化时，旧转换尚未完成。");
         EnsurePipeline(targetFormat);
 
-        // 调用方提供的 RGBA 目标：建临时帧缓冲（绑定 rgbaView；目标所有权归调用方，不缓存）。
-        var attachView = rgbaView;
-        FramebufferCreateInfo fbInfo = new()
-        {
-            SType = StructureType.FramebufferCreateInfo,
-            RenderPass = _renderPass,
-            AttachmentCount = 1,
-            PAttachments = &attachView,
-            Width = width,
-            Height = height,
-            Layers = 1,
-        };
-        Framebuffer fb;
-        if (VulkanNative.CreateFramebuffer(_device, &fbInfo, null, out fb) != Result.Success)
-            throw new InvalidOperationException("vkCreateFramebuffer（NV12 转换·外部 RGBA 目标）失败。");
+        // 帧槽的描述符与 framebuffer 由调用方持有至对应 GPU 工作完成。
+        Framebuffer framebuffer = default;
+        DescriptorSet descriptorSet = default;
         try
         {
-            RenderInto(cmd, nv12Source, planeViews, srcLayout, width, height, rgbaTarget, fb, 0);
+            framebuffer = CreateExternalFramebuffer(rgbaView, width, height);
+            descriptorSet = AllocateExternalDescriptorSet();
+            RenderInto(cmd, nv12Source, planeViews, srcLayout, width, height, rgbaTarget, framebuffer, 0, descriptorSet);
+            return framebuffer;
         }
-        finally
+        catch
         {
-            VulkanNative.DestroyFramebuffer(_device, fb, null);
+            if (descriptorSet.Handle != 0) ReleaseExternalDescriptorSet(descriptorSet);
+            if (framebuffer.Handle != 0) ReleaseExternalFramebuffer(framebuffer);
+            throw;
         }
     }
 
@@ -150,7 +149,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
     /// 核心绘制：在同命令缓冲内把 NV12（两平面视图）经片元着色器转 RGBA 到指定目标，并置于 <see cref="ImageLayout.TransferSrcOptimal"/>。
     /// 源/目标布局转换均自调用方给定布局起算（RGBA 目标固定从 Undefined 起算）。
     /// </summary>
-    private void RenderInto(CommandBuffer cmd, Image nv12Source, (ImageView Y, ImageView UV) planeViews, ImageLayout srcLayout, uint width, uint height, Image rgbaImage, Framebuffer framebuffer, uint baseArrayLayer)
+    private void RenderInto(CommandBuffer cmd, Image nv12Source, (ImageView Y, ImageView UV) planeViews, ImageLayout srcLayout, uint width, uint height, Image rgbaImage, Framebuffer framebuffer, uint baseArrayLayer, DescriptorSet? externalDescriptorSet = null)
     {
         // NV12 两平面 -> ShaderReadOnlyOptimal（供着色器采样；源已具备 SampledBit 用法）。
         // 源为硬解 DPB（交付布局 = VideoDecodeDpbKhr）：解码器对该图像的写入必须作为「可用性」操作被本屏障建立，
@@ -172,7 +171,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
             PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.ColorAttachmentOutputBit,
             ImageAspectFlags.ColorBit);
 
-        UpdateDescriptorSet(planeViews);
+        UpdateDescriptorSet(planeViews, externalDescriptorSet ?? _descriptorSet);
 
         var clear = new ClearColorValue { Float32_0 = 0, Float32_1 = 0, Float32_2 = 0, Float32_3 = 0 };
         var clearValue = new ClearValue { Color = clear };
@@ -203,7 +202,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
             ShaderStageFlags.VertexBit | ShaderStageFlags.FragmentBit,
             0, (uint)sizeof(PushConstants), &pc);
 
-        var descriptorSet = _descriptorSet;
+        var descriptorSet = externalDescriptorSet ?? _descriptorSet;
         VulkanNative.CmdBindDescriptorSets(cmd, PipelineBindPoint.Graphics, _pipelineLayout,
             0, 1, &descriptorSet, 0, null);
         VulkanNative.CmdDraw(cmd, 3, 1, 0, 0);
@@ -241,6 +240,9 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
         _ycbcrConverter?.Dispose();
         _ycbcrConverter = null;
 
+        foreach (ulong handle in _externalFramebuffers)
+            VulkanNative.DestroyFramebuffer(_device, new Framebuffer(handle), null);
+        _externalFramebuffers.Clear();
         ReleaseFramebuffer();
         ReleasePipelineAndRenderPass();
         if (_pipelineLayout.Handle != 0) { VulkanNative.DestroyPipelineLayout(_device, _pipelineLayout, null); _pipelineLayout = default; }
@@ -251,6 +253,65 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter : IDisposable
         if (_fragModule.Handle != 0) { VulkanNative.DestroyShaderModule(_device, _fragModule, null); _fragModule = default; }
 
         ReleaseRgbaTarget();
+    }
+
+    /// <summary>为外部转换分配独立的描述符集，避免多帧在途时复写源视图。</summary>
+    /// <returns>本槽专用描述符集。</returns>
+    internal DescriptorSet AllocateExternalDescriptorSet()
+    {
+        EnsureDescriptorPoolAndSet();
+        var layout = _descriptorSetLayout;
+        var info = new DescriptorSetAllocateInfo
+        {
+            SType = StructureType.DescriptorSetAllocateInfo,
+            DescriptorPool = _descriptorPool,
+            DescriptorSetCount = 1,
+            PSetLayouts = &layout,
+        };
+        if (VulkanNative.AllocateDescriptorSets(_device, &info, out DescriptorSet set) != Result.Success)
+            throw new InvalidOperationException("vkAllocateDescriptorSets（NV12 外部转换槽）失败。");
+        return set;
+    }
+
+    /// <summary>在转换完成后归还描述符集，避免长播放持续耗尽描述符池。</summary>
+    internal void ReleaseExternalDescriptorSet(DescriptorSet descriptorSet)
+    {
+        if (descriptorSet.Handle == 0 || _descriptorPool.Handle == 0) return;
+        Result result = VulkanNative.FreeDescriptorSets(_device, _descriptorPool, 1, &descriptorSet);
+        if (result != Result.Success)
+            throw new InvalidOperationException($"vkFreeDescriptorSets（NV12 转换槽）失败: {result}");
+    }
+
+    /// <summary>为外部转换创建 framebuffer，所有权随对应提交槽回收。</summary>
+    /// <param name="view">目标图像视图。</param>
+    /// <param name="width">目标宽度（像素）。</param>
+    /// <param name="height">目标高度（像素）。</param>
+    /// <returns>本槽专用 framebuffer。</returns>
+    internal Framebuffer CreateExternalFramebuffer(ImageView view, uint width, uint height)
+    {
+        ImageView attachment = view;
+        FramebufferCreateInfo info = new()
+        {
+            SType = StructureType.FramebufferCreateInfo,
+            RenderPass = _renderPass,
+            AttachmentCount = 1,
+            PAttachments = &attachment,
+            Width = width,
+            Height = height,
+            Layers = 1,
+        };
+        if (VulkanNative.CreateFramebuffer(_device, &info, null, out Framebuffer framebuffer) != Result.Success)
+            throw new InvalidOperationException("vkCreateFramebuffer（NV12 转换·外部 RGBA 目标）失败。");
+        _externalFramebuffers.Add(framebuffer.Handle);
+        return framebuffer;
+    }
+
+    /// <summary>在对应转换 fence 完成后销毁槽内 framebuffer。</summary>
+    /// <param name="framebuffer">已完成提交的 framebuffer。</param>
+    internal void ReleaseExternalFramebuffer(Framebuffer framebuffer)
+    {
+        if (framebuffer.Handle != 0) VulkanNative.DestroyFramebuffer(_device, framebuffer, null);
+        _externalFramebuffers.Remove(framebuffer.Handle);
     }
 
     private void TransitionImageLayout(CommandBuffer cmd, Image image, ImageLayout oldLayout, ImageLayout newLayout,

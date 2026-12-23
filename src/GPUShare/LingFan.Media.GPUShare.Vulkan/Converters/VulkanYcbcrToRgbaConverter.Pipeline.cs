@@ -16,9 +16,13 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter
     /// <param name="targetFormat">RGBA 目标格式（须与下游 SwapChain 一致）。</param>
     /// <param name="externalFormat">AHB 外部格式标识（来自 VkAndroidHardwareBufferFormatPropertiesANDROID）。</param>
     /// <param name="formatProps">AHB 格式属性（转换参数建议值 + 采样能力位）。</param>
-    public void EnsurePipeline(Format targetFormat, ulong externalFormat, in AndroidHardwareBufferFormatPropertiesANDROID formatProps)
+    /// <param name="drainImports">转换格式变化前完成旧工作的回调；全部成功回收时返回 true。</param>
+    public void EnsurePipeline(Format targetFormat, ulong externalFormat, in AndroidHardwareBufferFormatPropertiesANDROID formatProps, Func<bool>? drainImports = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if ((_pipelineExternalFormat != externalFormat || _pipelineTargetFormat != targetFormat) &&
+            _ycbcrConversion.Handle != 0 && (drainImports is null || !drainImports()))
+            throw new InvalidOperationException("YCbCr 转换格式变化时，旧转换尚未完成。");
 
         // externalFormat 变化（罕见：流格式切换）：转换对象/采样器/描述符布局/管线整体重建——
         // immutable sampler 固定在描述符布局里、pipeline layout 引用布局，均不可跨 externalFormat 复用。
@@ -199,6 +203,7 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter
         {
             SType = StructureType.DescriptorPoolCreateInfo,
             MaxSets = DescriptorPoolMaxSets,
+            Flags = DescriptorPoolCreateFlags.FreeDescriptorSetBit,
             PoolSizeCount = 1,
             PPoolSizes = &poolSize,
         };
@@ -327,15 +332,6 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter
     private void ReleasePipelineAndRenderPass()
     {
         if (_device.Handle == 0) return;
-        // RenderPass 重建即令缓存帧缓冲失效（其创建时绑定了旧 RenderPass），一并释放。
-        if (_framebuffer.Handle != 0)
-        {
-            VulkanNative.DestroyFramebuffer(_device, _framebuffer, null);
-            _framebuffer = default;
-            _framebufferView = default;
-            _framebufferW = 0;
-            _framebufferH = 0;
-        }
         if (_pipeline.Handle != 0) { VulkanNative.DestroyPipeline(_device, _pipeline, null); _pipeline = default; }
         if (_renderPass.Handle != 0) { VulkanNative.DestroyRenderPass(_device, _renderPass, null); _renderPass = default; }
     }

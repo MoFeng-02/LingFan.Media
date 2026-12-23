@@ -165,7 +165,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             }
 
             MarkStage("Submit.QueueSubmit");
-            result = VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)fence.Handle);
+            lock (_queueLock)
+                result = VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)fence.Handle);
             if (result != Result.Success)
             {
                 _logger.LogWarning("Vulkan 共享表面 QueueSubmit 失败：{Result}", result);

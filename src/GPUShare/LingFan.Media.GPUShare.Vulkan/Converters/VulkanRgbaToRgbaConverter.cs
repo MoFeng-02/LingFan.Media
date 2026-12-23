@@ -146,9 +146,12 @@ public sealed unsafe partial class VulkanRgbaToRgbaConverter : IDisposable
         RenderInto(cmd, source, sourceView, width, height, target, _framebuffer);
     }
 
-    private void RenderInto(CommandBuffer cmd, Image source, ImageView sourceView, uint width, uint height, Image targetImage, Framebuffer framebuffer)
+    private void RenderInto(CommandBuffer cmd, Image source, ImageView sourceView, uint width, uint height, Image targetImage, Framebuffer framebuffer, DescriptorSet? externalDescriptorSet = null)
     {
-        TransitionImageLayout(cmd, source, ImageLayout.Undefined, ImageLayout.ShaderReadOnlyOptimal,
+        ImageLayout sourceLayout = externalDescriptorSet.HasValue && OperatingSystem.IsAndroid()
+            ? ImageLayout.General
+            : ImageLayout.Undefined;
+        TransitionImageLayout(cmd, source, sourceLayout, ImageLayout.ShaderReadOnlyOptimal,
             AccessFlags.MemoryWriteBit, AccessFlags.ShaderReadBit,
             PipelineStageFlags.AllCommandsBit, PipelineStageFlags.FragmentShaderBit,
             ImageAspectFlags.ColorBit);
@@ -158,7 +161,7 @@ public sealed unsafe partial class VulkanRgbaToRgbaConverter : IDisposable
             PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.ColorAttachmentOutputBit,
             ImageAspectFlags.ColorBit);
 
-        UpdateDescriptorSet(sourceView);
+        UpdateDescriptorSet(sourceView, externalDescriptorSet ?? _descriptorSet);
 
         var clear = new ClearColorValue { Float32_0 = 0, Float32_1 = 0, Float32_2 = 0, Float32_3 = 0 };
         var clearValue = new ClearValue { Color = clear };
@@ -179,7 +182,7 @@ public sealed unsafe partial class VulkanRgbaToRgbaConverter : IDisposable
         Rect2D scissor = new() { Offset = new Offset2D(0, 0), Extent = new Extent2D(width, height) };
         VulkanNative.CmdSetScissor(cmd, 0, 1, &scissor);
 
-        var descriptorSet = _descriptorSet;
+        var descriptorSet = externalDescriptorSet ?? _descriptorSet;
         VulkanNative.CmdBindDescriptorSets(cmd, PipelineBindPoint.Graphics, _pipelineLayout,
             0, 1, &descriptorSet, 0, null);
         VulkanNative.CmdDraw(cmd, 3, 1, 0, 0);
@@ -201,6 +204,7 @@ public sealed unsafe partial class VulkanRgbaToRgbaConverter : IDisposable
         _disposed = true;
         if (_device.Handle == 0) return;
 
+        ReleaseExternalFramebuffers();
         ReleaseAll();
         if (_vertModule.Handle != 0) { VulkanNative.DestroyShaderModule(_device, _vertModule, null); _vertModule = default; }
         if (_fragModule.Handle != 0) { VulkanNative.DestroyShaderModule(_device, _fragModule, null); _fragModule = default; }

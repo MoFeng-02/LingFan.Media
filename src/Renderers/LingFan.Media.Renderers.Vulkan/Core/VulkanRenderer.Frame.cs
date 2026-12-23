@@ -91,7 +91,8 @@ internal sealed unsafe partial class VulkanRenderer
             SignalSemaphoreCount = 1,
             PSignalSemaphores = &renderFin,
         };
-        result = VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)fence.Handle);
+        lock (_queueLock)
+            result = VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)fence.Handle);
         ThrowIfDeviceLost(result, "vkQueueSubmit"); // QueueSubmit 是 TDR 设备丢失最常见的浮现点
         if (result != Result.Success)
             throw new InvalidOperationException($"vkQueueSubmit 失败: {result}");
