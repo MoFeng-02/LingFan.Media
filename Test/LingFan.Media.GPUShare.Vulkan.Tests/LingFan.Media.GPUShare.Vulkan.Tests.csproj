@@ -5,6 +5,7 @@
   <PropertyGroup>
     <!-- MTP（Microsoft.Testing.Platform）要求测试工程是可执行程序 -->
     <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,8 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\..\src\GPUShare\LingFan.Media.GPUShare.Vulkan\Platform\VulkanAdapterPreference.cs" Link="Platform\VulkanAdapterPreference.cs" />
-    <Compile Include="..\..\src\Renderers\LingFan.Media.Renderers.Vulkan\Resources\ImageLayoutState.cs" Link="Resources\ImageLayoutState.cs" />
+    <ProjectReference Include="..\..\src\Renderers\LingFan.Media.Renderers.Vulkan\LingFan.Media.Renderers.Vulkan.csproj" />
   </ItemGroup>
 
   <ItemGroup>

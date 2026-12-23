@@ -139,8 +139,8 @@ public sealed unsafe partial class VulkanRendererFactory
                         SType = StructureType.PhysicalDeviceFeatures2,
                         PNext = &probe,
                     };
-                    Result probeResult = VulkanNative.GetPhysicalDeviceFeatures2(physicalDevice, &features2);
-                    bool probeSupported = probeResult == Result.Success && probe.SamplerYcbcrConversion;
+                    VulkanNative.GetPhysicalDeviceFeatures2(physicalDevice, &features2);
+                    bool probeSupported = probe.SamplerYcbcrConversion;
 
                     // 规范兜底：samplerYcbcrConversion 自 Vulkan 1.1 起为核心<b>必选</b>特性——
                     // apiVersion 大于等于 1.1 的设备报告不支持属驱动/探测假阴性（部分 Adreno 设备上
@@ -162,16 +162,16 @@ public sealed unsafe partial class VulkanRendererFactory
                         // 诊断：探测原始结果 + apiVersion + 设备名（便于核对 Features2 探测值）
                         string ahbDevName = VulkanDeviceSelector.GetDeviceNameSafe(devProps.DeviceName);
                         _logger.LogInformation(
-                            "Android AHB 零拷贝：samplerYcbcrConversion 已启用（探测={Probe}，probeResult={Result}，" +
-                            "probeValue={ProbeValue}，apiVersion=0x{Api:X}，规范兜底={Spec}，device={Device}）",
-                            probeSupported, probeResult, probe.SamplerYcbcrConversion, devProps.ApiVersion,
+                            "Android AHB 零拷贝：samplerYcbcrConversion 已启用（探测={Probe}，" +
+                            "apiVersion=0x{Api:X}，规范兜底={Spec}，device={Device}）",
+                            probeSupported, devProps.ApiVersion,
                             specGuaranteed, ahbDevName);
                     }
                     else
                     {
                         _logger.LogWarning(
-                            "Android AHB 零拷贝：物理设备不支持 samplerYcbcrConversion 特性（探测 result={Result}，" +
-                            "apiVersion=0x{Api:X}），AHB 导入将回落软解", probeResult, devProps.ApiVersion);
+                            "Android AHB 零拷贝：物理设备不支持 samplerYcbcrConversion 特性（" +
+                            "apiVersion=0x{Api:X}），AHB 导入将回落软解", devProps.ApiVersion);
                     }
                 }
 

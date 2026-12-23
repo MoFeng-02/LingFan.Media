@@ -63,6 +63,8 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
     // 中性 NV12->RGBA 转换器（GPUShare.Vulkan）：把硬解 DPB 的 NV12 VkImage 转 RGBA 后交 BlitVulkanImageResource 上屏。
     // 与 _shaderPipeline 同生命周期（Attach 创建 / ReleaseSessionResources 释放）。
     private VulkanNv12ToRgbaConverter? _nv12Converter;
+    private VulkanGpuFrameProducer? _frameProducer;
+    private IRenderTargetRedrawRequest? _redrawRequest;
 
     // Session 级资源
     private SurfaceKHR _surface;
@@ -153,6 +155,7 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
     private bool _disposed;
     private bool _attached;
     private readonly object _gate = new();
+    private readonly object _queueLock;
 
     // AcquireNextImage 超时——2 秒（纳秒），避免窗口最小化时永久阻塞
     private const ulong AcquireTimeoutNs = 2_000_000_000;
@@ -163,7 +166,7 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
     internal VulkanRenderer(
         Instance instance, PhysicalDevice physicalDevice,
         Device device, Queue queue, uint queueFamilyIndex,
-        ILogger<VulkanRenderer> logger)
+        ILogger<VulkanRenderer> logger, object queueLock, VulkanGpuFrameProducer frameProducer)
     {
         _instance = instance;
         _physicalDevice = physicalDevice;
@@ -171,6 +174,8 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
         _queue = queue;
         _queueFamilyIndex = queueFamilyIndex;
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _queueLock = queueLock ?? throw new ArgumentNullException(nameof(queueLock));
+        _frameProducer = frameProducer ?? throw new ArgumentNullException(nameof(frameProducer));
     }
 
     internal bool IsDisposed => _disposed;
@@ -194,6 +199,7 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
         {
             if (_disposed) return;
             if (_attached) { _logger.LogWarning("Vulkan 渲染器已附加，先 Detach。"); Detach(); }
+            _redrawRequest = target as IRenderTargetRedrawRequest;
 
             if (target.HandleType != RenderHandleType.Pointer)
                 throw new NotSupportedException(
@@ -251,7 +257,10 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
         {
             if (_disposed) return;
             if (!_attached || _swapchain.Handle == 0)
-                throw new InvalidOperationException("渲染器未附加渲染目标。");
+            {
+                // Surface 重建期间允许跳过一帧，新的渲染器就绪后继续投递。
+                return;
+            }
 
             // 1. 取帧环槽：等同槽上一帧围栏、复位围栏与命令缓冲，并把 imageAvailable 切到本槽信号量
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -291,9 +300,11 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
             _profAcquire += t2 - t1;
 
             // 2. 记录+提交命令缓冲
+            VideoFrame? importedFrame = null;
             try
             {
-                RecordAndSubmitFrame(frame, imageIndex);
+                importedFrame = PrepareFrameForPresent(frame);
+                RecordAndSubmitFrame(importedFrame, imageIndex);
             }
             catch (Exception ex) when (ex is not GpuDeviceLostException)
             {
@@ -303,6 +314,11 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
                 // 设备丢失时跳过恢复（设备已失效，提交必然失败且徒增日志噪音），直接上抛。
                 RecoverSemaphore(imageIndex);
                 throw;
+            }
+            finally
+            {
+                if (!ReferenceEquals(importedFrame, frame))
+                    importedFrame?.Dispose();
             }
             long t3 = System.Diagnostics.Stopwatch.GetTimestamp();
             _profRecord += t3 - t2;
@@ -322,7 +338,8 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
                 PImageIndices = &idx,
             };
 
-            result = VulkanNative.QueuePresentKHR(_queue, _presentInfoArr);
+            lock (_queueLock)
+                result = VulkanNative.QueuePresentKHR(_queue, _presentInfoArr);
             _profPresentQ += System.Diagnostics.Stopwatch.GetTimestamp() - t3;
             _profFrames++;
             if (result == Result.ErrorOutOfDateKhr)
@@ -341,6 +358,7 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
             }
             if (result != Result.Success && result != Result.SuboptimalKhr)
                 throw new InvalidOperationException($"vkQueuePresent 失败: {result}");
+            _redrawRequest?.RequestRedraw();
         }
     }
 
@@ -353,6 +371,7 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
         {
             if (_disposed || !_attached) return;
             ReleaseSessionResources();
+            _redrawRequest = null;
             _attached = false;
             _logger.LogDebug("Vulkan 渲染器已解绑");
         }
@@ -366,6 +385,7 @@ internal sealed unsafe partial class VulkanRenderer : IVideoRenderer, IRendererP
             if (_disposed) return;
             _disposed = true;
             ReleaseSessionResources();
+            _redrawRequest = null;
             _attached = false;
             _logger.LogDebug("Vulkan 渲染器已释放");
         }

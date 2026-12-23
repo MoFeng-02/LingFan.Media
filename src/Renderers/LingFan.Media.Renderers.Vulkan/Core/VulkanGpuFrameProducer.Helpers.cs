@@ -136,10 +136,10 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             {
                 SType = StructureType.MemoryDedicatedRequirements,
             };
-            reqInfo2.PNext = &dedicatedReq;
             MemoryRequirements2 memReq2 = new()
             {
                 SType = StructureType.MemoryRequirements2,
+                PNext = &dedicatedReq,
             };
             VulkanNative.GetImageMemoryRequirements2(_device, &reqInfo2, &memReq2);
             return (memReq2.MemoryRequirements.Size, memReq2.MemoryRequirements.MemoryTypeBits,

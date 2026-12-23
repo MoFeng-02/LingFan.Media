@@ -76,8 +76,11 @@ internal sealed unsafe partial class VulkanRenderer
                 PSignalSemaphores = &renderFin,
             };
 
-            VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)_frameFences[_frameIndex].Handle);
-            VulkanNative.QueueWaitIdle(_queue);
+            lock (_queueLock)
+            {
+                VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)_frameFences[_frameIndex].Handle);
+                VulkanNative.QueueWaitIdle(_queue);
+            }
             _frameInFlight[_frameIndex] = true;
 
             // 呈现以消费 _renderFinishedSemaphores[imageIndex]
@@ -93,7 +96,8 @@ internal sealed unsafe partial class VulkanRenderer
                 PImageIndices = &idx,
             };
 
-            VulkanNative.QueuePresentKHR(_queue, _presentInfoArr);
+            lock (_queueLock)
+                VulkanNative.QueuePresentKHR(_queue, _presentInfoArr);
         }
         catch (Exception ex)
         {
