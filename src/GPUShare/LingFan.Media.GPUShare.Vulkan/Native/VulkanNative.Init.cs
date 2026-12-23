@@ -89,10 +89,10 @@ public static unsafe partial class VulkanNative
             _createSurfaceOHOS = (delegate* unmanaged[Stdcall]<Instance, SurfaceCreateInfoOHOS*, AllocationCallbacks*, SurfaceKHR*, Result>)vkGetInstanceProcAddr(h, "vkCreateSurfaceOHOS");
             _getPhysicalDeviceSurfaceSupportKHR = (delegate* unmanaged[Stdcall]<PhysicalDevice, SurfaceKHR, uint, uint*, Result>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceSurfaceSupportKHR");
             // 设备能力查询（UUID/LUID 对齐、设备扩展枚举）
-            _getPhysicalDeviceProperties2 = (delegate* unmanaged[Stdcall]<PhysicalDevice, PhysicalDeviceProperties2*, Result>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceProperties2");
+            _getPhysicalDeviceProperties2 = (delegate* unmanaged[Stdcall]<PhysicalDevice, PhysicalDeviceProperties2*, void>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceProperties2");
             // 实例级设备特性查询（Vulkan 1.1 core；首参 VkPhysicalDevice 须 vkGetInstanceProcAddr 解析）：
             // Android AHB 零拷贝须先经它查询 samplerYcbcrConversion 特性，仅在支持时才于设备创建处链入特性结构。
-            _getPhysicalDeviceFeatures2 = (delegate* unmanaged[Stdcall]<PhysicalDevice, PhysicalDeviceFeatures2*, Result>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceFeatures2");
+            _getPhysicalDeviceFeatures2 = (delegate* unmanaged[Stdcall]<PhysicalDevice, PhysicalDeviceFeatures2*, void>)vkGetInstanceProcAddr(h, "vkGetPhysicalDeviceFeatures2");
             _enumerateDeviceExtensionProperties = (delegate* unmanaged[Stdcall]<PhysicalDevice, byte*, uint*, ExtensionProperties*, Result>)vkGetInstanceProcAddr(h, "vkEnumerateDeviceExtensionProperties");
             AssertInstance();
             _instanceReady = true;
@@ -164,6 +164,7 @@ public static unsafe partial class VulkanNative
             _createDescriptorPool = (delegate* unmanaged[Stdcall]<Device, DescriptorPoolCreateInfo*, AllocationCallbacks*, DescriptorPool*, Result>)vkGetDeviceProcAddr(h, "vkCreateDescriptorPool");
             _destroyDescriptorPool = (delegate* unmanaged[Stdcall]<Device, DescriptorPool, AllocationCallbacks*, void>)vkGetDeviceProcAddr(h, "vkDestroyDescriptorPool");
             _allocateDescriptorSets = (delegate* unmanaged[Stdcall]<Device, DescriptorSetAllocateInfo*, DescriptorSet*, Result>)vkGetDeviceProcAddr(h, "vkAllocateDescriptorSets");
+            _freeDescriptorSets = (delegate* unmanaged[Stdcall]<Device, DescriptorPool, uint, DescriptorSet*, Result>)vkGetDeviceProcAddr(h, "vkFreeDescriptorSets");
             _updateDescriptorSets = (delegate* unmanaged[Stdcall]<Device, uint, WriteDescriptorSet*, uint, CopyDescriptorSet*, void>)vkGetDeviceProcAddr(h, "vkUpdateDescriptorSets");
             _createSampler = (delegate* unmanaged[Stdcall]<Device, SamplerCreateInfo*, AllocationCallbacks*, Sampler*, Result>)vkGetDeviceProcAddr(h, "vkCreateSampler");
             _destroySampler = (delegate* unmanaged[Stdcall]<Device, Sampler, AllocationCallbacks*, void>)vkGetDeviceProcAddr(h, "vkDestroySampler");

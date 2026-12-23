@@ -240,11 +240,12 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter
     private void EnsureDescriptorPoolAndSet()
     {
         if (_descriptorPool.Handle != 0) return;
-        DescriptorPoolSize poolSize = new() { Type = DescriptorType.CombinedImageSampler, DescriptorCount = 3 };
+        DescriptorPoolSize poolSize = new() { Type = DescriptorType.CombinedImageSampler, DescriptorCount = 12 };
         DescriptorPoolCreateInfo poolInfo = new()
         {
             SType = StructureType.DescriptorPoolCreateInfo,
-            MaxSets = 1,
+            MaxSets = 4,
+            Flags = DescriptorPoolCreateFlags.FreeDescriptorSetBit,
             PoolSizeCount = 1,
             PPoolSizes = &poolSize,
         };
@@ -262,7 +263,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter
             throw new InvalidOperationException("vkAllocateDescriptorSets（NV12 转换）失败。");
     }
 
-    private void UpdateDescriptorSet((ImageView Y, ImageView UV) pv)
+    private void UpdateDescriptorSet((ImageView Y, ImageView UV) pv, DescriptorSet targetSet)
     {
         // NV12：binding0=Y, binding1=UV, binding2 复用 UV（着色器 NV12 分支不采样 binding2）
         var infos = stackalloc DescriptorImageInfo[3];
@@ -275,7 +276,7 @@ public sealed unsafe partial class VulkanNv12ToRgbaConverter
             writes[i] = new WriteDescriptorSet
             {
                 SType = StructureType.WriteDescriptorSet,
-                DstSet = _descriptorSet,
+                DstSet = targetSet,
                 DstBinding = i,
                 DstArrayElement = 0,
                 DescriptorCount = 1,

@@ -38,16 +38,30 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
     private VulkanNv12ToRgbaConverter? _converter;
     // Android AHB（外部格式 YCbCr）导入转码资源（惰性创建，随生产者生命周期在 Dispose 释放）
     private VulkanYcbcrToRgbaConverter? _ycbcrConverter;
+    private VulkanRgbaToRgbaConverter? _rgbaConverter;
     private CommandPool _commandPool;          // 默认 Handle==0：未创建
     private Queue _graphicsQueue;             // 默认 Handle==0：未创建
-    private CommandBuffer _cmdBuffer;         // 默认 Handle==0：未创建
     private uint _graphicsQueueFamily = uint.MaxValue;
+    private readonly ImportCommandSlot[] _convertCommands = [new(), new(), new()];
+    private int _convertCommandIndex;
+
+    internal sealed class ImportCommandSlot
+    {
+        internal CommandBuffer Command;
+        internal Fence Fence;
+        internal bool InFlight;
+        internal Action? Release;
+        internal Action? Abort;
+    }
 
     // RGBA GPU->CPU 回读（Android Skia 合成路径消费 GPU 帧）
     // 独立命令池/命令缓冲/栅栏/staging buffer：与解码线程的 YCbCr/NV12 转换命令资源完全隔离。
     // 提交共用同一图形队列 —— VkQueue 非线程安全（vkQueueSubmit/QueueWaitIdle 须宿主同步），
     // 故与转换路径共享 _queueGate 串行化提交段（两段均为毫秒级，30fps 下无争用压力）。
-    private readonly object _queueGate = new();
+    private readonly object _queueGate;
+    private readonly object _importGate = new();
+    private readonly Func<bool> _drainImports;
+    private bool _disposed;
     private CommandPool _readbackCommandPool;
     private CommandBuffer _readbackCommandBuffer;
     private Fence _readbackFence;
@@ -83,16 +97,61 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
     /// <summary>初始化 <see cref="VulkanGpuFrameProducer"/> 的新实例。</summary>
     /// <param name="device">共享 Vulkan 逻辑设备（借用引用，本生产者 Dispose 不销毁）。</param>
     /// <param name="physicalDevice">共享 Vulkan 物理设备（借用引用，本生产者 Dispose 不销毁）。</param>
+    /// <param name="queue">工厂实际使用的图形队列。</param>
+    /// <param name="queueFamilyIndex">实际图形队列族索引。</param>
     /// <param name="logger">可选日志器。</param>
-    public VulkanGpuFrameProducer(Device device, PhysicalDevice physicalDevice, ILogger? logger = null)
+    /// <param name="queueGate">与渲染器共享的队列提交锁。</param>
+    public VulkanGpuFrameProducer(Device device, PhysicalDevice physicalDevice,
+        Queue queue, uint queueFamilyIndex, ILogger? logger, object queueGate)
+        : this(device, physicalDevice, queue, queueFamilyIndex, logger, queueGate,
+            DefaultQueueSubmit, static () => true)
+    {
+    }
+
+    /// <summary>创建使用可替换提交与在途排空边界的生产者，供不创建 GPU 设备的契约测试使用。</summary>
+    /// <param name="device">共享 Vulkan 逻辑设备。</param>
+    /// <param name="physicalDevice">共享 Vulkan 物理设备。</param>
+    /// <param name="queue">实际图形队列。</param>
+    /// <param name="queueFamilyIndex">实际图形队列族索引。</param>
+    /// <param name="logger">可选日志器。</param>
+    /// <param name="queueGate">共享队列锁。</param>
+    /// <param name="queueSubmit">提交转换命令的边界。</param>
+    /// <param name="drainImports">槽排空后的额外在途工作回收回调。</param>
+    internal VulkanGpuFrameProducer(Device device, PhysicalDevice physicalDevice,
+        Queue queue, uint queueFamilyIndex, ILogger? logger, object queueGate,
+        QueueSubmitDelegate queueSubmit, Func<bool> drainImports)
     {
         _device = device;
         _physicalDevice = physicalDevice;
+        _graphicsQueue = queue;
+        _graphicsQueueFamily = queueFamilyIndex;
+        _queueGate = queueGate ?? throw new ArgumentNullException(nameof(queueGate));
+        _queueSubmit = queueSubmit ?? throw new ArgumentNullException(nameof(queueSubmit));
+        ArgumentNullException.ThrowIfNull(drainImports);
+        _drainImports = () =>
+        {
+            foreach (ImportCommandSlot slot in _convertCommands)
+                if (!ReclaimImportSlot(slot, block: true))
+                    return false;
+            return drainImports();
+        };
         _logger = logger;
     }
 
     /// <inheritdoc/>
     public unsafe bool TryImport(GpuFrameImportSource source, out IGpuTextureResource? texture)
+    {
+        texture = null;
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_importGate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            ReclaimCompletedImports();
+            return TryImportCore(source, out texture);
+        }
+    }
+
+    private unsafe bool TryImportCore(GpuFrameImportSource source, out IGpuTextureResource? texture)
     {
         texture = null;
         try
@@ -139,7 +198,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
         catch (Exception ex)
         {
             _logger?.LogWarning(ex,
-                "Vulkan 零拷贝导入失败，回落软件解码（S_OK≠被接受：导入行为副作用未成立）。");
+                "Vulkan 零拷贝导入失败，调用方按既定回退策略处理。");
             if (texture is not null)
             {
                 texture.Dispose(); // 已挂接的钉扎所有者随纹理释放一并归还
@@ -160,6 +219,12 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
     /// </summary>
     public unsafe void Dispose()
     {
+        lock (_importGate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            ReleaseImportFences();
+        }
         if (_commandPool.Handle != 0)
         {
             VulkanNative.DestroyCommandPool(_device, _commandPool, null);
@@ -192,5 +257,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
         _converter = null;
         _ycbcrConverter?.Dispose();
         _ycbcrConverter = null;
+        _rgbaConverter?.Dispose();
+        _rgbaConverter = null;
     }
 }

@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+	<ItemGroup>
+		<InternalsVisibleTo Include="LingFan.Media.GPUShare.Vulkan.Tests" />
+	</ItemGroup>
+
 	<PropertyGroup>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<IsPackable>true</IsPackable>

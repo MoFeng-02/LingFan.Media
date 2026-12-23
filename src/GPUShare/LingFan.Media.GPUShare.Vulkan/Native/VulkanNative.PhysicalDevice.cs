@@ -32,18 +32,18 @@ public static unsafe partial class VulkanNative
     /// 查询物理设备特性（Vulkan 1.1 core 实例级函数；<paramref name="pFeatures"/> 的 pNext 可链
     /// VkPhysicalDeviceSamplerYcbcrConversionFeatures 等扩展特性结构）。
     /// </summary>
-    public static unsafe Result GetPhysicalDeviceFeatures2(PhysicalDevice physicalDevice, PhysicalDeviceFeatures2* pFeatures)
+    public static unsafe void GetPhysicalDeviceFeatures2(PhysicalDevice physicalDevice, PhysicalDeviceFeatures2* pFeatures)
     {
         if (_getPhysicalDeviceFeatures2 == null)
             throw new InvalidOperationException("vkGetPhysicalDeviceFeatures2 不可用（Vulkan 1.0 设备且无 KHR 扩展）。");
-        return _getPhysicalDeviceFeatures2(physicalDevice, pFeatures);
+        _getPhysicalDeviceFeatures2(physicalDevice, pFeatures);
     }
 
     /// <summary>查询物理设备属性（Vulkan 1.1 core；pNext 可链 UUID/LUID 等扩展属性结构；未解析时抛异常）。</summary>
-    public static unsafe Result GetPhysicalDeviceProperties2(PhysicalDevice physicalDevice, PhysicalDeviceProperties2* pProperties2)
+    public static unsafe void GetPhysicalDeviceProperties2(PhysicalDevice physicalDevice, PhysicalDeviceProperties2* pProperties2)
     {
         if (_getPhysicalDeviceProperties2 == null)
             throw new InvalidOperationException("VulkanNative 未解析 vkGetPhysicalDeviceProperties2（请确认 Vulkan 1.1+ 可用）。");
-        return _getPhysicalDeviceProperties2(physicalDevice, pProperties2);
+        _getPhysicalDeviceProperties2(physicalDevice, pProperties2);
     }
 }

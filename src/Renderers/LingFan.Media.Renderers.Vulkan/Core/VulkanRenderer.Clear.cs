@@ -104,8 +104,8 @@ internal sealed unsafe partial class VulkanRenderer
                     PSignalSemaphores = &renderFin,
                 };
 
-                // 检查 QueueSubmit 返回值
-                result = VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)_frameFences[_frameIndex].Handle);
+                lock (_queueLock)
+                    result = VulkanNative.QueueSubmit(_queue, 1, &submitInfo, (nint)_frameFences[_frameIndex].Handle);
                 // Clear 的 QueueSubmit 同样须类型化——否则设备丢失变泛化异常
                 // 被下方 catch 过滤器捕获吞掉（对称于 Present 侧 RecordAndSubmitFrame）。
                 ThrowIfDeviceLost(result, "vkQueueSubmit/Clear");
@@ -127,8 +127,8 @@ internal sealed unsafe partial class VulkanRenderer
                     PImageIndices = &idx,
                 };
 
-                // 检查 QueuePresent 返回值
-                result = VulkanNative.QueuePresentKHR(_queue, _presentInfoArr);
+                lock (_queueLock)
+                    result = VulkanNative.QueuePresentKHR(_queue, _presentInfoArr);
                 if (result == Result.ErrorOutOfDateKhr)
                 {
                     // Clear 的 Present 阶段过期——重建（信号量一并重建，无残留）

@@ -46,6 +46,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
     private readonly Device _device;
     private readonly PhysicalDevice _physicalDevice;
     private readonly Queue _queue;
+    private readonly object _queueLock;
     private readonly uint _queueFamilyIndex;
     private readonly ILogger<VulkanSharedSurfaceSource> _logger;
     private readonly bool _isWindows;
@@ -168,6 +169,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
         _device = factory.SharedDevice;
         _physicalDevice = factory.SharedPhysicalDevice;
         _queue = factory.SharedQueue;
+        _queueLock = factory.SharedQueueLock;
         _queueFamilyIndex = factory.SharedQueueFamilyIndex;
         _isWindows = OperatingSystem.IsWindows();
         _isApple = OperatingSystem.IsMacOS() || OperatingSystem.IsIOS();

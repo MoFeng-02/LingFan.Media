@@ -54,12 +54,7 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
     private SamplerYcbcrModelConversion _pipelineYcbcrModel;
     private SamplerYcbcrRange _pipelineYcbcrRange;
 
-    // 帧缓冲缓存：须存活至引用它的命令缓冲执行完毕（提前销毁 = 悬挂引用，部分驱动原生崩溃）。
-    // 按（目标视图, 尺寸）惰性复用；管线/RenderPass 重建或 Dispose 时释放。
-    private Framebuffer _framebuffer;
-    private ImageView _framebufferView;
-    private uint _framebufferW, _framebufferH;
-
+    private readonly HashSet<ulong> _externalFramebuffers = [];
     private bool _disposed;
 
     /// <summary>创建 YCbCr（AHB 外部格式）->RGBA 转换器（YCbCr 转换/管线等 GPU 资源在首次使用时惰性创建）。</summary>
@@ -157,38 +152,61 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
     /// <param name="targetFormat">目标 RGBA 格式（须与下游 SwapChain 一致）。</param>
     /// <param name="rgbaTarget">调用方提供的 RGBA VkImage（转后处于 TransferSrcOptimal）。</param>
     /// <param name="rgbaView">调用方提供的 RGBA 图像视图（绑定临时帧缓冲）。</param>
-    public void Convert(CommandBuffer cmd, Image ahbSource, ImageView ahbView, uint width, uint height, Format targetFormat, Image rgbaTarget, ImageView rgbaView)
+    /// <returns>本次转换使用的 framebuffer，须随提交槽在 fence 完成后释放。</returns>
+    public Framebuffer Convert(CommandBuffer cmd, Image ahbSource, ImageView ahbView, uint width, uint height, Format targetFormat, Image rgbaTarget, ImageView rgbaView)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_pipeline.Handle == 0)
             throw new InvalidOperationException("管线尚未创建（须先调用 EnsurePipeline）。");
 
-        // 帧缓冲须与命令缓冲同生命周期：缓存复用（目标视图/尺寸变化时重建），
-        // 绝不在记录后立即销毁（悬挂引用会导致命令缓冲解引用已释放对象，见字段注释）。
-        if (_framebuffer.Handle == 0 || _framebufferView.Handle != rgbaView.Handle
-            || _framebufferW != width || _framebufferH != height)
+        // 每槽独立 framebuffer 与描述符集，防止覆盖仍在 GPU 执行的上一帧。
+        var framebuffer = default(Framebuffer);
+        var descriptorSet = default(DescriptorSet);
+        try
         {
-            if (_framebuffer.Handle != 0)
-                VulkanNative.DestroyFramebuffer(_device, _framebuffer, null);
-            var attachView = rgbaView;
-            FramebufferCreateInfo fbInfo = new()
-            {
-                SType = StructureType.FramebufferCreateInfo,
-                RenderPass = _renderPass,
-                AttachmentCount = 1,
-                PAttachments = &attachView,
-                Width = width,
-                Height = height,
-                Layers = 1,
-            };
-            if (VulkanNative.CreateFramebuffer(_device, &fbInfo, null, out _framebuffer) != Result.Success)
-                throw new InvalidOperationException("vkCreateFramebuffer（YCbCr 转换·外部 RGBA 目标）失败。");
-            _framebufferView = rgbaView;
-            _framebufferW = width;
-            _framebufferH = height;
+            framebuffer = CreateExternalFramebuffer(rgbaView, width, height);
+            descriptorSet = AllocateDescriptorSet();
+            RenderInto(cmd, ahbSource, ahbView, width, height, rgbaTarget, framebuffer, descriptorSet);
+            return framebuffer;
         }
+        catch
+        {
+            if (descriptorSet.Handle != 0) ReleaseDescriptorSet(descriptorSet);
+            if (framebuffer.Handle != 0) ReleaseExternalFramebuffer(framebuffer);
+            throw;
+        }
+    }
 
-        RenderInto(cmd, ahbSource, ahbView, width, height, rgbaTarget, _framebuffer, _descriptorSet);
+    /// <summary>为外部转换创建槽内 framebuffer。</summary>
+    /// <param name="view">目标图像视图。</param>
+    /// <param name="width">目标宽度（像素）。</param>
+    /// <param name="height">目标高度（像素）。</param>
+    /// <returns>新建 framebuffer。</returns>
+    internal Framebuffer CreateExternalFramebuffer(ImageView view, uint width, uint height)
+    {
+        ImageView attachment = view;
+        FramebufferCreateInfo info = new()
+        {
+            SType = StructureType.FramebufferCreateInfo,
+            RenderPass = _renderPass,
+            AttachmentCount = 1,
+            PAttachments = &attachment,
+            Width = width,
+            Height = height,
+            Layers = 1,
+        };
+        if (VulkanNative.CreateFramebuffer(_device, &info, null, out Framebuffer framebuffer) != Result.Success)
+            throw new InvalidOperationException("vkCreateFramebuffer（YCbCr 转换·外部 RGBA 目标）失败。");
+        _externalFramebuffers.Add(framebuffer.Handle);
+        return framebuffer;
+    }
+
+    /// <summary>在对应转换 fence 完成后销毁槽内 framebuffer。</summary>
+    /// <param name="framebuffer">已完成提交的 framebuffer。</param>
+    internal void ReleaseExternalFramebuffer(Framebuffer framebuffer)
+    {
+        if (framebuffer.Handle != 0) VulkanNative.DestroyFramebuffer(_device, framebuffer, null);
+        _externalFramebuffers.Remove(framebuffer.Handle);
     }
 
     /// <summary>核心绘制：AHB 源 -> ShaderReadOnlyOptimal（采样），渲染进 RGBA 目标并置于 TransferSrcOptimal。</summary>
@@ -231,6 +249,15 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDescriptorPoolAndSet();
         return AllocateDescriptorSetCore();
+    }
+
+    /// <summary>在 GPU 完成对应转换后归还槽内描述符集。</summary>
+    public void ReleaseDescriptorSet(DescriptorSet descriptorSet)
+    {
+        if (descriptorSet.Handle == 0 || _descriptorPool.Handle == 0) return;
+        Result result = VulkanNative.FreeDescriptorSets(_device, _descriptorPool, 1, &descriptorSet);
+        if (result != Result.Success)
+            throw new InvalidOperationException($"vkFreeDescriptorSets（YCbCr 转换槽）失败: {result}");
     }
 
     /// <summary>把 <paramref name="view"/> 写入 <paramref name="ds"/> 的唯一绑定（视图变更时调用；随绘制同步）。</summary>
@@ -314,6 +341,9 @@ public sealed unsafe partial class VulkanYcbcrToRgbaConverter : IDisposable
         _disposed = true;
         if (_device.Handle == 0) return;
 
+        foreach (ulong handle in _externalFramebuffers)
+            VulkanNative.DestroyFramebuffer(_device, new Framebuffer(handle), null);
+        _externalFramebuffers.Clear();
         ReleaseAll();
         if (_vertModule.Handle != 0) { VulkanNative.DestroyShaderModule(_device, _vertModule, null); _vertModule = default; }
         if (_fragModule.Handle != 0) { VulkanNative.DestroyShaderModule(_device, _fragModule, null); _fragModule = default; }

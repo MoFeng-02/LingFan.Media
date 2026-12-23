@@ -29,6 +29,7 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger<VulkanRendererFactory> _logger;
     private readonly object _deviceLock = new();
+    private readonly object _queueLock = new();
 
     // 共享 Vulkan 资源（Singleton，由本工厂管理生命周期）
     private Instance _instance;
@@ -150,6 +151,7 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
         _externalDevice = new Device(device);
         _externalQueueFamilyIndex = graphicsQueueFamilyIndex;
     }
+    internal object SharedQueueLock => _queueLock;
     internal Queue SharedQueue => _queue;
     internal uint SharedQueueFamilyIndex => _queueFamilyIndex;
     /// <summary>共享 Vulkan 物理设备的 16 字节 UUID；设备尚未创建时为空。</summary>
@@ -165,7 +167,7 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
         EnsureDeviceCreated();
         return new VulkanRenderer(
             _instance, _physicalDevice, _device, _queue, _queueFamilyIndex,
-            _loggerFactory.CreateLogger<VulkanRenderer>())
+            _loggerFactory.CreateLogger<VulkanRenderer>(), _queueLock, CreateFrameProducer())
         {
             ScaleMode = this.ScaleMode
         };
@@ -183,7 +185,8 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDeviceCreated();
         return new VulkanGpuFrameProducer(
-            _device, _physicalDevice, _loggerFactory.CreateLogger<VulkanGpuFrameProducer>());
+            _device, _physicalDevice, _queue, _queueFamilyIndex,
+            _loggerFactory.CreateLogger<VulkanGpuFrameProducer>(), _queueLock);
     }
 
     // 队列族查找 / 物理设备身份 / 设备名读取统一走 GPUShare.Vulkan 的 VulkanDeviceSelector（选卡与身份查询唯一实现）。
