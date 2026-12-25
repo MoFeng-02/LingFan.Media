@@ -3,11 +3,11 @@ using System.Runtime.Versioning;
 namespace LingFan.Media.Outputs.AAudio;
 
 /// <summary>
-/// AAudio 音频输出（Android API 27+），平台扩展。
+/// AAudio 音频输出（Android API 26+），平台扩展。
 /// </summary>
 /// <remarks>
 /// <para>职责：通过 Android NDK AAudio API 播放 PCM 数据（libaaudio.so）。
-/// Android 8.1（API 27）起稳定；低版本由 DI 侧回退到 OpenSL ES（见 AAudioExtensions）。</para>
+/// Android 8.0（API 26）起可用；低版本由宿主注册 OpenSL ES。</para>
 /// <para><b>异步策略</b>：</para>
 /// <list type="bullet">
 /// <item><see cref="InitializeAsync"/>：接口契约，平台校验后返回 <see cref="Task.CompletedTask"/>。
@@ -22,7 +22,7 @@ namespace LingFan.Media.Outputs.AAudio;
 /// <para><b>音量</b>：AAudio 无原生音量 API，采用软件增益（S16 样本缩放，写入前应用）。</para>
 /// <para><b>所有权</b>：Submit 不接管帧所有权、不 Dispose 帧，调用方负责 Return 到 FramePool 或 Dispose。</para>
 /// <para><b>AOT 兼容</b>：sealed 类；纯 C API 直接 <c>LibraryImport</c>，零 COM、零反射、零动态代码。</para>
-/// <para><b>平台边界</b>：仅 Android（API 27+）有效；非 Android 调用抛 <see cref="PlatformNotSupportedException"/>。编译期跨平台可编译。</para>
+/// <para><b>平台边界</b>：仅 Android（API 26+）有效；非 Android 调用抛 <see cref="PlatformNotSupportedException"/>。编译期跨平台可编译。</para>
 /// </remarks>
 [SupportedOSPlatform("Android")]
 internal sealed unsafe partial class AAudioOutput : IAudioOutput
@@ -182,7 +182,7 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
 
     private static void ThrowIfNotAndroid()
     {
-        if (!OperatingSystem.IsAndroid())
-            throw new PlatformNotSupportedException("AAudio 输出仅支持 Android（API 27+）。");
+        if (!OperatingSystem.IsAndroidVersionAtLeast(26))
+            throw new PlatformNotSupportedException("AAudio 输出仅支持 Android（API 26+）。");
     }
 }
