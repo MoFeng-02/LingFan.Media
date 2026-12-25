@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoFrame.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["VideoFrame", "Width", "Height", "Format", "Resource", "Timestamp", "Duration", "KeyFrame", "ColorInfo", "RotationDegrees", "IsDisposed", "AccessMode", "DataOwner", "TryRetain", "Release", "TryClone", "TryCopy", "Reset", "Dispose"]
+symbols: ["VideoFrame", "Width", "Height", "Format", "Resource", "Timestamp", "Duration", "KeyFrame", "ColorInfo", "RotationDegrees", "IsDisposed", "AccessMode", "DataOwner", "TryRetain", "Release", "TryClone", "TryCopy", "Reset", "Dispose", "BorrowedVideoFrame"]
 lang: "zh-CN"
 ---
 # VideoFrame
@@ -19,7 +19,7 @@ lang: "zh-CN"
 ```csharp
 namespace LingFan.Media.Abstractions;
 
-public sealed class VideoFrame : IDisposableFrame
+public class VideoFrame : IDisposableFrame
 ```
 
 ## 备注
@@ -73,7 +73,7 @@ public IFrameResource? Resource { get; internal set; }
 public TimeSpan Timestamp { get; internal set; }
 ```
 
-显示时间戳（PTS）。
+显示时间戳（PTS）。由解码器和视频处理器在拥有帧时写入。
 
 ### Duration
 
@@ -81,7 +81,7 @@ public TimeSpan Timestamp { get; internal set; }
 public TimeSpan Duration { get; internal set; }
 ```
 
-帧持续时间。
+帧持续时间。由解码器和视频处理器在拥有帧时写入。
 
 ### KeyFrame
 
@@ -236,7 +236,9 @@ public void Reset(int width, int height, PixelFormat format, IFrameResource? res
 ### Dispose
 
 ```csharp
-public void Dispose();
+public virtual void Dispose();
+    public BorrowedVideoFrame(VideoFrame source) : base(source);
+    public override void Dispose();
 ```
 
 释放帧资源，级联释放 `Resource`。

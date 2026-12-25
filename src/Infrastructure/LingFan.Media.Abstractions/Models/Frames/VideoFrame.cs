@@ -8,7 +8,7 @@ namespace LingFan.Media.Abstractions;
 /// <para>Dispose 时必须级联释放 IFrameResource（GPU 纹理/CPU 内存），防止资源泄漏。</para>
 /// <para>属性使用 internal set，<see cref="Reset"/> 方法供解码器复用帧实例（帧池化）。</para>
 /// </remarks>
-public sealed class VideoFrame : IDisposableFrame
+public class VideoFrame : IDisposableFrame
 {
     /// <summary>帧宽度（像素）。</summary>
     public int Width { get; internal set; }
@@ -26,10 +26,10 @@ public sealed class VideoFrame : IDisposableFrame
     /// </remarks>
     public IFrameResource? Resource { get; internal set; }
 
-    /// <summary>显示时间戳（PTS）。</summary>
+    /// <summary>显示时间戳（PTS）。由解码器和视频处理器在拥有帧时写入。</summary>
     public TimeSpan Timestamp { get; internal set; }
 
-    /// <summary>帧持续时间。</summary>
+    /// <summary>帧持续时间。由解码器和视频处理器在拥有帧时写入。</summary>
     public TimeSpan Duration { get; internal set; }
 
     /// <summary>是否关键帧。</summary>
@@ -158,6 +158,24 @@ public sealed class VideoFrame : IDisposableFrame
         KeyFrame = false;
     }
 
+    /// <summary>借用视图构造：复制元数据但不取得底层资源所有权。</summary>
+    /// <param name="source">借用来源帧。</param>
+    private protected VideoFrame(VideoFrame source)
+    {
+        Width = source.Width;
+        Height = source.Height;
+        Format = source.Format;
+        Resource = source.Resource is SoftwareFrameResource software
+            ? software.CreateBorrowedView()
+            : source.Resource;
+        Timestamp = source.Timestamp;
+        Duration = source.Duration;
+        KeyFrame = source.KeyFrame;
+        ColorInfo = source.ColorInfo;
+        RotationDegrees = source.RotationDegrees;
+        DataOwner = null;
+    }
+
     /// <summary>
     /// 重置帧状态，供 FramePool 复用。
     /// 释放旧 Resource，设置新属性值，重置 IsDisposed。
@@ -176,6 +194,7 @@ public sealed class VideoFrame : IDisposableFrame
         TimeSpan timestamp, TimeSpan duration, bool keyFrame, VideoColorInfo? colorInfo = null,
         int rotationDegrees = 0, IDisposable? dataOwner = null)
     {
+        ThrowIfBorrowedMutation();
         // 释放旧 Resource（安全：SoftwareFrameResource.Dispose 检查 _disposed）
         Resource?.Dispose();
         DataOwner?.Dispose();
@@ -197,11 +216,39 @@ public sealed class VideoFrame : IDisposableFrame
     /// <summary>
     /// 释放帧资源，级联释放 <see cref="Resource"/>。
     /// </summary>
-    public void Dispose()
+    public virtual void Dispose()
     {
         if (IsDisposed) return;
         IsDisposed = true;
         Resource?.Dispose();
         DataOwner?.Dispose();
+    }
+
+    /// <summary>禁止借用视图经池化接口改变元数据或底层资源所有权。</summary>
+    private protected virtual void ThrowIfBorrowedMutation()
+    {
+    }
+
+    /// <summary>创建元数据独立、资源只读借用的帧壳。借用壳不拥有底层资源。</summary>
+    /// <returns>供帧通道分发使用的独立元数据视图。</returns>
+    internal VideoFrame CreateBorrowedView() => new BorrowedVideoFrame(this);
+
+    private sealed class BorrowedVideoFrame : VideoFrame
+    {
+        public BorrowedVideoFrame(VideoFrame source) : base(source)
+        {
+        }
+
+        public override void Dispose()
+        {
+            if (IsDisposed) return;
+            IsDisposed = true;
+            // CPU 借用拥有独立像素副本；GPU 资源仅借用，所有权仍归源帧或显式克隆。
+            if (Resource is ISoftwareFrameResource software)
+                software.Dispose();
+        }
+
+        private protected override void ThrowIfBorrowedMutation()
+            => throw new NotSupportedException("借用帧不能通过 Reset 改变元数据或资源所有权。");
     }
 }

@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoFrame.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["VideoFrame", "Width", "Height", "Format", "Resource", "Timestamp", "Duration", "KeyFrame", "ColorInfo", "RotationDegrees", "IsDisposed", "AccessMode", "DataOwner", "TryRetain", "Release", "TryClone", "TryCopy", "Reset", "Dispose"]
+symbols: ["VideoFrame", "Width", "Height", "Format", "Resource", "Timestamp", "Duration", "KeyFrame", "ColorInfo", "RotationDegrees", "IsDisposed", "AccessMode", "DataOwner", "TryRetain", "Release", "TryClone", "TryCopy", "Reset", "Dispose", "BorrowedVideoFrame"]
 lang: "en-US"
 ---
 # VideoFrame
@@ -19,7 +19,7 @@ Video frame. Achieve `IDisposableFrame`, cascade release `Resource`.
 ```csharp
 namespace LingFan.Media.Abstractions;
 
-public sealed class VideoFrame : IDisposableFrame
+public class VideoFrame : IDisposableFrame
 ```
 
 ## Remarks
@@ -73,7 +73,7 @@ The consumer accesses via pattern matching; nulls do not cause NRE.
 public TimeSpan Timestamp { get; internal set; }
 ```
 
-Display timestamps (PTS).
+Display timestamps (PTS). Written by the decoder and video processor while owning frames.
 
 ### Duration
 
@@ -81,7 +81,7 @@ Display timestamps (PTS).
 public TimeSpan Duration { get; internal set; }
 ```
 
-Frame duration.
+Frame duration. Written by the decoder and video processor while owning frames.
 
 ### KeyFrame
 
@@ -236,7 +236,9 @@ Release the old resource, set the new property value, and reset IsDisposed.
 ### Dispose
 
 ```csharp
-public void Dispose();
+public virtual void Dispose();
+    public BorrowedVideoFrame(VideoFrame source) : base(source);
+    public override void Dispose();
 ```
 
 Release frame resources, cascade release `Resource`.

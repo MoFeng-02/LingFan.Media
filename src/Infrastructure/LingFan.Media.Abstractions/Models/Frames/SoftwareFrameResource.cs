@@ -176,4 +176,6 @@ public sealed class SoftwareFrameResource : ISoftwareFrameResource, IShareableFr
     /// <summary>释放创建者那份引用（等价 <see cref="Release"/>；归零才释放底层）。</summary>
     public void Dispose() => Release();
 
+    /// <summary>创建只读借用视图，源资源仍由原帧负责释放。</summary>
+    internal BorrowedSoftwareFrameResource CreateBorrowedView() => new(this);
 }

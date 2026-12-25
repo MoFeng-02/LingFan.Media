@@ -135,6 +135,11 @@ flowchart LR
   `Emit(VideoFrame)`. `IFrameSink.OnFrame(VideoFrame)` receives a **read-only
   borrow** — a sink must not dispose the frame or hold a reference after the call
   returns (with multicast subscribers, doing so causes use-after-free).
+- Each CPU borrowed frame exposes its pixels through the read-only `ISoftwareFrameResource`
+  interface with an isolated pixel copy per subscriber, released by the channel after
+  the callback. A subscriber cannot alter the source frame or another subscriber's
+  pixels. GPU borrows remain read-only, zero-copy views. High-throughput consumers
+  should budget for the additional CPU copies and memory used by multicast delivery.
 - The public `IMediaPlayer.VideoFrameAvailable` event is an `Action<VideoFrame>`
   adapter over this same channel. Advanced consumers (recording, thumbnails,
   inference) can implement `IFrameSink` and subscribe directly.
@@ -143,8 +148,9 @@ flowchart LR
   player; UI hosts subscribe to the same channel and forward frames to a
   presenter, which forwards them to its renderer.
 - When a consumer needs a frame beyond the callback, it takes a new frame through
-  an explicit copy or clone operation (`TryCopy` / `TryClone`); the pipeline
-  releases the borrowed frame.
+  explicit `TryCopy` (or `TryClone` on shareable resources); a read-only
+  `ISoftwareFrameResource` borrow does not support `TryClone` and must use `TryCopy`.
+  The pipeline releases the borrowed frame.
 
 ## Unified ports (and one intentional asymmetry)
 

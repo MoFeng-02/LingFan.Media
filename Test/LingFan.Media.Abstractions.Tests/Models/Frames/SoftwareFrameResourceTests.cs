@@ -172,6 +172,37 @@ public sealed class SoftwareFrameResourceTests
         copied.RefCount.Should().Be(1);
     }
 
+    /// <summary>借用资源提供隔离的只读数据视图，释放借用资源不会释放源资源。</summary>
+    [Fact]
+    public void BorrowedView_ReturnsIsolatedSoftwareViewWithoutOwningSource()
+    {
+        var r = Resource();
+        r.Data.Span[0] = 7;
+
+        var borrowed = r.CreateBorrowedView();
+
+        borrowed.Should().BeAssignableTo<ISoftwareFrameResource>();
+        borrowed.Should().NotBeOfType<SoftwareFrameResource>();
+        borrowed.ReadOnlyData.Span[0].Should().Be(7);
+        borrowed.ReadOnlyData.Length.Should().Be(r.Data.Length);
+        borrowed.Dispose();
+        r.IsDisposed.Should().BeFalse();
+    }
+
+    /// <summary>借用视图的颜色和行跨度读取保持源值。</summary>
+    [Fact]
+    public void BorrowedView_PreservesMetadataWithoutChangingSource()
+    {
+        var r = Resource();
+        r.Stride = 8;
+        r.SetColorInfo(new VideoColorInfo(ColorStandard.Bt709, ColorRange.Limited, ColorTransfer.SdrVideo));
+
+        var borrowed = r.CreateBorrowedView();
+
+        borrowed.Stride.Should().Be(8);
+        borrowed.ColorInfo.Should().Be(r.ColorInfo);
+    }
+
     /// <summary>已释放的资源不提供拷贝（返回 false，copy 为 null）。</summary>
     [Fact]
     public void TryCopy_AfterDisposed_ReturnsFalse()
