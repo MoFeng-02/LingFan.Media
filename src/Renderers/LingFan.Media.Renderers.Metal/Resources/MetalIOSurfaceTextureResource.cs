@@ -1,5 +1,6 @@
 using LingFan.Media.Abstractions;
 using LingFan.Media.Apple.Shared;
+using LingFan.Media.Renderers.Shared;
 using Microsoft.Extensions.Logging;
 
 namespace LingFan.Media.Renderers.Metal;
@@ -26,6 +27,7 @@ namespace LingFan.Media.Renderers.Metal;
 /// </remarks>
 public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource, IShareableFrameResource
 {
+    private readonly SharedResourceLifetime _deviceLifetime;
     private readonly nint _ioSurface;      // 自有 +1（CFRetain）
     private readonly nint _pixelBuffer;    // 自有 +1（由 IOSurface 包装出的 CVPixelBuffer，CVMetalTextureCache 的源图像）
     private readonly nint _cvTexY;         // CVMetalTextureRef 平面0（+1）
@@ -36,6 +38,7 @@ public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource,
     private readonly nint _queue;          // 借入（生产者持有，不释放；回读命令提交用）
     private readonly IDisposable? _lifetimeOwner; // 帧存储钉扎所有者（解码池缓冲；随本资源释放）
     private int _refCount = 1;
+    private int _deviceLeaseTaken;
     private Action? _onLastRelease;
     private bool _disposed;
 
@@ -66,6 +69,7 @@ public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource,
     /// 不能直接传 IOSurfaceRef；本构造先用 <c>CVPixelBufferCreateWithIOSurface</c> 把 IOSurface 包装成
     /// CVPixelBuffer（不复制像素存储），再按平面建纹理。
     /// </remarks>
+    /// <param name="deviceLifetime">共享设备租约，保持回读所需的设备与命令队列有效。</param>
     /// <param name="device">MTLDevice*（借入）。</param>
     /// <param name="queue">MTLCommandQueue*（借入，回读命令提交用）。</param>
     /// <param name="cache">CVMetalTextureCacheRef（借入，生产者持有）。</param>
@@ -76,11 +80,14 @@ public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource,
     /// <param name="lifetimeOwner">帧存储钉扎所有者（可空；本资源 Dispose 时一并释放）。</param>
     /// <exception cref="NotSupportedException">格式不支持。</exception>
     /// <exception cref="InvalidOperationException">IOSurface 包装或纹理创建失败（调用方回落软解）。</exception>
-    public MetalIOSurfaceTextureResource(nint device, nint queue, nint cache, nint ioSurface,
+    internal MetalIOSurfaceTextureResource(SharedResourceLifetime deviceLifetime, nint device, nint queue, nint cache, nint ioSurface,
         int width, int height, PixelFormat format, IDisposable? lifetimeOwner = null)
     {
         if (format is not (PixelFormat.NV12 or PixelFormat.BGRA32))
             throw new NotSupportedException($"Metal IOSurface 导入仅支持 NV12 / BGRA32，收到 {format}。");
+        _deviceLifetime = deviceLifetime;
+        _deviceLifetime.Retain();
+        _deviceLeaseTaken = 1;
         _device = device;
         _queue = queue;
         _lifetimeOwner = lifetimeOwner;
@@ -211,11 +218,18 @@ public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource,
 
     private void ReleaseNativeHandles()
     {
-        if (_texUv != nint.Zero) AppleRuntime.objc_release(_texUv);
-        if (_texY != nint.Zero) AppleRuntime.objc_release(_texY);
-        if (_cvTexUv != nint.Zero) AppleRuntime.CFRelease(_cvTexUv);
-        if (_cvTexY != nint.Zero) AppleRuntime.CFRelease(_cvTexY);
-        if (_pixelBuffer != nint.Zero) AppleRuntime.CFRelease(_pixelBuffer);
-        if (_ioSurface != nint.Zero) AppleRuntime.CFRelease(_ioSurface);
+        if (Interlocked.Exchange(ref _deviceLeaseTaken, 0) != 0)
+        {
+            lock (_deviceLifetime.SyncRoot)
+            {
+                if (_texUv != nint.Zero) AppleRuntime.objc_release(_texUv);
+                if (_texY != nint.Zero) AppleRuntime.objc_release(_texY);
+                if (_cvTexUv != nint.Zero) AppleRuntime.CFRelease(_cvTexUv);
+                if (_cvTexY != nint.Zero) AppleRuntime.CFRelease(_cvTexY);
+                if (_pixelBuffer != nint.Zero) AppleRuntime.CFRelease(_pixelBuffer);
+                if (_ioSurface != nint.Zero) AppleRuntime.CFRelease(_ioSurface);
+            }
+            _deviceLifetime.Release();
+        }
     }
 }

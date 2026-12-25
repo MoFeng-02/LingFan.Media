@@ -1,5 +1,6 @@
 using LingFan.Media.Abstractions;
 using LingFan.Media.Apple.Shared;
+using LingFan.Media.Renderers.Shared;
 using Microsoft.Extensions.Logging;
 
 namespace LingFan.Media.Renderers.Metal;
@@ -25,6 +26,7 @@ namespace LingFan.Media.Renderers.Metal;
 /// </remarks>
 public sealed class MetalGpuFrameProducer : IGpuFrameProducer, IGpuDeviceContext, IDisposable
 {
+    private readonly SharedResourceLifetime _deviceLifetime;
     private readonly ILogger? _logger;
     private readonly object _gate = new();
     private nint _device;   // MTLDevice*（+1）
@@ -32,6 +34,7 @@ public sealed class MetalGpuFrameProducer : IGpuFrameProducer, IGpuDeviceContext
     private nint _cache;    // CVMetalTextureCacheRef（+1）
     private bool _initialized;
     private bool _disposed;
+    private int _disposeRequested;
     private int _diagRemain = 3; // 导入失败诊断限流：仅前 3 次打印
 
     /// <summary>初始化生产者（不触碰原生；设备延迟到 <see cref="EnsureDevice"/>）。</summary>
@@ -39,6 +42,7 @@ public sealed class MetalGpuFrameProducer : IGpuFrameProducer, IGpuDeviceContext
     public MetalGpuFrameProducer(ILogger? logger = null)
     {
         _logger = logger;
+        _deviceLifetime = new SharedResourceLifetime(ReleaseDevice);
     }
 
     /// <inheritdoc/>
@@ -105,6 +109,7 @@ public sealed class MetalGpuFrameProducer : IGpuFrameProducer, IGpuDeviceContext
         texture = null;
         try
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             if (source.Kind != GpuFrameImportKind.IOSurface || source.Handle == nint.Zero)
             {
                 source.LifetimeOwner?.Dispose(); // 失败：钉扎所有者归生产者释放（契约）
@@ -117,7 +122,7 @@ public sealed class MetalGpuFrameProducer : IGpuFrameProducer, IGpuDeviceContext
             }
 
             texture = new MetalIOSurfaceTextureResource(
-                _device, _queue, _cache, source.Handle,
+                _deviceLifetime, _device, _queue, _cache, source.Handle,
                 source.Width, source.Height, source.Format, source.LifetimeOwner);
             // 成功：LifetimeOwner 已挂接纹理寿命，本方法不再释放
             return true;
@@ -175,9 +180,14 @@ public sealed class MetalGpuFrameProducer : IGpuFrameProducer, IGpuDeviceContext
     /// <inheritdoc/>
     public void Dispose()
     {
+        if (Interlocked.Exchange(ref _disposeRequested, 1) == 0)
+            _deviceLifetime.Release();
+    }
+
+    private void ReleaseDevice()
+    {
         lock (_gate)
         {
-            if (_disposed) return;
             _disposed = true;
             ReleaseNative();
             _initialized = false;
