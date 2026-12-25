@@ -29,6 +29,9 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     // GPU->CPU 回读桥（由生产者注入；Android Skia 合成路径经 staging buffer 回读上屏）。
     // null = 生产者未提供（Windows/Linux 导入路径），ReadbackToCpu 按零拷贝路径约定抛 NotSupported。
     private readonly Func<VulkanImageResource, GpuTextureReadback>? _readback;
+    private readonly TryDeviceCopy? _deviceCopy;
+
+    internal delegate bool TryDeviceCopy(VulkanImageResource source, out IFrameResource? copy);
     // 导入期寿命钉扎所有者（可空）：计数归零、Vulkan 资源销毁后释放，源缓冲方可回池。
     private readonly IDisposable? _lifetimeOwner;
     private int _refCount = 1;
@@ -40,7 +43,7 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     public GPUApiType ApiType => GPUApiType.Vulkan;
 
     /// <summary>
-    /// 拷贝本帧资源：经回读桥产出 CPU 副本（BGRA32）；无回读桥时自报不支持。
+    /// 优先经生产者的队列执行设备侧 vkCmdCopyImage；不可用时经回读桥产出 CPU 副本。
     /// </summary>
     /// <param name="copy">独立副本资源；失败时为 null。</param>
     /// <returns>成功创建独立副本时返回 true，否则返回 false。</returns>
@@ -49,6 +52,9 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
         copy = null;
         if (_disposed) return false;
         _operationsLifetime?.Execute(static () => true);
+        if (_deviceCopy is not null && _deviceCopy(this, out copy) && copy is not null)
+            return true;
+        copy = null;
         if (_readback is null) return false;
         try
         {
@@ -115,8 +121,9 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     /// <param name="currentLayout">初始图像布局（交付时）；后续布局转换经 <see cref="UpdateCurrentLayout"/> 更新。</param>
     /// <param name="readback">GPU->CPU 回读委托（由创建本资源的生产者注入，如 Android AHB 路径）；缺省 null。</param>
     /// <param name="lifetimeOwner">导入源寿命钉扎所有者（可空，所有权转移给本实例；计数归零释放时一并 Dispose）。</param>
+    /// <param name="deviceCopy">设备侧复制委托。</param>
     /// <param name="operationsLifetime">复制与回读所需的生产者操作资源租约。</param>
-    internal VulkanImageResource(SharedResourceLifetime deviceLifetime, Device device, Image image, DeviceMemory memory, int width, int height, PixelFormat format, int subresourceIndex = 0, ImageLayout currentLayout = ImageLayout.TransferSrcOptimal, Func<VulkanImageResource, GpuTextureReadback>? readback = null, IDisposable? lifetimeOwner = null, SharedResourceLifetime? operationsLifetime = null)
+    internal VulkanImageResource(SharedResourceLifetime deviceLifetime, Device device, Image image, DeviceMemory memory, int width, int height, PixelFormat format, int subresourceIndex = 0, ImageLayout currentLayout = ImageLayout.TransferSrcOptimal, Func<VulkanImageResource, GpuTextureReadback>? readback = null, IDisposable? lifetimeOwner = null, TryDeviceCopy? deviceCopy = null, SharedResourceLifetime? operationsLifetime = null)
     {
         _deviceLifetime = deviceLifetime;
         _deviceLifetime.Retain();
@@ -132,6 +139,7 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
         _subresourceIndex = subresourceIndex;
         _currentLayout = new ImageLayoutState(currentLayout);
         _readback = readback;
+        _deviceCopy = deviceCopy;
         _lifetimeOwner = lifetimeOwner;
     }
 

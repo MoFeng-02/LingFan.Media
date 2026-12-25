@@ -167,7 +167,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
                 texture = new VulkanImageResource(_deviceLifetime, _device, image, memory,
                     source.Width, source.Height, PixelFormat.RGBA32, 0, ImageLayout.TransferSrcOptimal,
                     readback: r => ReadbackRgbaToCpu(r), lifetimeOwner: source.LifetimeOwner,
-                    operationsLifetime: _operationsLifetime);
+                    deviceCopy: TryCopyImage, operationsLifetime: _operationsLifetime);
                 return true;
             }
 
@@ -283,7 +283,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
 
             texture = new VulkanImageResource(_deviceLifetime, _device, rgbaImage, rgbaMemory,
                 source.Width, source.Height, concreteRgba ? PixelFormat.RGBA32 : PixelFormat.BGRA32, 0, ImageLayout.TransferSrcOptimal,
-                readback: r => ReadbackRgbaToCpu(r), operationsLifetime: _operationsLifetime);
+                readback: r => ReadbackRgbaToCpu(r), deviceCopy: TryCopyImage, operationsLifetime: _operationsLifetime);
             return true;
         }
         catch

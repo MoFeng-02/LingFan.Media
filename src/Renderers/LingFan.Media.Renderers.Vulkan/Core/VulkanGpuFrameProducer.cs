@@ -67,6 +67,8 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
     private bool _disposed;
     private CommandPool _readbackCommandPool;
     private CommandBuffer _readbackCommandBuffer;
+    private CommandBuffer _copyCommandBuffer;
+    private CommandPool _copyCommandPool;
     private Fence _readbackFence;
     private Buffer _readbackStagingBuffer;
     private DeviceMemory _readbackStagingMemory;
@@ -251,6 +253,12 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
             _readbackStagingMemory = default;
             _readbackStagingMapped = null;
             _readbackStagingSize = 0;
+        }
+        if (_copyCommandPool.Handle != 0)
+        {
+            VulkanNative.DestroyCommandPool(_device, _copyCommandPool, null);
+            _copyCommandPool = default;
+            _copyCommandBuffer = default;
         }
         if (_readbackFence.Handle != 0)
         {

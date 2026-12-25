@@ -105,7 +105,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             // 与 VkImage（TryMapFormat 同样按 B8G8R8A8Unorm 创建）及 Blit 路径的源格式分支一致。
             texture = new VulkanImageResource(_deviceLifetime, _device, image, memory,
                 source.Width, source.Height, PixelFormat.BGRA32, source.SubresourceIndex, ImageLayout.Undefined,
-                lifetimeOwner: source.LifetimeOwner, operationsLifetime: _operationsLifetime);
+                lifetimeOwner: source.LifetimeOwner, deviceCopy: TryCopyImage, operationsLifetime: _operationsLifetime);
             CloseHandle(source.Handle);
             return true;
         }
@@ -204,7 +204,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
                 source.Width, source.Height, source.Format, source.SubresourceIndex, ImageLayout.Undefined,
                 // 直接导入（无转换）：VkImage 采样的仍是源缓冲内存，钉扎所有者须挂接纹理寿命，
                 // 计数归零、Vulkan 资源销毁后方可让源缓冲回池。
-                lifetimeOwner: source.LifetimeOwner, operationsLifetime: _operationsLifetime);
+                lifetimeOwner: source.LifetimeOwner, deviceCopy: TryCopyImage, operationsLifetime: _operationsLifetime);
             return true;
         }
         catch

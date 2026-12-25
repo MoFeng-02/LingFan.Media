@@ -188,7 +188,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             // 交付独立 RGBA 资源；它不依赖转换源内存，可立即按提交序被渲染器消费。
             texture = new VulkanImageResource(_deviceLifetime, _device, rgbaImage, rgbaMemory,
                 source.Width, source.Height, PixelFormat.BGRA32, 0, ImageLayout.TransferSrcOptimal,
-                readback: r => ReadbackRgbaToCpu(r), operationsLifetime: _operationsLifetime);
+                readback: r => ReadbackRgbaToCpu(r), deviceCopy: TryCopyImage, operationsLifetime: _operationsLifetime);
             return true;
         }
         catch
