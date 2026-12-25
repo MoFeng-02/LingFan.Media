@@ -33,8 +33,17 @@ public static class D3D11FrameExporter
         try
         {
             var src = new ID3D11Texture2D(texturePtr); // 共享源指针，不 Dispose
-            using var device = src.Device;
-            using var context = device.ImmediateContext;
+            // 共享设备的包装按原生指针在运行时内复用，工厂持有同一实例。
+            // 直接 using 会在退出时释放工厂的包装，令共享上下文指针归零、并发调用抛空引用，
+            // 因此本次调用持有自己的 COM 引用并只释放这一份。
+            var sharedDevice = src.Device;
+            IntPtr devicePtr = sharedDevice.NativePointer;
+            Marshal.AddRef(devicePtr);
+            using var device = new ID3D11Device(devicePtr);
+            var sharedContext = device.ImmediateContext;
+            IntPtr contextPtr = sharedContext.NativePointer;
+            Marshal.AddRef(contextPtr);
+            using var context = new ID3D11DeviceContext(contextPtr);
             using var exporter = new D3D11Nv12SharedHandleExporter(device.NativePointer, context.NativePointer);
             if (!exporter.TryExportNv12(texturePtr, subresource, width, height,
                     out IntPtr sharedHandle, out IntPtr exportedTexture, out _) || sharedHandle == IntPtr.Zero)

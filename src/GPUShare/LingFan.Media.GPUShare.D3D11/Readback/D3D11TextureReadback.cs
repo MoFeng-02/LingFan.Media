@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.InteropServices;
 using LingFan.Media.Abstractions;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
@@ -32,9 +33,17 @@ public static class D3D11TextureReadback
     {
         // 与调用方共享同一 COM 指针的 Vortice 包装：仅用于取设备/上下文，不 Dispose（避免重复 Release）。
         var srcTexture = new ID3D11Texture2D(texturePtr);
-        using var device = srcTexture.Device;
-        // ImmediateContext 返回 AddRef 过的 COM 引用，须 Dispose 释放。
-        using var context = device.ImmediateContext;
+        // 共享设备的 Vortice 包装按原生指针在运行时内复用，工厂也持有同一实例。
+        // 直接 using 会在本方法退出时释放工厂的包装，令共享上下文指针归零、并发调用抛空引用，
+        // 因此本次调用持有自己的 COM 引用并只释放这一份。
+        var sharedDevice = srcTexture.Device;
+        IntPtr devicePtr = sharedDevice.NativePointer;
+        Marshal.AddRef(devicePtr);
+        using var device = new ID3D11Device(devicePtr);
+        var sharedContext = device.ImmediateContext;
+        IntPtr contextPtr = sharedContext.NativePointer;
+        Marshal.AddRef(contextPtr);
+        using var context = new ID3D11DeviceContext(contextPtr);
 
         // 关键互斥（KeyedMutex）纹理需 AcquireSync 取得访问权（DXVA 共享纹理常见）。
         IDXGIKeyedMutex? keyedMutex = null;
