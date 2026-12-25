@@ -57,7 +57,7 @@ public sealed class ScalingProcessor : IVideoProcessor
         try
         {
             dstRes = new SoftwareFrameResource(dw, dh, src.Format, dw * dh * bpp);
-            var srcSpan = src.Data.Span;
+            var srcSpan = src.ReadOnlyData.Span;
             var dstSpan = dstRes.Data.Span;
             int dstStride = dw * bpp;
 
@@ -67,7 +67,8 @@ public sealed class ScalingProcessor : IVideoProcessor
                 // Bilinear 为默认；Bicubic 当前复用双线性
                 BilinearScale(srcSpan, srcStride, sw, sh, bpp, dstSpan, dstStride, dw, dh);
 
-            result = new VideoFrame(dw, dh, src.Format, dstRes, frame.Timestamp, frame.Duration, frame.KeyFrame);
+            result = new VideoFrame(dw, dh, src.Format, dstRes, frame.Timestamp, frame.Duration, frame.KeyFrame,
+                frame.ColorInfo ?? src.ColorInfo, frame.RotationDegrees);
             dstRes = null; // 所有权移交给结果帧
             frame.Dispose(); // 所有权转移
             return result;

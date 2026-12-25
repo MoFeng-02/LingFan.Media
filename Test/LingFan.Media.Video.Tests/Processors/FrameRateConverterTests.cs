@@ -219,6 +219,30 @@ public sealed class FrameRateConverterTests
         result.Dispose();
     }
 
+    /// <summary>30fps 升 60fps 时，重复帧位于两个真实时间戳的中点，且保留色彩与旋转。</summary>
+    [Fact]
+    public void Process_Upscale_AssignsIntermediateTimestampAndPreservesMetadata()
+    {
+        var converter = new FrameRateConverter { TargetFrameRate = 60f };
+        var color = new VideoColorInfo(ColorStandard.Bt709, ColorRange.Limited, ColorTransfer.SdrVideo);
+        var firstResource = new SoftwareFrameResource(3, 2, PixelFormat.BGRA32, 32) { Stride = 16 };
+        var secondResource = new SoftwareFrameResource(3, 2, PixelFormat.BGRA32, 32) { Stride = 16 };
+        using var first = new VideoFrame(3, 2, PixelFormat.BGRA32, firstResource,
+            TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(1.0 / 30), false, color, 90);
+        using var second = new VideoFrame(3, 2, PixelFormat.BGRA32, secondResource,
+            TimeSpan.FromSeconds(2) + first.Duration, first.Duration, false, color, 90);
+
+        converter.Process(first);
+        using var copy = converter.Process(second)!;
+
+        copy.Timestamp.Should().Be(first.Timestamp + TimeSpan.FromSeconds(1.0 / 60));
+        copy.Duration.Should().Be(first.Duration);
+        copy.ColorInfo.Should().Be(color);
+        copy.RotationDegrees.Should().Be(90);
+        copy.Width.Should().Be(3);
+        ((SoftwareFrameResource)copy.Resource!).Stride.Should().Be(16);
+    }
+
     /// <summary>默认目标帧率为 60，默认启用。</summary>
     [Fact]
     public void Defaults_AreSixtyAndEnabled()

@@ -88,4 +88,37 @@ public sealed class FrameUtilTests
         ok.Should().BeFalse();
         bpp.Should().Be(0);
     }
+
+    /// <summary>非 SoftwareFrameResource 子类的只读软件资源同样被处理器接收，不再静默透传。</summary>
+    [Fact]
+    public void ReadOnlySoftwareResource_ConvertedByColorSpaceProcessor()
+    {
+        var resource = new ReadOnlySoftwareResource();
+        var frame = new VideoFrame(2, 2, PixelFormat.BGRA32, resource,
+            TimeSpan.Zero, TimeSpan.Zero, false,
+            new VideoColorInfo(ColorStandard.Bt709, ColorRange.Limited, ColorTransfer.SdrVideo), 90);
+        var converter = new ColorSpaceConverter(PixelFormat.RGBA32);
+
+        using var result = converter.Process(frame);
+
+        result.Should().NotBeNull();
+        result.Should().NotBeSameAs(frame, "只读软件资源不得走非打包透传分支");
+        result!.Format.Should().Be(PixelFormat.RGBA32);
+        result.ColorInfo.Should().Be(frame.ColorInfo);
+        result.RotationDegrees.Should().Be(90);
+        frame.IsDisposed.Should().BeTrue("处理器按所有权转移契约释放输入帧");
+    }
+
+    private sealed class ReadOnlySoftwareResource : ISoftwareFrameResource
+    {
+        private readonly byte[] _pixels = new byte[16];
+
+        public int Width => 2;
+        public int Height => 2;
+        public PixelFormat Format => PixelFormat.BGRA32;
+        public ReadOnlyMemory<byte> ReadOnlyData => _pixels;
+        public VideoColorInfo? ColorInfo => null;
+        public int Stride => 8;
+        public void Dispose() { }
+    }
 }
