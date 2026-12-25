@@ -29,7 +29,7 @@ This backend targets `net10.0-android` and is only usable from an Android app. F
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `EnableHardwareZeroCopy` | `false` | Keep decoded frames as `AHardwareBuffer` and present them without a CPU copy. |
+| `EnableHardwareZeroCopy` | `true` | Keep decoded frames as `AHardwareBuffer` and present them without a CPU copy. Set `false` (or `LFM_ANDROID_ZERO_COPY=0`) to force CPU frames for diagnostics. |
 
 ## Design notes
 

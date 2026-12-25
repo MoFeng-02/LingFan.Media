@@ -16,9 +16,8 @@ public sealed class AndroidOptions
     /// 显示侧经 Vulkan AHB 导入 / Skia 直绘承接。桥接不可用时解码器自动回落 CPU 帧档，不影响播放。
     /// </summary>
     /// <remarks>
-    /// 默认关闭（CPU 帧档为能播默认）。也可不经此选项，用环境变量
-    /// <c>LFM_ANDROID_ZERO_COPY=1</c> 运行时开启（Android 调试构建可经
-    /// <c>adb shell setprop debug.mono.env "LFM_ANDROID_ZERO_COPY=1"</c> 注入）。
+    /// 默认开启（GPU 优先）；桥接不可用时由解码器回落 CPU 帧档。
+    /// 也可经环境变量 <c>LFM_ANDROID_ZERO_COPY=0</c> 显式关闭，供兼容性诊断使用。
     /// </remarks>
-    public bool EnableHardwareZeroCopy { get; set; }
+    public bool EnableHardwareZeroCopy { get; set; } = true;
 }

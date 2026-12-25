@@ -14,7 +14,7 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// <summary>
 /// 基于托管 <see cref="AndroidMediaCodec"/> 的视频解码器，双路径：
 /// <b>1) ByteBuffer + 灵活 YUV420（能播默认）</b>：经 <c>getOutputImage</c> 取标准化三平面走 CPU 提取；
-/// <b>2) GLES 桥接零拷贝（增强档，经 <see cref="AndroidVideoDecodePolicy.EnableHardwareZeroCopy"/> 启用）</b>：
+/// <b>2) GLES 桥接零拷贝（默认档，由会话 Options 控制）</b>：
 /// 解码器输出到 <see cref="AndroidAhbRgbaBridge"/> 的 SurfaceTexture，
 /// 驱动在 GPU 内把 YUV->RGB 渲进 RGBA AHardwareBuffer，Vulkan 渲染器以普通 RGBA 纹理采样上屏
 /// （规避 Adreno 对「YUV AHB + Vulkan YCbCr 采样」的兼容性缺陷）；
@@ -64,10 +64,10 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
     private int _cropLeft, _cropTop, _visibleWidth, _visibleHeight;
     private int _rotationDegrees; // 显示旋转（度，0/90/180/270），由输出格式 KEY_ROTATION 解析
 
-    // ByteBuffer + 灵活 YUV420 路径（能播默认）：经托管 Image.Plane CPU 提取产标准紧凑 I420；
+    // ByteBuffer + 灵活 YUV420 路径（兼容回退档）：经托管 Image.Plane CPU 提取产标准紧凑 I420；
     // 无 GPU 零拷贝依赖，无手写 P/Invoke。
 
-    // GLES 桥接零拷贝路径（增强档，经 AndroidVideoDecodePolicy.EnableHardwareZeroCopy 启用）：解码器把帧
+    // GLES 桥接零拷贝路径（默认档，由会话 Options.EnableHardwareZeroCopy 控制）：解码器把帧
     // 渲进 AndroidAhbRgbaBridge 的 SurfaceTexture，桥接在 GPU 内把 YUV->RGB 渲进 RGBA AHardwareBuffer；
     // 本解码器仅持有 Surface 与桥接引用，不引入任何图形 API 绑定（EGL/GLES 封装在 AndroidAhbRgbaBridge 内）。
     // 桥接不可用或开关未开时 _useAhbFrames=false，走 ByteBuffer CPU 路径（硬解 CPU 帧，配合渲染端 GPU 上载），
@@ -172,15 +172,16 @@ internal sealed partial class AndroidVideoDecoder : IVideoDecoder
         // CPU 回读即命中该缺口：Y/U 有效而 V 平面恒 约等于0，而色度平面为 0（非 128）正是画面整体
         // 泛绿的成因。GPU 零拷贝的正确形态是 SurfaceTexture/AHardwareBuffer->GL/Vulkan 采样，
         // 而非经 ImageReader 回读 CPU；该形态即本解码器的 GLES 桥接零拷贝路径（AndroidAhbRgbaBridge），
-        // 经 AndroidVideoDecodePolicy 启用，不可用时回退到本 ByteBuffer CPU 路径。
+        // 由会话 Options 启用，不可用时回退到本 ByteBuffer CPU 路径。
         //
         // 解码分档（见 AndroidVideoDecodePolicy）：
-        // 1) 硬解 + CPU 帧（能播档，默认）：OMX 硬件解码器 + ByteBuffer CPU 帧 + 渲染端 Skia 软渲。
-        //    OMX 走旧 OMX 框架（非 Codec2），无 c2 的 numClientBuffers 僵死；此为默认稳定路径。
-        // 2) 桥接零拷贝（增强档，EnableHardwareZeroCopy）：硬解 + GLES 桥接 -> RGBA AHB。
+        // 1) 硬解 + CPU 帧（兼容档）：OMX 硬件解码器 + ByteBuffer CPU 帧 + 渲染端 Skia 软渲。
+        //    OMX 走旧 OMX 框架（非 Codec2），无 c2 的 numClientBuffers 僵死。
+        // 2) 桥接零拷贝（默认档，Options.EnableHardwareZeroCopy）：硬解 + GLES 桥接 -> RGBA AHB。
         //    Vulkan YUV AHB 采样在 Adreno 上存在驱动兼容性缺陷（GLES 桥接 RGBA 路线为替代）。
         // 桥接不可用时回落 1) 硬解 + ByteBuffer（绝不 c2 软解 + ByteBuffer——那是 numClientBuffers 僵死档）。
-        bool zeroCopy = AndroidVideoDecodePolicy.EnableHardwareZeroCopy;
+        bool zeroCopy = _backend.Options.EnableHardwareZeroCopy
+            && !AndroidVideoDecodePolicy.IsEnvironmentOverrideEnabled;
         _useAhbFrames = zeroCopy && TryCreateAhbOutputSurface(frameW, frameH);
         // 零拷贝档也用硬解：c2 软解 + Surface 桥在输入正常喂入时仍会产帧停滞，
         // 硬解 + Surface 模式才是稳定路径（勿改用软解 + 桥接）。
