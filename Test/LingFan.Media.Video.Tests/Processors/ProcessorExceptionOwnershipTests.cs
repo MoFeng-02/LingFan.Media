@@ -77,10 +77,10 @@ public sealed class ProcessorExceptionOwnershipTests
     }
 
     /// <summary>
-    /// 升帧率的插帧回合返回上一帧副本，当前输入帧被该回合丢弃，须由处理器释放而不是留给调用方泄漏。
+    /// 升帧率的插帧回合保留真实输入供下次投递，不能提前释放。
     /// </summary>
     [Fact]
-    public void FrameRateConverter_UpscaleInterpolation_DisposesDroppedInput()
+    public void FrameRateConverter_UpscaleInterpolation_KeepsRealInputAlive()
     {
         var converter = new FrameRateConverter { TargetFrameRate = 60f };
         var first = FrameFactory.Create(2, 2, PixelFormat.BGRA32, (_, _) => [10, 0, 0, 255],
@@ -96,7 +96,7 @@ public sealed class ProcessorExceptionOwnershipTests
 
         interpolated.Should().NotBeNull();
         interpolated.Should().NotBeSameAs(second);
-        second.IsDisposed.Should().BeTrue("插帧回合丢弃的输入帧须由处理器释放");
+        second.IsDisposed.Should().BeFalse("真实输入将在后续调用投递，插帧回合不得提前释放");
         converter.Reset();
     }
 

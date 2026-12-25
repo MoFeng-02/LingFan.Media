@@ -42,7 +42,7 @@ public sealed class Deinterlacer : IVideoProcessor
         VideoFrame? result = null;
         try
         {
-            var srcSpan = src.Data.Span;
+            var srcSpan = src.ReadOnlyData.Span;
             dstRes = new SoftwareFrameResource(w, h, src.Format, w * h * bpp);
             var dstSpan = dstRes.Data.Span;
             int dstStride = w * bpp;
@@ -53,7 +53,8 @@ public sealed class Deinterlacer : IVideoProcessor
                 // Blend 为默认；Yadif 复用 Blend（可选增强）
                 BlendDeinterlace(srcSpan, srcStride, w, h, bpp, dstSpan, dstStride);
 
-            result = new VideoFrame(w, h, src.Format, dstRes, frame.Timestamp, frame.Duration, frame.KeyFrame);
+            result = new VideoFrame(w, h, src.Format, dstRes, frame.Timestamp, frame.Duration, frame.KeyFrame,
+                frame.ColorInfo ?? src.ColorInfo, frame.RotationDegrees);
             dstRes = null; // 所有权移交给结果帧
             frame.Dispose(); // 所有权转移
             return result;

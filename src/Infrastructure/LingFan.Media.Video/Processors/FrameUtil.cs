@@ -15,12 +15,12 @@ internal static class FrameUtil
     };
 
     /// <summary>
-    /// 判定帧是否为可软件处理的打包（packed）CPU 帧（BGRA32/RGBA32/RGB24）。
+    /// 判定帧是否为可软件处理的打包（packed）CPU 软件资源（BGRA32/RGBA32/RGB24，含借用视图）。
     /// 平面/半平面（YUV*/NV12/NV21）与 GPU 资源返回 false，交由调用方透传。
     /// </summary>
-    public static bool TryGetPackedSoftware(VideoFrame frame, out SoftwareFrameResource resource, out int bpp)
+    public static bool TryGetPackedSoftware(VideoFrame frame, out ISoftwareFrameResource resource, out int bpp)
     {
-        if (frame.Resource is SoftwareFrameResource s)
+        if (frame.Resource is ISoftwareFrameResource s)
         {
             int b = BytesPerPixel(s.Format);
             if (b > 0)

@@ -24,9 +24,10 @@ public sealed class FrameRateConverter : IVideoProcessor
     /// <summary>目标帧率（FPS，如 60）。仅用于判定升/降方向，实际转换比例固定 2:1（见类型 remarks）。</summary>
     public float TargetFrameRate { get; set; } = 60f;
 
-    // 上一帧副本（用于插帧/对齐）；最多保留一帧
+    // 上一帧副本及其下一次重复呈现时间；最多保留一帧。
     private VideoFrame? _held;
     private long _counter;
+    private TimeSpan _nextDuplicateTimestamp;
 
     /// <inheritdoc/>
     public void Reset() => ReleaseHeld();
@@ -75,8 +76,9 @@ public sealed class FrameRateConverter : IVideoProcessor
                 // 升帧率：插帧（重复上一帧副本）
                 if (_counter % 2 == 0 && _held != null)
                 {
-                    produced = CopyFrame(_held); // 转移副本所有权；_held 仍由本类持有
-                    frame.Dispose(); // 输入帧被本回合丢弃，所有权已归处理器
+                    produced = CopyFrame(_held, _nextDuplicateTimestamp); // 转移副本所有权；_held 仍由本类持有
+                    // 后续真实帧仍须保留到下一次调用，副本不能提前释放它。
+                    ReplaceHeld(frame);
                     return produced;
                 }
                 // 真实帧回合：转移当前帧，保留其副本供下次插帧
@@ -110,6 +112,7 @@ public sealed class FrameRateConverter : IVideoProcessor
         _held = null;
         previous?.Dispose();
         _held = CopyFrame(frame);
+        _nextDuplicateTimestamp = frame.Timestamp + TimeSpan.FromSeconds(1.0 / TargetFrameRate);
     }
 
     private void ReleaseHeld()
@@ -120,22 +123,24 @@ public sealed class FrameRateConverter : IVideoProcessor
         held?.Dispose();
     }
 
-    private static VideoFrame CopyFrame(VideoFrame src)
+    private static VideoFrame CopyFrame(VideoFrame src, TimeSpan? timestamp = null)
     {
-        if (src.Resource is not SoftwareFrameResource s)
+        if (src.Resource is not ISoftwareFrameResource s)
             // 防御：TryGetPackedSoftware 已保证为打包软件帧，理论不可达；若违反则显式抛错，
             // 避免返回 src 导致 _held 与下游持有同一帧 -> 双重 Dispose。
-            throw new InvalidOperationException("CopyFrame 期望打包软件帧（FrameUtil.TryGetPackedSoftware 已保证），但收到非 SoftwareFrameResource 资源。");
+            throw new InvalidOperationException("CopyFrame 期望打包软件帧（FrameUtil.TryGetPackedSoftware 已保证），但收到非 ISoftwareFrameResource 资源。");
         int bpp = FrameUtil.BytesPerPixel(s.Format);
         if (bpp == 0)
             // 防御：未知格式同样不可返回 src——否则 _held 与下游持有同一帧 -> 双重 Dispose。
             throw new InvalidOperationException($"CopyFrame 收到未知像素格式 {s.Format}（BytesPerPixel=0），无法复制帧。");
-        int len = s.Data.Length;
+        int len = s.ReadOnlyData.Length;
         var dst = new SoftwareFrameResource(s.Width, s.Height, s.Format, len);
         try
         {
-            s.Data.Span.CopyTo(dst.Data.Span);
-            return new VideoFrame(s.Width, s.Height, s.Format, dst, src.Timestamp, src.Duration, src.KeyFrame);
+            s.ReadOnlyData.Span.CopyTo(dst.Data.Span);
+            dst.Stride = s.Stride;
+            return new VideoFrame(s.Width, s.Height, s.Format, dst, timestamp ?? src.Timestamp, src.Duration, src.KeyFrame,
+                src.ColorInfo ?? s.ColorInfo, src.RotationDegrees);
         }
         catch
         {

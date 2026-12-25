@@ -46,7 +46,7 @@ public sealed class ColorSpaceConverter : IVideoProcessor
         VideoFrame? result = null;
         try
         {
-            var srcSpan = src.Data.Span;
+            var srcSpan = src.ReadOnlyData.Span;
             dstRes = new SoftwareFrameResource(w, h, TargetFormat, w * h * bpp);
             var dstSpan = dstRes.Data.Span;
             int dstStride = w * bpp;
@@ -68,7 +68,8 @@ public sealed class ColorSpaceConverter : IVideoProcessor
                 }
             }
 
-            result = new VideoFrame(w, h, TargetFormat, dstRes, frame.Timestamp, frame.Duration, frame.KeyFrame);
+            result = new VideoFrame(w, h, TargetFormat, dstRes, frame.Timestamp, frame.Duration, frame.KeyFrame,
+                frame.ColorInfo ?? src.ColorInfo, frame.RotationDegrees);
             dstRes = null; // 所有权移交给结果帧
             frame.Dispose(); // 所有权转移
             return result;
