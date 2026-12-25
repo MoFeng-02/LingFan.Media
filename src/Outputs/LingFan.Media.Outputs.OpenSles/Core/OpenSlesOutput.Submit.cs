@@ -16,7 +16,7 @@ internal sealed unsafe partial class OpenSlesOutput
     public void Submit(AudioFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ThrowIfSubmissionCanceled();
         // 惰性初始化（与 OpenAL/OHAudio 同契约）：解码器输出采样率/声道数可能首帧才回填，
         // OpenAsync 时刻未显式 Initialize；首个真实帧携带的参数即播放器创建参数。
         if (!_initialized)
@@ -60,48 +60,60 @@ internal sealed unsafe partial class OpenSlesOutput
 
         try
         {
-            // 背压：等待有空闲缓冲（最多 MaxInFlightBuffers 个在途）
-            _backpressure.Wait();
-
-            // 取一个空闲原生缓冲（无则分配；池中缓冲容量不足时按新帧长重新分配并立即释放旧分配，
-            // 否则按新帧长写入旧分配会造成原生堆越界写）
-            NativeBuffer buffer;
-            if (_freeBuffers.TryDequeue(out NativeBuffer pooled) && pooled.Capacity >= byteLength)
+            // 背压：按有限周期等待空闲缓冲，醒来先查暂停与释放状态再重试，避免暂停或设备停摆时无限阻塞。
+            while (true)
             {
-                buffer = pooled;
-            }
-            else
-            {
-                if (pooled.Ptr != IntPtr.Zero) Marshal.FreeHGlobal(pooled.Ptr);
-                buffer = new NativeBuffer(Marshal.AllocHGlobal(byteLength), byteLength);
+                ThrowIfSubmissionCanceled();
+                if (_backpressure.Wait(BackpressurePollIntervalMs))
+                    break;
             }
 
-            // 先入在途队列再交给原生：完成回调由 OpenSL ES 内部线程触发，可能在 Enqueue 返回前到达，
-            // 先入队可保证回调一定能取到对应的缓冲与采样数。
-            _inFlightBuffers.Enqueue(buffer);
-            _inFlightSamples.Enqueue(frame.FrameCount);
-            try
+            lock (_gate)
             {
-                // 拷贝 PCM（S16）到原生缓冲
-                var dst = new Span<byte>((void*)buffer.Ptr, byteLength);
-                pcm.CopyTo(dst);
+                try
+                {
+                    ThrowIfSubmissionCanceled();
+                }
+                catch
+                {
+                    _backpressure.Release();
+                    throw;
+                }
 
-                // 首帧锚点（一次性）：主时钟 = 锚点 PTS + 已消费采样数/采样率 = 当前「可闻」媒体时间。
-                // 用首帧 PTS 而非 0 作锚：音频管线不等 PTS 直接提交，可闻媒体时间从首帧 PTS 起算
-                // 才与实际听到的内容对齐。
-                Interlocked.CompareExchange(ref _anchorMediaTicks, frame.Timestamp.Ticks, long.MinValue);
+                // 取一个空闲原生缓冲（无则分配；池中缓冲容量不足时按新帧长重新分配并立即释放旧分配，
+                // 否则按新帧长写入旧分配会造成原生堆越界写）
+                NativeBuffer buffer;
+                if (_freeBuffers.TryDequeue(out NativeBuffer pooled) && pooled.Capacity >= byteLength)
+                {
+                    buffer = pooled;
+                }
+                else
+                {
+                    if (pooled.Ptr != IntPtr.Zero) Marshal.FreeHGlobal(pooled.Ptr);
+                    buffer = new NativeBuffer(Marshal.AllocHGlobal(byteLength), byteLength);
+                }
 
-                var enqueue = GetVTable<SLResult_EnqueueDelegate>(_bqItf, SLOT_BQ_Enqueue);
-                int ret = enqueue(_bqItf, buffer.Ptr, (uint)byteLength);
-                if (ret != SL_RESULT_SUCCESS)
-                    throw new InvalidOperationException($"BufferQueue Enqueue 失败，code={ret}。");
-            }
-            catch
-            {
-                // 原生未接手该缓冲：必须从在途队列移除后回池并归还背压，否则同一指针会同时留在
-                // 在途与空闲两处，后续被二次释放。
-                RollbackInFlight(buffer);
-                throw;
+                // 两个在途队列在 _gate 内成对入队，保证与完成回调、Flush 排空时的索引严格配对。
+                _inFlightBuffers.Enqueue(buffer);
+                _inFlightSamples.Enqueue(frame.FrameCount);
+                try
+                {
+                    var dst = new Span<byte>((void*)buffer.Ptr, byteLength);
+                    pcm.CopyTo(dst);
+
+                    // 首帧锚点（一次性）：用首帧媒体 PTS 而非 0 作锚，使主时钟与实际可闻内容对齐。
+                    Interlocked.CompareExchange(ref _anchorMediaTicks, frame.Timestamp.Ticks, long.MinValue);
+
+                    var enqueue = GetVTable<SLResult_EnqueueDelegate>(_bqItf, SLOT_BQ_Enqueue);
+                    int ret = enqueue(_bqItf, buffer.Ptr, (uint)byteLength);
+                    if (ret != SL_RESULT_SUCCESS)
+                        throw new InvalidOperationException($"BufferQueue Enqueue 失败，code={ret}。");
+                }
+                catch
+                {
+                    RollbackInFlight(buffer);
+                    throw;
+                }
             }
         }
         finally

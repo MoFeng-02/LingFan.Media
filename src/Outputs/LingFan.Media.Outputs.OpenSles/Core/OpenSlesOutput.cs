@@ -10,7 +10,7 @@ namespace LingFan.Media.Outputs.OpenSLES;
 /// </summary>
 /// <remarks>
 /// <para>职责：通过 Android NDK OpenSL ES API 直接播放 PCM 数据（libOpenSLES.so）。
-/// 作为 AAudio 的低版本回退（API &lt; 27 无 AAudio）。</para>
+/// 作为 AAudio 的低版本与兼容回退。</para>
 /// <para><b>异步策略</b>：</para>
 /// <list type="bullet">
 /// <item><see cref="InitializeAsync"/>：接口契约，同步执行引擎/混音/播放器创建后返回 <see cref="Task.CompletedTask"/>。
@@ -24,8 +24,8 @@ namespace LingFan.Media.Outputs.OpenSLES;
 /// <item><see cref="Dispose"/>：同步快速释放，Destroy 所有 NDK 对象。</item>
 /// <item><see cref="DisposeAsync"/>：接口契约，委托 <see cref="Dispose"/> + 返回 <see cref="ValueTask.CompletedTask"/>，非伪异步。</item>
 /// </list>
-/// <para><b>线程安全</b>：Submit 在音频管线线程调用；Pause/Resume/Flush 在控制线程调用，不可并发。
-/// 缓冲队列回调在 OpenSL ES 内部线程触发，通过 <see cref="SemaphoreSlim"/> 与缓冲池与 Submit 同步。</para>
+/// <para><b>线程安全</b>：Submit 的缓冲交接与 Pause/Resume/Flush/Dispose 通过 _gate 互斥；
+/// 背压等待按周期检查暂停与释放状态，避免设备停止消费时永久阻塞。</para>
 /// <para><b>所有权</b>：Submit 不接管帧所有权、不 Dispose 帧，调用方负责 Return 到 FramePool 或 Dispose。</para>
 /// <para><b>AOT 兼容</b>：sealed 类；NDK 互操作走 <c>LibraryImport</c> + 方法表 vtable 委托封送（<c>GetDelegateForFunctionPointer</c>），
 /// 零反射；IID 经 <c>NativeLibrary.TryGetExport</c> + <c>Marshal.ReadIntPtr</c> 取得，无动态代码。</para>
@@ -81,6 +81,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     // 深度须覆盖音频解码阶段的零提交窗口（解码输出轮询等待 + JNI 开销）与 CPU 调度抖动，
     // 避免周期性欠载。加深仅增加等量常驻内存与呈现延迟，对 A/V 同步无影响（视频按 master 呈现）。
     private const int MaxInFlightBuffers = 8;
+    private const int BackpressurePollIntervalMs = 100;
 
     // NDK 对象（SLObjectItf = void**，以 IntPtr 持有方法表指针）
     private IntPtr _engineObject;
@@ -94,6 +95,7 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     private readonly object _gate = new();
     private bool _initialized;
     private bool _disposed;
+    private volatile bool _paused;
     private int _sampleRate;
     private int _channels;
     private float _volume = 1.0f;
@@ -145,51 +147,49 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
     public void Pause()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_initialized || _playItf == IntPtr.Zero) return;
-        var setState = GetVTable<SLResult_UintDelegate>(_playItf, SLOT_Play_SetPlayState);
-        // PAUSED 保留播放头（STOPPED 会把 GetPosition 归零 -> 恢复后主时钟与媒体时间错位、画面冻结）。
-        setState(_playItf, SL_PLAYSTATE_PAUSED);
-        _clockRunning = false; // 暂停期间关闭时钟插值（记账值本身随回调停摆自然冻结）
+        lock (_gate)
+        {
+            _paused = true;
+            if (!_initialized || _playItf == IntPtr.Zero) return;
+            var setState = GetVTable<SLResult_UintDelegate>(_playItf, SLOT_Play_SetPlayState);
+            // PAUSED 保留播放头与在途缓冲，恢复后从未播缓冲继续播放。
+            int result = setState(_playItf, SL_PLAYSTATE_PAUSED);
+            if (result != SL_RESULT_SUCCESS)
+                throw new InvalidOperationException($"OpenSL ES Pause 失败，code={result}。");
+            _clockRunning = false; // 暂停期间关闭时钟插值（记账值本身随回调停摆自然冻结）
+        }
     }
 
     /// <inheritdoc/>
     public void Resume()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_initialized || _playItf == IntPtr.Zero) return;
-        var setState = GetVTable<SLResult_UintDelegate>(_playItf, SLOT_Play_SetPlayState);
-        setState(_playItf, SL_PLAYSTATE_PLAYING);
-        // 重新武装插值：步进锚点重置为当前时刻，避免恢复瞬间读到暂停期累积的陈旧流逝
-        // （封顶虽兜底 小于等于 一个缓冲，重置更精确）。
-        _clockRunning = true;
-        Volatile.Write(ref _lastStepQpc, System.Diagnostics.Stopwatch.GetTimestamp());
+        lock (_gate)
+        {
+            // 即使尚未惰性初始化也必须清除暂停标志，否则后续首帧 Submit 会被 _paused 永久拦截。
+            _paused = false;
+            if (!_initialized || _playItf == IntPtr.Zero) return;
+            var setState = GetVTable<SLResult_UintDelegate>(_playItf, SLOT_Play_SetPlayState);
+            int result = setState(_playItf, SL_PLAYSTATE_PLAYING);
+            if (result != SL_RESULT_SUCCESS)
+                throw new InvalidOperationException($"OpenSL ES Resume 失败，code={result}。");
+            // 重新武装插值：步进锚点重置为当前时刻，避免恢复瞬间读到暂停期累积的陈旧流逝。
+            _clockRunning = true;
+            Volatile.Write(ref _lastStepQpc, System.Diagnostics.Stopwatch.GetTimestamp());
+        }
     }
 
     /// <inheritdoc/>
     public void Flush()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_initialized || _bqItf == IntPtr.Zero) return;
-        // 全程持 _gate：Clear + 排空 + 背压释放必须与完成回调（持 _gate Release）互斥——
-        // 否则 CurrentCount 读取与回调 Release 并发可超发票数 -> 后续 Submit 撞
-        // SL_RESULT_BUFFER_INSUFFICIENT 丢帧 + consumed 缺计。
         lock (_gate)
         {
-            var clear = GetVTable<SLResult_VoidDelegate>(_bqItf, SLOT_BQ_Clear);
-            clear(_bqItf);
-            // 清空在途缓冲回到空闲池（被清缓冲未播完，不计入主时钟消费）
-            int drained = 0;
-            while (_inFlightBuffers.TryDequeue(out NativeBuffer buf))
-            {
-                _freeBuffers.Enqueue(buf);
-                drained++;
-            }
-            _inFlightSamples.Clear();
-            // 背压对账：按实际排空数释放（每个在途缓冲恰好对应一次获取），消除超发窗口。
-            if (drained > 0)
-                _backpressure.Release(drained);
-            // 主时钟记账归零（与 OHAudio/OpenAL 的 Flush 同口径）：锚点回哨兵使定位后首帧重新锚定，
-            // 消费数与插值状态一并复位——否则旧锚点+旧消费数让主时钟停在定位前位置（设备游标主钟模式音画错位）。
+            _paused = true;
+            if (!_initialized || _bqItf == IntPtr.Zero) return;
+            // 清队、在途回收与背压释放必须在同一 _gate 临界区内完成，避免与完成回调并发超发票数。
+            ClearQueueAndReleaseInFlightLocked();
+            // 主时钟记账归零：锚点回哨兵使定位后首帧重新锚定，消费数与插值状态一并复位。
             Interlocked.Exchange(ref _anchorMediaTicks, long.MinValue);
             Interlocked.Exchange(ref _framesConsumed, 0);
             _clockRunning = false;
@@ -197,5 +197,29 @@ internal sealed unsafe partial class OpenSlesOutput : IAudioOutput
             _lastBufferSamples = 0;
             _pacePrevStepQpc = 0; // 重置后首个间隔无前值，跳过（防 Flush 间隙被误计欠载）
         }
+    }
+
+    private void ThrowIfSubmissionCanceled()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_paused)
+            throw new OperationCanceledException("OpenSL ES 输出已暂停或停止。");
+    }
+
+    /// <summary>清空原生队列、回收在途缓冲并归还对应背压许可。调用方须持有 <c>_gate</c>。</summary>
+    private void ClearQueueAndReleaseInFlightLocked()
+    {
+        if (_bqItf != IntPtr.Zero)
+            GetVTable<SLResult_VoidDelegate>(_bqItf, SLOT_BQ_Clear)(_bqItf);
+
+        int drained = 0;
+        while (_inFlightBuffers.TryDequeue(out NativeBuffer buf))
+        {
+            _freeBuffers.Enqueue(buf);
+            drained++;
+        }
+        _inFlightSamples.Clear();
+        if (drained > 0)
+            _backpressure.Release(drained);
     }
 }
