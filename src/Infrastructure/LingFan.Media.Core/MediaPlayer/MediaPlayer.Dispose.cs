@@ -199,6 +199,14 @@ public sealed partial class MediaPlayer
 
     private void Step_DisposeRenderer()
     {
+        // 视频线程仍可能进入迟到的 Present；与解码器/音频输出同样采用静止守卫。
+        // 超时宁可保留渲染器，也不能让 Detach/Dispose 与原生呈现并发。
+        if (!VideoConsumersQuiescent)
+        {
+            _logger.LogError("视频管线线程未退出，跳过解绑和释放渲染器（有意保留，避免与在途 Present 竞态）");
+            return;
+        }
+
         // 渲染器归本会话所有（工厂每次 Create 返回新实例），释放时 Detach 解绑会话资源再 Dispose。
         IVideoRenderer? renderer;
         lock (_stateLock)

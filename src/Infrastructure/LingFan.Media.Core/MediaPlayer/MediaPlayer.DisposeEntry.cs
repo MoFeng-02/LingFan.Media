@@ -263,8 +263,15 @@ public sealed partial class MediaPlayer
                 }
 
                 // 渲染器归本会话所有：Detach 解绑后 Dispose。
-                try { _videoRenderer?.Detach(); } catch { }
-                try { _videoRenderer?.Dispose(); } catch { }
+                if (VideoConsumersQuiescent)
+                {
+                    try { _videoRenderer?.Detach(); } catch { }
+                    try { _videoRenderer?.Dispose(); } catch { }
+                }
+                else
+                {
+                    _logger.LogError("视频管线线程未退出，跳过解绑和释放渲染器（有意保留）");
+                }
 
                 if (ReaderQuiescent)
                 {
