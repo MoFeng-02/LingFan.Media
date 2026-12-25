@@ -51,6 +51,8 @@ internal static partial class Program
         bool verbose = args.Contains("-v") || args.Contains("--verbose");
         bool useHw = args.Contains("--hw");
         bool gpuRetain = args.Contains("--gpu-retain");
+        bool gpuCopy = args.Contains("--gpu-copy");
+        string? evidenceDir = ParseOption(args, "--evidence-dir");
         string? file = ParseOption(args, "--file") ?? ResolveDefaultMedia();
 
         Console.WriteLine("=== LingFan.Media FFmpeg 后端最小播放验证（生产链路） ===");
@@ -159,6 +161,11 @@ internal static partial class Program
         // --gpu-retain：GPU 帧所有权验收（回调内 TryClone 跨回调零拷贝持有，探针共享底座实现）。
         GpuRetainChecker? retainChecker = gpuRetain ? new GpuRetainChecker(player) : null;
 
+        // --gpu-copy：GPU 帧独立副本验收（回调内 TryCopy，比较原始像素并在原帧归还后复验）。
+        GpuCopyChecker? copyChecker = gpuCopy ? new GpuCopyChecker(player, evidenceDir) : null;
+
+        bool copyOk = true;
+
         // ---- 视频观测量 ----
         long videoFrames = 0;          // 累计交付（呈现）帧数
         long gpuZeroCopyFrames = 0;    // 其中 GPU 纹理（零拷贝）帧数
@@ -256,6 +263,7 @@ internal static partial class Program
             Console.WriteLine();
 
             retainChecker?.PrintReport();
+            copyOk = copyChecker?.PrintReport() ?? true;
         }
         catch (Exception ex)
         {
@@ -267,12 +275,13 @@ internal static partial class Program
         finally
         {
             retainChecker?.Dispose();
+            copyChecker?.Dispose();
             await player.DisposeAsync();
             await Task.Delay(500);
         }
 
         Console.WriteLine("=== 诊断完成。把以上输出整段贴回即可定位。 ===");
-        return 0;
+        return copyOk ? 0 : 1;
     }
 
 }
