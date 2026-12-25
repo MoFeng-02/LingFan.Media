@@ -97,7 +97,7 @@ public sealed partial class AudioPipeline
     }
 
     /// <summary>
-    /// 整批提交解码帧。先逐帧做变换链 + 主时钟 + 数据事件（逐帧语义，批量化只折叠输出往返），
+    /// 整批提交解码帧。先逐帧做变换链，再对实际输出更新主时钟并通知观察者，
     /// 再一次性交给输出（支持 <see cref="IBatchAudioSubmit"/> 时折叠为单次 STA 往返，否则退回逐帧 Submit）。
     /// 帧所有权始终在本方法（pipeline 线程）内归还到池，绝不跨线程归还（帧壳与重置回调非线程安全）。
     /// </summary>
@@ -111,40 +111,34 @@ public sealed partial class AudioPipeline
         List<AudioFrame>? toOutput = null;
         bool stretchActive = false;
         int consumed = 0;
-        // 拉伸展开账本：stretched 持已产出的拉伸输出，handedOff 计所有权已移交 Process 的原始帧数。
-        // 两者须在 finally 可见：展开中途异常时只归还本方法仍持有的原始帧，并释放已产出的拉伸输出。
+        // prepared 只收本方法仍持有所有权的帧：变换按契约在调用时接管并释放旧输入，返回值才归本方法持有。
+        // 因此任一时刻每个输入槽最多只有一帧归本方法所有，绝不会把已释放的中间帧重复入表。
         List<AudioFrame>? stretched = null;
         int handedOff = 0;
         try
         {
-            // 预处理：变换链 + 主时钟 + 数据事件（逐帧执行，不随批量化改变语义）
+            // 预处理只完成变换链；主时钟与数据事件在确认实际输出帧后逐帧执行。
             foreach (var frame in batch)
             {
                 consumed++;
-                var f = frame;
+                AudioFrame? current = frame;
                 if (_transforms != null)
                 {
                     foreach (var transform in _transforms)
                     {
-                        f = transform(f);
-                        if (f == null)
+                        // 调用瞬间输入所有权即移交变换（无论返回新帧、null 或抛异常，输入都由变换释放）；
+                        // 先把 current 置空，异常路径便不会把已移交的输入再归还一次。
+                        var input = current!;
+                        current = null;
+                        current = transform(input);
+                        if (current == null)
                         {
                             _logger.LogWarning("音频变换链丢弃帧（返回 null），跳过提交");
-                            goto nextFrame; // 变换已 Dispose 输入帧，不归还
+                            goto nextFrame;
                         }
                     }
                 }
-
-                _synchronizer.OnAudioFrameSubmitted(f);
-                if (observer is not null)
-                {
-                    foreach (Action<AudioFrame> handler in observer.GetInvocationList())
-                    {
-                        try { handler(f); }
-                        catch (Exception ex) { _logger.LogWarning(ex, "AudioDataAvailable 订阅者异常已隔离"); }
-                    }
-                }
-                prepared.Add(f);
+                prepared.Add(current!);
             nextFrame: ;
             }
 
@@ -170,6 +164,12 @@ public sealed partial class AudioPipeline
             else
             {
                 toOutput = prepared;
+            }
+
+            foreach (var f in toOutput)
+            {
+                _synchronizer.OnAudioFrameSubmitted(f);
+                NotifyAudioObservers(f, observer);
             }
 
             if (_output is IBatchAudioSubmit batched)
@@ -202,8 +202,8 @@ public sealed partial class AudioPipeline
             }
             else
             {
-                // 展开完成前中断：只归还所有权未移交的原始帧（已移交的由 Process 释放，再归还会壳复活）；
-                // 已产出的拉伸输出归本方法，同样必须释放。
+                // 未产出最终 toOutput 即中断：前 handedOff 个 prepared 已移交 Process 释放；
+                // 其余 prepared 与尚未开始变换的原始 batch[i] 仍归本方法归还，各恰好归还一次。
                 for (int i = handedOff; i < prepared.Count; i++)
                     ReturnFrame(prepared[i]);
                 for (int i = consumed; i < batch.Count; i++)
@@ -212,6 +212,16 @@ public sealed partial class AudioPipeline
                     foreach (var f in stretched)
                         f.Dispose();
             }
+        }
+    }
+
+    private void NotifyAudioObservers(AudioFrame frame, Action<AudioFrame>? observer)
+    {
+        if (observer is null) return;
+        foreach (Action<AudioFrame> handler in observer.GetInvocationList())
+        {
+            try { handler(frame); }
+            catch (Exception ex) { _logger.LogWarning(ex, "AudioDataAvailable 订阅者异常已隔离"); }
         }
     }
 
