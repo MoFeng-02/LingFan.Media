@@ -63,22 +63,25 @@ public sealed partial class FallbackMediaPlayer
     {
         var key = source.Identifier;
 
-        // 换源重新打开：先彻底释放上一次选定的后端，避免原生资源泄漏（违反 NativeCallGate 协议）与事件双发。
-        IMediaPlayer? prev;
+        // 换源先退休旧会话，等待其已进入的公共操作完成，再销毁旧后端。
+        ActiveOperations? previous;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            prev = _active;
-            if (prev is not null)
+            previous = _activeOperations;
+            if (previous is not null)
             {
-                DetachEventsFrom(prev);
+                DetachEventsFrom(previous.Player);
                 _active = null;
+                _activeOperations = null;
+                previous.Retire();
             }
         }
-        if (prev is not null)
+        if (previous is not null)
         {
-            try { await prev.DisposeAsync().ConfigureAwait(false); }   // 委托 Core 走 NativeCallGate 兜底
-            catch { /* 吞掉清理异常，避免掩盖本次 Open 意图 */ }
+            await previous.Drained.ConfigureAwait(false);
+            try { await previous.Player.DisposeAsync().ConfigureAwait(false); }
+            catch { /* 清理异常不掩盖本次打开意图 */ }
         }
         ObjectDisposedException.ThrowIf(IsDisposed, this);
 
@@ -185,6 +188,7 @@ public sealed partial class FallbackMediaPlayer
                         ApplyLocalSettings(inner);
                         AttachEvents(inner);
                         _active = inner;
+                        _activeOperations = new ActiveOperations(inner);
                         _openFailure = null;
                     }
                     catch (Exception ex)

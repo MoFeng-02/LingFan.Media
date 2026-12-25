@@ -65,6 +65,11 @@ internal sealed class ControllableMediaPlayer : IMediaPlayer
     private readonly TaskCompletionSource _openStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _openGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly bool _gated;
+    private readonly object _gate = new();
+    private readonly TaskCompletionSource _playStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _playGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _seekStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _seekGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Exception? _openFailure;
     private MediaState _state = MediaState.Idle;
     private float _volume = 1f;
@@ -132,9 +137,26 @@ internal sealed class ControllableMediaPlayer : IMediaPlayer
         _state = MediaState.Playing;
     }
 
+    public bool GatePlayEntry { get; init; }
+
+    public Task PlayStarted => _playStarted.Task;
+
+    public void ReleasePlay() => _playGate.TrySetResult();
+
+    public bool GateSeekCompletion { get; init; }
+
+    public Task SeekStarted => _seekStarted.Task;
+
+    public void ReleaseSeek() => _seekGate.TrySetResult();
+
     public Task PlayAsync()
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (!GatePlayEntry) return Task.CompletedTask;
+        _playStarted.TrySetResult();
+        _playGate.Task.GetAwaiter().GetResult();
+        lock (_gate)
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
         return Task.CompletedTask;
     }
 
@@ -142,7 +164,13 @@ internal sealed class ControllableMediaPlayer : IMediaPlayer
 
     public Task StopAsync(CancellationToken ct = default) => Task.CompletedTask;
 
-    public Task SeekAsync(TimeSpan position, CancellationToken ct = default) => Task.CompletedTask;
+    public Task SeekAsync(TimeSpan position, CancellationToken ct = default)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (!GateSeekCompletion) return Task.CompletedTask;
+        _seekStarted.TrySetResult();
+        return _seekGate.Task.WaitAsync(ct);
+    }
 
     public event EventHandler<MediaStateChangedEventArgs> StateChanged = delegate { };
 
@@ -156,6 +184,8 @@ internal sealed class ControllableMediaPlayer : IMediaPlayer
 
     public event Action<VideoFrame>? VideoFrameAvailable;
 
+    public void RaisePositionChanged(TimeSpan position) => PositionChanged(this, position);
+
     public void RaiseStateChanged(MediaState oldState, MediaState newState)
         => StateChanged(this, new MediaStateChangedEventArgs(oldState, newState));
 
@@ -165,14 +195,20 @@ internal sealed class ControllableMediaPlayer : IMediaPlayer
 
     public void Dispose()
     {
-        DisposeCount++;
-        _state = MediaState.Stopped;
+        lock (_gate)
+        {
+            DisposeCount++;
+            _state = MediaState.Stopped;
+        }
     }
 
     public ValueTask DisposeAsync()
     {
-        DisposeAsyncCount++;
-        _state = MediaState.Stopped;
+        lock (_gate)
+        {
+            DisposeAsyncCount++;
+            _state = MediaState.Stopped;
+        }
         return ValueTask.CompletedTask;
     }
 }

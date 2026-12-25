@@ -27,6 +27,8 @@ public sealed partial class FallbackMediaPlayer : IMediaPlayer
     private readonly SemaphoreSlim _openLock = new(1, 1);
 
     private IMediaPlayer? _active;
+    private ActiveOperations? _activeOperations;
+    private long _sessionGeneration;
     private bool _disposed;
 
     // 已进入 OpenAsync 且尚未退出的调用数；DisposeAsync 等其归零，确保在途候选全部收尾。
@@ -131,53 +133,62 @@ public sealed partial class FallbackMediaPlayer : IMediaPlayer
     }
 
     /// <inheritdoc />
-    public Task PlayAsync()
-    {
-        IMediaPlayer? active;
-        lock (_gate)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            active = _active;
-        }
-        return active?.PlayAsync()
-               ?? throw new InvalidOperationException("尚未打开媒体源，不允许播放（须先成功调用 OpenAsync）。");
-    }
+    public Task PlayAsync() => InvokeActiveAsync(
+        active => active.PlayAsync(),
+        "尚未打开媒体源，不允许播放（须先成功调用 OpenAsync）。");
 
     /// <inheritdoc />
-    public Task PauseAsync()
-    {
-        IMediaPlayer? active;
-        lock (_gate)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            active = _active;
-        }
-        return active?.PauseAsync() ?? Task.CompletedTask;
-    }
+    public Task PauseAsync() => InvokeActiveAsync(
+        active => active.PauseAsync(),
+        "尚未打开媒体源，不允许暂停。", allowMissing: true);
 
     /// <inheritdoc />
-    public Task StopAsync(CancellationToken ct = default)
-    {
-        IMediaPlayer? active;
-        lock (_gate)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            active = _active;
-        }
-        return active?.StopAsync(ct) ?? Task.CompletedTask;
-    }
+    public Task StopAsync(CancellationToken ct = default) => InvokeActiveAsync(
+        active => active.StopAsync(ct),
+        "尚未打开媒体源，不允许停止。", allowMissing: true, ct);
 
     /// <inheritdoc />
-    public Task SeekAsync(TimeSpan position, CancellationToken ct = default)
+    public Task SeekAsync(TimeSpan position, CancellationToken ct = default) => InvokeActiveAsync(
+        active => active.SeekAsync(position, ct),
+        "尚未打开媒体源，不允许定位（须先成功调用 OpenAsync）。", ct: ct);
+
+    /// <summary>
+    /// 后端调用进入时登记到当前会话，任务完成后注销。换源或释放等待对应会话的在途调用归零，
+    /// 不在状态锁内等待，也不占用打开串行锁等待用户 I/O。
+    /// </summary>
+    private Task InvokeActiveAsync(
+        Func<IMediaPlayer, Task> action, string missingMessage,
+        bool allowMissing = false, CancellationToken ct = default)
     {
-        IMediaPlayer? active;
+        ct.ThrowIfCancellationRequested();
+        ActiveOperations operations;
+        Task task;
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            active = _active;
+            if (_activeOperations is null || !_activeOperations.TryEnter())
+            {
+                if (allowMissing) return Task.CompletedTask;
+                throw new InvalidOperationException(missingMessage);
+            }
+            operations = _activeOperations;
+            try
+            {
+                task = action(operations.Player);
+            }
+            catch
+            {
+                operations.Exit();
+                throw;
+            }
         }
-        return active?.SeekAsync(position, ct)
-               ?? throw new InvalidOperationException("尚未打开媒体源，不允许定位（须先成功调用 OpenAsync）。");
+        return AwaitActiveOperationAsync(task, operations);
+    }
+
+    private static async Task AwaitActiveOperationAsync(Task task, ActiveOperations operations)
+    {
+        try { await task.ConfigureAwait(false); }
+        finally { operations.Exit(); }
     }
 
     /// <inheritdoc />
@@ -204,8 +215,16 @@ public sealed partial class FallbackMediaPlayer : IMediaPlayer
         inner.ErrorOccurred += OnErrorOccurred;
         inner.PositionChanged += OnPositionChanged;
         inner.SubtitleReceived += OnSubtitleReceived;
-        inner.AudioDataAvailable += OnAudioDataAvailable;
-        inner.VideoFrameAvailable += OnVideoFrameAvailable;
+        // 帧事件没有 sender；处理器闭包绑定活动实例，解除绑定时随包装器一并移除。
+        _sessionGeneration++;
+        var audioForwarder = new FrameEventForwarder<AudioFrame>(inner, this, DispatchAudio,
+            owner => owner._audioForwarder, _sessionGeneration);
+        var videoForwarder = new FrameEventForwarder<VideoFrame>(inner, this, DispatchVideo,
+            owner => owner._videoForwarder, _sessionGeneration);
+        _audioForwarder = audioForwarder;
+        _videoForwarder = videoForwarder;
+        inner.AudioDataAvailable += audioForwarder.Handle;
+        inner.VideoFrameAvailable += videoForwarder.Handle;
     }
 
     private void DetachEventsFrom(IMediaPlayer inner)
@@ -214,8 +233,19 @@ public sealed partial class FallbackMediaPlayer : IMediaPlayer
         inner.ErrorOccurred -= OnErrorOccurred;
         inner.PositionChanged -= OnPositionChanged;
         inner.SubtitleReceived -= OnSubtitleReceived;
-        inner.AudioDataAvailable -= OnAudioDataAvailable;
-        inner.VideoFrameAvailable -= OnVideoFrameAvailable;
+        if (_audioForwarder is not null)
+        {
+            inner.AudioDataAvailable -= _audioForwarder.Handle;
+            _audioForwarder.Invalidate();
+        }
+        if (_videoForwarder is not null)
+        {
+            inner.VideoFrameAvailable -= _videoForwarder.Handle;
+            _videoForwarder.Invalidate();
+        }
+        _audioForwarder = null;
+        _videoForwarder = null;
+        _sessionGeneration++;
     }
 
     // 事件 sender 统一为包装层自身（this）：消费方持有的 IMediaPlayer 即本实例，
@@ -224,77 +254,155 @@ public sealed partial class FallbackMediaPlayer : IMediaPlayer
     // 逐订阅者隔离，后续订阅者仍收到事件。
     private void OnStateChanged(object? sender, MediaStateChangedEventArgs e)
     {
+        if (!IsCurrentSender(sender)) return;
         foreach (EventHandler<MediaStateChangedEventArgs> handler in StateChanged.GetInvocationList())
+            InvokeSubscriber(() => handler(this, e), "StateChanged");
+    }
+
+    private void OnErrorOccurred(object? sender, MediaErrorEventArgs e)
+    {
+        if (!IsCurrentSender(sender)) return;
+        foreach (EventHandler<MediaErrorEventArgs> handler in ErrorOccurred.GetInvocationList())
+            InvokeSubscriber(() => handler(this, e), "ErrorOccurred");
+    }
+
+    private void OnPositionChanged(object? sender, TimeSpan e)
+    {
+        if (!IsCurrentSender(sender)) return;
+        foreach (EventHandler<TimeSpan> handler in PositionChanged.GetInvocationList())
+            InvokeSubscriber(() => handler(this, e), "PositionChanged");
+    }
+
+    private void OnSubtitleReceived(object? sender, SubtitleFrame? e)
+    {
+        if (!IsCurrentSender(sender)) return;
+        foreach (EventHandler<SubtitleFrame?> handler in SubtitleReceived.GetInvocationList())
+            InvokeSubscriber(() => handler(this, e), "SubtitleReceived");
+    }
+
+    private void DispatchAudio(IMediaPlayer source, AudioFrame f)
+    {
+        if (!IsCurrentSender(source)) return;
+        foreach (Action<AudioFrame> handler in (AudioDataAvailable ?? delegate { }).GetInvocationList())
+            InvokeSubscriber(() => handler(f), "AudioDataAvailable");
+    }
+
+    private void DispatchVideo(IMediaPlayer source, VideoFrame f)
+    {
+        if (!IsCurrentSender(source)) return;
+        foreach (Action<VideoFrame> handler in (VideoFrameAvailable ?? delegate { }).GetInvocationList())
+            InvokeSubscriber(() => handler(f), "VideoFrameAvailable");
+    }
+
+    private bool IsCurrentSender(object? sender)
+    {
+        lock (_gate)
+            return sender is not null && ReferenceEquals(sender, _active);
+    }
+
+    private void InvokeSubscriber(Action action, string eventName)
+    {
+        try { action(); }
+        catch (Exception ex)
         {
-            try
-            {
-                handler(this, e);
-            }
-            catch (Exception ex)
-            {
-                _logger?.LogWarning(ex, "StateChanged 订阅者异常已隔离（{Old} -> {New}）", e.OldState, e.NewState);
-            }
+            _logger?.LogWarning(ex, "{Event} 订阅者异常已隔离", eventName);
         }
     }
-    private void OnErrorOccurred(object? sender, MediaErrorEventArgs e) => ErrorOccurred(this, e);
-    private void OnPositionChanged(object? sender, TimeSpan e) => PositionChanged(this, e);
-    private void OnSubtitleReceived(object? sender, SubtitleFrame? e) => SubtitleReceived(this, e);
-    private void OnAudioDataAvailable(AudioFrame f) => AudioDataAvailable?.Invoke(f);
-    private void OnVideoFrameAvailable(VideoFrame f) => VideoFrameAvailable?.Invoke(f);
+
+    private FrameEventForwarder<AudioFrame>? _audioForwarder;
+    private FrameEventForwarder<VideoFrame>? _videoForwarder;
+
+    private sealed class FrameEventForwarder<T>(
+        IMediaPlayer source, FallbackMediaPlayer owner, Action<IMediaPlayer, T> dispatch,
+        Func<FallbackMediaPlayer, object?> currentForwarder, long generation)
+    {
+        private int _invalidated;
+
+        public void Handle(T frame)
+        {
+            if (Volatile.Read(ref _invalidated) != 0 || !IsCurrent()) return;
+            if (Volatile.Read(ref _invalidated) == 0)
+                dispatch(source, frame);
+        }
+
+        public void Invalidate() => Volatile.Write(ref _invalidated, 1);
+
+        private bool IsCurrent()
+        {
+            lock (owner._gate)
+                return Volatile.Read(ref owner._sessionGeneration) == generation
+                    && ReferenceEquals(currentForwarder(owner), this);
+        }
+    }
 
     /// <inheritdoc />
     public void Dispose()
     {
         var (active, _) = BeginDispose();
-        if (active is not null)
-        {
-            try { active.Dispose(); }
-            catch { /* NativeCallGate 兜底 */ }
-        }
+        if (active is null) return;
+        if (active.Drained.IsCompleted)
+            DisposeActive(active.Player);
+        else
+            _ = DisposeActiveAfterOperationsAsync(active);
+    }
+
+    private static async Task DisposeActiveAfterOperationsAsync(ActiveOperations active)
+    {
+        await active.Drained.ConfigureAwait(false);
+        DisposeActive(active.Player);
+    }
+
+    private static void DisposeActive(IMediaPlayer active)
+    {
+        try { active.Dispose(); }
+        catch { /* 后端清理兜底 */ }
     }
 
     /// <inheritdoc />
     public ValueTask DisposeAsync()
     {
         var (active, drain) = BeginDispose();
-        ValueTask activeDispose = ValueTask.CompletedTask;
-        if (active is not null)
-        {
-            try { activeDispose = active.DisposeAsync(); }
-            catch { /* NativeCallGate 兜底 */ }
-        }
-        if (drain is null)
-            return activeDispose;
-        return AwaitDisposeAndDrainAsync(activeDispose, drain);
+        if (active is null && drain is null)
+            return ValueTask.CompletedTask;
+        return DisposeAndDrainAsync(active, drain);
     }
 
-    private static async ValueTask AwaitDisposeAndDrainAsync(ValueTask activeDispose, Task drain)
+    private async ValueTask DisposeAndDrainAsync(ActiveOperations? active, Task? drain)
     {
         try
         {
-            await activeDispose.ConfigureAwait(false);
+            if (active is not null)
+            {
+                await active.Drained.ConfigureAwait(false);
+                try { await active.Player.DisposeAsync().ConfigureAwait(false); }
+                catch { /* 后端清理兜底 */ }
+            }
         }
         finally
         {
-            // 在途 Open 完成后自行释放候选并退出；等待它归零，保证返回时没有仍会写回状态的打开路径。
-            try { await drain.ConfigureAwait(false); }
-            catch { }
+            if (drain is not null)
+            {
+                try { await drain.ConfigureAwait(false); }
+                catch { }
+            }
         }
     }
 
     /// <summary>
     /// 置位释放标志并摘下当前活动后端与在途 Open 收尾任务；之后不再有新的 Open 进入。
     /// </summary>
-    private (IMediaPlayer? Active, Task? Drain) BeginDispose()
+    private (ActiveOperations? Active, Task? Drain) BeginDispose()
     {
         lock (_gate)
         {
             Volatile.Write(ref _disposed, true);
-            var active = _active;
+            var active = _activeOperations;
             if (active is not null)
             {
-                DetachEventsFrom(active);
+                DetachEventsFrom(active.Player);
                 _active = null;
+                _activeOperations = null;
+                active.Retire();
             }
             Task? drain = null;
             if (_inFlightOpens > 0)
