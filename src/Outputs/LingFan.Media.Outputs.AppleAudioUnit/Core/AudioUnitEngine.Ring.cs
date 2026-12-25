@@ -23,10 +23,13 @@ public sealed unsafe partial class AudioUnitEngine
     private int _count;
 
     /// <summary>提交音频帧：软件增益后写入环形缓冲（满时阻塞背压，2 秒超时）。同步边界（原生调用）；不接管帧所有权。</summary>
+    /// <param name="frame">待提交的音频帧。</param>
+    /// <exception cref="OperationCanceledException">输出已暂停、正在清空或已释放，提交被取消。</exception>
     public void Submit(AudioFrame frame)
     {
         ArgumentNullException.ThrowIfNull(frame);
         ObjectDisposedException.ThrowIf(_disposed, this);
+        ThrowIfSubmissionCanceled();
         // 惰性初始化（与 OpenAL/OHAudio 同契约）：解码器输出采样率/声道数可能首帧才回填，
         // OpenAsync 时刻未显式 Initialize；首个真实帧携带的参数即设备打开参数。
         if (_readyForInit && !_initialized)
@@ -97,12 +100,14 @@ public sealed unsafe partial class AudioUnitEngine
         int offset = 0;
         lock (_gate)
         {
+            ThrowIfSubmissionCanceled();
             while (offset < src.Length)
             {
                 while (_count == _ring.Length)
                 {
                     if (!Monitor.Wait(_gate, SubmitTimeoutMs))
                         throw new TimeoutException($"{_displayName} 输出缓冲写入超时（2 秒内渲染回调未释放空间）。");
+                    ThrowIfSubmissionCanceled();
                     ObjectDisposedException.ThrowIf(_disposed, this);
                 }
 
@@ -119,6 +124,13 @@ public sealed unsafe partial class AudioUnitEngine
         }
         // 起播预填充：首段真实 PCM 达标即自动 Start（幂等；非 preroll 期空转）
         TryStartPreroll();
+    }
+
+    /// <summary>把控制线程触发的暂停或停止转换为音频管线的正常取消。</summary>
+    private void ThrowIfSubmissionCanceled()
+    {
+        if (_paused)
+            throw new OperationCanceledException("音频输出已暂停或停止。");
     }
 
     /// <summary>渲染回调（CoreAudio 实时线程）：从环形缓冲拉取 PCM，不足补零静音。</summary>

@@ -58,6 +58,7 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
     private bool _readyForInit; // 外层 InitializeAsync 已完成
     private bool _initialized;
     private bool _disposed;
+    private volatile bool _paused;
     private int _sampleRate;
     private int _channels;
     private int _bytesPerFrame;
@@ -179,6 +180,11 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
     public void Pause()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_gate)
+        {
+            _paused = true;
+            Monitor.PulseAll(_gate);
+        }
         if (!_initialized || _audioUnit == IntPtr.Zero) return;
         _ = AppleRuntime.AudioOutputUnitStop(_audioUnit);
     }
@@ -187,6 +193,7 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
     public void Resume()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_gate) _paused = false;
         if (!_initialized || _audioUnit == IntPtr.Zero) return;
         _ = AppleRuntime.AudioOutputUnitStart(_audioUnit);
     }
@@ -195,6 +202,11 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
     public void Flush()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_gate)
+        {
+            _paused = true;
+            Monitor.PulseAll(_gate);
+        }
         if (!_initialized) return;
         lock (_gate)
         {
@@ -224,6 +236,7 @@ public sealed unsafe partial class AudioUnitEngine : IDisposable
         lock (_gate)
         {
             _disposed = true;
+            _paused = true;
             Monitor.PulseAll(_gate); // 唤醒阻塞中的 Submit（其检测 _disposed 后抛 ObjectDisposedException）
         }
 

@@ -30,6 +30,7 @@ public sealed partial class AudioUnitEngine
     public ValueTask BeginStreaming(CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_gate) _paused = false;
         if (!_initialized || _audioUnit == IntPtr.Zero) return ValueTask.CompletedTask;
         _prerollStarted = false;
         _prerollPending = true;
