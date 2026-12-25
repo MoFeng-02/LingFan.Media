@@ -202,6 +202,42 @@ namespace LingFan.Media.Playback.Tests.Fallback
             BackendGrouping.NameOf(new object()).Should().Be("Object");
         }
 
+        /// <summary>真实 FFmpeg 工厂命名应归一到同一个后端名，并与其解封装器成组。</summary>
+        [Fact]
+        public void Group_RealStyleFFmpegNames_PairsDemuxerWithVideoDecoder()
+        {
+            var demuxer = new FFmpegDemuxerFactory();
+            var video = new VideoFakes.FFmpegVideoDecoderFactory();
+
+            var groups = BackendGrouping.Group([demuxer], [video], [], []);
+
+            groups.Should().ContainSingle();
+            groups[0].Name.Should().Be("FFmpeg");
+            groups[0].Demuxer.Should().BeSameAs(demuxer);
+            groups[0].VideoDecoder.Should().BeSameAs(video);
+        }
+
+        /// <summary>MediaFoundation 短实现名应归一到公开后端名，且不跨后端错配。</summary>
+        [Fact]
+        public void Group_RealStyleMfNames_UsesPublicBackendName()
+        {
+            var mfDemuxer = new MFDemuxerFactory();
+            var mfVideo = new VideoFakes.MFVideoDecoderFactory();
+            var ffmpegDemuxer = new FFmpegDemuxerFactory();
+            var ffmpegVideo = new VideoFakes.FFmpegVideoDecoderFactory();
+
+            var groups = BackendGrouping.Group(
+                [mfDemuxer, ffmpegDemuxer],
+                [mfVideo, ffmpegVideo],
+                [],
+                []);
+
+            groups.Select(g => g.Name).Should().Equal("MediaFoundation", "FFmpeg");
+            groups[0].VideoDecoder.Should().BeSameAs(mfVideo);
+            groups[1].VideoDecoder.Should().BeSameAs(ffmpegVideo);
+            BackendGrouping.IndexOfName(groups, "MediaFoundation").Should().Be(0);
+        }
+
         /// <summary>扁平名字的替身：只验证 Factory 后缀剥离。</summary>
         private sealed class PlainFactory
         {
