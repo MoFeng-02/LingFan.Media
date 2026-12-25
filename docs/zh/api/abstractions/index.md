@@ -71,7 +71,7 @@ generator: "scripts/gen-api.mjs"
 | [`IMediaStream`](/zh/api/abstractions/interfaces-source-imediastream) | interface | 媒体数据流接口。 |
 | [`IMediaStreamFactory`](/zh/api/abstractions/interfaces-source-imediastreamfactory) | interface | 媒体流工厂接口。 |
 | [`IPausableDemuxer`](/zh/api/abstractions/interfaces-demuxer-ipausabledemuxer) | interface | 可选能力：内部自带播放时钟的解封装器（如 VLC 一体化解封装+解码）的暂停透传。 |
-| [`IPlatformServices`](/zh/api/abstractions/interfaces-platforms-iplatformservices) | interface | 平台服务接口。为后端和渲染器提供平台底层支持。 |
+| [`IPlatformServices`](/zh/api/abstractions/interfaces-platforms-iplatformservices) | interface | 描述平台已接入的硬件解码和 GPU 互操作路径。 |
 | [`IRealtimePacedOutput`](/zh/api/abstractions/interfaces-irealtimepacedoutput) | interface | 可实时节流的音频输出标记接口。无头（无硬件）音频输出实现它， 使 `IMediaPlayer` 在 `Fastest` 下关闭实时节流 （瞬时提交、尽快处理完）。 真实硬件输出（WASAPI 等）由硬件节奏限速，无需实现本接口。 |
 | [`IRendererHealth`](/zh/api/abstractions/interfaces-renderers-irendererhealth) | interface | 渲染器运行期健康通知契约。 |
 | [`IRenderTarget`](/zh/api/abstractions/interfaces-renderers-irendertarget) | interface | 渲染目标接口。 |

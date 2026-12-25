@@ -8,7 +8,7 @@ Windows implementation of the `IPlatformServices` contract from `LingFan.Media.A
 
 ## Design notes
 
-- **Factory seams are placeholders.** `CreateHardwareDecoder` and `GetGPUContext` throw `NotSupportedException`. Hardware decoding on Windows is provided by the FFmpeg D3D11VA path in `LingFan.Media.Backends.FFmpeg`; GPU contexts are created by the D3D11 renderer.
+- **Capability queries only.** Hardware decoding on Windows is provided by the FFmpeg D3D11VA path in `LingFan.Media.Backends.FFmpeg`; GPU contexts are created by the D3D11 renderer. This interface does not create decoder or GPU instances.
 - **Runtime-gated.** Reference this package only from code that runs on Windows.
 
 See the [main README](https://github.com/MoFeng-02/LingFan.Media#readme) for the platform status table.

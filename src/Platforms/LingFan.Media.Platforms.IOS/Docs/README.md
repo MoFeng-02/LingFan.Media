@@ -4,6 +4,6 @@ iOS implementation of the `IPlatformServices` contract from `LingFan.Media.Abstr
 
 ## What it is
 
-`IOSPlatformServices` reports the iOS platform identity and its capability flags. `SupportsHardwareDecode` and `SupportsGPUInterop` report the wired Apple VideoToolbox decode path and the IOSurface-to-Metal interop path provided by `LingFan.Media.Backends.Apple` and `LingFan.Media.Renderers.Metal`; they are not created through this package's factory seams. `CreateHardwareDecoder` and `GetGPUContext` throw `NotSupportedException`.
+`IOSPlatformServices` reports the iOS platform identity and its capability flags. `SupportsHardwareDecode` and `SupportsGPUInterop` report the wired Apple VideoToolbox decode path and the IOSurface-to-Metal interop path provided by `LingFan.Media.Backends.Apple` and `LingFan.Media.Renderers.Metal`. Decoder and GPU instances are created through those dedicated packages, not this interface.
 
 See the [main README](https://github.com/MoFeng-02/LingFan.Media#readme) for the platform status table.

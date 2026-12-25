@@ -22,7 +22,7 @@ The `IPlatformServices` contract lives in `LingFan.Media.Abstractions`. Its per-
 - **OpenHarmony is not Linux.** NativeAOT OpenHarmony builds report `linux-musl-*` and `OperatingSystem.IsLinux()` is true there. `PlatformDetector.IsOpenHarmony` first reads the application switch `LingFan.Media.Platforms.IsOpenHarmony`; when the switch is not configured it probes, on Linux only, for the `OH_AVFormat_Create` export in `libnative_media_core.so` or the `OH_LOG_Print` export in `libhilog_ndk.z.so` (first access, result cached). `Detect()` and `IsLinux` exclude OpenHarmony.
 - **Trimming the detector.** `IsOpenHarmony` is a feature-switch definition. Set an application-level `RuntimeHostConfigurationOption` with `Trim="true"` to turn it into a trim-time constant: `true` for OpenHarmony publishes, `false` for trimmed desktop Linux publishes. The repository's OpenHarmony NativeAOT targets set it to `true`. Without the option the runtime probe stays active and behavior is unchanged.
 - **No registrar is required.** `AddLingFanMedia()` does not pick or register a platform implementation. Reference the package for the target OS directly.
-- **Factory seams are placeholders.** `IPlatformServices.CreateHardwareDecoder` and `GetGPUContext` throw `NotSupportedException`. Working hardware decoding and GPU contexts live in the backends and renderers.
+- **Capability queries only.** `IPlatformServices` reports platform-level decode and GPU-interop paths. Decoders, renderers and GPU contexts are created by their dedicated backend and renderer registration APIs, not by this interface.
 - **No `#if` in shared code.** Platform differences stay in the per-OS packages.
 
 See the [main README](https://github.com/MoFeng-02/LingFan.Media#readme) for the platform status table.

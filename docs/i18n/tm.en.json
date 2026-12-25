@@ -2636,6 +2636,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "5a1ce719998e86c3d57b1313a935b6bd25a2d4db": {
+      "src": "是否已接入解码输出到 GPU 渲染的互操作路径；不表示每一帧都走该路径。",
+      "dst": "Whether the interoperability path for decoding output to GPU rendering has been connected; Does not mean every frame follows that path.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "5a33e810731e2694350dc25f8c02fb3906189438": {
       "src": "**解耦目的**：这是「GPU 适配层与 UI 渲染器层」之间唯一的桥。\n实现方（D3D11 / Vulkan / Metal 适配器）独占全部具体 GPU API；\n消费方（如 Avalonia 的 Composition 渲染器）只看到句柄与互斥键，**不引用任何 GPU 库**。\n新增 GPU 后端 = 新增一个实现，渲染器层零改动。\n\n**与 `IGpuPresenter` 的区别**：`IGpuPresenter` 走原生窗口 SwapChain（需 HWND，\n产生独立合成树 -> 有空域，无法被 UI 内容遮挡/裁剪/变换）。本契约产出的是一块**共享纹理**，\n交由宿主合成器作为普通视觉合成，因而无空域。\n\n**同步模型由后端自报**：本契约不把任何 GPU API 的同步原语写死。\n每个实现通过 `SyncMode` 声明它使用的跨设备同步模型——D3D11/DXGI 用\n`KeyedMutex`（由 `ConsumerAcquireKey` /\n`ConsumerReleaseKey` 驱动），Vulkan 用 `Semaphores`\n（由 `Semaphores` 驱动）。消费方（UI 合成器）据此选择\n`UpdateWithKeyedMutexAsync` 或 `UpdateWithSemaphoresAsync`，**各后端只用自己 API 的\n原生机制，互不跨界、不伪造句柄**。\n\n**keyed mutex 握手（D3D11 模型示例）**：\n\n- 生产者（本接口实现）在 `TryWriteFrame` 内部取锁 -> GPU 写入 -> 以\n`ConsumerAcquireKey` 释放；\n- 消费者（UI 合成器）以 `ConsumerAcquireKey` 取锁 -> 采样 -> 以\n`ConsumerReleaseKey` 释放，交还给生产者。\n\n**异步策略**：`TryWriteFrame` 为同步原生调用——GPU 命令提交\n无真实 I/O 可 await，补 async 即伪异步。\n\n**线程**：`TryWriteFrame` 由管线线程调用，实现须自行保证与 UI/合成线程的并发安全\n（如共享设备开启多线程保护）。\n\n**帧所有权**：`TryWriteFrame` 收到的 `VideoFrame` 为**只读借用**，\n方法返回后即失效——实现必须在方法内同步完成读取，严禁留存引用。\n\n**输出句柄的存活期**：`TryWriteFrame` 交出的描述符内句柄由本源持有，\n有效期截至下一次 `TryWriteFrame` 或本源 `Dispose`（逐字段规则见\n`SharedGpuSurfaceDescriptor` 的句柄存活期条目）。消费方若要跨这两点持有\n（如缓存 fd / IOSurfaceRef），必须自行 dup / CFRetain 并承担对应释放责任。",
       "dst": "**Decoupling Purpose**: This is the only bridge between the \"GPU adaptation layer and the UI renderer layer.\"\nImplementers (D3D11 / Vulkan / Metal adapters) exclusively control all specific GPU APIs;\nConsumers (such as Avalonia's Composition renderer) only see handles and mutexes, **not referencing any GPU libraries**.\nAdded GPU backend = added an implementation, renderer layer with zero changes.\n\n**Differences from `IGpuPresenter`**: `IGpuPresenter` Uses native SwapChain window (requires HWND,\nGenerate an independent composition tree -> has an airspace that cannot be obscured, cropped, or transformed by UI content). This contract produces a **shared texture**,\nThe host compositor is handed over as a normal visual synthesis, so there is no spatial space.\n\n**Synchronization model self-reported by the backend**: This contract does not rigidly write any GPU API synchronization primitives.\nEach implementation declares the cross-device synchronization model it uses via `SyncMode`—D3D11/DXGI\n`KeyedMutex` (by `ConsumerAcquireKey` /\n`ConsumerReleaseKey` driver), Vulkan uses `Semaphores`\n(Driven by `Semaphores`). The consumer (UI compositor) selects accordingly\n`UpdateWithKeyedMutexAsync` or `UpdateWithSemaphoresAsync`,**Each backend only uses its own API\nNative mechanism, no cross-border or forged handles**.\n\n**Keyed mutex handshake (D3D11 model example)**:\n\n- The producer (implemented in this interface) locks the `TryWriteFrame` internal -> GPU writes ->\n`ConsumerAcquireKey` Release;\n- Consumer (UI compositor) lock with `ConsumerAcquireKey` -> sample ->\n`ConsumerReleaseKey` Release, return to the producer.\n\n**Asynchronous Strategy**: `TryWriteFrame` Synchronous native calls—GPU command submissions\nNo real I/O can be awaited; adding async means pseudo-asynchronous.\n\n**Threads**: `TryWriteFrame` Called by pipeline threads, implementation must ensure concurrency safety with UI/composition threads yourself\n(For example, enabling multithreading protection on shared devices.)\n\n**Frame ownership**: `TryWriteFrame` Received `VideoFrame` for **read-only borrowing**,\nOnce the method returns, it becomes invalid—the implementation must be read synchronously within the method, and retaining references is strictly prohibited.\n\n**Lifetime of output handles**: `TryWriteFrame` The handle inside the submitted descriptor is held by the source,\nValid until the next `TryWriteFrame` or origin `Dispose` (see field-by-field rule).\n`SharedGpuSurfaceDescriptor` handle survival entry). If the consumer wants to hold across these two points,\n(e.g., cache fd / IOSurfaceRef), you must manually dup / CFRetain and bear the corresponding release responsibility.",
@@ -3059,6 +3065,12 @@
     "68d1cb6fb37ccb5be6ffb3ec291d122a7111ec85": {
       "src": "当前选中视频轨道。",
       "dst": "Currently select the video track.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "68db4be7c4265681847bc5051341b8c49cecfb4d": {
+      "src": "描述平台已接入的硬件解码和 GPU 互操作路径。",
+      "dst": "Describes hardware decoding and GPU interoperability paths connected to the platform.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4007,6 +4019,12 @@
     "8cacef39fe557d43accbbbda670f6b10dc31d4a6": {
       "src": "初始化默认消息的实例。",
       "dst": "Initialize the instance of the default message.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "8cca7269ce68b76e5cc35a3ccb779ce5ec5a7728": {
+      "src": "是否已接入硬件解码后端；不表示每个会话都实际使用硬解。",
+      "dst": "Whether the hardware decoding backend has been connected; This does not mean that every session actually uses hardware decoding.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5207,6 +5225,12 @@
     "b50ffe5cdf2e8871dedc59d65095ec0f8a979d09": {
       "src": "AVI 容器。",
       "dst": "AVI container.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "b570bd8b6196a7b71561e8054dedf5fbd8dfcec0": {
+      "src": "本接口仅提供能力查询，不创建解码器或 GPU 设备。具体实例由\n`IVideoDecoderFactory`、`IVideoRendererFactory` 和\n`IGpuDeviceContext` 管理，避免重复的设备所有权与初始化生命周期。\n\n能力属性是平台级路径声明，不代表当前设备、会话配置或单帧结果。\n会话是否实际使用硬解以 `IsHardwareAccelerated` 为准，\n零拷贝路径在设备、渲染器或配置不满足条件时可回落到 CPU 拷贝。",
+      "dst": "This interface only provides capability queries and does not create decoders or GPU devices. Specific examples are provided by\n`IVideoDecoderFactory`, `IVideoRendererFactory` and\n`IGpuDeviceContext` Manage to avoid duplicate device ownership and initialize lifecycles.\n\nCapability attributes are platform-level path declarations and do not represent the current device, session configuration, or single-frame result.\nWhether the session actually uses hard decryption depends on `IsHardwareAccelerated`,\nzero-copy paths can fall back to CPU copy when the device, renderer, or configuration does not meet the conditions.",
       "engine": "edge-free",
       "reviewed": false
     },
