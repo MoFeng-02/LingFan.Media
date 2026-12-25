@@ -2209,11 +2209,9 @@
       "members": [
         "Platform",
         "SupportsHardwareDecode",
-        "SupportsGPUInterop",
-        "CreateHardwareDecoder",
-        "GetGPUContext"
+        "SupportsGPUInterop"
       ],
-      "sourceHash": "b993ea892967edfadd395b00dc81a5a1141c7663139cfc47c1c1af1b1922296e",
+      "sourceHash": "205441230ff1dfe0dcd481f86a42bc6223d20110f119471e3f7ed2452ddb91da",
       "project": "abstractions"
     },
     {
@@ -2889,7 +2887,7 @@
       "page": "api/abstractions/interfaces-platforms-iplatformservices",
       "pageZh": "zh/api/abstractions/interfaces-platforms-iplatformservices",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Platforms/IPlatformServices.cs",
-      "sourceHash": "b993ea892967edfadd395b00dc81a5a1141c7663139cfc47c1c1af1b1922296e",
+      "sourceHash": "205441230ff1dfe0dcd481f86a42bc6223d20110f119471e3f7ed2452ddb91da",
       "project": "abstractions",
       "types": [
         "IPlatformServices"

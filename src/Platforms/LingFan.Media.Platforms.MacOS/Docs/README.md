@@ -10,6 +10,6 @@ macOS implementation of the `IPlatformServices` contract from `LingFan.Media.Abs
 ## Design notes
 
 - **Real Apple interop lives elsewhere.** VideoToolbox, IOSurface and Metal bindings used by shipping code are in `LingFan.Media.Apple.Shared`, `LingFan.Media.Backends.Apple` and `LingFan.Media.Renderers.Metal`. This package only carries the platform-service surface.
-- **Factory seams are placeholders.** `CreateHardwareDecoder` and `GetGPUContext` throw. The capability flags describe the backend and interop paths wired elsewhere, not these factory methods; per-session hardware decode is reported by the decoder.
+- **Capability queries only.** The flags describe the backend and interop paths wired elsewhere; this interface does not create decoder or GPU instances. Per-session hardware decode is reported by the decoder.
 
 See the [main README](https://github.com/MoFeng-02/LingFan.Media#readme) for the platform status table.
