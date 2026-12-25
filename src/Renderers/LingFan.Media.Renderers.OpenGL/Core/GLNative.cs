@@ -187,6 +187,7 @@ internal static unsafe partial class GLNative
         _glGenVertexArrays = (delegate* unmanaged<int, uint*, void>)GetProcAddress("glGenVertexArrays");
         _glBindVertexArray = (delegate* unmanaged<uint, void>)GetProcAddress("glBindVertexArray");
         _glDeleteVertexArrays = (delegate* unmanaged<int, uint*, void>)GetProcAddress("glDeleteVertexArrays");
+        LoadCopyFunctions();
 
         AssertModern();
         _modernLoaded = true;

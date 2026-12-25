@@ -24,11 +24,11 @@ public sealed class GpuTextureReadback : IDisposable
 
 ## Remarks
 
-Returned from `ReadbackToCpu`, carrying compact BGRA32 pixel data (stride = width x 4, no inline padding) for SkiaVideoPresenter to write directly to the WriteableBitmap.
+Returned from `ReadbackToCpu`, carrying compact pixel snapshots. The specific format is marked by `Format`; The stride for BGRA32 is width x 4, and for NV12/P010, stride is the number of bytes per line in the Y-plane.
 
-**Lifecycle**: Readback data is a managed `byte`[] snapshot, decoupled from native GPU texture, and the caller releases it via `using`. This type does not hold native handles, avoiding dual release with GPU frame resources—frame ownership is always closed in the ReturnFrame loop of VideoPipeline.
+**Lifecycle**: Readback data is a managed `byte`[] snapshot, decoupled from native GPU texture, and the caller releases it with `using`. This type does not hold native handles, avoiding dual release with GPU frame resources—frame ownership is always closed in the ReturnFrame loop of VideoPipeline.
 
-**Pooling Support**: Producers can pass in the `ArrayPool{T}` leased array via pooling construct, which is automatically returned when `Dispose` is used, eliminating large array allocations for frame readbacks (1080p is about 8MB per frame; direct allocation will go to LOH). `ArrayPool{T}` is a BCL-neutral type, and the contract layer has zero external reference constraints that are unaffected. The consumer must complete the read of `Data` within the scope of `using` (data becomes invalid after return).
+**Pooling Support**: Producers can pass in `ArrayPool{T}` leased arrays via pooling constructs, and automatically return them when `Dispose` is used, eliminating large array allocations with per-frame readback (1080p is about 8MB per frame; direct allocation will result in LOH). `ArrayPool{T}` is a BCL-neutral type, and the contract layer has zero external reference constraints that are unaffected. The consumer must complete the read of `Data` within the scope of `using` (data becomes invalid upon return).
 
 ## Members
 
@@ -54,7 +54,7 @@ Frame height (pixels).
 public PixelFormat Format { get; }
 ```
 
-Readback pixel format (always BGRA32).
+Return pixel format.
 
 ### Data
 
@@ -62,7 +62,7 @@ Readback pixel format (always BGRA32).
 public Memory<byte> Data { get; }
 ```
 
-BGRA32 pixel data (compact, stride = Width x 4).
+Compact pixel data; The NV12/P010 chromaticity plane follows the Y plane.
 
 ### Stride
 
@@ -70,7 +70,7 @@ BGRA32 pixel data (compact, stride = Width x 4).
 public int Stride { get; }
 ```
 
-Bytes per line (= Width x 4).
+The number of bytes per line in the Y-plane or master plane.
 
 ### Constructor
 
@@ -84,9 +84,9 @@ Initialize the readback result.
 
 - `width`: Width.
 - `height`: Height.
-- `format`: Read back format (should be BGRA32).
-- `data`: BGRA32 pixel data (managed byte[]).
-- `stride`: Bytes per line.
+- `format`: Return pixel format.
+- `data`: Pixel data (managed byte[]).
+- `stride`: Number of bytes per line on the main plane.
 
 ### Constructor
 
@@ -100,9 +100,9 @@ Pooling Construction—wrap `ArrayPool{T}` leased arrays (leased arrays are usua
 
 - `width`: Width.
 - `height`: Height.
-- `format`: Read back format (should be BGRA32).
+- `format`: Return pixel format.
 - `pooledData`: Leased arrays from &lt;see cref="System.Buffers.ArrayPool{T}"/&gt; (this instance assumes responsibility for return).
-- `stride`: Bytes per line.
+- `stride`: Number of bytes per line on the main plane.
 - `dataLength`: Effective data length (bytes).
 
 ### Dispose

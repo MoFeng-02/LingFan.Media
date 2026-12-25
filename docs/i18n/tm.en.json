@@ -2318,9 +2318,21 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "4d5f6c14dc13530473c71ff88c40b558b41d684b": {
+      "src": "由 `ReadbackToCpu` 返回，承载紧凑像素快照。具体格式由 `Format` 标识；BGRA32 的 stride 为宽 x 4，NV12/P010 的 stride 为 Y 平面每行字节数。\n\n**生命周期**：回读数据为托管 `byte`[] 快照，与原生 GPU 纹理解耦，调用方以 `using` 释放即可。本类型不持有原生句柄，避免与 GPU 帧资源双重释放——帧所有权始终由 VideoPipeline 的 ReturnFrame 闭环。\n\n**池化支持**：生产者可经池化构造传入 `ArrayPool{T}` 租借数组，`Dispose` 时自动归还，消除每帧回读的大数组分配（1080p 每帧约 8MB，直接分配会落到 LOH）。`ArrayPool{T}` 为 BCL 中立类型，契约层零外部引用约束不受影响。消费方必须在 `using` 作用域内完成对 `Data` 的读取（归还后数据失效）。",
+      "dst": "Returned from `ReadbackToCpu`, carrying compact pixel snapshots. The specific format is marked by `Format`; The stride for BGRA32 is width x 4, and for NV12/P010, stride is the number of bytes per line in the Y-plane.\n\n**Lifecycle**: Readback data is a managed `byte`[] snapshot, decoupled from native GPU texture, and the caller releases it with `using`. This type does not hold native handles, avoiding dual release with GPU frame resources—frame ownership is always closed in the ReturnFrame loop of VideoPipeline.\n\n**Pooling Support**: Producers can pass in `ArrayPool{T}` leased arrays via pooling constructs, and automatically return them when `Dispose` is used, eliminating large array allocations with per-frame readback (1080p is about 8MB per frame; direct allocation will result in LOH). `ArrayPool{T}` is a BCL-neutral type, and the contract layer has zero external reference constraints that are unaffected. The consumer must complete the read of `Data` within the scope of `using` (data becomes invalid upon return).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "4d660674c4206b490bc1a26db6ae845424b7e7fd": {
       "src": "交付旧速率尾帧并切换到新速率，保持连续媒体时间轴。",
       "dst": "Deliver the old rate final frame and switch to the new rate, maintaining a continuous media timeline.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "4d7c7f96eee9e54decfcad33090f6137533da0f6": {
+      "src": "将 GPU 纹理回读到 CPU，返回紧凑像素快照；格式由 `Format` 标识\n（实现通常转换为 BGRA32，原生双平面资源可直接返回 NV12/P010）。",
+      "dst": "Reads GPU textures back to the CPU, returning a compact pixel snapshot; The format is identified by `Format`\n(Implementations are usually converted to BGRA32, where native biplane resources can be directly returned to NV12/P010).",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2975,6 +2987,12 @@
     "63c44cc5e3d963763f17c9524024815e848a330c": {
       "src": "同步边界（C 函数指针 / 同步探测），无法 await。\n网络流必须在 `ConnectAsync` 之后调用，否则抛 `InvalidOperationException`。\n已连接后每帧同步读取会阻塞调用线程直到数据到达（FFmpeg 工作线程，非 UI）。仅在同步上下文使用。",
       "dst": "Synchronization boundaries (C function pointer / synchronous probe), cannot await.\nNetwork streams must be called after `ConnectAsync`; otherwise, `InvalidOperationException` is thrown.\nAfter connection, synchronous reads each frame will block the calling thread until data arrives (FFmpeg worker thread, not UI). Use only in synchronization contexts.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "63fe639b1865ccc4a7b2417cfab65bc8c13a79a8": {
+      "src": "Y 平面或主平面的每行字节数。",
+      "dst": "The number of bytes per line in the Y-plane or master plane.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4001,6 +4019,12 @@
     "89447fe63974edea354e0eaf61259169c7f4d48c": {
       "src": "初始化 `BufferProgressEventArgs` 的新实例。",
       "dst": "Initialize a new instance of `BufferProgressEventArgs`.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "89879330eb5238380520cfc1e84a0b0e3466cb8f": {
+      "src": "回读像素格式。",
+      "dst": "Return pixel format.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5444,6 +5468,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "b869e53c9135102af00ff6a3a22b6378eb60e402": {
+      "src": "主平面每行字节数。",
+      "dst": "Number of bytes per line on the main plane.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "b86d2a8287abc65d780ccbb8c8b31ecb410c198f": {
       "src": "初始化格式组合画像。",
       "dst": "Initialize the format of the composite profile.",
@@ -5633,6 +5663,12 @@
     "bc4672e9a09604d593aad6554b3a6382d9982db8": {
       "src": "视频帧。实现 `IDisposableFrame`，级联释放 `Resource`。",
       "dst": "Video frame. Achieve `IDisposableFrame`, cascade release `Resource`.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "bd7ad8f30ef6bacb62dbd6c2d8488ba6b52a9ec5": {
+      "src": "紧凑像素数据；NV12/P010 的色度平面紧跟 Y 平面。",
+      "dst": "Compact pixel data; The NV12/P010 chromaticity plane follows the Y plane.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -7163,6 +7199,12 @@
     "f4806115f0498f4d9efa2e3341d4736aea115a4c": {
       "src": "居中。",
       "dst": "Centered.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "f49234d6938a9222e81e03ad25cac3abebcad63f": {
+      "src": "像素数据（管理型 byte[]）。",
+      "dst": "Pixel data (managed byte[]).",
       "engine": "edge-free",
       "reviewed": false
     },
