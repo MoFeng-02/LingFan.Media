@@ -58,7 +58,7 @@ internal sealed unsafe partial class OpenALOutput
                 throw new ArgumentException($"音频帧数据不足：期望 {s16ByteLength} 字节，实际 {frame.Data.Length} 字节。", nameof(frame));
             fixed (byte* p = frame.Data.Span)
             {
-                QueueConvertedFrame(p, s16ByteLength, frameCount);
+                QueueConvertedFrame(p, s16ByteLength, frameCount, frame.Timestamp);
             }
         }
         else
@@ -70,7 +70,7 @@ internal sealed unsafe partial class OpenALOutput
                 PcmS16.ConvertTo(frame.Data.Span, dst, frame.SampleFormat);
                 fixed (byte* p = rented)
                 {
-                    QueueConvertedFrame(p, s16ByteLength, frameCount);
+                    QueueConvertedFrame(p, s16ByteLength, frameCount, frame.Timestamp);
                 }
             }
             finally
@@ -86,7 +86,8 @@ internal sealed unsafe partial class OpenALOutput
     /// <param name="pcm">待提交的 PCM 数据。</param>
     /// <param name="byteLength">PCM 数据长度（字节）。</param>
     /// <param name="frameCount">PCM 帧数。</param>
-    private void QueueConvertedFrame(byte* pcm, int byteLength, int frameCount)
+    /// <param name="timestamp">首帧媒体时间戳，用于定位后的播放时钟重锚。</param>
+    private void QueueConvertedFrame(byte* pcm, int byteLength, int frameCount, TimeSpan timestamp)
     {
         // 背压：在途缓冲达上限时，等待至少一个缓冲被消费
         if (_pending.Count >= MaxInFlightBuffers)
@@ -101,6 +102,7 @@ internal sealed unsafe partial class OpenALOutput
 
         _pending.Enqueue(new QueuedBuffer(buf, frameCount));
         _submittedFrames += frameCount;
+        Interlocked.CompareExchange(ref _anchorMediaTicks, timestamp.Ticks, long.MinValue);
 
         // 源可能因队列耗尽而 STOPPED，确保持续播放
         OpenALInterop.alGetSourcei(_source, OpenALInterop.AL_SOURCE_STATE, out int state);

@@ -45,6 +45,7 @@ internal sealed unsafe partial class OpenALOutput : IAudioOutput
     private int _alFormat;       // AL_FORMAT_MONO16 / STEREO16
     private float _volume = 1.0f;
     private volatile bool _paused;
+    private long _anchorMediaTicks = long.MinValue;
 
     // 播放位置估算（帧计数，非线程安全，由音频线程独占访问）
     private long _submittedFrames;
@@ -165,6 +166,7 @@ internal sealed unsafe partial class OpenALOutput : IAudioOutput
 
         _submittedFrames = 0;
         _consumedFrames = 0;
+        _anchorMediaTicks = long.MinValue;
         // 步进锚点重置：清空后旧锚点携带的流逝不再有意义
         _clockRunning = false;
         Volatile.Write(ref _lastStepQpc, 0);
@@ -174,7 +176,7 @@ internal sealed unsafe partial class OpenALOutput : IAudioOutput
 
     /// <inheritdoc/>
     /// <remarks>
-    /// 主时钟 = 已消费帧数/采样率（消费记账，见 Submit 背压）。步进值经 1x 实时插值平滑
+    /// 主时钟 = 首帧媒体时间戳锚点 + 已消费帧数/采样率（消费记账，见 Submit 背压）。步进值经 1x 实时插值平滑
     /// （封顶一个缓冲时长，欠载/暂停时自然冻结），消除阶梯量化。
     /// 步进读数用 seqlock 式一致性读，避免读到半新半旧的组合。
     /// </remarks>
@@ -190,7 +192,9 @@ internal sealed unsafe partial class OpenALOutput : IAudioOutput
             consumed = Interlocked.Read(ref _consumedFrames);
             stepQpc = stepQpcFirst;
         }
-        long consumedTicks = (long)(consumed * (double)TimeSpan.TicksPerSecond / _sampleRate);
+        long anchor = Interlocked.Read(ref _anchorMediaTicks);
+        if (anchor == long.MinValue) return TimeSpan.Zero;
+        long consumedTicks = (long)(consumed * (double)TimeSpan.TicksPerSecond / _sampleRate) + anchor;
         int bufferFrames = _lastStepBufferFrames;
         if (!_clockRunning || stepQpc == 0 || bufferFrames <= 0)
             return TimeSpan.FromTicks(consumedTicks); // 未步进/暂停：退回纯记账值
