@@ -32,7 +32,7 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
     private AVFrame* _inFrame;
     private AVFrame* _outFrame;
 
-    // 原始媒体时间游标：输出帧按此打标（Duration = 输出样本数/采样率 * Rate），
+    // 原始媒体时间游标：输出帧按输入 PTS 锚定（Duration = 输出样本数/采样率 * Rate），
     // 使管线逐帧 SyncTo 仍按原始媒体进度推进，而输出按实时消耗拉伸样本 -> 提交节奏 = Rate。
     private TimeSpan _outMedia;
 
@@ -84,8 +84,8 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
     {
         if (Math.Abs(_rate - 1.0) < 1e-6 || !IsAvailable)
         {
-            // 透传：不 Dispose、不新建（与 IAudioEffect 禁用透传同语义），调用方持有返回帧。
-            _outMedia += frame.Duration;
+            // 直通帧的所有权已交给本方法，调用方持有返回帧。
+            _outMedia = frame.Timestamp + frame.Duration;
             return new[] { frame };
         }
 
