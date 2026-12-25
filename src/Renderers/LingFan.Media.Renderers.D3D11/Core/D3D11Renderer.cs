@@ -41,6 +41,7 @@ internal sealed partial class D3D11Renderer : IVideoRenderer
     private ID3D11Texture2D? _backBuffer;
     private ID3D11RenderTargetView? _renderTargetView;
     private ID3D11Texture2D? _stagingTexture;
+    private ID3D11Query? _gpuFrameDoneQuery;
     private uint _stagingWidth;
     private uint _stagingHeight;
 
@@ -179,6 +180,8 @@ internal sealed partial class D3D11Renderer : IVideoRenderer
     /// </summary>
     private void ReleaseSessionResources()
     {
+        _gpuFrameDoneQuery?.Dispose();
+        _gpuFrameDoneQuery = null;
         // 先释放 DirectComposition（断开 SwapChain 与窗口的合成关联）
         _dcomp?.Dispose();
         _dcomp = null;
