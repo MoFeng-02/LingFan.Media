@@ -15,6 +15,7 @@ generator: "scripts/gen-api.mjs"
 | [`AudioCodec`](/zh/api/abstractions/enums-audiocodec) | enum | 音频编解码器类型。 |
 | [`AudioEffectParameter`](/zh/api/abstractions/models-settings-audioeffectparameter) | class | 强类型音频效果参数。 |
 | [`AudioFrame`](/zh/api/abstractions/models-frames-audioframe) | class | 音频帧。实现 `IDisposableFrame`。 |
+| [`AudioPlaybackRate`](/zh/api/abstractions/interfaces-audio-audioplaybackrate) | class | 播放与时间拉伸共同支持的倍速范围。 |
 | [`AudioSettings`](/zh/api/abstractions/models-settings-audiosettings) | class | 音频解码与输出设置。 |
 | [`AudioTrackInfo`](/zh/api/abstractions/models-tracks-audiotrackinfo) | class | 音频轨道详情信息。 |
 | [`BackendDescriptor`](/zh/api/abstractions/interfaces-player-backenddescriptor) | record | 一个已注册后端的只读描述（工厂接口集合，非实例）。 由 `IBackendRegistry` 按 DI 注册顺序聚合，供中间件 / 高级消费方查看与选定后端。 |

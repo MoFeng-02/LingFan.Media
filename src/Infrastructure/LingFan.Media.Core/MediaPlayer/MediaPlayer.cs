@@ -84,6 +84,7 @@ public sealed partial class MediaPlayer : IMediaPlayer
     private readonly FrameChannel _frameChannel = new();
     private bool _isMuted;
     private float _playbackRate = 1.0f;
+    private bool _hasAudioTrack;
     private Timer? _positionTimer;
     private volatile bool _disposed;
     // 释放已开始（等待操作锁之前即置位）：新到达的公开操作据此拒绝，不与释放交错。
@@ -100,6 +101,8 @@ public sealed partial class MediaPlayer : IMediaPlayer
     private bool _playStarting;
     // 当前播放启动编排的取消源：Stop/Dispose 取消它，使启动等待（预滚动/首帧/音频预热）及时退出。
     private CancellationTokenSource? _playStartCts;
+
+    internal void SetClockForTests(MediaClock? clock) => _clock = clock;
 
     /// <summary>
     /// 初始化 <see cref="MediaPlayer"/> 的新实例。
@@ -201,18 +204,21 @@ public sealed partial class MediaPlayer : IMediaPlayer
         {
             // 非有限值与负值会把主时钟与时间拉伸带进不可恢复状态：NaN 使后续任何 Speed 赋值与
             // Pause 都抛异常，+Infinity 使 atempo 分解死循环，公开入口必须显式拒绝。
-            if (!float.IsFinite(value) || value <= 0f)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "播放速率必须是大于 0 的有限值。");
+            if (!AudioPlaybackRate.IsSupported(value))
+                throw new ArgumentOutOfRangeException(nameof(value), value,
+                    $"播放速率必须在 {AudioPlaybackRate.Minimum} 到 {AudioPlaybackRate.Maximum} 之间。");
             lock (_stateLock)
             {
                 _playbackRate = value;
-                if (_clock != null)
-                    _clock.Speed = value;
-
                 bool rateNonUnity = Math.Abs(value - 1.0f) > float.Epsilon;
                 bool stretching = _timeStretch != null && _timeStretch.IsAvailable && rateNonUnity;
+                // 有音频但没有拉伸能力时，整个会话保持原速，不能只让视频跟随请求速率。
+                float effectiveRate = _hasAudioTrack && rateNonUnity && !stretching ? 1f : value;
+                if (_clock != null)
+                    _clock.Speed = effectiveRate;
+
                 // 拉伸不可用且有音频时如实告警披露限制（契约见 IMediaPlayer.PlaybackRate remarks）。
-                if (_audioOutput != null && rateNonUnity && !stretching)
+                if (_hasAudioTrack && rateNonUnity && !stretching)
                     _logger.LogWarning("倍速 {Rate} 已设置，但音频时间拉伸不可用：有音频会话倍速暂不生效（回退限制）", value);
 
                 // 拉伸 engaged 时旁路设备游标主钟：设备游标读的是拉伸后输出时长（= 原始媒体/Rate），

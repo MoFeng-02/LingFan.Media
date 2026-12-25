@@ -89,6 +89,7 @@ public sealed class AudioPipelineSubmitBatchTests
             pipeline.SubmitBatch(batch, TestContext.Current.CancellationToken);
 
             output.Received(3).Submit(Arg.Any<AudioFrame>());
+            stretch.ReanchorCalls.Should().Be(1, "首次进入拉伸态时按首帧输入时间戳锚定");
             batch.Should().OnlyContain(f => f.IsDisposed);
             stretch.Outputs.Should().HaveCount(3);
             stretch.Outputs.Should().OnlyContain(f => f.IsDisposed);
@@ -295,6 +296,39 @@ public sealed class AudioPipelineSubmitBatchTests
             observed.Should().Be(0, "没有实际输出 PCM 时不得向音频观察者交付原始帧");
             batch.Should().OnlyContain(f => f.IsDisposed, "输入所有权已移交拉伸引擎");
             pool.Returned.Should().BeEmpty();
+        }
+        finally
+        {
+            pipeline.Dispose();
+        }
+    }
+
+    /// <summary>从非 1x 回到 1x 时，旧尾帧必须先交付，原速输入随后交付。</summary>
+    [Fact]
+    public void SubmitBatch_RateReturnsToUnity_FlushesOldTailBeforeOriginal()
+    {
+        var stretch = new ScriptedStretch();
+        var clock = Substitute.For<IMediaClock>();
+        clock.Speed = 2f;
+        var output = Substitute.For<IAudioOutput>();
+        var pool = new RecordingPool();
+        var (pipeline, _, _) = CreatePipeline(stretch, clock, output, pool);
+        pipeline.SubmitBatch([Frame(0)], TestContext.Current.CancellationToken);
+        output.ClearReceivedCalls();
+        var original = Frame(1);
+        clock.Speed = 1f;
+        var tail = Frame(2);
+
+        try
+        {
+            stretch.Tail = [tail];
+            pipeline.SubmitBatch([original], TestContext.Current.CancellationToken);
+
+            output.Received(2).Submit(Arg.Any<AudioFrame>());
+            tail.IsDisposed.Should().BeTrue("旧倍速尾帧必须释放");
+            pool.Returned.Should().ContainSingle().Which.Should().BeSameAs(original);
+            stretch.FlushCount.Should().Be(2, "启用和回到原速各冲刷一次");
+            stretch.ResetCount.Should().Be(1);
         }
         finally
         {

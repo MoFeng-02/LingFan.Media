@@ -31,7 +31,9 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     private readonly Action? _effectReset;
     private readonly Action<AudioFrame>? _audioDataSink;
     private readonly IAudioTimeStretch? _timeStretch;
+    private bool _stretchEngaged;
     private volatile bool _pendingEffectReset;
+    private volatile bool _pendingTimeStretchReset;
 
     private CancellationTokenSource _cts = new();
     private Task? _pipelineTask;

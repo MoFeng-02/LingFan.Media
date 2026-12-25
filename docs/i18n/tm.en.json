@@ -626,6 +626,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "168c6d908f7b1b12568dc352ac9dcc1adb2563a9": {
+      "src": "新的目标倍速。",
+      "dst": "New target speed.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "16b151c0124ad634919faa3e4bd59655e44d2e6e": {
       "src": "解码原生输出描述（句柄 / 尺寸 / 格式 / 切片）。",
       "dst": "Decode native output descriptions (handle / size / format / slice).",
@@ -647,6 +653,12 @@
     "1804dfb5949d93f009dbe07bdb5620575ceade73": {
       "src": "**字段语义已钉死**：`NativeImage` 承载的是\n`EGLImageKHR` 本身，**不是** GL 纹理对象名（`GLuint`）。消费方把它传给\n`glEGLImageTargetTexture2DOES` 包装为采样纹理。两者同为整型句柄、沿链路传递时都不报错，\n因此契约在此显式区分：**生产者不得交付普通纹理名，消费方不得把该值当纹理名解引用**\n（当作纹理名解引用会读到未定义内容或直接崩溃）。\n\n适用于宿主 UI 框架为 OpenGL(EGL) 后端、且生产者与宿主采样上下文位于同一\n`EGLDisplay`（通常同 `EGLContext` 共享组）的场景：消费方（UI 层 Skia GPU 上下文）\n直接包装该 EGLImage 绘制上屏，全程零跨 API（GL 世界内部共享）。\n\n内部格式（RGBA8）经 `NativeVkFormat` 字段传递；EGLImage 生命周期归生产者，\n消费方只借用、绝不销毁。",
       "dst": "**Field semantics nailed**: `NativeImage` carries `EGLImageKHR` itself, **not ** GL texture object name (`GLuint`). The consumer passes it on\n`glEGLImageTargetTexture2DOES` Packaging features sampled textures. Both are integer handles and do not report errors when passing over the link,\nTherefore, the contract explicitly distinguishes here: **Producers may not deliver ordinary texture names, and consumers may not dequote this value as texture names**\n(Interpreting and referencing as texture names will read undefined content or crash immediately.)\n\nSuitable for host UI frameworks with OpenGL (EGL) backends, where the producer and host sampling contexts are in the same context\n`EGLDisplay` (usually shared with `EGLContext` shared group) scenario: consumer side (UI layer Skia GPU context)\nDirectly wrap the eglimage to draw the upper screen, with zero API cross-border throughout the process (shared within the GL world).\n\nInternal format (RGBA8) is passed via the `NativeVkFormat` field; EGLImage lifecycle belongs to the producer,\nConsumers only borrow and never destroy them.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "181456e4c154d12f7f1d3dcd6896aaadac475227": {
+      "src": "旧速率尚未交付的尾帧，所有权归调用方。",
+      "dst": "Legacy frames that have not yet been delivered belong to the caller.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2306,6 +2318,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "4d660674c4206b490bc1a26db6ae845424b7e7fd": {
+      "src": "交付旧速率尾帧并切换到新速率，保持连续媒体时间轴。",
+      "dst": "Deliver the old rate final frame and switch to the new rate, maintaining a continuous media timeline.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "4da5e5a7b093b1fbe5b06be87bc27b97e84831f5": {
       "src": "解码帧宽度（仅直通 packet 有意义，压缩 packet 为 0）。",
       "dst": "Decode frame width (only pass-through packets are meaningful, compressed packets are 0).",
@@ -2483,6 +2501,12 @@
     "53d0005f1f83d3e30d1cafec7618057305ed03e9": {
       "src": "设计动机：纯分辨率阈值会漏掉高帧率（如 1440p@120）与高复杂度编码（AV1/HEVC）场景；\n10-bit 比 8-bit 软件解码更贵约 30%。成本分综合三者，给出更稳的判据。经验值：\n1080p@60 H265≈199M、1440p@60 H265≈354M、4K@60 H264≈498M、4K@60 H265≈796M（单位：加权像素/秒）。\n\n语义为\"优先硬件加速\"（PreferHardware），而非\"强制\"：本策略只决定硬解是否应被尝试；\n是否真能走硬解取决于运行时是否有可用 GPU 设备上下文，且硬解失败时必须优雅回落软解（既有保证）。\n用户显式关闭硬件加速的意图始终优先——策略不会覆盖 `EnableHardwareAcceleration` 的 false。\n\n纯静态、无反射、无分配，符合 AOT 零警告要求。",
       "dst": "Design motivation: Pure resolution thresholds miss scenes with high frame rates (such as 1440p@120) and high complexity coding (AV1/HEVC);\n10-bit software decoding is about 30% more expensive than 8-bit software. Cost analysis combines all three factors to provide more stable judgments. Experience points:\n1080p@60 H265≈199M, 1440p@60 H265≈354M, 4K@60 H264≈498M, 4K@60 H265≈796M (unit: weighted pixels per second).\n\nSemantics are \"Preferred Hardware\" rather than \"Force\": This policy only determines whether hard solves should be attempted;\nWhether hardware decryption can be done depends on whether GPU device context is available at runtime, and if hardware decryption fails, it must gracefully switch back to soft decryption (guaranteed by default).\nThe user's intention to explicitly disable hardware acceleration always takes precedence—the policy does not override false in `EnableHardwareAcceleration`.\n\nPure static, non-reflective, and unallocated to meet AOT Zero Warning requirements.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "53eba5083b7cc13f63b8405eef60a7a46c5bae4c": {
+      "src": "倍速位于支持范围内时为 true。",
+      "dst": "True when the speed is within the supported range.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -2885,6 +2909,12 @@
     "6078c692fd6a40b7f8ad32f1c72c62c6e5528a25": {
       "src": "最大解码宽度（null 表示不限制）。",
       "dst": "Maximum decoding width (null means unlimited).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "60ec8d301fb4e6445b86f4f4ac2ae69d57aa7725": {
+      "src": "判断倍速是否为当前实现支持的有限正值。",
+      "dst": "Determines whether the multiplier rate is a finite positive value supported by the current implementation.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -4310,6 +4340,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "938c809ba287a8fe1994618b7725bfb15a76090e": {
+      "src": "重置跨位置内部状态（Seek/Flush 后调用）：丢弃内部缓冲并回到初始静默态。",
+      "dst": "Reset cross-position internal state (called after Seek/Flush call): Discard internal buffers and return to initial silence.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "93eaccf6bd2938b4dc216fc31ac35b2d908b2ba5": {
       "src": "不叫 IRenderSurface——渲染目标不一定是窗口 Surface。\n\n游戏引擎可渲染到 Texture → Material → Mesh。\n\nNativeHandle 用 object 而非 IntPtr——AOT 安全（非热路径，显式 cast）。",
       "dst": "Not called IRenderSurface—the rendering target is not necessarily a window Surface.\n\nThe game engine can render to Texture→ Material, → Mesh.\n\nNativeHandle uses objects instead of IntPtr—AOT safe (non-hot path, explicit cast).",
@@ -4553,6 +4589,12 @@
     "9c8d75d28b80d79f15e0faac8ffc2dbbfcd359f8": {
       "src": "新创建的视频解码器实例（未初始化，须调用 `Initialize`）。",
       "dst": "Newly created video decoder instance (not initialized, requires calling `Initialize`).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "9d20db90f813dea95e672fd66e26565be3d02600": {
+      "src": "后续首个输入帧的媒体时间戳。",
+      "dst": "Media timestamp of the first subsequent input frame.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5186,6 +5228,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "b1f8b68507e9e3da3a4513969eed8b5b9b71f744": {
+      "src": "音频域经保音调时间拉伸支持倍速，视频域按缩放后的主时钟呈现，两域独立生效。含音频轨的会话由音频提交进度锚定主时钟，拉伸使提交节奏随倍速缩放。\n\n**能力回退**：时间拉伸引擎不可用（如未注册提供拉伸的后端）时，含音频轨的会话倍速暂不生效，实现记录告警披露；纯视频会话不受影响。\n\n**取值约束**：必须在 `Minimum` 到 `Maximum` 之间；其他值显式拒绝（抛 `ArgumentOutOfRangeException`）。",
+      "dst": "The audio domain is extended by tuning and time preservation to support speed multiplier, while the video domain is displayed at the zoomed master clock, with both domains operating independently. Sessions with audio tracks are anchored to the master clock by audio commit progress, and stretching causes the commit rhythm to scale at double speed.\n\n**Capability Rollback**: When the time stretch engine is unavailable (e.g., unregistered backend for stretching), session speeds with audio tracks are temporarily disabled, enabling record alert disclosure; Pure video sessions are not affected.\n\n**Value constraint**: must be between `Minimum` and `Maximum`; Other values explicitly reject (throw `ArgumentOutOfRangeException`).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "b2277da19648b634c553d6bdbcadaac580ecb42b": {
       "src": "NV12 半平面格式（Y + UV 交错）。",
       "dst": "NV12 semi-flat format (Y + UV interlacing).",
@@ -5249,6 +5297,12 @@
     "b3ec63ba3237f099de7f6da2dfb2bdde2b89a8f0": {
       "src": "下一个数据包；`null` 表示流结束。",
       "dst": "Next packet; `null` indicates the end of the stream.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "b42ed2ed7b6d6a7abb86bcd26c9f8dd0641862b2": {
+      "src": "最大倍速。",
+      "dst": "Maximum speed.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5603,6 +5657,12 @@
     "beeb4a8690991a9391895f9b32f28bf2c8d5b69a": {
       "src": "停止缓冲。",
       "dst": "Stop buffering.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "bf239f7ebb8d4af98b25f28f9a4e818ff500e220": {
+      "src": "播放与时间拉伸共同支持的倍速范围。",
+      "dst": "Playback and time stretch support speed ranges together.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -6005,6 +6065,12 @@
     "cd07e0ffbd0ef0c984f9249dcbdfbb0d040837aa": {
       "src": "视频渲染器工厂接口。",
       "dst": "Video renderer factory interface.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "cd29624b02b80534c43643685927928b8b71fdd6": {
+      "src": "让后续输出从指定输入时间戳继续；已缓冲内容须先通过 Flush 交付。",
+      "dst": "Allow subsequent output to continue from the specified input timestamp; Buffered content must be delivered via Flush first.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -6467,6 +6533,12 @@
     "df31bad3d05c9e2dffe5793428f263ce4afe5546": {
       "src": "原生内存所有者（中立 <see cref=\"IDisposable\"/>，后端传入引用计数句柄）。Dispose 时释放该所有者，原生引用计数减一；所有者释放后不得再访问 <see cref=\"Data\"/>。",
       "dst": "Native memory owner (neutral<see cref=\"IDisposable\"/>, backend passes in reference count handle). When Disposing, the owner is released, and the native reference count is minus one; Once the owner is released, access to <see cref=\"Data\"/> is prohibited.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "dfb0880dda1a22d556ce27926ae715cfac269f87": {
+      "src": "最小倍速。",
+      "dst": "Minimum speed.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -7319,6 +7391,12 @@
     "fc3fbdc428b9a944facaa6222dbce213c4065b67": {
       "src": "输出声道数。",
       "dst": "Number of output channels.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "fcee65fb3907f38c617cbe6e7fa42d8b60916f11": {
+      "src": "待校验的倍速。",
+      "dst": "The speed to be verified.",
       "engine": "edge-free",
       "reviewed": false
     },

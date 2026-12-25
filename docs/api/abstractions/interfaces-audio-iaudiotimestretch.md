@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Audio/IAudioTimeStretch.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["IAudioTimeStretch", "IsAvailable", "Rate", "Configure", "Process", "Flush", "Reset"]
+symbols: ["IAudioTimeStretch", "IsAvailable", "Rate", "Configure", "Process", "Flush", "Reset", "Reanchor", "ChangeRate", "tail"]
 lang: "en-US"
 ---
 # IAudioTimeStretch
@@ -84,4 +84,30 @@ End flush: output the residual stretch tail of the internal buffer (marked accor
 void Reset();
 ```
 
-Reset cross-position internal state (called after Seek/Flush): Return to the initial silent state without redistributing buffers.
+Reset cross-position internal state (called after Seek/Flush call): Discard internal buffers and return to initial silence.
+
+### Reanchor
+
+```csharp
+void Reanchor(TimeSpan nextInputTimestamp) => Reset();
+```
+
+Allow subsequent output to continue from the specified input timestamp; Buffered content must be delivered via Flush first.
+
+**Parameters**
+
+- `nextInputTimestamp`: Media timestamp of the first subsequent input frame.
+
+### ChangeRate
+
+```csharp
+IReadOnlyList<AudioFrame> ChangeRate(double rate);
+```
+
+Deliver the old rate final frame and switch to the new rate, maintaining a continuous media timeline.
+
+**Parameters**
+
+- `rate`: New target speed.
+
+**Returns**: Legacy frames that have not yet been delivered belong to the caller.

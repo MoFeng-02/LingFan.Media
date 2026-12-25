@@ -151,6 +151,10 @@
               "collapsed": true,
               "items": [
                 {
+                  "text": "AudioPlaybackRate",
+                  "link": "/api/abstractions/interfaces-audio-audioplaybackrate"
+                },
+                {
                   "text": "IAudioTimeStretch",
                   "link": "/api/abstractions/interfaces-audio-iaudiotimestretch"
                 }
@@ -782,6 +786,10 @@
               "text": "Audio",
               "collapsed": true,
               "items": [
+                {
+                  "text": "AudioPlaybackRate",
+                  "link": "/zh/api/abstractions/interfaces-audio-audioplaybackrate"
+                },
                 {
                   "text": "IAudioTimeStretch",
                   "link": "/zh/api/abstractions/interfaces-audio-iaudiotimestretch"
