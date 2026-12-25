@@ -75,9 +75,11 @@ public sealed class MediaPlayerControlConcurrencyTests
         await player.OpenAsync(new StubSource(), Ct);
 
         output.BlockVolumeSetter = true;
-        var setTask = Task.Run(() => player.Volume = 0.5f, Ct);
+        var setTask = Task.Factory.StartNew(
+            () => player.Volume = 0.5f, Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         await WaitUntilAsync(() => output.VolumeSetterEntered);
-        var disposeTask = player.DisposeAsync().AsTask();
+        var disposeTask = Task.Factory.StartNew(
+            () => player.DisposeAsync().AsTask(), Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
         await Task.Delay(300, Ct);
 
         disposeTask.IsCompleted.Should().BeFalse("setter 仍在访问音频输出时 Dispose 不得完成");
