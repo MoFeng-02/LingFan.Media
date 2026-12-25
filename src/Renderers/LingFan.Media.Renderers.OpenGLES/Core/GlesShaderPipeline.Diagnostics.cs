@@ -60,7 +60,7 @@ internal sealed unsafe partial class GlesShaderPipeline
         int vy,
         int vw,
         int vh,
-        SoftwareFrameResource sw)
+        ISoftwareFrameResource sw)
     {
         int glY = dstHeight - vy - vh;
         int centerX = vx + (vw / 2);

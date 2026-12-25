@@ -121,7 +121,7 @@ internal sealed unsafe partial class VulkanShaderPipeline : IDisposable
         Pipeline pipeline,
         Framebuffer framebuffer,
         Extent2D extent,
-        SoftwareFrameResource sw,
+        ISoftwareFrameResource sw,
         (int X, int Y, int W, int H) dstRect,
         (float U0, float V0, float U1, float V1) srcCrop,
         Buffer stagingBuffer,

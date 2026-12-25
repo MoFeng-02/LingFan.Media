@@ -49,13 +49,13 @@ public sealed class ConsumersExtensionsTests
         factory.Create().Should().BeOfType<NoOpAudioOutput>();
     }
 
-    /// <summary>无头不注册 GPU 设备上下文（不创建 GPU 设备）。</summary>
+    /// <summary>无头不主动创建 GPU 设备上下文，也不移除调用方已注册的设备能力。</summary>
     [Fact]
     public void Headless_DoesNotRegisterGpuDeviceContext()
     {
         using ServiceProvider sp = BuildHeadless();
 
-        sp.GetService<IGpuDeviceContext>().Should().BeNull();
+        sp.GetService<IGpuDeviceContext>().Should().BeNull("未注册 GPU 设备时无头仍应保持纯托管回退");
     }
 
     /// <summary>工厂为 Singleton：两次解析同一实例。</summary>

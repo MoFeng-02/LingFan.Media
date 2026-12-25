@@ -9,7 +9,7 @@ namespace LingFan.Media.Renderers.Vulkan;
 internal sealed unsafe partial class VulkanSharedSurfaceSource
 {
     /// <summary>记录软帧上传（CPU YUV 平面 -> GPU 纹理 -> YUV->RGB shader 写入共享离屏表面）。返回是否成功记录。</summary>
-    private bool TryRecordSoftwareUpload(SoftwareFrameResource sw, int w, int h)
+    private bool TryRecordSoftwareUpload(ISoftwareFrameResource sw, int w, int h)
     {
         CommandBufferBeginInfo beginInfo = new()
         {

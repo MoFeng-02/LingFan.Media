@@ -7,7 +7,7 @@ namespace LingFan.Media.Renderers.Vulkan;
 internal sealed unsafe partial class VulkanShaderPipeline
 {
     /// <summary>计算软帧上传到离屏 staging 缓冲所需的字节数（与 <see cref="UploadPlanes"/> 的平面字节总和一致）。</summary>
-    private static int CalculateStagingSize(SoftwareFrameResource sw)
+    private static int CalculateStagingSize(ISoftwareFrameResource sw)
     {
         int w = sw.Width, h = sw.Height;
         return sw.Format switch
@@ -88,10 +88,10 @@ internal sealed unsafe partial class VulkanShaderPipeline
         _stagingBufferSize = requiredSize;
     }
 
-    private void UploadPlanes(SoftwareFrameResource sw, Buffer stagingBuffer, void* stagingMapped, ulong stagingBufferSize, CommandBuffer cmd, int slot)
+    private void UploadPlanes(ISoftwareFrameResource sw, Buffer stagingBuffer, void* stagingMapped, ulong stagingBufferSize, CommandBuffer cmd, int slot)
     {
         int w = sw.Width, h = sw.Height;
-        var data = sw.Data.Span;
+        var data = sw.ReadOnlyData.Span;
         Span<byte> staging = new(stagingMapped, (int)stagingBufferSize);
         Image[] planeImages = _planeSlots[slot].Images;
 

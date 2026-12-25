@@ -26,7 +26,7 @@ internal sealed unsafe partial class VulkanRenderer
 
         // YUV 软帧走 GPU Shader 路径：由 Fragment Shader 采样 Y/U/V 平面并完成 YUV->RGB 转换，
         // 彻底消除 CPU 端逐像素转换。该路径使用 RenderPass，不需要 Transfer 布局屏障。
-        if (frame.Resource is SoftwareFrameResource swYuv && IsYuvFormat(swYuv.Format))
+        if (frame.Resource is ISoftwareFrameResource swYuv && IsYuvFormat(swYuv.Format))
         {
             usedShaderPath = true;
             long tConv = Stopwatch.GetTimestamp();
@@ -44,7 +44,7 @@ internal sealed unsafe partial class VulkanRenderer
 
             switch (frame.Resource)
             {
-                case SoftwareFrameResource sw:
+                case ISoftwareFrameResource sw:
                     long tConv = Stopwatch.GetTimestamp();
                     UploadSoftwareFrame(sw, swapchainImage);
                     _profConvertTicks += Stopwatch.GetTimestamp() - tConv;

@@ -11,7 +11,7 @@ internal sealed partial class D3D11Renderer
     /// <summary>
     /// 软件帧渲染路径：CPU 数据 -> D3D11 Texture -> CopyResource -> BackBuffer。
     /// </summary>
-    private void PresentSoftwareFrame(SoftwareFrameResource sw, int width, int height)
+    private void PresentSoftwareFrame(ISoftwareFrameResource sw, int width, int height)
     {
         // 确保暂存纹理存在且尺寸匹配
         EnsureStagingTexture((uint)width, (uint)height);
@@ -25,7 +25,7 @@ internal sealed partial class D3D11Renderer
             // BGRA32 -> B8G8R8A8_UNorm：直接拷贝（布局一致）
             // UpdateSubresource<T>(ReadOnlySpan<T> srcData, ID3D11Resource dst, uint subresource, uint rowPitch, uint depthPitch, Box? dstBox)
             _context.UpdateSubresource<byte>(
-                sw.Data.Span,
+                sw.ReadOnlyData.Span,
                 _stagingTexture!,
                 0u,
                 rowPitch,
@@ -40,7 +40,7 @@ internal sealed partial class D3D11Renderer
             try
             {
                 Span<byte> bgra = rented.AsSpan(0, dataSize);
-                var srcSpan = sw.Data.Span;
+                var srcSpan = sw.ReadOnlyData.Span;
                 int pixelCount = width * height;
                 for (int i = 0; i < pixelCount; i++)
                 {

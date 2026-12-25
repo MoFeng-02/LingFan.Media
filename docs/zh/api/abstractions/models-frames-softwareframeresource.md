@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/SoftwareFrameResource.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["SoftwareFrameResource", "Width", "Height", "Format", "Data", "ColorInfo", "Stride", "TryRetain", "Release", "SetLastReleaseCallback", "TryCopy", "Dispose"]
+symbols: ["SoftwareFrameResource", "Width", "Height", "Format", "Data", "ColorInfo", "Stride", "SetColorInfo", "TryRetain", "Release", "SetLastReleaseCallback", "TryCopy", "Dispose"]
 lang: "zh-CN"
 ---
 # SoftwareFrameResource
@@ -19,7 +19,7 @@ CPU 内存帧资源。实现 `IFrameResource`。
 ```csharp
 namespace LingFan.Media.Abstractions;
 
-public sealed class SoftwareFrameResource : IFrameResource, IShareableFrameResource
+public sealed class SoftwareFrameResource : ISoftwareFrameResource, IShareableFrameResource
 ```
 
 ## 备注
@@ -74,10 +74,20 @@ public Memory<byte> Data { get; }
 
 CPU 内存数据（拥有所有权，底层由 ArrayPool、外部或原生引用计数 buffer 提供）。
 
+### Data
+
+```csharp
+public ReadOnlyMemory<byte> ReadOnlyData => Data;
+```
+
+CPU 内存数据的只读视图。借用回调应通过此属性读取像素。
+
+读取请始终使用本属性；生产端与独立副本可经 `Data` 写入。
+
 ### ColorInfo
 
 ```csharp
-public VideoColorInfo? ColorInfo { get; set; }
+public VideoColorInfo? ColorInfo { get; internal set; }
 ```
 
 帧的色彩空间描述（可空；由解码器透传，渲染端据此选 YUV-&gt;RGB 矩阵，null 时用默认）。
@@ -85,7 +95,7 @@ public VideoColorInfo? ColorInfo { get; set; }
 ### Stride
 
 ```csharp
-public int Stride { get; internal set; }
+public int Stride { get; set; }
 ```
 
 平面 0 的行字节数（stride）。`0` 表示未指定——数据为紧凑布局（宽度 x 每像素字节数）；零拷贝路径传入原生 buffer 的实际 stride，可能因对齐填充大于紧凑行宽，渲染方须按行拷贝。
@@ -129,6 +139,18 @@ public SoftwareFrameResource(int width, int height, PixelFormat format, Memory<b
 - `height`：帧高度（像素）。
 - `format`：像素格式。
 - `data`：外部提供的数据（调用方拥有所有权，Dispose 时不释放）。
+
+### SetColorInfo
+
+```csharp
+public void SetColorInfo(VideoColorInfo? colorInfo) => ColorInfo = colorInfo;
+```
+
+设置生产端色彩元数据，供解码器与独立副本写入；借用方经 `ColorInfo` 只读访问。
+
+**参数**
+
+- `colorInfo`：色彩空间描述。
 
 ### 构造函数
 

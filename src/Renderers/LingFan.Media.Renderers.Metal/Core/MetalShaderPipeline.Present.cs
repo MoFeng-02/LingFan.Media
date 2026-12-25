@@ -14,7 +14,7 @@ internal sealed unsafe partial class MetalShaderPipeline
     /// <param name="mode">宽高比缩放模式。</param>
     /// <param name="drawable">当前 CAMetalDrawable*（present 目标）。</param>
     /// <param name="targetTexture">可绘制层纹理（渲染目标）。</param>
-    internal void Present(SoftwareFrameResource sw, int dstW, int dstH, AspectRatioMode mode,
+    internal void Present(ISoftwareFrameResource sw, int dstW, int dstH, AspectRatioMode mode,
         nint drawable, nint targetTexture)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -37,7 +37,7 @@ internal sealed unsafe partial class MetalShaderPipeline
     /// <param name="targetTexture">离屏 MTLTexture*（作为渲染目标，不提交到屏幕）。</param>
     /// <param name="signalEvent">可选：在命令缓冲提交前对其编码 signal 的 MTLSharedEvent 句柄（0 表示不发信）。</param>
     /// <param name="signalValue">随 <paramref name="signalEvent"/> 发出的时间线值。</param>
-    internal void RenderSoftwareToTexture(SoftwareFrameResource sw, int dstW, int dstH, AspectRatioMode mode,
+    internal void RenderSoftwareToTexture(ISoftwareFrameResource sw, int dstW, int dstH, AspectRatioMode mode,
         nint targetTexture, nint signalEvent = 0, ulong signalValue = 0)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -52,7 +52,7 @@ internal sealed unsafe partial class MetalShaderPipeline
     }
 
     /// <summary>把软件帧上传并编码到指定纹理的渲染命令缓冲（尚未提交）。</summary>
-    private nint EncodeSoftwareFrame(SoftwareFrameResource sw, int dstW, int dstH, AspectRatioMode mode,
+    private nint EncodeSoftwareFrame(ISoftwareFrameResource sw, int dstW, int dstH, AspectRatioMode mode,
         nint targetTexture)
     {
 
@@ -76,7 +76,7 @@ internal sealed unsafe partial class MetalShaderPipeline
         fixed (float* sup = su)
             AppleRuntime.objc_msgSend(enc, AppleRuntime.Sel("setVertexBytes:length:atIndex:"), (nint)sup, (nuint)16, (nuint)1);
 
-        var span = sw.Data.Span;
+        var span = sw.ReadOnlyData.Span;
         fixed (byte* basePtr = span)
         {
             int w = sw.Width, h = sw.Height;

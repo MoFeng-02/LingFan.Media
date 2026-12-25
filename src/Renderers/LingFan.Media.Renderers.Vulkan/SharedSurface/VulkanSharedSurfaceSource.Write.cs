@@ -98,7 +98,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
             MarkStage("GpuFrameCopy.Record");
             recorded = TryRecordGpuFrameCopy(gpuFrame, w, h);
         }
-        else if (frame.Resource is SoftwareFrameResource sw)
+        else if (frame.Resource is ISoftwareFrameResource sw)
         {
             // 软帧路径：YUV 平面经 CPU 上传 + YUV->RGB shader 写入共享离屏表面（仍 GPU 上屏，但非真零拷贝——
             // 解码侧已做 CPU 像素提取，此处仅为「软帧上屏」）。

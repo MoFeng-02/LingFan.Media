@@ -32,7 +32,7 @@ internal static class ProbeSurface
     /// <param name="frame">视频帧。</param>
     public static void Publish(VideoFrame frame)
     {
-        if (frame.Resource is not SoftwareFrameResource sw || frame.Format != PixelFormat.NV12) return;
+        if (frame.Resource is not ISoftwareFrameResource sw || frame.Format != PixelFormat.NV12) return;
         int w = frame.Width, h = frame.Height;
         int size = w * h * 4;
         if (s_rgba.Length < size)
@@ -42,7 +42,7 @@ internal static class ProbeSurface
             s_pin = GCHandle.Alloc(s_rgba, GCHandleType.Pinned);
         }
         int stride = sw.Stride > 0 ? sw.Stride : w;
-        Nv12ToRgba(sw.Data.Span, w, h, stride, s_rgba);
+        Nv12ToRgba(sw.ReadOnlyData.Span, w, h, stride, s_rgba);
         s_width = w;
         s_height = h;
         Interlocked.Increment(ref s_frameSeq);

@@ -105,10 +105,10 @@ internal sealed partial class D3D11ShaderPipeline
     /// 平面布局与 <c>av_image_copy_to_buffer align=1</c> 紧凑打包语义一致（与 SkiaVideoPresenter CPU
     /// 路径的偏移推导同源）：Y 平面 wxh，色度平面按子采样推导，顺序 Y→U→V（或 Y→UV）。
     /// </summary>
-    private void UploadPlanes(SoftwareFrameResource sw)
+    private void UploadPlanes(ISoftwareFrameResource sw)
     {
         int w = sw.Width, h = sw.Height;
-        var data = sw.Data.Span;
+        var data = sw.ReadOnlyData.Span;
 
         switch (sw.Format)
         {

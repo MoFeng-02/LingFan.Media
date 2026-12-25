@@ -80,10 +80,10 @@ internal sealed unsafe partial class GlesShaderPipeline
         _ => GlRgba,
     };
 
-    private void UploadPlanes(SoftwareFrameResource sw)
+    private void UploadPlanes(ISoftwareFrameResource sw)
     {
         GlesNative.glPixelStorei(GlUnpackAlignment, 1); // 单通道平面逐行按实际宽度读取，避免 4 字节对齐错位
-        var span = sw.Data.Span;
+        var span = sw.ReadOnlyData.Span;
         fixed (byte* basePtr = span)
         {
             int w = sw.Width, h = sw.Height;

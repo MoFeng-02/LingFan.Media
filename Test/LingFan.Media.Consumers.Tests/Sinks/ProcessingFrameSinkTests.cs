@@ -64,6 +64,25 @@ public sealed class ProcessingFrameSinkTests
         unified.Should().Be(1);
     }
 
+    /// <summary>非纹理 GPU 原生缓冲也走 onGpu，不要求实现纹理接口。</summary>
+    [Fact]
+    public void Consume_NonTextureGpuFrame_RoutesToGpuCallback()
+    {
+        IGpuFrameResource? seen = null;
+        var cpuCalls = 0;
+        var resource = Substitute.For<IGpuFrameResource>();
+        using var frame = new VideoFrame(4, 4, PixelFormat.NV12, resource,
+            TimeSpan.Zero, TimeSpan.FromMilliseconds(33), true);
+        using var sink = new ProcessingFrameSink(
+            onGpu: (gpu, _) => seen = gpu,
+            onCpu: (_, _) => cpuCalls++);
+
+        sink.Consume(frame);
+
+        seen.Should().BeSameAs(resource);
+        cpuCalls.Should().Be(0);
+    }
+
     /// <summary>只读借用：Consume 不得 Dispose 外部帧或其资源。</summary>
     [Fact]
     public void Consume_DoesNotDisposeBorrowedFrame()

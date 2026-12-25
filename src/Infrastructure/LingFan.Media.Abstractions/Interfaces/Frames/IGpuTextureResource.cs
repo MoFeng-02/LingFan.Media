@@ -10,7 +10,7 @@ namespace LingFan.Media.Abstractions;
 /// <para><b>异步策略</b>：<see cref="ReadbackToCpu"/> 为同步 COM/原生调用——D3D11/GL 纹理回读
 /// 无真实 I/O await。实现保持同步，不补 async（补即伪异步）。</para>
 /// </remarks>
-public interface IGpuTextureResource : IFrameResource
+public interface IGpuTextureResource : IGpuFrameResource
 {
     /// <summary>
     /// 原生 GPU 纹理句柄（如 ID3D11Texture2D* 的 COM 指针）。

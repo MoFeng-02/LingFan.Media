@@ -139,7 +139,7 @@ internal sealed unsafe partial class OpenHarmonyVideoDecoder
                 byte* uv = src + (long)stride * slice;
                 for (int r = 0; r < h / 2; r++)
                     new ReadOnlySpan<byte>(uv + (long)r * stride, w).CopyTo(dst.Slice(ySize + r * w, w));
-                res.ColorInfo = _colorInfo;
+                res.SetColorInfo(_colorInfo);
                 return new VideoFrame(w, h, _outputPixelFormat, res, pts, duration, key, _colorInfo);
             }
             case PixelFormat.YUV420P:
@@ -157,7 +157,7 @@ internal sealed unsafe partial class OpenHarmonyVideoDecoder
                     new ReadOnlySpan<byte>(u + (long)r * (stride / 2), w / 2).CopyTo(dst.Slice(ySize + r * (w / 2), w / 2));
                 for (int r = 0; r < h / 2; r++)
                     new ReadOnlySpan<byte>(v + (long)r * (stride / 2), w / 2).CopyTo(dst.Slice(ySize + cSize + r * (w / 2), w / 2));
-                res.ColorInfo = _colorInfo;
+                res.SetColorInfo(_colorInfo);
                 return new VideoFrame(w, h, PixelFormat.YUV420P, res, pts, duration, key, _colorInfo);
             }
             case PixelFormat.RGBA32:
