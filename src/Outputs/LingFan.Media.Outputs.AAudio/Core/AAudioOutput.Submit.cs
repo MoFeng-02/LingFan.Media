@@ -32,7 +32,8 @@ internal sealed unsafe partial class AAudioOutput
             if (frame.SampleRate != _sampleRate)
                 throw new ArgumentException($"音频帧采样率 {frame.SampleRate} 与输出配置 {_sampleRate} 不匹配。", nameof(frame));
 
-                // 流固定 PCM_I16：S16 直传；S32/F32 经 PcmS16 归一到 S16（租用缓冲，不接管帧所有权）。
+            AnchorPlaybackClock(frame.Timestamp);
+            // 流固定 PCM_I16：S16 直传；S32/F32 经 PcmS16 归一到 S16（租用缓冲，不接管帧所有权）。
             int byteLength = frame.FrameCount * frame.Channels * 2; // S16 目标字节数
             if (frame.SampleFormat == SampleFormat.S16)
             {
@@ -99,6 +100,18 @@ internal sealed unsafe partial class AAudioOutput
                     throw new InvalidOperationException($"AAudioStream_write 失败，code={ret}。");
                 if (ret == 0) continue;
                 framesWritten += ret;
+            }
+        }
+    }
+
+    private void AnchorPlaybackClock(TimeSpan timestamp)
+    {
+        lock (_clockGate)
+        {
+            if (_anchorMediaTicks == long.MinValue)
+            {
+                _anchorMediaTicks = timestamp.Ticks;
+                _playbackFramesOrigin = AAudioStream_getFramesRead(_stream);
             }
         }
     }

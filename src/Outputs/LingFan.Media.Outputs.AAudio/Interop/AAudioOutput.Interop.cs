@@ -66,4 +66,7 @@ internal sealed unsafe partial class AAudioOutput
 
     [LibraryImport("libaaudio.so")]
     private static partial int AAudioStream_getState(IntPtr stream);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial long AAudioStream_getFramesWritten(IntPtr stream);
 }

@@ -15,7 +15,7 @@ namespace LingFan.Media.Outputs.AAudio;
 /// <item><see cref="Initialize"/>：同步，创建 StreamBuilder、打开流并启动。全部为 NDK 同步原生调用。</item>
 /// <item><see cref="Submit"/>：同步边界（原生调用），<c>AAudioStream_write</c> 阻塞式写入自带背压（带超时）。</item>
 /// <item><see cref="Pause"/>/<see cref="Resume"/>/<see cref="Flush"/>：同步，requestPause/requestStart/requestFlush。</item>
-/// <item><see cref="GetPlaybackPosition"/>：同步，<c>AAudioStream_getFramesRead</c>（设备已消费帧数）换算时间。</item>
+/// <item><see cref="GetPlaybackPosition"/>：同步，以首帧媒体时间戳为锚点，加上设备已消费帧数（自锚定起算）换算时间。</item>
 /// <item><see cref="Dispose"/>：同步快速释放，requestStop + close。</item>
 /// <item><see cref="DisposeAsync"/>：接口契约，委托 <see cref="Dispose"/> + 返回 <see cref="ValueTask.CompletedTask"/>，非伪异步。</item>
 /// </list>
@@ -35,6 +35,9 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
     private int _channels;
     private float _volume = 1.0f;
     private volatile bool _paused;
+    private long _anchorMediaTicks = long.MinValue;
+    private long _playbackFramesOrigin;
+    private readonly object _clockGate = new();
     private readonly object _nativeGate = new();
     private const int FlushStatePollCount = 50;
     private const int FlushStatePollMs = 2;
@@ -152,14 +155,24 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
             if (!flushed)
                 throw new TimeoutException("AAudio 流未在限定时间内进入可清队状态。");
         }
+        lock (_clockGate)
+        {
+            _anchorMediaTicks = long.MinValue;
+            _playbackFramesOrigin = AAudioStream_getFramesRead(_stream);
+        }
     }
 
     /// <inheritdoc/>
     public TimeSpan GetPlaybackPosition()
     {
         if (!_initialized || _stream == IntPtr.Zero || _sampleRate <= 0) return TimeSpan.Zero;
-        long framesRead = AAudioStream_getFramesRead(_stream); // 设备已消费的帧数
-        return framesRead <= 0 ? TimeSpan.Zero : TimeSpan.FromSeconds((double)framesRead / _sampleRate);
+        long framesRead = AAudioStream_getFramesRead(_stream);
+        lock (_clockGate)
+        {
+            if (_anchorMediaTicks == long.MinValue) return TimeSpan.Zero;
+            return TimeSpan.FromTicks(_anchorMediaTicks + (long)(Math.Max(0, framesRead - _playbackFramesOrigin)
+                * (double)TimeSpan.TicksPerSecond / _sampleRate));
+        }
     }
 
     /// <inheritdoc/>
@@ -173,7 +186,17 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
         }
     }
 
-
+    /// <inheritdoc/>
+    public TimeSpan CurrentLatency
+    {
+        get
+        {
+            if (!_initialized || _stream == IntPtr.Zero || _sampleRate <= 0) return TimeSpan.Zero;
+            long written = AAudioStream_getFramesWritten(_stream);
+            long read = AAudioStream_getFramesRead(_stream);
+            return written <= read ? TimeSpan.Zero : TimeSpan.FromSeconds((double)(written - read) / _sampleRate);
+        }
+    }
 
     /// <inheritdoc/>
     public float Volume
