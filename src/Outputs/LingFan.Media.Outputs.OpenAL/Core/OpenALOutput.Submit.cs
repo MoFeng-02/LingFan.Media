@@ -28,6 +28,7 @@ internal sealed unsafe partial class OpenALOutput
     {
         ArgumentNullException.ThrowIfNull(frame);
         ObjectDisposedException.ThrowIf(_disposed, this);
+        ThrowIfSubmissionCanceled();
         // 惰性初始化（与 WasapiRenderLoop 同契约）：FFmpeg/AAC 等场景 OpenAsync 时刻采样率未知
         // （OutputSampleRate=0，见 MediaPlayer.OpenAsync 的显式初始化守卫），首个真实帧携带
         // 采样率/声道数，在此按真实值打开设备（背压依赖真实设备参数）。
@@ -82,6 +83,9 @@ internal sealed unsafe partial class OpenALOutput
     /// <summary>
     /// 将已转换好的 S16 PCM 入队播放（含背压等待 + 动态缓冲生成）。
     /// </summary>
+    /// <param name="pcm">待提交的 PCM 数据。</param>
+    /// <param name="byteLength">PCM 数据长度（字节）。</param>
+    /// <param name="frameCount">PCM 帧数。</param>
     private void QueueConvertedFrame(byte* pcm, int byteLength, int frameCount)
     {
         // 背压：在途缓冲达上限时，等待至少一个缓冲被消费
@@ -117,6 +121,7 @@ internal sealed unsafe partial class OpenALOutput
         var sw = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
+            ThrowIfSubmissionCanceled();
             OpenALInterop.alGetSourcei(_source, OpenALInterop.AL_BUFFERS_PROCESSED, out int processed);
             if (processed > 0)
             {
@@ -146,7 +151,7 @@ internal sealed unsafe partial class OpenALOutput
     /// 出队指定数量已消费缓冲，计入 _consumedFrames 并删除。FIFO 与 _pending 顺序一致。
     /// 消费步进落锚（QPC）供 GetPlaybackPosition 做步进间 1x 实时插值。
     /// </summary>
-    private void DrainProcessedBuffers(int count)
+    private void DrainProcessedBuffers(int count, bool countConsumed = true)
     {
         if (count <= 0) return;
         Span<uint> bufArr = count <= 64 ? stackalloc uint[count] : new uint[count];
@@ -160,7 +165,8 @@ internal sealed unsafe partial class OpenALOutput
         {
             if (_pending.Count == 0) break;
             var qb = _pending.Dequeue();
-            _consumedFrames += qb.Frames;
+            if (countConsumed)
+                _consumedFrames += qb.Frames;
             _lastStepBufferFrames = qb.Frames;
             stepped = true;
             uint b = qb.Buffer;
@@ -170,6 +176,12 @@ internal sealed unsafe partial class OpenALOutput
             Volatile.Write(ref _lastStepQpc, System.Diagnostics.Stopwatch.GetTimestamp());
     }
 
+    private void ThrowIfSubmissionCanceled()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_paused)
+            throw new OperationCanceledException("OpenAL 输出已暂停或停止。");
+    }
 
     private readonly struct QueuedBuffer
     {
