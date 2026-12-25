@@ -11,7 +11,7 @@ public sealed partial class MetalIOSurfaceTextureResource
     {
         int w = Width, h = Height;
         var data = new byte[w * h * 4];
-        BlitToCpuBuffer(_texY, w, h, 4, data);
+        BlitToCpuBuffer(CpuSourceTexture, w, h, 4, data);
         return new GpuTextureReadback(w, h, PixelFormat.BGRA32, data, w * 4);
     }
 
@@ -21,8 +21,8 @@ public sealed partial class MetalIOSurfaceTextureResource
         int uvW = (w + 1) / 2, uvH = (h + 1) / 2;
         var yData = new byte[w * h];
         var uvData = new byte[uvW * uvH * 2];
-        BlitToCpuBuffer(_texY, w, h, 1, yData);
-        BlitToCpuBuffer(_texUv, uvW, uvH, 2, uvData);
+        BlitToCpuBuffer(CpuSourceTexture, w, h, 1, yData);
+        BlitToCpuBuffer(CpuSourceUvTexture, uvW, uvH, 2, uvData);
 
         var bgra = new byte[w * h * 4];
         for (int y = 0; y < h; y++)
@@ -93,6 +93,7 @@ public sealed partial class MetalIOSurfaceTextureResource
                 if (staging != nint.Zero) AppleRuntime.objc_release(staging);
                 AppleRuntime.objc_autoreleasePoolPop(pool);
             }
+
         }
     }
 
