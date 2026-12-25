@@ -33,6 +33,9 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
     private readonly Device _device;
     private readonly PhysicalDevice _physicalDevice;
     private readonly ILogger? _logger;
+    private readonly SharedResourceLifetime _deviceLifetime;
+    private readonly SharedResourceLifetime _operationsLifetime;
+    private int _disposeRequested;
 
     // NV12 导入转码资源（惰性创建，随生产者生命周期在 Dispose 释放；device/physicalDevice 为共享、不拥有）
     private VulkanNv12ToRgbaConverter? _converter;
@@ -104,7 +107,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
     public VulkanGpuFrameProducer(Device device, PhysicalDevice physicalDevice,
         Queue queue, uint queueFamilyIndex, ILogger? logger, object queueGate)
         : this(device, physicalDevice, queue, queueFamilyIndex, logger, queueGate,
-            DefaultQueueSubmit, static () => true)
+            DefaultQueueSubmit, static () => true, null)
     {
     }
 
@@ -117,15 +120,19 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
     /// <param name="queueGate">共享队列锁。</param>
     /// <param name="queueSubmit">提交转换命令的边界。</param>
     /// <param name="drainImports">槽排空后的额外在途工作回收回调。</param>
+    /// <param name="deviceLifetime">共享设备租约；为空时仅供不执行原生调用的测试使用。</param>
     internal VulkanGpuFrameProducer(Device device, PhysicalDevice physicalDevice,
         Queue queue, uint queueFamilyIndex, ILogger? logger, object queueGate,
-        QueueSubmitDelegate queueSubmit, Func<bool> drainImports)
+        QueueSubmitDelegate queueSubmit, Func<bool> drainImports, SharedResourceLifetime? deviceLifetime)
     {
         _device = device;
         _physicalDevice = physicalDevice;
         _graphicsQueue = queue;
         _graphicsQueueFamily = queueFamilyIndex;
         _queueGate = queueGate ?? throw new ArgumentNullException(nameof(queueGate));
+        _deviceLifetime = deviceLifetime ?? new SharedResourceLifetime(static () => { });
+        _deviceLifetime.Retain();
+        _operationsLifetime = new SharedResourceLifetime(DisposeCore);
         _queueSubmit = queueSubmit ?? throw new ArgumentNullException(nameof(queueSubmit));
         ArgumentNullException.ThrowIfNull(drainImports);
         _drainImports = () =>
@@ -142,7 +149,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
     public unsafe bool TryImport(GpuFrameImportSource source, out IGpuTextureResource? texture)
     {
         texture = null;
-        ObjectDisposedException.ThrowIf(_disposed, this);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposeRequested) != 0, this);
         lock (_importGate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -156,6 +163,7 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
         texture = null;
         try
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             if (source.Handle == IntPtr.Zero)
             {
                 source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
@@ -217,9 +225,11 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
     /// 由 DI 容器在 Singleton 生命周期结束时调用（接口 <see cref="IGpuFrameProducer"/> 不继承 <see cref="IDisposable"/>，
     /// 但具体类型实现后容器仍会释放）。
     /// </summary>
-    public unsafe void Dispose()
+    internal unsafe void DisposeCore()
     {
+        lock (_operationsLifetime.SyncRoot)
         lock (_importGate)
+        lock (_queueGate)
         {
             if (_disposed) return;
             _disposed = true;
@@ -260,4 +270,18 @@ public sealed unsafe partial class VulkanGpuFrameProducer : IGpuFrameProducer, I
         _rgbaConverter?.Dispose();
         _rgbaConverter = null;
     }
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposeRequested, 1) != 0) return;
+        _operationsLifetime.Release();
+        _deviceLifetime.Release();
+    }
+
+    internal VulkanImageResource CreateResourceForLifetimeTest()
+        => new(_deviceLifetime, default, default, default, 1, 1, PixelFormat.BGRA32,
+            operationsLifetime: _operationsLifetime);
+
+    internal bool OperationResourcesDisposedForTest => _disposed;
 }

@@ -23,13 +23,16 @@ public sealed unsafe partial class VulkanGpuFrameProducer
     private unsafe GpuTextureReadback ReadbackRgbaToCpu(VulkanImageResource resource)
     {
         ArgumentNullException.ThrowIfNull(resource);
+        ObjectDisposedException.ThrowIf(_disposed, this);
         int w = resource.Width, h = resource.Height;
         if (w <= 0 || h <= 0)
             throw new InvalidOperationException($"[VK-READBACK] 尺寸无效 {w}x{h}");
         ulong size = (ulong)w * (uint)h * 4;
 
+        lock (_operationsLifetime.SyncRoot)
         lock (_queueGate)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             if (_readbackCommandPool.Handle == 0 && !EnsureReadbackResources())
                 throw new InvalidOperationException("[VK-READBACK] 回读命令资源创建失败");
             EnsureReadbackStaging(size);

@@ -103,9 +103,9 @@ public sealed unsafe partial class VulkanGpuFrameProducer
             // NT 共享句柄：vkAllocateMemory 已把句柄导入为 VkDeviceMemory（独立引用），此处关闭句柄不销毁资源，防内核句柄泄漏。
             // D3D11 共享纹理真实格式为 B8G8R8A8_UNORM（BGRA 字节序），导入产物统一报告 BGRA32，
             // 与 VkImage（TryMapFormat 同样按 B8G8R8A8Unorm 创建）及 Blit 路径的源格式分支一致。
-            texture = new VulkanImageResource(_device, image, memory,
+            texture = new VulkanImageResource(_deviceLifetime, _device, image, memory,
                 source.Width, source.Height, PixelFormat.BGRA32, source.SubresourceIndex, ImageLayout.Undefined,
-                lifetimeOwner: source.LifetimeOwner);
+                lifetimeOwner: source.LifetimeOwner, operationsLifetime: _operationsLifetime);
             CloseHandle(source.Handle);
             return true;
         }
@@ -200,11 +200,11 @@ public sealed unsafe partial class VulkanGpuFrameProducer
                 return false;
             }
 
-            texture = new VulkanImageResource(_device, image, memory,
+            texture = new VulkanImageResource(_deviceLifetime, _device, image, memory,
                 source.Width, source.Height, source.Format, source.SubresourceIndex, ImageLayout.Undefined,
                 // 直接导入（无转换）：VkImage 采样的仍是源缓冲内存，钉扎所有者须挂接纹理寿命，
                 // 计数归零、Vulkan 资源销毁后方可让源缓冲回池。
-                lifetimeOwner: source.LifetimeOwner);
+                lifetimeOwner: source.LifetimeOwner, operationsLifetime: _operationsLifetime);
             return true;
         }
         catch

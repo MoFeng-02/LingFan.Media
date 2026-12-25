@@ -164,9 +164,10 @@ public sealed unsafe partial class VulkanGpuFrameProducer
                     source.LifetimeOwner?.Dispose();
                     return false;
                 }
-                texture = new VulkanImageResource(_device, image, memory,
+                texture = new VulkanImageResource(_deviceLifetime, _device, image, memory,
                     source.Width, source.Height, PixelFormat.RGBA32, 0, ImageLayout.TransferSrcOptimal,
-                    readback: r => ReadbackRgbaToCpu(r), lifetimeOwner: source.LifetimeOwner);
+                    readback: r => ReadbackRgbaToCpu(r), lifetimeOwner: source.LifetimeOwner,
+                    operationsLifetime: _operationsLifetime);
                 return true;
             }
 
@@ -280,9 +281,9 @@ public sealed unsafe partial class VulkanGpuFrameProducer
                 rgbaBuilt = false;
             }
 
-            texture = new VulkanImageResource(_device, rgbaImage, rgbaMemory,
+            texture = new VulkanImageResource(_deviceLifetime, _device, rgbaImage, rgbaMemory,
                 source.Width, source.Height, concreteRgba ? PixelFormat.RGBA32 : PixelFormat.BGRA32, 0, ImageLayout.TransferSrcOptimal,
-                readback: r => ReadbackRgbaToCpu(r));
+                readback: r => ReadbackRgbaToCpu(r), operationsLifetime: _operationsLifetime);
             return true;
         }
         catch

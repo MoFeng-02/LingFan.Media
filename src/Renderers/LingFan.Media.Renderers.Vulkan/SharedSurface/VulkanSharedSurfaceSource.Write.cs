@@ -17,7 +17,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource
         MarkStage("enter");
         try
         {
-            return TryWriteFrameCore(frame, out descriptor);
+            lock (_deviceLifetime.SyncRoot)
+                return TryWriteFrameCore(frame, out descriptor);
         }
         catch (OperationCanceledException)
         {
