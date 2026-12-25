@@ -111,7 +111,7 @@ internal sealed class MetalBgraSurfaceExporter : IDisposable
     /// <returns>导出成功返回 true；否则返回 false 且输出句柄为 0。</returns>
     /// <param name="signalEvent">可选：渲染命令完成前发信的 MTLSharedEvent（0 表示不发信）。</param>
     /// <param name="signalValue">时间线发信值。</param>
-    internal bool TryExportSoftware(SoftwareFrameResource sw, out nint ioSurface, out int width, out int height, out Exception? failure,
+    internal bool TryExportSoftware(ISoftwareFrameResource sw, out nint ioSurface, out int width, out int height, out Exception? failure,
         nint signalEvent = 0, ulong signalValue = 0)
     {
         ioSurface = nint.Zero;

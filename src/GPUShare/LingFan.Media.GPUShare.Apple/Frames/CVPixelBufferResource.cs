@@ -22,7 +22,7 @@ namespace LingFan.Media.GPUShare.Apple;
 /// 持续增长即释放链未闭合（缓冲未归还解码池，将导致解码停摆）。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，零反射；CoreVideo 调用经 Apple.Shared 的 [LibraryImport] 绑定。</para>
 /// </remarks>
-public sealed class CVPixelBufferResource : IFrameResource, IShareableFrameResource
+public sealed class CVPixelBufferResource : IFrameResource, IShareableFrameResource, IGpuFrameResource
 {
     private readonly nint _pixelBuffer;
     private readonly nint _ioSurface;

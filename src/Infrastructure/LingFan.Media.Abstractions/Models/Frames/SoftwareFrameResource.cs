@@ -11,7 +11,7 @@ namespace LingFan.Media.Abstractions;
 /// <para><see cref="Dispose"/> 归还 ArrayPool buffer 或释放零拷贝所有者（原生引用计数减一）。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，无反射，ArrayPool 为运行时内置 API。</para>
 /// </remarks>
-public sealed class SoftwareFrameResource : IFrameResource, IShareableFrameResource
+public sealed class SoftwareFrameResource : ISoftwareFrameResource, IShareableFrameResource
 {
     // 私有有界池，不用 ArrayPool<byte>.Shared：Shared 归还后会囤积大 buffer 不还给 GC，大分辨率软解时进程内存随池无界增长。
     // maxArrayLength 覆盖最大单帧（8K BGRA32 约 132MB，留 256MB 余量）；maxArraysPerBucket 须覆盖在飞峰值（帧队列 + 解码器内部缓冲 + 渲染侧并发持有），过小则每次池空都直接分配大数组落到 LOH，高频分配触发 GC、抢占呈现线程导致掉帧。
@@ -39,15 +39,19 @@ public sealed class SoftwareFrameResource : IFrameResource, IShareableFrameResou
     /// <summary>CPU 内存数据（拥有所有权，底层由 ArrayPool、外部或原生引用计数 buffer 提供）。</summary>
     public Memory<byte> Data { get; }
 
+    /// <summary>CPU 内存数据的只读视图。借用回调应通过此属性读取像素。</summary>
+    /// <remarks>读取请始终使用本属性；生产端与独立副本可经 <see cref="Data"/> 写入。</remarks>
+    public ReadOnlyMemory<byte> ReadOnlyData => Data;
+
     /// <summary>
     /// 帧的色彩空间描述（可空；由解码器透传，渲染端据此选 YUV->RGB 矩阵，null 时用默认）。
     /// </summary>
-    public VideoColorInfo? ColorInfo { get; set; }
+    public VideoColorInfo? ColorInfo { get; internal set; }
 
     /// <summary>
     /// 平面 0 的行字节数（stride）。<c>0</c> 表示未指定——数据为紧凑布局（宽度 x 每像素字节数）；零拷贝路径传入原生 buffer 的实际 stride，可能因对齐填充大于紧凑行宽，渲染方须按行拷贝。
     /// </summary>
-    public int Stride { get; internal set; }
+    public int Stride { get; set; }
 
     /// <inheritdoc/>
     public bool IsDisposed => System.Threading.Volatile.Read(ref _refCount) <= 0;
@@ -86,6 +90,10 @@ public sealed class SoftwareFrameResource : IFrameResource, IShareableFrameResou
         Data = data;
         // _rentedBuffer = null，Dispose 时不归还 ArrayPool
     }
+
+    /// <summary>设置生产端色彩元数据，供解码器与独立副本写入；借用方经 <see cref="ISoftwareFrameResource.ColorInfo"/> 只读访问。</summary>
+    /// <param name="colorInfo">色彩空间描述。</param>
+    public void SetColorInfo(VideoColorInfo? colorInfo) => ColorInfo = colorInfo;
 
     /// <summary>
     /// 零拷贝构造：<paramref name="data"/> 直接映射原生引用计数 buffer，生命周期由 <paramref name="dataOwner"/> 控制。
@@ -160,11 +168,12 @@ public sealed class SoftwareFrameResource : IFrameResource, IShareableFrameResou
         var dst = new SoftwareFrameResource(Width, Height, Format, Data.Length);
         Data.Span.CopyTo(dst.Data.Span);
         dst.Stride = Stride;
-        dst.ColorInfo = ColorInfo;
+        dst.SetColorInfo(ColorInfo);
         copy = dst;
         return true;
     }
 
     /// <summary>释放创建者那份引用（等价 <see cref="Release"/>；归零才释放底层）。</summary>
     public void Dispose() => Release();
+
 }

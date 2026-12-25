@@ -12,8 +12,8 @@
       "dir": "src/Infrastructure/LingFan.Media.Extensions"
     }
   ],
-  "typeCount": 124,
-  "pageCount": 112,
+  "typeCount": 126,
+  "pageCount": 114,
   "types": [
     {
       "name": "AspectRatioMode",
@@ -782,6 +782,18 @@
       "project": "abstractions"
     },
     {
+      "name": "IGpuFrameResource",
+      "kind": "interface",
+      "namespace": "LingFan.Media.Abstractions",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IGpuFrameResource.cs",
+      "page": "api/abstractions/interfaces-frames-igpuframeresource",
+      "pageZh": "zh/api/abstractions/interfaces-frames-igpuframeresource",
+      "symbol": "LingFan.Media.Abstractions.IGpuFrameResource",
+      "members": [],
+      "sourceHash": "5508e90c282d615e82bee3815fba8e41069f97f9d7567b550d64a05387518958",
+      "project": "abstractions"
+    },
+    {
       "name": "IGpuTextureResource",
       "kind": "interface",
       "namespace": "LingFan.Media.Abstractions",
@@ -796,7 +808,7 @@
         "TryExport",
         "false"
       ],
-      "sourceHash": "4ac98bfa65b7d17737e9121c582a87616bfb1ff79bc0507fe131e1ace363c734",
+      "sourceHash": "104e55c966cf7f2ba1c000d5f084c823943e59615fc8c53ec18d8d9b899a24b5",
       "project": "abstractions"
     },
     {
@@ -1166,6 +1178,22 @@
         "Create"
       ],
       "sourceHash": "121a4150c279a6c927ce85b71889b744271be3fc2c6fe7db8ea32fbca1553d87",
+      "project": "abstractions"
+    },
+    {
+      "name": "ISoftwareFrameResource",
+      "kind": "interface",
+      "namespace": "LingFan.Media.Abstractions",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/ISoftwareFrameResource.cs",
+      "page": "api/abstractions/interfaces-frames-isoftwareframeresource",
+      "pageZh": "zh/api/abstractions/interfaces-frames-isoftwareframeresource",
+      "symbol": "LingFan.Media.Abstractions.ISoftwareFrameResource",
+      "members": [
+        "ReadOnlyData",
+        "ColorInfo",
+        "Stride"
+      ],
+      "sourceHash": "df6bdc4b16ae56e9485c07025622dbcfc0c5fc32e6c31bae004f1688d3375a7d",
       "project": "abstractions"
     },
     {
@@ -1770,10 +1798,12 @@
         "Height",
         "Format",
         "Data",
+        "Data",
         "ColorInfo",
         "Stride",
         "SoftwareFrameResource",
         "SoftwareFrameResource",
+        "SetColorInfo",
         "SoftwareFrameResource",
         "TryRetain",
         "Release",
@@ -1781,7 +1811,7 @@
         "TryCopy",
         "Dispose"
       ],
-      "sourceHash": "3e69604214314c96ea970c9b882a0fd00ebeb0f5470d0ec79ffcf3a15a1b0d36",
+      "sourceHash": "b947e1d83ac7e05b31ea6e2cda3cee569e4ed060c977f25e8136aca29c5ef5cd",
       "project": "abstractions"
     },
     {
@@ -2782,10 +2812,20 @@
       ]
     },
     {
+      "page": "api/abstractions/interfaces-frames-igpuframeresource",
+      "pageZh": "zh/api/abstractions/interfaces-frames-igpuframeresource",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IGpuFrameResource.cs",
+      "sourceHash": "5508e90c282d615e82bee3815fba8e41069f97f9d7567b550d64a05387518958",
+      "project": "abstractions",
+      "types": [
+        "IGpuFrameResource"
+      ]
+    },
+    {
       "page": "api/abstractions/interfaces-frames-igputextureresource",
       "pageZh": "zh/api/abstractions/interfaces-frames-igputextureresource",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IGpuTextureResource.cs",
-      "sourceHash": "4ac98bfa65b7d17737e9121c582a87616bfb1ff79bc0507fe131e1ace363c734",
+      "sourceHash": "104e55c966cf7f2ba1c000d5f084c823943e59615fc8c53ec18d8d9b899a24b5",
       "project": "abstractions",
       "types": [
         "IGpuTextureResource"
@@ -2799,6 +2839,16 @@
       "project": "abstractions",
       "types": [
         "IShareableFrameResource"
+      ]
+    },
+    {
+      "page": "api/abstractions/interfaces-frames-isoftwareframeresource",
+      "pageZh": "zh/api/abstractions/interfaces-frames-isoftwareframeresource",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/ISoftwareFrameResource.cs",
+      "sourceHash": "df6bdc4b16ae56e9485c07025622dbcfc0c5fc32e6c31bae004f1688d3375a7d",
+      "project": "abstractions",
+      "types": [
+        "ISoftwareFrameResource"
       ]
     },
     {
@@ -3117,7 +3167,7 @@
       "page": "api/abstractions/models-frames-softwareframeresource",
       "pageZh": "zh/api/abstractions/models-frames-softwareframeresource",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/SoftwareFrameResource.cs",
-      "sourceHash": "3e69604214314c96ea970c9b882a0fd00ebeb0f5470d0ec79ffcf3a15a1b0d36",
+      "sourceHash": "b947e1d83ac7e05b31ea6e2cda3cee569e4ed060c977f25e8136aca29c5ef5cd",
       "project": "abstractions",
       "types": [
         "SoftwareFrameResource"

@@ -17,7 +17,7 @@ namespace LingFan.Media.GPUShare.Apple;
 /// 下游可 Retain/Clone 跨回调零拷贝持有，最后一份释放才真正归还。IOSurfaceRef 是 CFType，引用计数经 CoreFoundation。</para>
 /// <para><b>AOT 兼容</b>：sealed 类，零反射；调用经 Apple.Shared 的 [LibraryImport] 绑定。</para>
 /// </remarks>
-public sealed class IOSurfaceResource : IFrameResource, IShareableFrameResource
+public sealed class IOSurfaceResource : IFrameResource, IShareableFrameResource, IGpuFrameResource
 {
     private readonly nint _surface;
     private int _refCount = 1;

@@ -19,7 +19,7 @@ lang: "zh-CN"
 ```csharp
 namespace LingFan.Media.Abstractions;
 
-public interface IGpuTextureResource : IFrameResource
+public interface IGpuTextureResource : IGpuFrameResource
 ```
 
 ## 备注

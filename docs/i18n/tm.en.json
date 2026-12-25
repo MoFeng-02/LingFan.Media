@@ -464,6 +464,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "11bc88d8b19346710a7f07bf2c043e64394b424b": {
+      "src": "设备侧视频帧承载标记，包括纹理和平台原生 GPU 缓冲。",
+      "dst": "Device-side video frame bearer marks, including textures and platform-native GPU buffers.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "11f0cba464c482151db8591ee5024c58bcbe08ea": {
       "src": "帧资源。",
       "dst": "Frame resource.",
@@ -1346,6 +1352,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "2df1d6de67b3169dae0a12f43ac012f41e62178e": {
+      "src": "CPU 像素数据，调用方不得通过原数组别名修改借用帧。",
+      "dst": "CPU pixel data, and the caller must not modify borrowed frames through the original array alias.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "2df55776fc8b75c74ff070099bc9a77a1d18ef30": {
       "src": "供无头/受限环境按需调高或调低。调低=更早倾向硬解；调高=更宽容忍软件解码。",
       "dst": "Adjustable up or down as needed for headless/confined environments. Lowering = earlier tendency to hard solve; Increase = more tolerant of software decoding.",
@@ -2102,6 +2114,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "48d6ecb0ecb11802066133797b6727f3adc6d5e6": {
+      "src": "平面 0 的行字节数；0 表示紧凑布局。",
+      "dst": "Number of rows and bytes on plane 0; 0 indicates a compact layout.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "48dbdc508474399a6641f0bb598ec392ca57a387": {
       "src": "同步阈值（默认 50ms）。",
       "dst": "Synchronization threshold (default 50ms).",
@@ -2414,6 +2432,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "530f27de71596d639e453308938a158a64d112c0": {
+      "src": "仅表示帧不是 CPU 软件资源，不代表可直接用于任意 GPU API。\n纹理访问使用 `IGpuTextureResource`；平台缓冲通过具体中立描述符导入。",
+      "dst": "It only means that frames are not CPU software resources, but it does not mean they can be directly used for any GPU API.\nTexture access uses `IGpuTextureResource`; Platform buffers are imported through specific neutral descriptors.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "53197b12ff5a1e953d5d817ea8baf80d1aaf3cca": {
       "src": "从本池 <see cref=\"Rent\"/> 取得的帧；归还后不得再访问。",
       "dst": "Frames obtained from this pool <see cref=\"Rent\"/>; After returning, no further visits are permitted.",
@@ -2603,6 +2627,12 @@
     "578c3ba20fbff1d6a457c5a61caddd85af767f62": {
       "src": "压缩数据（托管副本或零拷贝原生视图）。",
       "dst": "Compress data (managed copies or zero-copy native views).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "57ae25ee9e37af4204538702eb2efc6c772ae059": {
+      "src": "CPU 内存数据的只读视图。借用回调应通过此属性读取像素。",
+      "dst": "Read-only view of CPU memory data. Borrow callbacks should read pixels through this property.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -3431,6 +3461,12 @@
     "77b38d1a0a29625b7c943a08010fed0a0154940a": {
       "src": "初始化 `SubtitleFrame` 的新实例。",
       "dst": "Initialize a new instance of `SubtitleFrame`.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "77bf39bc94be45f1f8ee1da516b2b999a7d21dff": {
+      "src": "色彩空间描述。",
+      "dst": "Color space description.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -5024,6 +5060,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "ad53de938147946356560040b754ca9dd5463ad5": {
+      "src": "只读 CPU 视频帧资源，提供像素、色彩和平面布局的借用视图。",
+      "dst": "Read-only CPU video frame resources, providing borrowed views of pixels, colors, and flat layouts.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "ad6b6791a37e8dc069b02722afd9c823ec2e899b": {
       "src": "是否按真实节奏节流提交：true = 实时（默认）；false = 最快不节流。",
       "dst": "Whether to throttle submission at a true pace: true = real-time (default); false = fastest without throttling.",
@@ -5588,6 +5630,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "c06e50398d50b145b3f67f9ecd08bdf6b3c4a624": {
+      "src": "设置生产端色彩元数据，供解码器与独立副本写入；借用方经 `ColorInfo` 只读访问。",
+      "dst": "Set production color metadata for decoders and independent copies to write; Borrowing Fang Jing `ColorInfo` Read-only access.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "c0e36a7d4be72d61cdc44bea3a7ea21bdc5ae496": {
       "src": "平台共享句柄（含义由 <paramref name=\"Kind\"/> 决定）。",
       "dst": "Platform sharing handles (meaning determined by <paramref name=\"Kind\"/>).",
@@ -5789,6 +5837,12 @@
     "c741c58bfddf154d378b036d8630c505fb8a05ca": {
       "src": "媒体源打开失败。",
       "dst": "Media source failed to open.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "c76f5927a36da254e4092a09d79312684df797eb": {
+      "src": "实现可以拥有资源，也可以是帧回调期间的只读借用；后者不持有源资源引用，不得跨回调保存。",
+      "dst": "Implementations can own resources or use read-only borrowing during frame callbacks; The latter does not hold source resource references and cannot be saved across callbacks.",
       "engine": "edge-free",
       "reviewed": false
     },
@@ -7199,6 +7253,12 @@
     "fade9200298ce8ecbd2c96d72cefef83904347ce": {
       "src": "渲染目标类型（Window / Texture / Offscreen / Custom）。",
       "dst": "Render target types (Window / Texture / Offscreen / Custom).",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "fae2b2d868b135fcbf4189b3961c2bcb43737d57": {
+      "src": "读取请始终使用本属性；生产端与独立副本可经 `Data` 写入。",
+      "dst": "Always use this property when reading; Production and standalone copies can be written via `Data`.",
       "engine": "edge-free",
       "reviewed": false
     },

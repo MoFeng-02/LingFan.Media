@@ -19,7 +19,7 @@ Neutral GPU texture frame resource contract (shared across layers, zero external
 ```csharp
 namespace LingFan.Media.Abstractions;
 
-public interface IGpuTextureResource : IFrameResource
+public interface IGpuTextureResource : IGpuFrameResource
 ```
 
 ## Remarks

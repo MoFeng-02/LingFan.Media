@@ -17,7 +17,7 @@ internal sealed unsafe partial class VulkanShaderPipeline
     /// <param name="srcCrop">源裁剪 UV（相对源帧的 [u0,v0,u1,v1]）。</param>
     /// <param name="flipY">是否在着色器里预翻转 V 坐标（消费方按图像内存自下而上取行时传 false）。</param>
     public void PresentOffscreen(
-        SoftwareFrameResource sw,
+        ISoftwareFrameResource sw,
         CommandBuffer cmd,
         (int X, int Y, int W, int H) dstRect,
         (float U0, float V0, float U1, float V1) srcCrop,

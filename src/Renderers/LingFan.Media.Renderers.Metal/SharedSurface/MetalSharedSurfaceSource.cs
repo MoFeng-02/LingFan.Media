@@ -90,7 +90,7 @@ internal sealed class MetalSharedSurfaceSource : ISharedGpuSurfaceSource
             case IGpuTextureResource gpu:
                 ok = _exporter.TryExport(gpu, out surface, out width, out height, out failure, _waitEvent, value);
                 break;
-            case SoftwareFrameResource sw:
+            case ISoftwareFrameResource sw:
                 ok = _exporter.TryExportSoftware(sw, out surface, out width, out height, out failure, _waitEvent, value);
                 break;
             default:

@@ -11,8 +11,9 @@ namespace LingFan.Media.Consumers;
 public static class ConsumersExtensions
 {
     /// <summary>
-    /// 注册无头（NoOp）视频渲染器工厂，使 MediaPlayer 在无 <c>VideoView</c> / 无窗口 / 无 GPU 设备下运行。
-    /// 替代 <c>AddD3D11Renderer()</c> / <c>AddVulkanRenderer()</c> 等具体渲染器注册。
+    /// 注册无头（NoOp）视频渲染器工厂，使 MediaPlayer 在无 <c>VideoView</c> / 无窗口场景运行。
+    /// 与 <c>AddD3D11Renderer()</c> / <c>AddVulkanRenderer()</c> 等具体渲染器注册不同，本方法不主动创建 GPU 设备。
+    /// 已注册的 GPU 设备上下文保持不变，供硬解与零拷贝无头消费使用。
     /// 配合 <c>player.VideoFrameAvailable</c> 订阅或 <see cref="ProcessingFrameSink"/> 实现无头帧消费。
     /// </summary>
     /// <param name="builder">媒体构建器。</param>
@@ -24,8 +25,7 @@ public static class ConsumersExtensions
 
         builder.Services.AddSingleton<IVideoRendererFactory, NoOpVideoRendererFactory>();
 
-        // 无头不创建 GPU 设备上下文：不注册 IGpuDeviceContext（具体渲染器工厂才注册）。
-        // 依赖倒置保持：MediaPlayer 仅通过 IVideoRendererFactory 抽象解耦，NoOp 实现零外部引用。
+        // 无头只去掉显示端渲染器，不移除调用方已注册的 GPU 设备能力；没有设备时保持纯托管回退。
         return builder;
     }
 

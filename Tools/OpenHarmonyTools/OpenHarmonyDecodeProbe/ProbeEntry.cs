@@ -269,9 +269,9 @@ public static class ProbeEntry
     /// <summary>首帧亮度抽样：软件帧取前 4096 字节求和（全零=黑帧/假解码）。</summary>
     private static long SampleLuma(VideoFrame frame)
     {
-        if (frame.Resource is SoftwareFrameResource sw)
+        if (frame.Resource is ISoftwareFrameResource sw)
         {
-            var span = sw.Data.Span;
+            var span = sw.ReadOnlyData.Span;
             int n = Math.Min(span.Length, 4096);
             long sum = 0;
             for (int i = 0; i < n; i++) sum += span[i];

@@ -27,10 +27,10 @@ internal static class FrameDumper
         try
         {
             byte[]? rgba = null; int w = 0, h = 0;
-            if (frame.Resource is SoftwareFrameResource sfr)
+            if (frame.Resource is ISoftwareFrameResource sfr)
             {
                 w = sfr.Width; h = sfr.Height;
-                var span = sfr.Data.Span;
+                var span = sfr.ReadOnlyData.Span;
                 switch (sfr.Format)
                 {
                     case PixelFormat.YUV420P:

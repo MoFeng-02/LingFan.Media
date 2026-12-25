@@ -54,6 +54,7 @@ generator: "scripts/gen-api.mjs"
 | [`IFrameSink`](/zh/api/abstractions/interfaces-core-iframechannel) | interface | 视频帧消费者（Sink）。所有视频末端——无头计算、Skia 软渲染、D3D11 零拷贝 GPU 呈现——均实现本接口， 经统一 `IFrameChannel` 订阅消费。有头与无头走同一条通道， 差异仅在终端动作（上屏 / 喂算法）与能力（能否消费 GPU 纹理帧）。 |
 | [`IGpuDeviceContext`](/zh/api/abstractions/interfaces-gpu-igpudevicecontext) | interface | 中立 GPU 设备上下文契约（跨层共享，零外部引用）。 |
 | [`IGpuFrameProducer`](/zh/api/abstractions/interfaces-frames-igpuframeproducer) | interface | 中立 GPU 帧生产者桥：由渲染器程序集实现并注册为 Singleton，解码后端仅依赖此抽象。 |
+| [`IGpuFrameResource`](/zh/api/abstractions/interfaces-frames-igpuframeresource) | interface | 设备侧视频帧承载标记，包括纹理和平台原生 GPU 缓冲。 |
 | [`IGpuPresenter`](/zh/api/abstractions/interfaces-presenters-igpupresenter) | interface | 中立的视频 GPU 呈现接口。将 `IVideoRenderer`（D3D11 / Vulkan / OpenGL / Metal 等）的帧 合成到窗口 SwapChain，与具体 UI 框架（Avalonia 等）解耦。 |
 | [`IGpuPresenterFactory`](/zh/api/abstractions/interfaces-presenters-igpupresenterfactory) | interface | GPU 呈现器工厂。供宿主通过 DI 注册/替换默认 `IGpuPresenter` 实现（如 D3D11GpuPresenter）。 |
 | [`IGpuTextureResource`](/zh/api/abstractions/interfaces-frames-igputextureresource) | interface | 中立 GPU 纹理帧资源契约（跨层共享，零外部引用）。 |
@@ -79,6 +80,7 @@ generator: "scripts/gen-api.mjs"
 | [`IShareableFrameResource`](/zh/api/abstractions/interfaces-frames-ishareableframeresource) | interface | 可共享帧资源（可选能力接口）。实现本接口的帧资源支持引用计数延长寿命， 是帧层 Retain 与 Clone 操作的底层原语。 消费方以 pattern matching 探测本接口；未实现即不支持共享，须走深拷贝或同步拷贝。 |
 | [`ISharedGpuSurfaceSource`](/zh/api/abstractions/interfaces-gpu-isharedgpusurfacesource) | interface | 共享 GPU 表面源（中立契约）。把一帧视频写入一块**可被宿主 UI 合成器直接导入**的 跨设备共享 GPU 纹理，从而实现「无空域、纯控件级」的 GPU 上屏。 |
 | [`ISharedGpuSurfaceSourceFactory`](/zh/api/abstractions/interfaces-gpu-isharedgpusurfacesource) | interface | `ISharedGpuSurfaceSource` 的工厂（中立契约）。经 DI 注册多个实现，由消费方按「宿主合成器支持的句柄类型」挑选可用者。 |
+| [`ISoftwareFrameResource`](/zh/api/abstractions/interfaces-frames-isoftwareframeresource) | interface | 只读 CPU 视频帧资源，提供像素、色彩和平面布局的借用视图。 |
 | [`ISubtitleDecoder`](/zh/api/abstractions/interfaces-decoders-isubtitledecoder) | interface | 字幕解码器接口。 |
 | [`ISubtitleDecoderFactory`](/zh/api/abstractions/interfaces-decoders-isubtitledecoderfactory) | interface | 字幕解码器工厂接口。 |
 | [`IVaApiExport`](/zh/api/abstractions/interfaces-frames-ivaapiexport) | interface | VA-API 导出抽象（依赖倒置）：解码后端经此把 VA Surface 导出为 dma_buf 描述符， 具体实现由 `LingFan.Media.Platforms.Linux` 的 `VaApiInterop` 注册（Linux 专属）， 后端绝不可反向引用平台程序集。 |

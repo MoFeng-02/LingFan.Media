@@ -196,7 +196,7 @@ internal sealed partial class D3D11ShaderPipeline : IDisposable
     /// <param name="mode">宽高比模式（拉伸/等比留边等）。</param>
     /// <param name="flipY">是否在采样时翻转 UV.y。共享纹理经 Avalonia Composition 导入时，
     /// 合成器按 OpenGL 风格（原点在左下）采样，需在写入共享纹理时预翻转；默认 false。</param>
-    internal void Present(SoftwareFrameResource sw, ID3D11RenderTargetView rtv, int targetWidth, int targetHeight, AspectRatioMode mode, bool flipY = false)
+    internal void Present(ISoftwareFrameResource sw, ID3D11RenderTargetView rtv, int targetWidth, int targetHeight, AspectRatioMode mode, bool flipY = false)
     {
         ArgumentNullException.ThrowIfNull(sw);
         ArgumentNullException.ThrowIfNull(rtv);

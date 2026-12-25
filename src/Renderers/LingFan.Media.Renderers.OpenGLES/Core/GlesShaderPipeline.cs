@@ -122,7 +122,7 @@ internal sealed unsafe partial class GlesShaderPipeline : IDisposable
     // 对外呈现
 
     /// <summary>用 Shader 路径将软件帧呈现到当前 GLES 帧缓冲（不交换缓冲，由调用方 SwapBuffers）。</summary>
-    internal void Present(SoftwareFrameResource sw, int dstWidth, int dstHeight, AspectRatioMode mode)
+    internal void Present(ISoftwareFrameResource sw, int dstWidth, int dstHeight, AspectRatioMode mode)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(sw);

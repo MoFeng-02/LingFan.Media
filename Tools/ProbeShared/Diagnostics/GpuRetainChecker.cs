@@ -51,9 +51,14 @@ public sealed class GpuRetainChecker : IDisposable
     /// <summary>校验通过中「仅句柄校验」的帧数（端点无 CPU 回读桥，像素有效性由渲染路径证明）。</summary>
     public long HandleOnlyVerified => Interlocked.Read(ref _handleOnly);
 
-    private void OnGpu(IGpuTextureResource gpu, VideoFrame frame)
+    private void OnGpu(IGpuFrameResource resource, VideoFrame frame)
     {
         long seq = Interlocked.Increment(ref _callbackSeq);
+        if (resource is not IGpuTextureResource gpu)
+        {
+            Fail("设备侧缓冲不是纹理，无法执行纹理保留检查");
+            return;
+        }
 
         // 克隆一份独立共享包装（零拷贝）。GPU 帧不可共享时此处返回 false，即所有权缺口。
         if (!frame.TryClone(out VideoFrame? clone) || clone is null)

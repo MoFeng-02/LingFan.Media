@@ -111,7 +111,7 @@ internal sealed class FrameEvidence : IDisposable
         // CPU 软帧直转；GPU 纹理帧经契约回读（诊断路径，允许同步等待 GPU）
         byte[]? rgba;
         int w = frame.Width, h = frame.Height;
-        if (frame.Resource is SoftwareFrameResource sw)
+        if (frame.Resource is ISoftwareFrameResource sw)
         {
             rgba = RgbaConverter.ToRgba(sw);
         }
@@ -149,7 +149,7 @@ internal sealed class FrameEvidence : IDisposable
     private void ComputeFirstFrameStats(VideoFrame frame)
     {
         byte[]? rgba;
-        if (frame.Resource is SoftwareFrameResource sw)
+        if (frame.Resource is ISoftwareFrameResource sw)
         {
             rgba = RgbaConverter.ToRgba(sw);
         }

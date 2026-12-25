@@ -290,7 +290,7 @@ internal sealed partial class AndroidVideoDecoder
             ? TimeSpan.FromTicks(image.Timestamp / 100)
             : infoPtsUs >= 0 ? TimeSpan.FromTicks(infoPtsUs * 10) : TimeSpan.Zero;
 
-        resource.ColorInfo = _colorInfo;
+        resource.SetColorInfo(_colorInfo);
 
         // 全链路指纹（与 SkiaVideoPresenter 的 [FP-PRESENT] 同口径）：开播前 6 帧全采，之后每 60 帧一采。
         // 同 PTS 下 [FP-DEC].fp 与 [FP-PRESENT].src 必须逐字节相同；不同说明帧数据在管线途中被覆写

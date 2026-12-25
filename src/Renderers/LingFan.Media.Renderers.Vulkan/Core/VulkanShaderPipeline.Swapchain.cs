@@ -49,7 +49,7 @@ internal sealed unsafe partial class VulkanShaderPipeline
     /// <param name="swapchainIsBgra">SwapChain 是否为 B8G8R8A8 格式（影响输出 R/B 通道顺序）。</param>
     /// <param name="slot">帧环槽索引（渲染器当前 _frameIndex）：平面纹理与描述符集按槽取用。</param>
     public void Present(
-        SoftwareFrameResource sw,
+        ISoftwareFrameResource sw,
         uint imageIndex,
         (int X, int Y, int W, int H) dstRect,
         (float U0, float V0, float U1, float V1) srcCrop,

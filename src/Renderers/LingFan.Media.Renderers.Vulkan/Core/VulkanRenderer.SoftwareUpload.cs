@@ -7,7 +7,7 @@ namespace LingFan.Media.Renderers.Vulkan;
 // BGRA/RGBA 软帧 staging 上传与 YUV 软帧 Shader 路径；帧记录提交与 GPU 纹理 blit 在 Frame 主段。
 internal sealed unsafe partial class VulkanRenderer
 {
-    private void UploadSoftwareFrame(SoftwareFrameResource sw, Image dstImage)
+    private void UploadSoftwareFrame(ISoftwareFrameResource sw, Image dstImage)
     {
         int width = sw.Width;
         int height = sw.Height;
@@ -27,7 +27,7 @@ internal sealed unsafe partial class VulkanRenderer
             bool swapchainIsBgra = _swapchainFormat == Format.B8G8R8A8Unorm;
 
             // 非 YUV（BGRA32/RGBA32 单平面）：直接拷入 staging，stride / R-B 互换在此处理
-            var src = sw.Data.Span;
+            var src = sw.ReadOnlyData.Span;
             int srcRowPitch = sw.Stride > 0 ? sw.Stride : rowBytes;
             if (srcRowPitch < rowBytes)
                 throw new InvalidOperationException(
@@ -142,7 +142,7 @@ internal sealed unsafe partial class VulkanRenderer
     /// <summary>
     /// GPU Shader 路径：上传 YUV 平面并由 Fragment Shader 完成转换/缩放，替代 <see cref="UploadSoftwareFrame"/> 的 CPU 转换。
     /// </summary>
-    private void RenderYuvSoftwareFrame(SoftwareFrameResource sw, uint imageIndex, bool swapchainIsBgra)
+    private void RenderYuvSoftwareFrame(ISoftwareFrameResource sw, uint imageIndex, bool swapchainIsBgra)
     {
         if (_shaderPipeline is null)
             throw new InvalidOperationException("Shader 管线未初始化。");
@@ -168,7 +168,7 @@ internal sealed unsafe partial class VulkanRenderer
             _commandBuffer, swapchainIsBgra, _frameIndex);
     }
 
-    private static int CalculateYuvStagingSize(SoftwareFrameResource sw)
+    private static int CalculateYuvStagingSize(ISoftwareFrameResource sw)
     {
         int w = sw.Width, h = sw.Height;
         return sw.Format switch

@@ -52,7 +52,7 @@ internal sealed partial class D3D11Renderer
             // Resource 可为 null（池化空壳），null 走 default 分支
             switch (frame.Resource)
             {
-                case SoftwareFrameResource sw:
+                case ISoftwareFrameResource sw:
                     // Shader 分支决策：YUV 格式或尺寸不匹配 -> Shader 路径（GPU 缩放 + YUV->RGB）；
                     // BGRA32/RGBA32 且尺寸一致 -> CopyResource 快路径（零 Shader 开销）
                     if (D3D11ShaderPipeline.IsYuvFormat(sw.Format) || !sizeMatches || sw.Format == PixelFormat.RGBA32)

@@ -46,9 +46,15 @@ internal sealed class ProbeSinks : IDisposable
         if (options.Analyze)
         {
             _analyzer = new ProcessingFrameSink(
-                onGpu: (gpu, _) =>
+                onGpu: (resource, _) =>
                 {
                     Interlocked.Increment(ref _analyzedGpu);
+                    if (resource is not IGpuTextureResource gpu)
+                    {
+                        Interlocked.Increment(ref _lumaSkipped);
+                        LumaSkipReason ??= "设备侧缓冲不是纹理，不能执行纹理回读";
+                        return;
+                    }
                     // GPU 纹理帧：零拷贝句柄无法直接算，必须回读一次（这条路径的固有成本，
                     // 也是「无头分析要不要走 GPU」的决策依据）。
                     // 回读失败不能让异常穿出帧回调——管线侧不保证吞异常，穿出去会打断出帧。
@@ -66,7 +72,7 @@ internal sealed class ProbeSinks : IDisposable
                 onCpu: (cpu, _) =>
                 {
                     Interlocked.Increment(ref _analyzedCpu);
-                    double luma = LumaAnalyzer.AverageLuma(cpu.Data.Span, cpu.Width, cpu.Height, cpu.Format, cpu.Stride);
+                    double luma = LumaAnalyzer.AverageLuma(cpu.ReadOnlyData.Span, cpu.Width, cpu.Height, cpu.Format, cpu.Stride);
                     if (double.IsNaN(luma)) { Interlocked.Increment(ref _lumaSkipped); LumaSkipReason ??= $"CPU 帧格式 {cpu.Format} 未支持"; return; }
                     Accumulate(luma);
                 });
@@ -77,9 +83,15 @@ internal sealed class ProbeSinks : IDisposable
         if (options.GpuCopy)
         {
             _copyChecker = new ProcessingFrameSink(
-                onGpu: (gpu, _) =>
+                onGpu: (resource, _) =>
                 {
                     Interlocked.Increment(ref _copyTested);
+                    if (resource is not IGpuTextureResource gpu)
+                    {
+                        Interlocked.Increment(ref _copyFail);
+                        CopyError ??= "设备侧缓冲不是纹理，不能执行纹理拷贝检查";
+                        return;
+                    }
                     try
                     {
                         // 基线：原帧回读（coded 尺寸），同时证明原帧可读。
@@ -93,7 +105,7 @@ internal sealed class ProbeSinks : IDisposable
                                 if (rb.Width == orig.Width && rb.Height == orig.Height) Interlocked.Increment(ref _copyGpuOk);
                                 else { Interlocked.Increment(ref _copyFail); CopyError ??= $"GPU 拷贝尺寸不符 {rb.Width}x{rb.Height} vs {orig.Width}x{orig.Height}"; }
                             }
-                            else if (copy is SoftwareFrameResource sw)
+                            else if (copy is ISoftwareFrameResource sw)
                             {
                                 if (sw.Width == orig.Width && sw.Height == orig.Height) Interlocked.Increment(ref _copyCpuOk);
                                 else { Interlocked.Increment(ref _copyFail); CopyError ??= "CPU 回退尺寸不符"; }
@@ -113,9 +125,15 @@ internal sealed class ProbeSinks : IDisposable
         if (options.GpuExport)
         {
             _exportChecker = new ProcessingFrameSink(
-                onGpu: (gpu, _) =>
+                onGpu: (resource, _) =>
                 {
                     Interlocked.Increment(ref _exportTested);
+                    if (resource is not IGpuTextureResource gpu)
+                    {
+                        Interlocked.Increment(ref _exportFail);
+                        ExportError ??= "设备侧缓冲不是纹理，不能执行纹理导出检查";
+                        return;
+                    }
                     try
                     {
                         if (!gpu.TryExport(out var desc)) { Interlocked.Increment(ref _exportFail); ExportError ??= "TryExport 返回 false"; return; }

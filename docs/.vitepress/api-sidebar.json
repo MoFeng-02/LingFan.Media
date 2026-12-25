@@ -289,12 +289,20 @@
                   "link": "/api/abstractions/interfaces-frames-igpuframeproducer"
                 },
                 {
+                  "text": "IGpuFrameResource",
+                  "link": "/api/abstractions/interfaces-frames-igpuframeresource"
+                },
+                {
                   "text": "IGpuTextureResource",
                   "link": "/api/abstractions/interfaces-frames-igputextureresource"
                 },
                 {
                   "text": "IShareableFrameResource",
                   "link": "/api/abstractions/interfaces-frames-ishareableframeresource"
+                },
+                {
+                  "text": "ISoftwareFrameResource",
+                  "link": "/api/abstractions/interfaces-frames-isoftwareframeresource"
                 },
                 {
                   "text": "IVaApiExport",
@@ -913,12 +921,20 @@
                   "link": "/zh/api/abstractions/interfaces-frames-igpuframeproducer"
                 },
                 {
+                  "text": "IGpuFrameResource",
+                  "link": "/zh/api/abstractions/interfaces-frames-igpuframeresource"
+                },
+                {
                   "text": "IGpuTextureResource",
                   "link": "/zh/api/abstractions/interfaces-frames-igputextureresource"
                 },
                 {
                   "text": "IShareableFrameResource",
                   "link": "/zh/api/abstractions/interfaces-frames-ishareableframeresource"
+                },
+                {
+                  "text": "ISoftwareFrameResource",
+                  "link": "/zh/api/abstractions/interfaces-frames-isoftwareframeresource"
                 },
                 {
                   "text": "IVaApiExport",

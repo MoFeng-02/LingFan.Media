@@ -8,8 +8,8 @@ namespace LingFan.Media.Consumers;
 /// 无头帧处理 Sink：把视频帧以零拷贝 / 零分配方式交给下游计算，不渲染、不显示。
 /// 订阅 <see cref="IMediaPlayer.VideoFrameAvailable"/>，按资源类型分发：
 /// <list type="bullet">
-/// <item>GPU 硬解纹理（<see cref="IGpuTextureResource"/>）-> 原生句柄直给（零拷贝路径），不 Readback。</item>
-/// <item>CPU 软解帧（<see cref="SoftwareFrameResource"/>）-> <see cref="Memory{T}.Span"/> 直读（零分配路径）。</item>
+/// <item>设备侧 GPU 帧（<see cref="IGpuFrameResource"/>，含纹理与平台原生缓冲）走 onGpu 回调，本类不回读像素。</item>
+/// <item>CPU 软件帧与借用帧（<see cref="ISoftwareFrameResource"/>）走 onCpu 回调，经 <c>ReadOnlyData</c> 只读访问。</item>
 /// </list>
 /// 帧为只读借用（管线在回调返回后释放），本类不在回调外持有帧引用、不 Dispose 外部帧。
 /// </summary>
@@ -22,8 +22,8 @@ namespace LingFan.Media.Consumers;
 public sealed class ProcessingFrameSink : IHeadlessFrameConsumer
 {
     private readonly Action<VideoFrame>? _onFrame;
-    private readonly Action<IGpuTextureResource, VideoFrame>? _onGpu;
-    private readonly Action<SoftwareFrameResource, VideoFrame>? _onCpu;
+    private readonly Action<IGpuFrameResource, VideoFrame>? _onGpu;
+    private readonly Action<ISoftwareFrameResource, VideoFrame>? _onCpu;
     private IMediaPlayer? _attached;
     private bool _disposed;
 
@@ -31,12 +31,12 @@ public sealed class ProcessingFrameSink : IHeadlessFrameConsumer
     /// 初始化无头帧处理 Sink。
     /// </summary>
     /// <param name="onFrame">统一帧回调（无论资源类型都会触发）；可为 null（仅用类型化回调）。</param>
-    /// <param name="onGpu">GPU 纹理帧回调（零拷贝路径，句柄仅在回调内有效）；可为 null。</param>
+    /// <param name="onGpu">GPU 承载帧回调（纹理或平台原生缓冲，仅在回调内有效）；可为 null。</param>
     /// <param name="onCpu">CPU 帧回调（Span 直读路径）；可为 null。</param>
     public ProcessingFrameSink(
         Action<VideoFrame>? onFrame = null,
-        Action<IGpuTextureResource, VideoFrame>? onGpu = null,
-        Action<SoftwareFrameResource, VideoFrame>? onCpu = null)
+        Action<IGpuFrameResource, VideoFrame>? onGpu = null,
+        Action<ISoftwareFrameResource, VideoFrame>? onCpu = null)
     {
         _onFrame = onFrame;
         _onGpu = onGpu;
@@ -73,11 +73,12 @@ public sealed class ProcessingFrameSink : IHeadlessFrameConsumer
     /// </remarks>
     public void Consume(VideoFrame frame)
     {
-        if (_onGpu is not null && frame.Resource is IGpuTextureResource gpu)
+        // FrameChannel 已为每个订阅者提供独立的元数据借用壳，本层不得释放其资源。
+        if (_onGpu is not null && frame.Resource is IGpuFrameResource gpu)
         {
             _onGpu(gpu, frame);
         }
-        else if (_onCpu is not null && frame.Resource is SoftwareFrameResource sfr)
+        else if (_onCpu is not null && frame.Resource is ISoftwareFrameResource sfr)
         {
             _onCpu(sfr, frame);
         }

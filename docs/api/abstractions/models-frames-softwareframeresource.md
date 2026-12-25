@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/SoftwareFrameResource.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["SoftwareFrameResource", "Width", "Height", "Format", "Data", "ColorInfo", "Stride", "TryRetain", "Release", "SetLastReleaseCallback", "TryCopy", "Dispose"]
+symbols: ["SoftwareFrameResource", "Width", "Height", "Format", "Data", "ColorInfo", "Stride", "SetColorInfo", "TryRetain", "Release", "SetLastReleaseCallback", "TryCopy", "Dispose"]
 lang: "en-US"
 ---
 # SoftwareFrameResource
@@ -19,7 +19,7 @@ CPU memory frame resources. Implement `IFrameResource`.
 ```csharp
 namespace LingFan.Media.Abstractions;
 
-public sealed class SoftwareFrameResource : IFrameResource, IShareableFrameResource
+public sealed class SoftwareFrameResource : ISoftwareFrameResource, IShareableFrameResource
 ```
 
 ## Remarks
@@ -74,10 +74,20 @@ public Memory<byte> Data { get; }
 
 CPU memory data (ownership, provided at the base by ArrayPool, external or native reference count buffers).
 
+### Data
+
+```csharp
+public ReadOnlyMemory<byte> ReadOnlyData => Data;
+```
+
+Read-only view of CPU memory data. Borrow callbacks should read pixels through this property.
+
+Always use this property when reading; Production and standalone copies can be written via `Data`.
+
 ### ColorInfo
 
 ```csharp
-public VideoColorInfo? ColorInfo { get; set; }
+public VideoColorInfo? ColorInfo { get; internal set; }
 ```
 
 Frame color space description (can be empty; Passed through by the decoder, the rendering side selects YUV-&gt;RGB matrix, default when null).
@@ -85,7 +95,7 @@ Frame color space description (can be empty; Passed through by the decoder, the 
 ### Stride
 
 ```csharp
-public int Stride { get; internal set; }
+public int Stride { get; set; }
 ```
 
 Number of row bytes (stride) on plane 0. `0` means not specified—data is a compact layout (width x bytes per pixel); The actual stride passed to the native buffer via zero-copy path may have alignment padding greater than the compact line width, forcing renderers to copy line by line.
@@ -129,6 +139,18 @@ Create instances using externally provided `Memory{T}` (do not rent ArrayPool).
 - `height`: Frame height (pixels).
 - `format`: Pixel format.
 - `data`: Externally provided data (owned by the caller, not released when Disposed).
+
+### SetColorInfo
+
+```csharp
+public void SetColorInfo(VideoColorInfo? colorInfo) => ColorInfo = colorInfo;
+```
+
+Set production color metadata for decoders and independent copies to write; Borrowing Fang Jing `ColorInfo` Read-only access.
+
+**Parameters**
+
+- `colorInfo`: Color space description.
 
 ### Constructor
 

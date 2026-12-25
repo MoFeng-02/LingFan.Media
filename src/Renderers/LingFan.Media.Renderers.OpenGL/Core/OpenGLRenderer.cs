@@ -254,7 +254,7 @@ public sealed partial class OpenGLRenderer : IVideoRenderer
                 {
                     switch (frame.Resource)
                     {
-                        case SoftwareFrameResource sw:
+                        case ISoftwareFrameResource sw:
                             // 统一走 Shader 路径：GPU 缩放（frame->target）+ YUV->RGB / RGB 直通
                             _shaderPipeline.Present(sw, _attachedWidth, _attachedHeight, _scaleMode);
                             break;

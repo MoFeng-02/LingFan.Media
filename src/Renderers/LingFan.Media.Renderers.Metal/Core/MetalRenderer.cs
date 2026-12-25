@@ -96,7 +96,7 @@ public sealed partial class MetalRenderer : IVideoRenderer
             {
                 switch (frame.Resource)
                 {
-                    case SoftwareFrameResource sw:
+                    case ISoftwareFrameResource sw:
                     {
                         var (drawable, texture, w, h) = _context.NextDrawable();
                         _shaderPipeline.Present(sw, w, h, _scaleMode, drawable, texture);

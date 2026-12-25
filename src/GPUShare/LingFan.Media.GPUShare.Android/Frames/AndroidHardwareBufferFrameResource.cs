@@ -17,7 +17,7 @@ namespace LingFan.Media.GPUShare.Android;
 /// 持续增长即释放链未闭合（引用未归还 gralloc）。</para>
 /// <para><b>AOT 兼容</b>：裸 P/Invoke（<c>[LibraryImport]</c>），零反射。</para>
 /// </remarks>
-public sealed unsafe partial class AndroidHardwareBufferFrameResource : IShareableFrameResource
+public sealed unsafe partial class AndroidHardwareBufferFrameResource : IShareableFrameResource, IGpuFrameResource
 {
     private readonly IntPtr _ahbHandle;
     private int _refCount = 1;

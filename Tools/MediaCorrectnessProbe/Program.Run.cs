@@ -85,7 +85,7 @@ internal static partial class Program
                 if (lastTs != TimeSpan.MinValue && frame.Timestamp < lastTs) ptsMonotonic = false;
                 lastTs = frame.Timestamp;
 
-                if (frame.Resource is SoftwareFrameResource sw2 && sw2.Format == PixelFormat.NV12)
+                if (frame.Resource is ISoftwareFrameResource sw2 && sw2.Format == PixelFormat.NV12)
                 {
                     nv12Count++;
 
@@ -99,7 +99,7 @@ internal static partial class Program
                     if (nv12Count == 1)
                     {
                         int skW = frame.Width, skH = frame.Height;
-                        var skY = sw2.Data.Span[..(skW * skH)];
+                        var skY = sw2.ReadOnlyData.Span[..(skW * skH)];
                         const int skR = 48;        // 水平搜索半径（像素）
                         const int skMargin = 96;   // 忽略左右边缘，避开回绕区污染（须 > skR）
                         var skVotes = new Dictionary<int, int>();
@@ -136,8 +136,8 @@ internal static partial class Program
                     // 采样保留：整片 NV12 常驻会吃数 GB，这里只留均匀分布的若干张做视觉证据。
                     if (keptFrames.Count < maxKeep && (nv12Count - 1) % keepEvery == 0)
                     {
-                        var buf = new byte[sw2.Data.Length];
-                        sw2.Data.Span.CopyTo(buf);
+                        var buf = new byte[sw2.ReadOnlyData.Length];
+                        sw2.ReadOnlyData.Span.CopyTo(buf);
                         keptFrames.Add((buf, frame.Width, frame.Height, frame.Timestamp));
                     }
                 }

@@ -61,7 +61,7 @@ internal sealed partial class D3D11SharedSurfaceSource
                 return false;
             }
         }
-        else if (frame.Resource is SoftwareFrameResource sw)
+        else if (frame.Resource is ISoftwareFrameResource sw)
         {
             w = sw.Width;
             h = sw.Height;
@@ -103,7 +103,7 @@ internal sealed partial class D3D11SharedSurfaceSource
             }
             else // SoftwareFrameResource
             {
-                _pipeline.Present((SoftwareFrameResource)frame.Resource, _renderTargetView!, w, h, _scaleMode, flipY: true);
+                _pipeline.Present((ISoftwareFrameResource)frame.Resource, _renderTargetView!, w, h, _scaleMode, flipY: true);
             }
 
             written = true;
