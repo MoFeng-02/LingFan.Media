@@ -49,4 +49,25 @@ public class AndroidHardwareBufferFrameResourceTests
         resource.Release().Should().BeTrue();
         resource.IsDisposed.Should().BeTrue();
     }
+
+    [Theory]
+    [InlineData(PixelFormat.BGRA32)]
+    [InlineData(PixelFormat.NV12)]
+    public void TryCopy_WithoutDeterministicRgbaLayout_ReturnsFalse(PixelFormat format)
+    {
+        using var resource = new AndroidHardwareBufferFrameResource(IntPtr.Zero, 2, 2, format);
+
+        resource.TryCopy(out IFrameResource? copy).Should().BeFalse();
+        copy.Should().BeNull();
+    }
+
+    [Fact]
+    public void TryCopy_AfterRelease_ReturnsFalse()
+    {
+        var resource = Create();
+        resource.Dispose();
+
+        resource.TryCopy(out IFrameResource? copy).Should().BeFalse();
+        copy.Should().BeNull();
+    }
 }
