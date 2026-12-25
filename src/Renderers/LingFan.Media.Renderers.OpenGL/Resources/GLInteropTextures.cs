@@ -1,4 +1,5 @@
 using LingFan.Media.Abstractions;
+using LingFan.Media.Renderers.Shared;
 using System.Buffers;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
@@ -26,8 +27,10 @@ public sealed unsafe class GLD3D11InteropTexture : IFrameResource, IGpuTextureRe
     private readonly ID3D11Texture2D _d3dTexture;
     private readonly ID3D11Device _bridgeDevice;
     private readonly OpenGLOffscreenDeviceContext _glContext;
+    private readonly SharedResourceLifetime _contextLifetime;
     private readonly int _subresourceIndex;
     private int _refCount = 1;
+    private int _contextLeaseTaken;
     private Action? _onLastRelease;
     private bool _disposed;
 
@@ -66,6 +69,9 @@ public sealed unsafe class GLD3D11InteropTexture : IFrameResource, IGpuTextureRe
         _d3dTexture = d3dTexture;
         _bridgeDevice = bridgeDevice;
         _glContext = glContext;
+        _contextLifetime = glContext.Lifetime;
+        _contextLifetime.Retain();
+        _contextLeaseTaken = 1;
         _subresourceIndex = subresourceIndex;
     }
 
@@ -149,6 +155,8 @@ public sealed unsafe class GLD3D11InteropTexture : IFrameResource, IGpuTextureRe
     {
         _disposed = true;
         _d3dTexture.Dispose();
+        if (Interlocked.Exchange(ref _contextLeaseTaken, 0) != 0)
+            _contextLifetime.Release();
         _onLastRelease?.Invoke();
     }
 

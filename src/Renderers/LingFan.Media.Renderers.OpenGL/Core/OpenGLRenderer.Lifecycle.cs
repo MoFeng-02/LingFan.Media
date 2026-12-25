@@ -29,6 +29,7 @@ public sealed partial class OpenGLRenderer
     /// <inheritdoc />
     public void Dispose()
     {
+        _deviceContext?.Lifetime.Execute(static () => true);
         lock (_gate)
         {
             if (_disposed) return;
@@ -44,6 +45,7 @@ public sealed partial class OpenGLRenderer
             _attached = false;
             _logger?.LogDebug("OpenGL 渲染器已释放");
         }
+        _deviceContext?.Lifetime.Release();
     }
 
     /// <inheritdoc />

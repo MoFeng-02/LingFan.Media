@@ -53,6 +53,7 @@ public sealed partial class OpenGLGpuFrameProducer : IGpuFrameProducer, IDisposa
     public OpenGLGpuFrameProducer(OpenGLOffscreenDeviceContext glContext, ILogger? logger = null)
     {
         _glContext = glContext ?? throw new ArgumentNullException(nameof(glContext));
+        _glContext.Lifetime.Retain();
         _logger = logger;
     }
 
@@ -73,6 +74,7 @@ public sealed partial class OpenGLGpuFrameProducer : IGpuFrameProducer, IDisposa
         texture = null;
         try
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             if (source.Handle == IntPtr.Zero)
             {
                 source.LifetimeOwner?.Dispose(); // 失败出口：钉扎所有者归生产者释放（契约）
@@ -125,11 +127,16 @@ public sealed partial class OpenGLGpuFrameProducer : IGpuFrameProducer, IDisposa
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-
-        // 桥接 D3D11 设备直接释放；WGL 互操作句柄由 on-screen 渲染上下文（OpenGLShaderPipeline）持有并在其 Dispose 时关闭。
-        _bridgeDevice?.Dispose();
-        _bridgeDevice = null;
+        lock (_glContext.GlAccessLock)
+        {
+            lock (_glContext.Lifetime.SyncRoot)
+            {
+                if (_disposed) return;
+                _disposed = true;
+                _bridgeDevice?.Dispose();
+                _bridgeDevice = null;
+            }
+            _glContext.Lifetime.Release();
+        }
     }
 }

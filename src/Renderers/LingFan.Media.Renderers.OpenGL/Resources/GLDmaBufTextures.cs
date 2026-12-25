@@ -1,4 +1,5 @@
 using LingFan.Media.Abstractions;
+using LingFan.Media.Renderers.Shared;
 
 namespace LingFan.Media.Renderers.OpenGL;
 
@@ -21,6 +22,7 @@ public sealed unsafe class GLEglDmaBufTexture : IFrameResource, IGpuTextureResou
     private readonly nint _eglDisplay;
     private readonly nint _eglImage;
     private readonly OpenGLOffscreenDeviceContext _glContext;
+    private readonly SharedResourceLifetime _contextLifetime;
     private readonly object _lock = new();
     private bool _disposed;
 
@@ -47,6 +49,8 @@ public sealed unsafe class GLEglDmaBufTexture : IFrameResource, IGpuTextureResou
         _eglDisplay = eglDisplay;
         _eglImage = eglImage;
         _glContext = glContext;
+        _contextLifetime = glContext.Lifetime;
+        _contextLifetime.Retain();
         _subresourceIndex = subresourceIndex;
     }
 
@@ -80,6 +84,7 @@ public sealed unsafe class GLEglDmaBufTexture : IFrameResource, IGpuTextureResou
 
         _glContext.EnsureCreated();
         lock (_glContext.GlAccessLock)
+        lock (_glContext.Lifetime.SyncRoot)
         {
             _glContext.MakeCurrent();
             try
@@ -95,6 +100,7 @@ public sealed unsafe class GLEglDmaBufTexture : IFrameResource, IGpuTextureResou
 
         if (_eglImage != nint.Zero)
             EglDmaBufImport.EglDestroyImageKHR(_eglDisplay, _eglImage);
+        _contextLifetime.Release();
     }
 }
 
@@ -121,11 +127,13 @@ public sealed unsafe partial class GLDmaBufNv12Texture : IFrameResource, IGpuTex
     private readonly nint _eglImageY;
     private readonly nint _eglImageUV;
     private readonly OpenGLOffscreenDeviceContext _glContext;
+    private readonly SharedResourceLifetime _contextLifetime;
     private readonly IDisposable? _lifetimeOwner;
     private readonly bool _uvSingleChannel;
     private readonly int _uvTextureWidth;
     private readonly int[] _ownedFds;
     private int _refCount = 1;
+    private int _contextLeaseTaken;
     private Action? _onLastRelease;
     private bool _disposed;
 
@@ -181,6 +189,9 @@ public sealed unsafe partial class GLDmaBufNv12Texture : IFrameResource, IGpuTex
         _eglImageY = eglImageY;
         _eglImageUV = eglImageUV;
         _glContext = glContext;
+        _contextLifetime = glContext.Lifetime;
+        _contextLifetime.Retain();
+        _contextLeaseTaken = 1;
         _lifetimeOwner = lifetimeOwner;
         _uvSingleChannel = uvSingleChannel;
         _uvTextureWidth = uvTextureWidth;
@@ -257,6 +268,8 @@ public sealed unsafe partial class GLDmaBufNv12Texture : IFrameResource, IGpuTex
             foreach (int fd in _ownedFds)
                 if (fd >= 0) _ = close(fd);
             _lifetimeOwner?.Dispose();
+            if (Interlocked.Exchange(ref _contextLeaseTaken, 0) != 0)
+                _contextLifetime.Release();
             _onLastRelease?.Invoke();
         }
     }
@@ -266,6 +279,7 @@ public sealed unsafe partial class GLDmaBufNv12Texture : IFrameResource, IGpuTex
     {
         _glContext.EnsureCreated();
         lock (_glContext.GlAccessLock)
+        lock (_glContext.Lifetime.SyncRoot)
         {
             _glContext.MakeCurrent();
             try
