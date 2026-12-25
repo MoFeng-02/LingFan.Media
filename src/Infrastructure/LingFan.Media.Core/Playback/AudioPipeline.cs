@@ -277,13 +277,14 @@ public sealed partial class AudioPipeline : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// 停止管线并清空队列。
-    /// 只调 cts.Cancel（fire-and-forget，不等待线程退出）。
+    /// 停止管线、暂停音频输出设备并取消提交，不等待音频线程退出；
+    /// 队列与解码器复位在后续定位复位或释放路径完成。
     /// </summary>
     public void Stop()
     {
         _isRunning = false;
         _isPaused = false;
+        _output.Pause();
         _cts.Cancel();
     }
 
