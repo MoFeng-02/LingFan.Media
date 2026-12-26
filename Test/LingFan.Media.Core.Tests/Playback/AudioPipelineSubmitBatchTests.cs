@@ -24,9 +24,15 @@ public sealed class AudioPipelineSubmitBatchTests
         IAudioTimeStretch? stretch, float speed)
     {
         IMediaClock clock = Substitute.For<IMediaClock>();
-        clock.Speed.Returns(speed);
+        clock.Speed = speed;
         IAudioOutput output = Substitute.For<IAudioOutput>();
         var pool = new RecordingPool();
+        return CreatePipeline(stretch, clock, output, pool);
+    }
+
+    private static (AudioPipeline Pipeline, RecordingPool Pool, IAudioOutput Output) CreatePipeline(
+        IAudioTimeStretch? stretch, IMediaClock clock, IAudioOutput output, RecordingPool pool)
+    {
         var pipeline = new AudioPipeline(
             Channel.CreateUnbounded<MediaPacket>(),
             Substitute.For<IAudioDecoder>(),
@@ -137,6 +143,165 @@ public sealed class AudioPipelineSubmitBatchTests
         }
     }
 
+    /// <summary>变换异常：失败帧由变换释放，后续未处理帧各归还一次，不能漏掉当前帧。</summary>
+    [Fact]
+    public void SubmitBatch_TransformThrows_ReturnsCurrentAndRemainingFramesOnce()
+    {
+        var pool = new RecordingPool();
+        var output = Substitute.For<IAudioOutput>();
+        var throwing = new ThrowingTransform(throwOnCall: 2);
+        var pipeline = new AudioPipeline(
+            Channel.CreateUnbounded<MediaPacket>(),
+            Substitute.For<IAudioDecoder>(),
+            output,
+            new SampleQueue(),
+            new Synchronizer(Substitute.For<IMediaClock>()),
+            Substitute.For<IMediaClock>(),
+            NullLogger<AudioPipeline>.Instance,
+            pool,
+            transforms: [frame => throwing.Process(frame)]);
+        var batch = new List<AudioFrame> { Frame(0), Frame(1), Frame(2) };
+
+        try
+        {
+            Action act = () => pipeline.SubmitBatch(batch, TestContext.Current.CancellationToken);
+
+            act.Should().Throw<InvalidOperationException>();
+            batch[0].IsDisposed.Should().BeTrue("成功的变换按所有权转移释放输入帧");
+            batch[1].IsDisposed.Should().BeTrue("失败变换必须释放失败帧");
+            batch[2].IsDisposed.Should().BeFalse("后续帧未处理，应归还而不释放");
+            pool.Returned.Should().HaveCount(2);
+            pool.Returned.Should().Contain(throwing.Outputs[0], "第一帧变换结果仍由管线归还");
+            pool.Returned.Should().Contain(batch[2]);
+            output.DidNotReceive().Submit(Arg.Any<AudioFrame>());
+        }
+        finally
+        {
+            pipeline.Dispose();
+        }
+    }
+
+    /// <summary>两级替换型串联变换均释放输入并产出新帧：中间帧与原始帧不得入池或提交，仅终态帧提交并归还一次。</summary>
+    [Fact]
+    public void SubmitBatch_TwoReplacingTransforms_DoesNotReturnDisposedIntermediate()
+    {
+        var pool = new RecordingPool();
+        var output = Substitute.For<IAudioOutput>();
+        var intermediates = new List<AudioFrame>();
+        var finals = new List<AudioFrame>();
+        Func<AudioFrame, AudioFrame> t1 = f =>
+        {
+            var next = Frame(10 + intermediates.Count);
+            f.Dispose();
+            intermediates.Add(next);
+            return next;
+        };
+        Func<AudioFrame, AudioFrame> t2 = f =>
+        {
+            var next = Frame(20 + finals.Count);
+            f.Dispose();
+            finals.Add(next);
+            return next;
+        };
+        var pipeline = new AudioPipeline(
+            Channel.CreateUnbounded<MediaPacket>(),
+            Substitute.For<IAudioDecoder>(),
+            output,
+            new SampleQueue(),
+            new Synchronizer(Substitute.For<IMediaClock>()),
+            Substitute.For<IMediaClock>(),
+            NullLogger<AudioPipeline>.Instance,
+            pool,
+            transforms: [t1, t2]);
+        var batch = new List<AudioFrame> { Frame(0), Frame(1) };
+
+        try
+        {
+            pipeline.SubmitBatch(batch, TestContext.Current.CancellationToken);
+
+            batch.Should().OnlyContain(f => f.IsDisposed, "原始输入帧由第一级变换释放");
+            intermediates.Should().OnlyContain(f => f.IsDisposed, "中间帧由第二级变换释放");
+            intermediates.Should().NotContain(f => pool.Returned.Contains(f), "已释放中间帧不得重复归还入池");
+            pool.Returned.Should().Equal(finals);
+            pool.Returned.Should().OnlyContain(f => !f.IsDisposed);
+            output.Received(2).Submit(Arg.Any<AudioFrame>());
+        }
+        finally
+        {
+            pipeline.Dispose();
+        }
+    }
+
+    /// <summary>第二级变换丢弃帧（释放输入并返回 null）：已释放中间帧不得入池、提交或进入拉伸。</summary>
+    [Fact]
+    public void SubmitBatch_SecondTransformDropsFrame_DoesNotResurrectIntermediate()
+    {
+        var pool = new RecordingPool();
+        var output = Substitute.For<IAudioOutput>();
+        var intermediates = new List<AudioFrame>();
+        Func<AudioFrame, AudioFrame> t1 = f =>
+        {
+            var next = Frame(10);
+            f.Dispose();
+            intermediates.Add(next);
+            return next;
+        };
+        Func<AudioFrame, AudioFrame> drop = f =>
+        {
+            f.Dispose();
+            return null!;
+        };
+        var pipeline = new AudioPipeline(
+            Channel.CreateUnbounded<MediaPacket>(),
+            Substitute.For<IAudioDecoder>(),
+            output,
+            new SampleQueue(),
+            new Synchronizer(Substitute.For<IMediaClock>()),
+            Substitute.For<IMediaClock>(),
+            NullLogger<AudioPipeline>.Instance,
+            pool,
+            transforms: [t1, drop]);
+        var batch = new List<AudioFrame> { Frame(0), Frame(1) };
+
+        try
+        {
+            pipeline.SubmitBatch(batch, TestContext.Current.CancellationToken);
+
+            batch.Should().OnlyContain(f => f.IsDisposed);
+            intermediates.Should().HaveCount(2).And.OnlyContain(f => f.IsDisposed);
+            pool.Returned.Should().BeEmpty("被丢弃的中间帧已由变换释放，不得二次归池");
+            output.DidNotReceive().Submit(Arg.Any<AudioFrame>());
+        }
+        finally
+        {
+            pipeline.Dispose();
+        }
+    }
+
+    /// <summary>拉伸在途时输出零帧：主钟与观察者不得按原始输入提前推进。</summary>
+    [Fact]
+    public void SubmitBatch_StretchBuffersInput_DoesNotAdvanceClockOrNotifyObserver()
+    {
+        var stretch = new ScriptedStretch { ProduceOutput = false };
+        var (pipeline, pool, output) = CreatePipeline(stretch, speed: 2f);
+        var observed = 0;
+        var batch = new List<AudioFrame> { Frame(0) };
+
+        try
+        {
+            pipeline.SubmitBatch(batch, TestContext.Current.CancellationToken, _ => observed++);
+
+            output.DidNotReceive().Submit(Arg.Any<AudioFrame>());
+            observed.Should().Be(0, "没有实际输出 PCM 时不得向音频观察者交付原始帧");
+            batch.Should().OnlyContain(f => f.IsDisposed, "输入所有权已移交拉伸引擎");
+            pool.Returned.Should().BeEmpty();
+        }
+        finally
+        {
+            pipeline.Dispose();
+        }
+    }
+
     /// <summary>拉伸引擎替身：接管并释放输入帧；第 throwOnCall 次调用（1 起）抛异常模拟中途失败。</summary>
     private sealed class ScriptedStretch : IAudioTimeStretch
     {
@@ -150,6 +315,8 @@ public sealed class AudioPipelineSubmitBatchTests
         public bool IsAvailable => true;
 
         public double Rate { get; set; }
+
+        public bool ProduceOutput { get; set; } = true;
 
         public void Configure(int sampleRate, int channels, SampleFormat format) { }
 
@@ -165,16 +332,57 @@ public sealed class AudioPipelineSubmitBatchTests
             var output = new AudioFrame(
                 new byte[480 * 2 * 2], frame.SampleRate, frame.Channels, frame.SampleFormat,
                 frame.Timestamp, frame.Duration, 480);
-            Outputs.Add(output);
             frame.Dispose();
+            if (!ProduceOutput)
+                return [];
+            Outputs.Add(output);
             return new[] { output };
         }
 
-        public IReadOnlyList<AudioFrame> Flush() => [];
+        public int ReanchorCalls { get; private set; }
 
-        public void Reset() { }
+        public IReadOnlyList<AudioFrame> Tail { get; set; } = [];
+
+        public int FlushCount { get; private set; }
+        public int ResetCount { get; private set; }
+
+        public IReadOnlyList<AudioFrame> Flush()
+        {
+            FlushCount++;
+            var tail = Tail;
+            Tail = [];
+            return tail;
+        }
+
+        public void Reanchor(TimeSpan inputTimestamp)
+        {
+            ReanchorCalls++;
+        }
+
+        public void Reset() => ResetCount++;
 
         public void Dispose() { }
+    }
+
+    /// <summary>变换替身：成功时释放输入并返回新帧；指定调用抛异常时同样先释放输入。</summary>
+    private sealed class ThrowingTransform(int throwOnCall)
+    {
+        private int _calls;
+
+        public List<AudioFrame> Outputs { get; } = [];
+
+        public AudioFrame Process(AudioFrame frame)
+        {
+            _calls++;
+            frame.Dispose();
+            if (_calls == throwOnCall)
+                throw new InvalidOperationException("变换故障");
+            var output = new AudioFrame(
+                new byte[960 * 2 * 2], frame.SampleRate, frame.Channels, frame.SampleFormat,
+                frame.Timestamp, frame.Duration, frame.FrameCount);
+            Outputs.Add(output);
+            return output;
+        }
     }
 
     /// <summary>记录归还行为的帧池替身。</summary>
