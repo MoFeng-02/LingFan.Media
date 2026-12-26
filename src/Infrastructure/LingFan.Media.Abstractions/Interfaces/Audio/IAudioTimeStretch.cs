@@ -35,6 +35,20 @@ public interface IAudioTimeStretch : IDisposable
     /// <summary>流末冲刷：输出内部缓冲残留的拉伸尾巴（按原始媒体时间打标）。</summary>
     IReadOnlyList<AudioFrame> Flush();
 
-    /// <summary>重置跨位置内部状态（Seek/Flush 后调用）：回到初始静默态，不重分配缓冲。</summary>
+    /// <summary>重置跨位置内部状态（Seek/Flush 后调用）：丢弃内部缓冲并回到初始静默态。</summary>
     void Reset();
+
+    /// <summary>让后续输出从指定输入时间戳继续；已缓冲内容须先通过 Flush 交付。</summary>
+    /// <param name="nextInputTimestamp">后续首个输入帧的媒体时间戳。</param>
+    void Reanchor(TimeSpan nextInputTimestamp) => Reset();
+
+    /// <summary>交付旧速率尾帧并切换到新速率，保持连续媒体时间轴。</summary>
+    /// <param name="rate">新的目标倍速。</param>
+    /// <returns>旧速率尚未交付的尾帧，所有权归调用方。</returns>
+    IReadOnlyList<AudioFrame> ChangeRate(double rate)
+    {
+        var tail = Flush();
+        Rate = rate;
+        return tail;
+    }
 }

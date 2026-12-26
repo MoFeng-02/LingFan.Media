@@ -43,12 +43,19 @@ public sealed partial class AudioPipeline
                 _pendingDecoderReset = false;
             }
 
-           // 解码锁超时期间 定位复位 可能跳过效果重置，此处补做，
+            // 解码锁超时期间定位复位可能跳过效果重置，此处补做，
             // 确保有状态效果（均衡器 biquad / 混响延迟线 / 压缩器包络）必然复位
             if (_pendingEffectReset)
             {
                 _effectReset?.Invoke();
                 _pendingEffectReset = false;
+            }
+
+            // 锁超时跳过的拉伸复位同样在解码锁内补做，避免与拉伸 Process 并发重建原生滤镜图。
+            if (_pendingTimeStretchReset)
+            {
+                ResetTimeStretch();
+                _pendingTimeStretchReset = false;
             }
 
             // 双重检查：获取锁后确认未暂停（防止在等待锁期间被 定位复位 暂停）

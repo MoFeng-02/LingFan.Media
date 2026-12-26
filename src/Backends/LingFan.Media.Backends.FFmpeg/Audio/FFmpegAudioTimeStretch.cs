@@ -62,9 +62,11 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
         get => _rate;
         set
         {
-            var v = value <= 0 ? 1.0 : value;
-            if (Math.Abs(v - _rate) < 1e-6) return;
-            _rate = v;
+            if (!double.IsFinite(value) || value < AudioPlaybackRate.Minimum || value > AudioPlaybackRate.Maximum)
+                throw new ArgumentOutOfRangeException(nameof(value), value,
+                    $"拉伸倍速必须在 {AudioPlaybackRate.Minimum} 到 {AudioPlaybackRate.Maximum} 之间。");
+            if (Math.Abs(value - _rate) < 1e-6) return;
+            _rate = value;
             _graphDirty = true; // atempo 比率变化须重建图
         }
     }
@@ -126,11 +128,32 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
     {
         var result = new List<AudioFrame>(1);
         if (_graph == null || Math.Abs(_rate - 1.0) < 1e-6) return result;
-        // null 帧通知 EOF，冲刷 atempo 内部尾巴
+        // null 帧通知 EOF，冲刷 atempo 内部尾巴；冲刷后滤镜图释放，后续 Process 按需重建，时间锚点由 Reanchor 重设。
         int ret = FF.av_buffersrc_add_frame_flags(_src, null, 0);
         if (ret < 0) throw new InvalidOperationException($"av_buffersrc_add_frame_flags 冲刷失败: {ret}");
         PullOutput(result);
+        FreeGraph();
         return result;
+    }
+
+    /// <inheritdoc />
+    public void Reanchor(TimeSpan nextInputTimestamp)
+    {
+        FreeGraph();
+        _outMedia = nextInputTimestamp;
+        _graphDirty = true;
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<AudioFrame> ChangeRate(double rate)
+    {
+        if (!double.IsFinite(rate) || rate < AudioPlaybackRate.Minimum || rate > AudioPlaybackRate.Maximum)
+            throw new ArgumentOutOfRangeException(nameof(rate), rate, "倍速超出支持范围。");
+        var tail = Flush();
+        FreeGraph();
+        _rate = rate;
+        _graphDirty = true;
+        return tail;
     }
 
     /// <inheritdoc />

@@ -15,6 +15,7 @@ The contract layer: interfaces, models, enums, events and exceptions. Zero imple
 | [`AudioCodec`](/api/abstractions/enums-audiocodec) | enum | Audio codec type. |
 | [`AudioEffectParameter`](/api/abstractions/models-settings-audioeffectparameter) | class | Strong type audio effect parameters. |
 | [`AudioFrame`](/api/abstractions/models-frames-audioframe) | class | Audio frame. Implement `IDisposableFrame`. |
+| [`AudioPlaybackRate`](/api/abstractions/interfaces-audio-audioplaybackrate) | class | Playback and time stretch support speed ranges together. |
 | [`AudioSettings`](/api/abstractions/models-settings-audiosettings) | class | Audio decoding and output settings. |
 | [`AudioTrackInfo`](/api/abstractions/models-tracks-audiotrackinfo) | class | Audio track details. |
 | [`BackendDescriptor`](/api/abstractions/interfaces-player-backenddescriptor) | record | A read-only description of a registered backend (factory interface collection, non-instance). Aggregated by `IBackendRegistry` in DI registration order, for middleware/advanced consumers to view and select backends. |

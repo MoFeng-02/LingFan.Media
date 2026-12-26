@@ -115,8 +115,9 @@ public sealed partial class FallbackMediaPlayer : IMediaPlayer
         {
             // 与核心播放器同口径拒绝非法值：否则非法速率被暂存，待 Open 后补投时才在每个后端上
             // 抛出，被回退逻辑误判为「后端不支持」。
-            if (!float.IsFinite(value) || value <= 0f)
-                throw new ArgumentOutOfRangeException(nameof(value), value, "播放速率必须是大于 0 的有限值。");
+            if (!AudioPlaybackRate.IsSupported(value))
+                throw new ArgumentOutOfRangeException(nameof(value), value,
+                    $"播放速率必须在 {AudioPlaybackRate.Minimum} 到 {AudioPlaybackRate.Maximum} 之间。");
             lock (_gate)
             {
                 _playbackRate = value;

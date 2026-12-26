@@ -142,15 +142,22 @@ public sealed partial class AudioPipeline
             nextFrame: ;
             }
 
-            // 时间拉伸展开级（倍速）：上方逐帧 SyncTo 已按原始媒体进度锚定主时钟；此处把原始帧
-            // 展开为拉伸帧（原始媒体时间打标、样本数 = 拉伸后）再交输出。输出按实时消耗拉伸样本
-            // -> 提交节奏 = Rate -> 主钟按 Rate 推进。1->N，故不能塞进 1->1 变换链，须独立展开级。
+            // 时间拉伸展开级（倍速）：输出帧按原始媒体时间打标、样本数 = 拉伸后。1->N，
+            // 故不能塞进 1->1 变换链，须独立展开级；主时钟只按这些实际输出帧推进。
             stretchActive = _timeStretch != null && _timeStretch.IsAvailable
                 && Math.Abs(_clock.Speed - 1.0f) > float.Epsilon;
             if (stretchActive)
             {
+                bool activateStretch = !_stretchEngaged;
                 stretched = new List<AudioFrame>();
-                _timeStretch!.Rate = _clock.Speed;
+                if (_timeStretch!.Rate != _clock.Speed)
+                {
+                    var transitionTail = _timeStretch.ChangeRate(_clock.Speed);
+                    SubmitStretchTransitionTail(transitionTail, observer, ct);
+                }
+                if (activateStretch && prepared.Count > 0)
+                    _timeStretch.Reanchor(prepared[0].Timestamp);
+                _stretchEngaged = true;
                 foreach (var f in prepared)
                 {
                     // 所有权在调用瞬间移交：Process 无论正常返回还是抛异常都 Dispose 输入帧，
@@ -160,6 +167,15 @@ public sealed partial class AudioPipeline
                 }
                 prepared.Clear(); // 原始帧所有权已转移，本方法不再持有
                 toOutput = stretched;
+            }
+            else if (_stretchEngaged)
+            {
+                // 非 1x 回 1x 时立即冲刷旧拉伸尾巴并重新锚定时间轴，不能滞留到下一次切速或 EOF。
+                var tail = _timeStretch!.Flush();
+                _timeStretch.Reset();
+                _stretchEngaged = false;
+                toOutput = prepared;
+                SubmitStretchTransitionTail(tail, observer, ct);
             }
             else
             {
@@ -215,6 +231,35 @@ public sealed partial class AudioPipeline
         }
     }
 
+    /// <summary>提交切速点之前的旧倍速尾帧，并释放其所有权。</summary>
+    /// <param name="tail">旧倍速尾帧。</param>
+    /// <param name="observer">实际输出 PCM 的观察者。</param>
+    /// <param name="ct">本轮音频提交取消令牌。</param>
+    private void SubmitStretchTransitionTail(IReadOnlyList<AudioFrame> tail, Action<AudioFrame>? observer,
+        CancellationToken ct)
+    {
+        try
+        {
+            foreach (var f in tail)
+            {
+                ct.ThrowIfCancellationRequested();
+                _synchronizer.OnAudioFrameSubmitted(f);
+                NotifyAudioObservers(f, observer);
+                _output.Submit(f);
+            }
+        }
+        finally
+        {
+            DisposeFrames(tail);
+        }
+    }
+
+    private static void DisposeFrames(IReadOnlyList<AudioFrame> frames)
+    {
+        foreach (var frame in frames)
+            frame.Dispose();
+    }
+
     private void NotifyAudioObservers(AudioFrame frame, Action<AudioFrame>? observer)
     {
         if (observer is null) return;
@@ -231,31 +276,25 @@ public sealed partial class AudioPipeline
     /// </summary>
     private void FlushStretchTail(CancellationToken ct)
     {
-        if (_timeStretch == null || !_timeStretch.IsAvailable)
+        if (_timeStretch == null || !_timeStretch.IsAvailable || !_stretchEngaged)
             return;
         var tail = _timeStretch.Flush();
-        if (tail.Count == 0)
-            return;
         try
         {
             foreach (var f in tail)
             {
                 // 取消（Stop/定位复位）后不再向设备提交旧轮尾巴，也不得再推进主时钟；
                 // 剩余帧由 finally 统一释放。
-                if (ct.IsCancellationRequested)
-                    break;
+                ct.ThrowIfCancellationRequested();
                 _synchronizer.OnAudioFrameSubmitted(f);
+                NotifyAudioObservers(f, _audioDataSink);
                 _output.Submit(f);
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.LogError(ex, "音频拉伸尾巴提交失败");
-        }
         finally
         {
-            foreach (var f in tail)
-                f.Dispose();
+            DisposeFrames(tail);
+            _stretchEngaged = false;
         }
     }
 }

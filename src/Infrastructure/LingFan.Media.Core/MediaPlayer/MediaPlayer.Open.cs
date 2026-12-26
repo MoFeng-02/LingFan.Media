@@ -57,6 +57,7 @@ public sealed partial class MediaPlayer
             // 直播语义取自源元数据（VOD 网络源不该被误标为直播）
             var isLive = source is IMediaSourceMetadata { IsLive: true };
             _session = new MediaSession(source, _demuxer.Tracks, _demuxer.Metadata, duration, isLive);
+            _hasAudioTrack = _session.AudioTracks.Count > 0;
 
             // 4. 创建管线内部对象
             _clock = new MediaClock();

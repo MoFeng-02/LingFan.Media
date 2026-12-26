@@ -82,7 +82,7 @@ public sealed partial class AudioPipeline
                 _sampleQueue.Reset(_framePool);
                 _decoder.Reset();
                 _effectReset?.Invoke(); // 重置有状态音频效果（清除延迟线/包络/滤波器历史，防 Seek 后瞬态）
-                _timeStretch?.Reset();  // 重置时间拉伸内部缓冲与媒体游标（防 Seek 后尾巴串入新位置）
+                ResetTimeStretch();      // 清旧位置尾巴并退出拉伸态，新位置首帧再按输入 PTS 锚定
                 _output.Flush();
             }
             finally
@@ -97,6 +97,7 @@ public sealed partial class AudioPipeline
             _output.Flush();
             _pendingDecoderReset = true;   // 锁超时未做 Reset，待管线线程下次进入锁时补做，确保解码器状态必然复位
             _pendingEffectReset = true;    // 同上：有状态效果延迟重置，避免与 Process 并发
+            _pendingTimeStretchReset = true; // 拉伸原生图同样延迟到 _decodeLock 内复位，避免与 Process 并发释放
         }
 
         // 复位后一律保持暂停且不处于运行态，由 ResumeAfterSeekAsync 在缓冲重填后重新拉起循环。
@@ -105,6 +106,13 @@ public sealed partial class AudioPipeline
         _completedNaturally = false;
         _faulted = false;
         _isRunning = false;
+    }
+
+    private void ResetTimeStretch()
+    {
+        _timeStretch?.Reset();
+        _stretchEngaged = false;
+        _pendingTimeStretchReset = false;
     }
 
     /// <summary>

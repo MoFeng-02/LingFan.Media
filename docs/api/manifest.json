@@ -12,8 +12,8 @@
       "dir": "src/Infrastructure/LingFan.Media.Extensions"
     }
   ],
-  "typeCount": 126,
-  "pageCount": 114,
+  "typeCount": 127,
+  "pageCount": 115,
   "types": [
     {
       "name": "AspectRatioMode",
@@ -93,6 +93,20 @@
         "Dispose"
       ],
       "sourceHash": "f3c6089e4045de22a0c7b275397c287c90d25c6a7da0d3cb68e3c01719ce7e3c",
+      "project": "abstractions"
+    },
+    {
+      "name": "AudioPlaybackRate",
+      "kind": "class",
+      "namespace": "LingFan.Media.Abstractions",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Audio/AudioPlaybackRate.cs",
+      "page": "api/abstractions/interfaces-audio-audioplaybackrate",
+      "pageZh": "zh/api/abstractions/interfaces-audio-audioplaybackrate",
+      "symbol": "LingFan.Media.Abstractions.AudioPlaybackRate",
+      "members": [
+        "IsSupported"
+      ],
+      "sourceHash": "97aea594384ffa042090b4e654ceb8bb64592a538c1686a09975f884e8605900",
       "project": "abstractions"
     },
     {
@@ -561,9 +575,12 @@
         "Configure",
         "Process",
         "Flush",
-        "Reset"
+        "Reset",
+        "Reanchor",
+        "ChangeRate",
+        "tail"
       ],
-      "sourceHash": "eae82903b1fadc8f7b33ee4eae43bd966b0fd3e61e3a20512017cf1ba5c54375",
+      "sourceHash": "2be96f0a29deef3cf1c67871cc96565813b43ef6df413a8a6532c283a0afac8a",
       "project": "abstractions"
     },
     {
@@ -941,7 +958,7 @@
         "VideoFrameAvailable",
         "VideoDroppedFrames"
       ],
-      "sourceHash": "3150f02583f284a267f6f9e7562d81345a705f584638ba888a7ad68022b68a97",
+      "sourceHash": "2d2776a97682c834e808bd117fc48604464895c5e44ed9fb93828dd79370e617",
       "project": "abstractions"
     },
     {
@@ -2571,10 +2588,20 @@
       ]
     },
     {
+      "page": "api/abstractions/interfaces-audio-audioplaybackrate",
+      "pageZh": "zh/api/abstractions/interfaces-audio-audioplaybackrate",
+      "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Audio/AudioPlaybackRate.cs",
+      "sourceHash": "97aea594384ffa042090b4e654ceb8bb64592a538c1686a09975f884e8605900",
+      "project": "abstractions",
+      "types": [
+        "AudioPlaybackRate"
+      ]
+    },
+    {
       "page": "api/abstractions/interfaces-audio-iaudiotimestretch",
       "pageZh": "zh/api/abstractions/interfaces-audio-iaudiotimestretch",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Audio/IAudioTimeStretch.cs",
-      "sourceHash": "eae82903b1fadc8f7b33ee4eae43bd966b0fd3e61e3a20512017cf1ba5c54375",
+      "sourceHash": "2be96f0a29deef3cf1c67871cc96565813b43ef6df413a8a6532c283a0afac8a",
       "project": "abstractions",
       "types": [
         "IAudioTimeStretch"
@@ -2969,7 +2996,7 @@
       "page": "api/abstractions/interfaces-player-imediaplayer",
       "pageZh": "zh/api/abstractions/interfaces-player-imediaplayer",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Player/IMediaPlayer.cs",
-      "sourceHash": "3150f02583f284a267f6f9e7562d81345a705f584638ba888a7ad68022b68a97",
+      "sourceHash": "2d2776a97682c834e808bd117fc48604464895c5e44ed9fb93828dd79370e617",
       "project": "abstractions",
       "types": [
         "IMediaPlayer"

@@ -5,7 +5,7 @@ namespace: "LingFan.Media.Abstractions"
 source: "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Audio/IAudioTimeStretch.cs"
 generated: true
 generator: "scripts/gen-api.mjs"
-symbols: ["IAudioTimeStretch", "IsAvailable", "Rate", "Configure", "Process", "Flush", "Reset"]
+symbols: ["IAudioTimeStretch", "IsAvailable", "Rate", "Configure", "Process", "Flush", "Reset", "Reanchor", "ChangeRate", "tail"]
 lang: "zh-CN"
 ---
 # IAudioTimeStretch
@@ -84,4 +84,30 @@ IReadOnlyList<AudioFrame> Flush();
 void Reset();
 ```
 
-重置跨位置内部状态（Seek/Flush 后调用）：回到初始静默态，不重分配缓冲。
+重置跨位置内部状态（Seek/Flush 后调用）：丢弃内部缓冲并回到初始静默态。
+
+### Reanchor
+
+```csharp
+void Reanchor(TimeSpan nextInputTimestamp) => Reset();
+```
+
+让后续输出从指定输入时间戳继续；已缓冲内容须先通过 Flush 交付。
+
+**参数**
+
+- `nextInputTimestamp`：后续首个输入帧的媒体时间戳。
+
+### ChangeRate
+
+```csharp
+IReadOnlyList<AudioFrame> ChangeRate(double rate);
+```
+
+交付旧速率尾帧并切换到新速率，保持连续媒体时间轴。
+
+**参数**
+
+- `rate`：新的目标倍速。
+
+**返回**：旧速率尚未交付的尾帧，所有权归调用方。
