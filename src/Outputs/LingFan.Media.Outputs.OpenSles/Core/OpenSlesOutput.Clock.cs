@@ -99,13 +99,19 @@ internal sealed unsafe partial class OpenSlesOutput
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true;
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _paused = true;
+            if (_initialized)
+                ClearQueueAndReleaseInFlightLocked();
+        }
 
         ReleaseNdkObjects();
 
         // 释放缓冲池
         while (_freeBuffers.TryDequeue(out NativeBuffer b)) Marshal.FreeHGlobal(b.Ptr);
-        while (_inFlightBuffers.TryDequeue(out NativeBuffer b)) Marshal.FreeHGlobal(b.Ptr);
         if (_thisHandle.IsAllocated) _thisHandle.Free();
         _bqCallback = null;
 

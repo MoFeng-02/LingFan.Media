@@ -34,6 +34,10 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
     private int _sampleRate;
     private int _channels;
     private float _volume = 1.0f;
+    private volatile bool _paused;
+    private readonly object _nativeGate = new();
+    private const int FlushStatePollCount = 50;
+    private const int FlushStatePollMs = 2;
 
     /// <inheritdoc/>
     public Task InitializeAsync(CancellationToken ct = default)
@@ -51,49 +55,53 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
     public void Initialize(int sampleRate, int channels)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!_readyForInit)
-            throw new InvalidOperationException("InitializeAsync 尚未调用，无法 Initialize。");
-        if (_initialized)
-            throw new InvalidOperationException("AAudio 输出已初始化，请先 Dispose 再重新初始化。");
-        if (sampleRate <= 0)
-            throw new ArgumentOutOfRangeException(nameof(sampleRate), "采样率必须大于 0。");
-        if (channels <= 0)
-            throw new ArgumentOutOfRangeException(nameof(channels), "声道数必须大于 0。");
-
-        _sampleRate = sampleRate;
-        _channels = channels;
-
-        IntPtr builder = IntPtr.Zero;
-        try
+        lock (_nativeGate)
         {
-            int ret = AAudio_createStreamBuilder(out builder);
-            if (ret != AAUDIO_OK || builder == IntPtr.Zero)
-                throw new InvalidOperationException($"AAudio_createStreamBuilder 失败，code={ret}。");
+            if (!_readyForInit)
+                throw new InvalidOperationException("InitializeAsync 尚未调用，无法 Initialize。");
+            if (_initialized)
+                throw new InvalidOperationException("AAudio 输出已初始化，请先 Dispose 再重新初始化。");
+            if (sampleRate <= 0)
+                throw new ArgumentOutOfRangeException(nameof(sampleRate), "采样率必须大于 0。");
+            if (channels <= 0)
+                throw new ArgumentOutOfRangeException(nameof(channels), "声道数必须大于 0。");
 
-            AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
-            AAudioStreamBuilder_setSampleRate(builder, sampleRate);
-            AAudioStreamBuilder_setChannelCount(builder, channels);
-            AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
-            AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+            _sampleRate = sampleRate;
+            _channels = channels;
 
-            ret = AAudioStreamBuilder_openStream(builder, out _stream);
-            if (ret != AAUDIO_OK || _stream == IntPtr.Zero)
-                throw new InvalidOperationException($"AAudioStreamBuilder_openStream 失败，code={ret}。");
+            IntPtr builder = IntPtr.Zero;
+            try
+            {
+                int ret = AAudio_createStreamBuilder(out builder);
+                if (ret != AAUDIO_OK || builder == IntPtr.Zero)
+                    throw new InvalidOperationException($"AAudio_createStreamBuilder 失败，code={ret}。");
 
-            ret = AAudioStream_requestStart(_stream);
-            if (ret != AAUDIO_OK)
-                throw new InvalidOperationException($"AAudioStream_requestStart 失败，code={ret}。");
+                AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
+                AAudioStreamBuilder_setSampleRate(builder, sampleRate);
+                AAudioStreamBuilder_setChannelCount(builder, channels);
+                AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
+                AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
 
-            _initialized = true;
-        }
-        catch
-        {
-            if (_stream != IntPtr.Zero) { _ = AAudioStream_close(_stream); _stream = IntPtr.Zero; }
-            throw;
-        }
-        finally
-        {
-            if (builder != IntPtr.Zero) _ = AAudioStreamBuilder_delete(builder);
+                ret = AAudioStreamBuilder_openStream(builder, out _stream);
+                if (ret != AAUDIO_OK || _stream == IntPtr.Zero)
+                    throw new InvalidOperationException($"AAudioStreamBuilder_openStream 失败，code={ret}。");
+
+                ret = AAudioStream_requestStart(_stream);
+                if (ret != AAUDIO_OK)
+                    throw new InvalidOperationException($"AAudioStream_requestStart 失败，code={ret}。");
+
+                _initialized = true;
+            }
+            catch
+            {
+                if (_stream != IntPtr.Zero) { _ = AAudioStream_close(_stream); _stream = IntPtr.Zero; }
+                throw;
+            }
+            finally
+            {
+                if (builder != IntPtr.Zero) _ = AAudioStreamBuilder_delete(builder);
+            }
+
         }
     }
 
@@ -101,16 +109,20 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
     public void Pause()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        _paused = true;
         if (!_initialized || _stream == IntPtr.Zero) return;
-        _ = AAudioStream_requestPause(_stream);
+        lock (_nativeGate)
+            ThrowIfNativeFailed(AAudioStream_requestPause(_stream), "requestPause");
     }
 
     /// <inheritdoc/>
     public void Resume()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        _paused = false;
         if (!_initialized || _stream == IntPtr.Zero) return;
-        _ = AAudioStream_requestStart(_stream);
+        lock (_nativeGate)
+            ThrowIfNativeFailed(AAudioStream_requestStart(_stream), "requestStart");
     }
 
     /// <inheritdoc/>
@@ -118,9 +130,28 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!_initialized || _stream == IntPtr.Zero) return;
-        // AAudio 约束：requestFlush 仅在 PAUSED 状态有效 -> 先暂停再冲刷；恢复播放由 Resume() 负责
-        _ = AAudioStream_requestPause(_stream);
-        _ = AAudioStream_requestFlush(_stream);
+        // requestFlush 仅在 OPEN、PAUSED、FLUSHED、STOPPED 状态生效；requestPause 是异步请求，须确认状态后再清队。
+        Pause();
+        lock (_nativeGate)
+        {
+            bool flushed = false;
+            for (int attempt = 0; attempt < FlushStatePollCount && !flushed; attempt++)
+            {
+                int state = AAudioStream_getState(_stream);
+                if (state == AAUDIO_STREAM_STATE_PAUSED || state == AAUDIO_STREAM_STATE_OPEN
+                    || state == AAUDIO_STREAM_STATE_FLUSHED || state == AAUDIO_STREAM_STATE_STOPPED)
+                {
+                    ThrowIfNativeFailed(AAudioStream_requestFlush(_stream), "requestFlush");
+                    flushed = true;
+                }
+                else
+                {
+                    Thread.Sleep(FlushStatePollMs);
+                }
+            }
+            if (!flushed)
+                throw new TimeoutException("AAudio 流未在限定时间内进入可清队状态。");
+        }
     }
 
     /// <inheritdoc/>
@@ -142,6 +173,8 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
         }
     }
 
+
+
     /// <inheritdoc/>
     public float Volume
     {
@@ -158,19 +191,24 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
     {
         if (_disposed) return;
         _disposed = true;
+        _paused = true;
 
-        if (_stream != IntPtr.Zero)
+        lock (_nativeGate)
         {
-            try
+            if (_stream != IntPtr.Zero)
             {
-                _ = AAudioStream_requestStop(_stream);
-                _ = AAudioStream_close(_stream);
+                try
+                {
+                    _ = AAudioStream_requestStop(_stream);
+                    _ = AAudioStream_close(_stream);
+                }
+                catch { /* 忽略释放错误 */ }
+                _stream = IntPtr.Zero;
             }
-            catch { /* 忽略释放错误 */ }
-            _stream = IntPtr.Zero;
+            _initialized = false;
+            _readyForInit = false;
+
         }
-        _initialized = false;
-        _readyForInit = false;
     }
 
     /// <inheritdoc/>
@@ -184,5 +222,11 @@ internal sealed unsafe partial class AAudioOutput : IAudioOutput
     {
         if (!OperatingSystem.IsAndroidVersionAtLeast(26))
             throw new PlatformNotSupportedException("AAudio 输出仅支持 Android（API 26+）。");
+    }
+
+    private static void ThrowIfNativeFailed(int result, string operation)
+    {
+        if (result != AAUDIO_OK)
+            throw new InvalidOperationException($"AAudio {operation} 失败，code={result}。");
     }
 }

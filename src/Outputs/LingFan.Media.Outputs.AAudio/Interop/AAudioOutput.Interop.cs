@@ -8,9 +8,13 @@ internal sealed unsafe partial class AAudioOutput
     private const int AAUDIO_FORMAT_PCM_I16 = 1;
     private const int AAUDIO_DIRECTION_OUTPUT = 0;
     private const int AAUDIO_PERFORMANCE_MODE_LOW_LATENCY = 12;
+    private const int AAUDIO_STREAM_STATE_OPEN = 2;
+    private const int AAUDIO_STREAM_STATE_PAUSED = 6;
+    private const int AAUDIO_STREAM_STATE_FLUSHED = 8;
+    private const int AAUDIO_STREAM_STATE_STOPPED = 10;
 
-    /// <summary>阻塞写入超时（纳秒）：2 秒。超时返回已写入帧数（可能少于请求）。</summary>
-    private const long WriteTimeoutNanos = 2_000_000_000L;
+    /// <summary>单次写入等待上限（纳秒）。短周期等待使暂停与释放能够及时取消提交。</summary>
+    private const long WriteTimeoutNanos = 100_000_000L;
 
     [LibraryImport("libaaudio.so")]
     private static partial int AAudio_createStreamBuilder(out IntPtr builder);
@@ -59,4 +63,7 @@ internal sealed unsafe partial class AAudioOutput
 
     [LibraryImport("libaaudio.so")]
     private static partial int AAudioStream_getBufferSizeInFrames(IntPtr stream);
+
+    [LibraryImport("libaaudio.so")]
+    private static partial int AAudioStream_getState(IntPtr stream);
 }

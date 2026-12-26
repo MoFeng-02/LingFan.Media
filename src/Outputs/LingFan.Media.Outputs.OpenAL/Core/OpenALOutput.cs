@@ -44,6 +44,7 @@ internal sealed unsafe partial class OpenALOutput : IAudioOutput
     private int _channels;
     private int _alFormat;       // AL_FORMAT_MONO16 / STEREO16
     private float _volume = 1.0f;
+    private volatile bool _paused;
 
     // 播放位置估算（帧计数，非线程安全，由音频线程独占访问）
     private long _submittedFrames;
@@ -125,6 +126,7 @@ internal sealed unsafe partial class OpenALOutput : IAudioOutput
     public void Pause()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        _paused = true;
         if (!_initialized || _source == 0) return;
         OpenALInterop.alSourcePause(_source);
         _clockRunning = false; // 暂停期间关闭时钟插值（记账值随消费停摆自然冻结）
@@ -135,6 +137,7 @@ internal sealed unsafe partial class OpenALOutput : IAudioOutput
     public void Resume()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        _paused = false;
         if (!_initialized || _source == 0) return;
         OpenALInterop.alSourcePlay(_source);
         // 重新武装插值：步进锚点重置为当前时刻，避免恢复瞬间读到暂停期累积的陈旧流逝（封顶虽兜底，重置更精确）。
@@ -147,6 +150,7 @@ internal sealed unsafe partial class OpenALOutput : IAudioOutput
     public void Flush()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        _paused = true;
         if (!_initialized || _source == 0) return;
 
         OpenALInterop.alSourceStop(_source);
@@ -156,7 +160,7 @@ internal sealed unsafe partial class OpenALOutput : IAudioOutput
         OpenALInterop.alGetSourcei(_source, OpenALInterop.AL_BUFFERS_QUEUED, out int queued);
         if (queued > 0)
         {
-            DrainProcessedBuffers(queued);
+            DrainProcessedBuffers(queued, countConsumed: false);
         }
 
         _submittedFrames = 0;
@@ -230,6 +234,7 @@ internal sealed unsafe partial class OpenALOutput : IAudioOutput
     {
         if (_disposed) return;
         _disposed = true;
+        _paused = true;
 
         if (_source != 0)
         {
