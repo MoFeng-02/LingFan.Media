@@ -38,6 +38,33 @@ public sealed class FallbackMediaPlayerLifecycleTests
         player.Volume.Should().Be(0.5f, "已释放后端不再接收设置，本地偏好仍可保存");
     }
 
+    /// <summary>预取消令牌的会话操作抛取消异常且不占住在途名额，后续换源与释放不被永久阻塞。</summary>
+    [Fact]
+    public async Task PreCanceledOperation_DoesNotLeakActiveSlotOrBlockReopenAndDispose()
+    {
+        var fixture = new LifecycleFixture();
+        var player = fixture.CreatePlayer();
+        try
+        {
+            await player.OpenAsync(new TestMediaSource("a.mp4"), Ct);
+            using var canceled = new CancellationTokenSource();
+            canceled.Cancel();
+
+            Func<Task> seek = () => player.SeekAsync(TimeSpan.FromSeconds(1), canceled.Token);
+            await seek.Should().ThrowAsync<OperationCanceledException>();
+            Func<Task> stop = () => player.StopAsync(canceled.Token);
+            await stop.Should().ThrowAsync<OperationCanceledException>();
+
+            await player.OpenAsync(new TestMediaSource("b.mp4"), Ct).WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            await player.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5), Ct);
+            fixture.Composer.Created.Should().HaveCount(2);
+        }
+        finally
+        {
+            player.Dispose();
+        }
+    }
+
     /// <summary>异步 DisposeAsync 后再次 OpenAsync 抛 ObjectDisposedException。</summary>
     [Fact]
     public async Task OpenAsync_AfterDisposeAsync_ThrowsObjectDisposedException()
@@ -254,6 +281,164 @@ public sealed class FallbackMediaPlayerLifecycleTests
         second.IsDisposed.Should().BeFalse();
         player.State.Should().Be(MediaState.Playing);
         player.Session.Should().BeSameAs(second.Session);
+    }
+
+    /// <summary>换源必须等待旧播放器的同步调用入口返回，之后才能释放该实例。</summary>
+    [Fact]
+    public async Task OpenAsync_WhilePlayIsEntering_DoesNotDisposeActivePlayerEarly()
+    {
+        var fixture = new LifecycleFixture();
+        fixture.Composer.Selector = _ => new ControllableMediaPlayer("Alpha") { GatePlayEntry = true };
+        var player = fixture.CreatePlayer();
+        await player.OpenAsync(new TestMediaSource("a.mp4"), Ct);
+        var first = fixture.Composer.Created[0];
+        var play = Task.Factory.StartNew(
+            () => player.PlayAsync(), Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        await first.PlayStarted.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        var reopen = Task.Factory.StartNew(
+            () => player.OpenAsync(new TestMediaSource("b.mp4"), Ct),
+            Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
+        first.DisposeAsyncCount.Should().Be(0);
+        first.ReleasePlay();
+        await play.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await reopen.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        fixture.Composer.Created.Should().HaveCount(2);
+        first.DisposeAsyncCount.Should().Be(1);
+        player.Session.Should().BeSameAs(fixture.Composer.Created[1].Session);
+    }
+
+    /// <summary>释放与旧播放器同步调用入口互斥，不把仍在使用的后端提前销毁。</summary>
+    [Fact]
+    public async Task Dispose_WhilePlayIsEntering_DoesNotDisposeActivePlayerEarly()
+    {
+        var fixture = new LifecycleFixture();
+        fixture.Composer.Selector = _ => new ControllableMediaPlayer("Alpha") { GatePlayEntry = true };
+        var player = fixture.CreatePlayer();
+        await player.OpenAsync(new TestMediaSource("a.mp4"), Ct);
+        var first = fixture.Composer.Created[0];
+        var play = Task.Factory.StartNew(
+            () => player.PlayAsync(), Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        await first.PlayStarted.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        var dispose = Task.Run(player.Dispose, Ct);
+        first.DisposeCount.Should().Be(0);
+        first.ReleasePlay();
+        await play.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await dispose.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await WaitForDisposeAsync(first);
+
+        first.DisposeCount.Should().Be(1);
+        play.IsCompletedSuccessfully.Should().BeTrue();
+    }
+
+    /// <summary>换源等待已经返回的旧定位任务完成，再释放对应后端。</summary>
+    [Fact]
+    public async Task OpenAsync_WhileSeekInFlight_WaitsBeforeDisposingOldBackend()
+    {
+        var fixture = new LifecycleFixture();
+        fixture.Composer.Selector = _ => new ControllableMediaPlayer("Alpha") { GateSeekCompletion = true };
+        var player = fixture.CreatePlayer();
+        await player.OpenAsync(new TestMediaSource("a.mp4"), Ct);
+        var first = fixture.Composer.Created[0];
+        var seek = player.SeekAsync(TimeSpan.FromSeconds(2), Ct);
+        await first.SeekStarted.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        var reopen = Task.Factory.StartNew(
+            () => player.OpenAsync(new TestMediaSource("b.mp4"), Ct),
+            Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
+        first.DisposeAsyncCount.Should().Be(0);
+        first.ReleaseSeek();
+        await seek.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await reopen.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        first.DisposeAsyncCount.Should().Be(1);
+        fixture.Composer.Created.Should().HaveCount(2);
+        player.Session.Should().BeSameAs(fixture.Composer.Created[1].Session);
+    }
+
+    /// <summary>异步释放等待旧定位完成，不让未完成任务访问已销毁后端。</summary>
+    [Fact]
+    public async Task DisposeAsync_WhileSeekInFlight_WaitsBeforeDisposingOldBackend()
+    {
+        var fixture = new LifecycleFixture();
+        fixture.Composer.Selector = _ => new ControllableMediaPlayer("Alpha") { GateSeekCompletion = true };
+        var player = fixture.CreatePlayer();
+        await player.OpenAsync(new TestMediaSource("a.mp4"), Ct);
+        var first = fixture.Composer.Created[0];
+        var seek = player.SeekAsync(TimeSpan.FromSeconds(2), Ct);
+        await first.SeekStarted.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        var dispose = player.DisposeAsync().AsTask();
+        first.DisposeAsyncCount.Should().Be(0);
+        first.ReleaseSeek();
+        await seek.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await dispose.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        first.DisposeAsyncCount.Should().Be(1);
+    }
+
+    /// <summary>同步释放不等待在途定位，由后续收尾释放旧后端。</summary>
+    [Fact]
+    public async Task Dispose_WhileSeekInFlight_ReturnsAndReleasesAfterCompletion()
+    {
+        var fixture = new LifecycleFixture();
+        fixture.Composer.Selector = _ => new ControllableMediaPlayer("Alpha") { GateSeekCompletion = true };
+        var player = fixture.CreatePlayer();
+        await player.OpenAsync(new TestMediaSource("a.mp4"), Ct);
+        var first = fixture.Composer.Created[0];
+        var seek = player.SeekAsync(TimeSpan.FromSeconds(2), Ct);
+        await first.SeekStarted.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        player.Dispose();
+        first.DisposeCount.Should().Be(0);
+        first.ReleaseSeek();
+        await seek.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await WaitForDisposeAsync(first);
+
+        first.DisposeCount.Should().Be(1);
+    }
+
+    /// <summary>旧会话定位未完成时，已转发事件中的新会话播放调用不被旧操作阻塞。</summary>
+    [Fact]
+    public async Task PositionChanged_DuringOldSeek_AllowsCurrentSessionPlay()
+    {
+        var fixture = new LifecycleFixture();
+        fixture.Composer.Selector = _ => new ControllableMediaPlayer("Alpha") { GateSeekCompletion = true };
+        var player = fixture.CreatePlayer();
+        var callbackFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ControllableMediaPlayer? second = null;
+        player.PositionChanged += (_, _) =>
+        {
+            if (second is null) return;
+            player.PlayAsync().GetAwaiter().GetResult();
+            callbackFinished.TrySetResult();
+        };
+        await player.OpenAsync(new TestMediaSource("a.mp4"), Ct);
+        var first = fixture.Composer.Created[0];
+        var seek = player.SeekAsync(TimeSpan.FromSeconds(2), Ct);
+        await first.SeekStarted.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        var reopen = Task.Factory.StartNew(
+            () => player.OpenAsync(new TestMediaSource("b.mp4"), Ct),
+            Ct, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap();
+        first.ReleaseSeek();
+        await reopen.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        second = fixture.Composer.Created[1];
+
+        second.RaisePositionChanged(TimeSpan.FromSeconds(1));
+        await callbackFinished.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await seek.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        first.DisposeAsyncCount.Should().Be(1);
+        second.IsDisposed.Should().BeFalse();
+    }
+
+    private static async Task WaitForDisposeAsync(ControllableMediaPlayer player)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (player.DisposeCount == 0)
+            await Task.Delay(10, timeout.Token);
     }
 
     private static async Task WaitForCreatedAsync(List<ControllableMediaPlayer> players, int expected)

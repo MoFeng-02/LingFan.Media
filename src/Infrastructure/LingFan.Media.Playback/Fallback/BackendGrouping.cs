@@ -103,6 +103,24 @@ internal static class BackendGrouping
     internal static string NameOf(object factory)
     {
         var name = factory.GetType().Name;
+        name = StripFactorySuffix(name);
+        if (name.EndsWith("Video", StringComparison.Ordinal)
+            || name.EndsWith("Audio", StringComparison.Ordinal))
+        {
+            name = name.Substring(0, name.Length - 5);
+        }
+
+        // 短实现名与公开后端名使用同一个归一化结果，配置名称和配对规则才能保持一致。
+        return name switch
+        {
+            "MF" => "MediaFoundation",
+            "VLC" => "VLCNative",
+            _ => name,
+        };
+    }
+
+    private static string StripFactorySuffix(string name)
+    {
         const string subSuffix = "SubtitleDecoderFactory";
         if (name.EndsWith(subSuffix, StringComparison.Ordinal))
             return name.Substring(0, name.Length - subSuffix.Length);

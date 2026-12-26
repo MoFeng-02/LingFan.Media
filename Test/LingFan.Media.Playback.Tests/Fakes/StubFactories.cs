@@ -2,6 +2,16 @@ using LingFan.Media.Abstractions;
 
 namespace LingFan.Media.Playback.Tests.Fakes
 {
+    /// <summary>按真实后端命名模拟 FFmpeg 解封装工厂，验证后端名归一化。</summary>
+    internal sealed class FFmpegDemuxerFactory : StubDemuxerFactory
+    {
+    }
+
+    /// <summary>按真实后端命名模拟 MediaFoundation 解封装工厂。</summary>
+    internal sealed class MFDemuxerFactory : StubDemuxerFactory
+    {
+    }
+
     /// <summary>测试用媒体源：只带类型与标识符，不触达任何 I/O。</summary>
     internal sealed class TestMediaSource : IMediaSource
     {
@@ -68,6 +78,26 @@ namespace LingFan.Media.Playback.Tests.Fakes
 
 namespace LingFan.Media.Playback.Tests.Fakes.Video
 {
+    /// <summary>按真实后端命名模拟 FFmpeg 视频解码工厂。</summary>
+    internal sealed class FFmpegVideoDecoderFactory : IVideoDecoderFactory
+    {
+        public IVideoDecoder Create(VideoCodec codec, VideoSettings settings)
+            => throw new NotSupportedException("分组测试不创建实例");
+
+        public Task<IVideoDecoder> CreateAsync(VideoCodec codec, VideoSettings settings, CancellationToken ct = default)
+            => throw new NotSupportedException("分组测试不创建实例");
+    }
+
+    /// <summary>按真实后端命名模拟 MediaFoundation 视频解码工厂。</summary>
+    internal sealed class MFVideoDecoderFactory : IVideoDecoderFactory
+    {
+        public IVideoDecoder Create(VideoCodec codec, VideoSettings settings)
+            => throw new NotSupportedException("分组测试不创建实例");
+
+        public Task<IVideoDecoder> CreateAsync(VideoCodec codec, VideoSettings settings, CancellationToken ct = default)
+            => throw new NotSupportedException("分组测试不创建实例");
+    }
+
     /// <summary>
     /// 分组测试用的视频解码工厂（后端名 Alpha）。
     /// </summary>
