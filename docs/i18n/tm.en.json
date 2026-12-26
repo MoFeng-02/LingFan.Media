@@ -3938,6 +3938,12 @@
       "engine": "edge-free",
       "reviewed": false
     },
+    "88c08786ca7c3775f3993b66daba14e7939b626f": {
+      "src": "显示时间戳（PTS）。由解码器和视频处理器在拥有帧时写入。",
+      "dst": "Display timestamps (PTS). Written by the decoder and video processor while owning frames.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
     "88ffd11c113664892db62d5573f4054545e3b6c1": {
       "src": "定位失败。",
       "dst": "Positioning failed.",
@@ -5603,6 +5609,12 @@
     "bfa904377c3ae1d1da2d9ddf5a2b497165f0ffa1": {
       "src": "刷新内部缓冲，取出剩余字幕。",
       "dst": "Refresh the internal buffer and extract the remaining subtitles.",
+      "engine": "edge-free",
+      "reviewed": false
+    },
+    "bfba25b0ac9ba62f3dba7c769e8cf57caba430be": {
+      "src": "帧持续时间。由解码器和视频处理器在拥有帧时写入。",
+      "dst": "Frame duration. Written by the decoder and video processor while owning frames.",
       "engine": "edge-free",
       "reviewed": false
     },

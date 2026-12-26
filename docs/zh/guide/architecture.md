@@ -100,9 +100,10 @@ flowchart LR
 ```
 
 - `IFrameChannel` 是端口：`Subscribe(IFrameSink)`、`Unsubscribe(IFrameSink)`、`Emit(VideoFrame)`。`IFrameSink.OnFrame(VideoFrame)` 收到的是**只读借用**——sink 不得释放该帧，也不得在调用返回后持有引用（多播订阅下这样做会导致释放后使用）。
+- CPU 借用帧的资源实现只读接口 `ISoftwareFrameResource`，每个订阅者持有独立的像素副本，回调结束后由通道释放；订阅者无法改写源帧或其他订阅者的副本。GPU 借用帧仍是只读零拷贝视图。CPU 多播的额外复制与内存占用应纳入高吞吐场景预算。
 - 公共的 `IMediaPlayer.VideoFrameAvailable` 事件是该通道之上的 `Action<VideoFrame>` 适配器。高级消费者（录制、缩略图、推理）可直接实现 `IFrameSink` 并订阅。
 - 无头消费者辅助类（`ProcessingFrameSink`、`ProcessingAudioSink`）实现 `IHeadlessFrameConsumer` / `IHeadlessAudioConsumer` 并接入播放器；UI 宿主订阅同一通道，把帧交给呈现器，再由呈现器交给自己的渲染器。
-- 消费者需要跨回调保留帧时，通过显式的复制或克隆操作（`TryCopy` / `TryClone`）取得新帧；管线负责释放借出的原帧。
+- 消费者需要跨回调保留帧时，通过显式 `TryCopy`（或共享资源的 `TryClone`）取得独立持有的新帧；只读 `ISoftwareFrameResource` 借用资源不支持 `TryClone`，须用 `TryCopy`；管线负责释放借出的原帧。
 
 ## 统一端口（及一处有意的非对称）
 

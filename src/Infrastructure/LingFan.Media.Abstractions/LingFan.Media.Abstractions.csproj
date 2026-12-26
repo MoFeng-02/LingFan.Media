@@ -3,6 +3,8 @@
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+		<InternalsVisibleTo Include="LingFan.Media.Abstractions.Tests" />
+		<InternalsVisibleTo Include="LingFan.Media.Core" />
 	</ItemGroup>
 
 	<PropertyGroup>

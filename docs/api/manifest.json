@@ -1811,7 +1811,7 @@
         "TryCopy",
         "Dispose"
       ],
-      "sourceHash": "b947e1d83ac7e05b31ea6e2cda3cee569e4ed060c977f25e8136aca29c5ef5cd",
+      "sourceHash": "7cf5e1d43cd7d94e024e97eaa6896b3c88e90a8476726ac2ff4b02b39bf49260",
       "project": "abstractions"
     },
     {
@@ -2075,9 +2075,11 @@
         "VideoFrame",
         "VideoFrame",
         "Reset",
+        "Dispose",
+        "BorrowedVideoFrame",
         "Dispose"
       ],
-      "sourceHash": "9764f214dadcd9eadba1cf9fc61808371d859cda9e549e6651c1da88ffd014d7",
+      "sourceHash": "0d5abbb443b1a00b5b847ef0c9e42683a13719225011aa00aac11e5e0eb1c4d6",
       "project": "abstractions"
     },
     {
@@ -3167,7 +3169,7 @@
       "page": "api/abstractions/models-frames-softwareframeresource",
       "pageZh": "zh/api/abstractions/models-frames-softwareframeresource",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/SoftwareFrameResource.cs",
-      "sourceHash": "b947e1d83ac7e05b31ea6e2cda3cee569e4ed060c977f25e8136aca29c5ef5cd",
+      "sourceHash": "7cf5e1d43cd7d94e024e97eaa6896b3c88e90a8476726ac2ff4b02b39bf49260",
       "project": "abstractions",
       "types": [
         "SoftwareFrameResource"
@@ -3197,7 +3199,7 @@
       "page": "api/abstractions/models-frames-videoframe",
       "pageZh": "zh/api/abstractions/models-frames-videoframe",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/VideoFrame.cs",
-      "sourceHash": "9764f214dadcd9eadba1cf9fc61808371d859cda9e549e6651c1da88ffd014d7",
+      "sourceHash": "0d5abbb443b1a00b5b847ef0c9e42683a13719225011aa00aac11e5e0eb1c4d6",
       "project": "abstractions",
       "types": [
         "VideoFrame"
