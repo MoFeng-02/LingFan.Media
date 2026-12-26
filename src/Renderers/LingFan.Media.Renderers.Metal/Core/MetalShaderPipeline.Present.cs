@@ -188,6 +188,8 @@ internal sealed unsafe partial class MetalShaderPipeline
         nint cb = EncodeGpuFrame(imported, dstW, dstH, mode, targetTexture);
         AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("presentDrawable:"), drawable);
         AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("commit"));
+        // Present 返回即释放借用帧，须等 GPU 完成源纹理采样，避免解码池过早复写切片。
+        AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("waitUntilCompleted"));
         // commandBuffer 返回 autoreleased 对象，由调用方（渲染器 Present）的 autorelease 池回收。
     }
 

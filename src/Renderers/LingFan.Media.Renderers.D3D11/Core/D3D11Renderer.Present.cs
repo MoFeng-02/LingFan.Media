@@ -114,9 +114,9 @@ internal sealed partial class D3D11Renderer
                 }
             }
 
-            // 交换 SwapChain（SyncInterval 默认 1；LINGFAN_D3D11_SYNC=0 可关闭阻塞式 Present）
-            // Present 返回 DEVICE_REMOVED/RESET（TDR/驱动崩溃/GPU 拔出）时设备及全部资源永久失效，
-            // 抛中立 GpuDeviceLostException 供会话层重建。
+            // 源帧返回管线后会被释放，必须先等 GPU 完成拷贝和采样；交换链排队不需等待。
+            if (frame.Resource is IGpuTextureResource)
+                WaitForGpuFrameDone();
             var presentResult = _swapChain.Present(D3D11Diagnostics.SyncInterval, PresentFlags.None);
             ThrowIfDeviceLost(presentResult, "Present");
         }
