@@ -33,7 +33,7 @@ internal static class Program
         var options = ProbeOptions.Parse(args);
         if (options is null)
         {
-        Console.WriteLine("用法: --file <媒体文件> --evidence-dir <证据目录> [--record-raw] [--timeout 秒] [--save-every N] [--max-frames N] [--gpu-retain] [--carrier-check] [-v]");
+        Console.WriteLine("用法: --file <媒体文件> --evidence-dir <证据目录> [--record-raw] [--timeout 秒] [--save-every N] [--max-frames N] [--gpu-retain] [--gpu-copy] [--carrier-check] [-v]");
             return 2;
         }
         if (!OperatingSystem.IsMacOS())
@@ -82,6 +82,9 @@ internal static class Program
 
         // GPU 帧所有权验收：管线 Metal 帧（MetalIOSurfaceTextureResource）跨回调零拷贝持有。
         GpuRetainChecker? retainChecker = options.GpuRetain ? new GpuRetainChecker(player) : null;
+
+        // GPU 帧独立副本验收：TryCopy 产物不引用解码池，副本可跨回调读取。
+        GpuCopyChecker? copyChecker = options.GpuCopy ? new GpuCopyChecker(player, options.EvidenceDir) : null;
 
         using var frames = new FrameEvidence(options.EvidenceDir, options.SaveEvery, options.MaxSavedFrames, options.RecordRaw);
         using var session = new SessionEvidence(options.EvidenceDir);
@@ -139,6 +142,8 @@ internal static class Program
             retainOk = fail == 0 && cloned > 0 && cloned == released;
             retainChecker.Dispose();
         }
+        bool copyOk = copyChecker?.PrintReport() ?? true;
+        copyChecker?.Dispose();
         await player.DisposeAsync();
 
         verdict.WriteTo(Path.Combine(options.EvidenceDir, "verdict.json"));
@@ -151,7 +156,8 @@ internal static class Program
         Console.WriteLine($"视频帧={verdict.VideoFrames}（GPU零拷贝={verdict.GpuFrames} CPU软拷贝={verdict.CpuFrames}） 音频回调={verdict.AudioCallbacks}(采样 {audioSamples}) 丢帧={verdict.DroppedFrames} 抽帧={verdict.SavedPng} 录制帧={verdict.RecordedFrames}");
         if (options.CarrierCheck) Console.WriteLine($"承载自检: {(carrierOk ? "PASS" : "FAIL")}");
         if (options.GpuRetain) Console.WriteLine($"所有权验收: {(retainOk ? "PASS" : "FAIL")}");
-        bool pass = verdict.Pass && carrierOk && retainOk;
+        if (options.GpuCopy) Console.WriteLine($"独立副本验收: {(copyOk ? "PASS" : "FAIL")}");
+        bool pass = verdict.Pass && carrierOk && retainOk && copyOk;
         Console.WriteLine(pass ? "总判定: PASS" : "总判定: FAIL");
         return pass ? 0 : 1;
     }

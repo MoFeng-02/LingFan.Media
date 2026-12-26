@@ -32,6 +32,9 @@ internal sealed class ProbeOptions
     /// <summary>GPU 帧所有权验收：回调内 TryClone 跨回调零拷贝持有管线 Metal 帧（探针共享检查器）。</summary>
     public bool GpuRetain { get; init; }
 
+    /// <summary>GPU 帧独立副本验收：回调内 TryCopy 形成独立副本，逐帧比较原始像素、句柄独立性与二次复制。</summary>
+    public bool GpuCopy { get; init; }
+
     /// <summary>Apple 中立承载所有权契约自检：真实原生对象验证 IOSurface/CVPixelBuffer/MetalTexture 承载的计数门控与归零续体。</summary>
     public bool CarrierCheck { get; init; }
 
@@ -55,6 +58,7 @@ internal sealed class ProbeOptions
             RecordRaw = args.Contains("--record-raw"),
             Verbose = args.Contains("-v") || args.Contains("--verbose"),
             GpuRetain = args.Contains("--gpu-retain"),
+            GpuCopy = args.Contains("--gpu-copy"),
             CarrierCheck = args.Contains("--carrier-check"),
         };
     }

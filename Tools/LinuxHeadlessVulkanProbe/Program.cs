@@ -24,6 +24,7 @@ namespace LinuxHeadlessVulkanProbe;
 /// 证明「ffmpeg 解码 -> Vulkan 渲染 present」在 Linux 无头环境（无物理显示器、非 WSLg GUI）可闭环。
 /// 注意：渲染器 Linux Attach 要求 X11WindowHandle（窗口表面）；Xvfb 提供虚拟 X 显示，不是 WSLg。
 /// 可选 --gpu-retain：回调内 TryClone 跨回调持有 GPU 帧，验收零拷贝所有权（探针共享检查器）。
+/// 可选 --gpu-copy：回调内 TryCopy 验收独立副本像素与寿命，--evidence-dir 指定证据目录。
 /// </summary>
 internal static class Program
 {
@@ -53,6 +54,8 @@ internal static class Program
         bool verbose = args.Contains("-v") || args.Contains("--verbose");
         bool useHw = args.Contains("--hw");
         bool gpuRetain = args.Contains("--gpu-retain");
+        bool gpuCopy = args.Contains("--gpu-copy");
+        string? evidenceDir = ParseOption(args, "--evidence-dir");
         double seconds = ParseDouble(args, "--seconds") ?? 10.0;
         int winW = (int)(ParseDouble(args, "--window-w") ?? 1280);
         int winH = (int)(ParseDouble(args, "--window-h") ?? 720);
@@ -106,6 +109,7 @@ internal static class Program
 
         // --gpu-retain：GPU 帧所有权验收（回调内 TryClone 跨回调零拷贝持有，探针共享底座实现）。
         GpuRetainChecker? retainChecker = gpuRetain ? new GpuRetainChecker(player) : null;
+        GpuCopyChecker? copyChecker = gpuCopy ? new GpuCopyChecker(player, evidenceDir) : null;
 
         // —— 建立 X11 窗口（Xvfb 提供 Display） ——
         X11Native.XInitThreads();
@@ -183,6 +187,8 @@ internal static class Program
             retainChecker.PrintReport();
             retainChecker.Dispose();
         }
+        bool copyOk = copyChecker?.PrintReport() ?? true;
+        copyChecker?.Dispose();
         await renderer.DisposeAsync();
         CleanupX11(display, window);
 
@@ -197,7 +203,7 @@ internal static class Program
             Console.WriteLine("判定            : Vulkan 在 Linux 无头(X11 Surface)成功 present——渲染闭环通");
         else
             Console.WriteLine("判定            : 异常——未见 Vulkan present，请检查上方 Vulkan/X11 日志与 Xvfb 是否运行");
-        return 0;
+        return copyOk ? 0 : 1;
     }
 
     private static void CleanupX11(nint display, nint window)
