@@ -28,7 +28,7 @@ LingFan.Media 是一个分层、契约驱动的系统。契约层是其余各层
 | Backends | `Backends.FFmpeg`、`Backends.MediaFoundation`、`Backends.VLCNative`、`Backends.MediaCodec`、`Backends.Apple`、`Backends.OpenHarmony` | 共享契约背后的解封装器与音视频/字幕解码器，含各平台的硬件解码路径。 |
 | Renderers | `Renderers.Shared`、`Renderers.D3D11`、`Renderers.Vulkan`、`Renderers.OpenGL`、`Renderers.OpenGLES`、`Renderers.Metal` | GPU 视频渲染器：把帧采样或上传到 GPU，持有对应 API 的设备/上下文，绑定渲染目标并呈现或导出 GPU 表面。每次工厂调用都创建新的渲染器实例。 |
 | Presenters | `Presenters.Shared`、`Presenters.D3D11`、`Presenters.Vulkan`、`Presenters.OpenGL`、`Presenters.Metal` | 宿主侧 `IGpuPresenter` 实现：把渲染器绑定到宿主提供的原生窗口或图层目标。每个呈现器经 `IVideoRendererFactory.Create()` 创建并拥有自己的渲染器。 |
-| Outputs | `Outputs.Shared`、`Outputs.Wasapi`、`Outputs.OpenAL`、`Outputs.Alsa`、`Outputs.OpenSles`、`Outputs.AAudio`、`Outputs.OHAudio`、`Outputs.AppleAudioUnit`、`Outputs.CoreAudio`、`Outputs.AvAudioEngine` | 音频输出工厂与设备引擎：PCM 提交、缓冲、设备位置与音量。`AppleAudioUnit` 是 `CoreAudio` 与 `AvAudioEngine` 共用的底层引擎；`Alsa` 是快速失败桩。各平台支持的音频后端见[平台支持](/zh/guide/platforms)。 |
+| Outputs | `Outputs.Shared`、`Outputs.Wasapi`、`Outputs.OpenAL`、`Outputs.OpenSles`、`Outputs.AAudio`、`Outputs.OHAudio`、`Outputs.AppleAudioUnit`、`Outputs.CoreAudio`、`Outputs.AvAudioEngine` | 音频输出工厂与设备引擎：PCM 提交、缓冲、设备位置与音量。`AppleAudioUnit` 是 `CoreAudio` 与 `AvAudioEngine` 共用的底层引擎。各平台支持的音频后端见[平台支持](/zh/guide/platforms)。 |
 | GPUShare | `GPUShare.D3D11`、`GPUShare.Vulkan`、`GPUShare.EGL`、`GPUShare.Android`、`GPUShare.Apple` | 底层 GPU 互操作原语：共享设备/上下文句柄、GPU 帧资源、表面导出/导入、格式转换与设备选择。不依赖渲染器或管线。 |
 | Apple | `Apple.Shared` | Apple 共享原生原语：CoreFoundation/CoreMedia/CoreVideo/AVFoundation/VideoToolbox/AudioToolbox 绑定、Objective-C 运行时辅助与安全句柄，供 Apple 后端、`GPUShare.Apple`、Metal 渲染器与 Apple 音频输出使用。 |
 | Platforms | `Platforms`、`Platforms.Windows`、`Platforms.Linux`、`Platforms.MacOS`、`Platforms.IOS`、`Platforms.Android`、`Platforms.OpenHarmony` | 运行时 OS 探测（`PlatformDetector`，含 OpenHarmony 探测）、按操作系统拆分的 `IPlatformServices` 实现及平台原生互操作辅助。`IPlatformServices` 的能力属性描述已接入的后端与互操作路径，不表示某个会话实际启用。 |
@@ -81,7 +81,7 @@ flowchart TD
 - 后端引用 `Abstractions`、`Composition` 及其所需的 GPU/原生支持（`GPUShare.*`、`Apple.Shared`、`Interop`、用于 OpenHarmony 探测的 `Platforms`），不引用渲染器、呈现器或 UI 框架。
 - 渲染器引用 `Abstractions`、`Composition`、`Renderers.Shared` 及 GPU/原生支持，不引用后端、呈现器或 UI 框架。
 - 呈现器引用 `Abstractions`、`Composition`、`Presenters.Shared` 与对应的渲染器包；句柄解析与窗口所有权属于宿主。
-- 音频输出包引用 `Abstractions`、`Composition` 及其所需的共享支持（`Outputs.Shared`、`AppleAudioUnit`、`Interop`）；`Alsa` 桩只引用 `Abstractions` 与 `Composition`。Apple 音频包不引用 Apple 后端。
+- 音频输出包引用 `Abstractions`、`Composition` 及其所需的共享支持（`Outputs.Shared`、`AppleAudioUnit`、`Interop`）。Apple 音频包不引用 Apple 后端。
 - 按操作系统拆分的平台包只引用 `Abstractions`（Linux 另引用 DI 抽象以提供 `AddVaApi()`）；`Platforms` 探测包不引用其它工程。平台服务不引用后端或渲染器；其能力属性报告的是这些层已实现的路径。
 - UI 宿主集成（Avalonia、AwAUI、MAUI）位于独立的 [LingFan.Media.UI](https://github.com/MoFeng-02/LingFan.Media.UI) 仓库；依赖方向是 UI 依赖这些包，绝不反向。
 - 被两个以上层引用的类型住在 `Abstractions`；仅单模块使用的类型留在该模块内。
