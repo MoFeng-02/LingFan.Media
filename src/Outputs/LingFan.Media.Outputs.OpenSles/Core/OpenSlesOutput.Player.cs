@@ -108,6 +108,7 @@ internal sealed unsafe partial class OpenSlesOutput
             // 开始播放
             var setState = GetVTable<SLResult_UintDelegate>(_playItf, SLOT_Play_SetPlayState);
             setState(_playItf, SL_PLAYSTATE_PLAYING);
+            _clockRunning = true;
 
             ApplyVolume();
         }
