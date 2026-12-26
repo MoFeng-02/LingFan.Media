@@ -16,8 +16,7 @@ namespace LingFan.Media.Backends.MediaCodec;
 /// <para>此方法为同步配置（config 分类），无 I/O。</para>
 /// <para>依赖倒置：本后端只依赖 Abstractions 契约（IMediaDemuxerFactory / IVideoDecoderFactory /
 /// IAudioDecoderFactory），绝不引用任何 Renderers 程序集，也不依赖 <see cref="IGpuFrameProducer"/>。
-/// 解码输出为 CPU 侧 <c>Image.Plane</c> 提取的标准 I420 帧（GPU 零拷贝导入暂缓），
-/// 后端与渲染器互不感知。</para>
+/// 默认经 GLES 桥接产出 AHardwareBuffer 零拷贝帧（可经会话选项关闭），不可用时回落 CPU 帧，后端与渲染器互不感知。</para>
 /// </remarks>
 public static class AndroidExtensions
 {
@@ -36,10 +35,8 @@ public static class AndroidExtensions
         var options = new AndroidOptions();
         configure?.Invoke(options);
 
-        // 零拷贝策略由库内部收敛到 AndroidVideoDecodePolicy（环境变量 LFM_ANDROID_ZERO_COPY
-        // 仍是运行时覆盖入口，与 Options 形成两层配置）。
-        if (options.EnableHardwareZeroCopy)
-            Decoders.AndroidVideoDecodePolicy.EnableHardwareZeroCopy = true;
+        // 零拷贝选项属于本次注册的会话配置，写入 Options 而不是进程级静态状态。
+        // 环境变量只作为显式诊断覆盖，不能撤销另一个会话的 Options。
 
         // 注册 Android 后端入口（Singleton，持有选项与平台能力标记，无原生全局状态）
         builder.Services.AddSingleton<AndroidBackend>();

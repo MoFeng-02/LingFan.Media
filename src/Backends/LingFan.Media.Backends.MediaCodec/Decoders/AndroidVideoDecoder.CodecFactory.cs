@@ -26,7 +26,7 @@ internal sealed unsafe partial class AndroidVideoDecoder
             "[ANDROID-VID] 解码策略: 强制软解={Sw} 优先Codec2={C2} 桥接零拷贝={Zc}（本次请求={ReqSoft}）",
             AndroidVideoDecodePolicy.ForceSoftwareDecoder,
             AndroidVideoDecodePolicy.PreferCodec2HardwareDecoder,
-            AndroidVideoDecodePolicy.EnableHardwareZeroCopy,
+            _useAhbFrames,
             preferSoftwareDecoder);
 
         if (preferSoftwareDecoder)

@@ -3,22 +3,23 @@ namespace LingFan.Media.Backends.MediaCodec.Decoders;
 /// <summary>
 /// Android 视频解码路径策略（两档分层）：
 /// <list type="number">
-/// <item><b>硬解 + CPU 帧</b>（能播档，默认）：OMX 硬件解码器 + ByteBuffer CPU 帧 + Skia 软渲染。
+/// <item><b>硬解 + CPU 帧</b>（兼容档）：OMX 硬件解码器 + ByteBuffer CPU 帧 + Skia 软渲染。
 /// OMX 走旧 OMX 框架（非 Codec2），无 c2 的 numClientBuffers 僵死。</item>
-/// <item><b>硬解 + 桥接零拷贝</b>（增强档，<see cref="EnableHardwareZeroCopy"/>）：硬件解码器渲入
+/// <item><b>硬解 + 桥接零拷贝</b>（默认档）：硬件解码器渲入
 /// GLES 桥接 SurfaceTexture -> GPU 内 YUV->RGBA 落 AHardwareBuffer，渲染侧零拷贝。产帧稳定，
 /// 显示侧经 Vulkan AHB 导入 / Skia 直绘承接（勿改用软解 + 桥接：c2 软解 + Surface 桥会产帧停滞）。</item>
 /// </list>
 /// 桥接不可用时回落第 1 档（绝不 c2 软解 + ByteBuffer——那是 numClientBuffers 僵死档）。
 /// </summary>
 /// <remarks>
-/// 开关可由宿主在播放前置 <c>true</c>，或经环境变量 <c>LFM_ANDROID_ZERO_COPY=1</c> 启用
-/// （Android 调试构建可用 <c>adb shell setprop debug.mono.env "LFM_ANDROID_ZERO_COPY=1"</c> 注入）。
+/// 零拷贝由每个会话的 Options 决定；环境变量 <c>LFM_ANDROID_ZERO_COPY=0</c> 可显式关闭。
 /// </remarks>
 public static class AndroidVideoDecodePolicy
 {
-    /// <summary>启用「硬解 + 桥接零拷贝」路径（默认关闭，硬解 + CPU 帧为能播默认档）。</summary>
-    public static volatile bool EnableHardwareZeroCopy = ReadEnvironmentSwitch();
+    /// <summary>环境变量显式关闭零拷贝时覆盖会话配置；未设置时由会话 Options 决定。</summary>
+    internal static bool IsEnvironmentOverrideEnabled =>
+        string.Equals(Environment.GetEnvironmentVariable("LFM_ANDROID_ZERO_COPY"), "0", StringComparison.Ordinal)
+        || string.Equals(Environment.GetEnvironmentVariable("LFM_ANDROID_ZERO_COPY"), "false", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// 硬解优先选 Codec2 栈的厂商实现（如 <c>c2.qti.avc.decoder</c>），而非系统按类型默认给出的
@@ -52,13 +53,6 @@ public static class AndroidVideoDecodePolicy
     {
         string? v = Environment.GetEnvironmentVariable("LFM_ANDROID_SW_DECODER");
         return string.Equals(v, "1", StringComparison.Ordinal)
-            || string.Equals(v, "true", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool ReadEnvironmentSwitch()
-    {
-        string? v = Environment.GetEnvironmentVariable("LFM_ANDROID_ZERO_COPY");
-        return string.Equals(v, "1", StringComparison.OrdinalIgnoreCase)
             || string.Equals(v, "true", StringComparison.OrdinalIgnoreCase);
     }
 }
