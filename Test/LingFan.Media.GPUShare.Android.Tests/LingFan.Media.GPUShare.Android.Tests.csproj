@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Infrastructure\LingFan.Media.Abstractions\LingFan.Media.Abstractions.csproj" />
     <Compile Include="..\..\src\GPUShare\LingFan.Media.GPUShare.Android\Frames\AndroidHardwareBufferFrameResource.cs" Link="Frames\AndroidHardwareBufferFrameResource.cs" />
+    <Compile Include="..\..\src\GPUShare\LingFan.Media.GPUShare.Android\Frames\AndroidHardwareBufferFrameResource.Copy.cs" Link="Frames\AndroidHardwareBufferFrameResource.Copy.cs" />
   </ItemGroup>
 
   <ItemGroup>

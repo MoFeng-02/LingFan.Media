@@ -29,8 +29,8 @@ public interface IGpuTextureResource : IGpuFrameResource
     int SubresourceIndex { get; }
 
     /// <summary>
-    /// 将 GPU 纹理回读到 CPU，返回紧凑 BGRA32 像素数据（供 Avalonia Skia 回退路径直接写入 WriteableBitmap）。
-    /// 实现负责创建暂存纹理、拷贝、Map 读取，并按源格式转换为 BGRA32。
+    /// 将 GPU 纹理回读到 CPU，返回紧凑像素快照；格式由 <see cref="GpuTextureReadback.Format"/> 标识
+    /// （实现通常转换为 BGRA32，原生双平面资源可直接返回 NV12/P010）。
     /// </summary>
     /// <returns>CPU 回读结果（中立 <see cref="GpuTextureReadback"/>，由调用方 Dispose）。</returns>
     /// <exception cref="NotSupportedException">源纹理格式暂不支持回读时。</exception>

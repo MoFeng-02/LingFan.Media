@@ -24,7 +24,7 @@ public sealed class GpuTextureReadback : IDisposable
 
 ## 备注
 
-由 `ReadbackToCpu` 返回，承载紧凑 BGRA32 像素数据（stride = 宽 x 4，无行内填充），供 SkiaVideoPresenter 直接写入 WriteableBitmap。
+由 `ReadbackToCpu` 返回，承载紧凑像素快照。具体格式由 `Format` 标识；BGRA32 的 stride 为宽 x 4，NV12/P010 的 stride 为 Y 平面每行字节数。
 
 **生命周期**：回读数据为托管 `byte`[] 快照，与原生 GPU 纹理解耦，调用方以 `using` 释放即可。本类型不持有原生句柄，避免与 GPU 帧资源双重释放——帧所有权始终由 VideoPipeline 的 ReturnFrame 闭环。
 
@@ -54,7 +54,7 @@ public int Height { get; }
 public PixelFormat Format { get; }
 ```
 
-回读像素格式（始终 BGRA32）。
+回读像素格式。
 
 ### Data
 
@@ -62,7 +62,7 @@ public PixelFormat Format { get; }
 public Memory<byte> Data { get; }
 ```
 
-BGRA32 像素数据（紧凑，stride = Width x 4）。
+紧凑像素数据；NV12/P010 的色度平面紧跟 Y 平面。
 
 ### Stride
 
@@ -70,7 +70,7 @@ BGRA32 像素数据（紧凑，stride = Width x 4）。
 public int Stride { get; }
 ```
 
-每行字节数（= Width x 4）。
+Y 平面或主平面的每行字节数。
 
 ### 构造函数
 
@@ -84,9 +84,9 @@ public GpuTextureReadback(int width, int height, PixelFormat format, byte[] data
 
 - `width`：宽度。
 - `height`：高度。
-- `format`：回读格式（应为 BGRA32）。
-- `data`：BGRA32 像素数据（管理型 byte[]）。
-- `stride`：每行字节数。
+- `format`：回读像素格式。
+- `data`：像素数据（管理型 byte[]）。
+- `stride`：主平面每行字节数。
 
 ### 构造函数
 
@@ -100,9 +100,9 @@ public GpuTextureReadback(int width, int height, PixelFormat format, byte[] pool
 
 - `width`：宽度。
 - `height`：高度。
-- `format`：回读格式（应为 BGRA32）。
+- `format`：回读像素格式。
 - `pooledData`：自 &lt;see cref="System.Buffers.ArrayPool{T}"/&gt; 租借的数组（本实例接管归还责任）。
-- `stride`：每行字节数。
+- `stride`：主平面每行字节数。
 - `dataLength`：有效数据长度（字节）。
 
 ### Dispose

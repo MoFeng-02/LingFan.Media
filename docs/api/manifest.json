@@ -454,7 +454,7 @@
         "GpuTextureReadback",
         "Dispose"
       ],
-      "sourceHash": "09fbec45d78f8ef9123c2d3203c26c5660982ea240f96461069124f455efd9b2",
+      "sourceHash": "c1e289bbe043db6ad3880708c7e5180a162d899979fb797f646b9024d1cc6339",
       "project": "abstractions"
     },
     {
@@ -825,7 +825,7 @@
         "TryExport",
         "false"
       ],
-      "sourceHash": "104e55c966cf7f2ba1c000d5f084c823943e59615fc8c53ec18d8d9b899a24b5",
+      "sourceHash": "b66d45cab91964677f93b8cad6a122e34d7842bcba502580429ee3aac5295c87",
       "project": "abstractions"
     },
     {
@@ -2854,7 +2854,7 @@
       "page": "api/abstractions/interfaces-frames-igputextureresource",
       "pageZh": "zh/api/abstractions/interfaces-frames-igputextureresource",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Interfaces/Frames/IGpuTextureResource.cs",
-      "sourceHash": "104e55c966cf7f2ba1c000d5f084c823943e59615fc8c53ec18d8d9b899a24b5",
+      "sourceHash": "b66d45cab91964677f93b8cad6a122e34d7842bcba502580429ee3aac5295c87",
       "project": "abstractions",
       "types": [
         "IGpuTextureResource"
@@ -3176,7 +3176,7 @@
       "page": "api/abstractions/models-frames-gputexturereadback",
       "pageZh": "zh/api/abstractions/models-frames-gputexturereadback",
       "source": "src/Infrastructure/LingFan.Media.Abstractions/Models/Frames/GpuTextureReadback.cs",
-      "sourceHash": "09fbec45d78f8ef9123c2d3203c26c5660982ea240f96461069124f455efd9b2",
+      "sourceHash": "c1e289bbe043db6ad3880708c7e5180a162d899979fb797f646b9024d1cc6339",
       "project": "abstractions",
       "types": [
         "GpuTextureReadback"

@@ -202,17 +202,48 @@ public sealed unsafe partial class GLDmaBufNv12Texture : IFrameResource, IGpuTex
 
     int IGpuTextureResource.SubresourceIndex => 0;
 
-    /// <summary>拷贝：dma_buf NV12 GL 纹理设备侧 blit 与 CPU 回读均未实装（Linux 端点），自报不支持（不假绿）。</summary>
+    /// <summary>优先复制两个独立 GL 纹理平面；设备复制不可用时回读为同格式 CPU 资源。</summary>
     public bool TryCopy(out IFrameResource? copy)
     {
+        if (_disposed || Format is not (PixelFormat.NV12 or PixelFormat.P010))
+        {
+            copy = null;
+            return false;
+        }
+        var planes = new[]
+        {
+            (_yTexture, Width, Height, Format == PixelFormat.P010, true),
+            (_uvTexture, _uvTextureWidth, (Height + 1) / 2, Format == PixelFormat.P010, _uvSingleChannel),
+        };
+        if (GLTextureCopier.TryCopyPlanes(_glContext, planes, out uint[] textures))
+        {
+            copy = new GLDmaBufNv12Texture(Width, Height, Format, textures[0], textures[1],
+                _eglDisplay, nint.Zero, nint.Zero, _glContext, null,
+                _uvSingleChannel, _uvTextureWidth);
+            return true;
+        }
+        if (GLTextureReadback.TryReadPlanes(_glContext, planes, Width, Height, Format,
+            out SoftwareFrameResource? software))
+        {
+            copy = software;
+            return true;
+        }
         copy = null;
         return false;
     }
 
     /// <inheritdoc/>
     public GpuTextureReadback ReadbackToCpu()
-        => throw new NotSupportedException(
-            "GLDmaBufNv12Texture.ReadbackToCpu 为未来端点：VAAPI→EGL 双平面 NV12 导入已启用，CPU 回读暂未实现。");
+    {
+        if (_disposed || !GLTextureReadback.TryReadPlanes(_glContext,
+            [
+                (_yTexture, Width, Height, Format == PixelFormat.P010, true),
+                (_uvTexture, _uvTextureWidth, (Height + 1) / 2, Format == PixelFormat.P010, _uvSingleChannel),
+            ], Width, Height, Format, out SoftwareFrameResource? resource) || resource is null)
+            throw new NotSupportedException("OpenGL 双平面纹理无法回读；纹理已释放或当前上下文不支持回读附件。");
+        using (resource)
+            return new GpuTextureReadback(Width, Height, Format, resource.Data.ToArray(), resource.Stride);
+    }
 
     /// <summary>当前引用计数（1=仅创建者；&gt;1=存在共享引用；0=已释放）。</summary>
     public int RefCount => System.Threading.Volatile.Read(ref _refCount);

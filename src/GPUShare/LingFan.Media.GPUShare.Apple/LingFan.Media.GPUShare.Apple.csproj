@@ -5,6 +5,7 @@
        产出方（Backends.Apple）与消费方（Renderers.Metal 等）经此中立层解耦，互不引用。
        net10.0 单目标 + 运行时 Apple 门控，跨平台构建可过、非 Apple 永不触发原生符号。 -->
   <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <RootNamespace>LingFan.Media.GPUShare.Apple</RootNamespace>

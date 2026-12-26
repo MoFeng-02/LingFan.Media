@@ -28,7 +28,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge
             Height = (uint)_height,
             Layers = 1,
             Format = AhbFormatR8G8B8A8Unorm,
-            Usage = AhbUsageGpuSampledImage | AhbUsageGpuFramebuffer,
+            Usage = AhbUsageGpuSampledImage | AhbUsageGpuFramebuffer | AhbUsageCpuReadRarely,
         };
         nint ahb = nint.Zero;
         nint eglImage = nint.Zero;

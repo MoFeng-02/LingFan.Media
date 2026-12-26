@@ -84,6 +84,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
     private const uint AhbFormatR8G8B8A8Unorm = 1; // AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM
     private const ulong AhbUsageGpuSampledImage = 1UL << 8;
     private const ulong AhbUsageGpuFramebuffer = 1UL << 9;
+    private const ulong AhbUsageCpuReadRarely = 1UL << 1;
 
     private readonly ILogger? _logger;
     private readonly int _width;
@@ -267,7 +268,7 @@ public sealed unsafe partial class AndroidAhbRgbaBridge : IDisposable
         public ulong Usage;
         public uint Stride;
         public uint Rfu0;
-        public uint Rfu1;
+        public ulong Rfu1;
     }
 
 }

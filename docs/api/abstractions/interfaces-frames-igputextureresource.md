@@ -60,8 +60,8 @@ When hard-decoding texture arrays with DXVA, this index must be used to copy the
 GpuTextureReadback ReadbackToCpu();
 ```
 
-GPU textures are read back to the CPU, returning compact BGRA32 pixel data (for Avalonia Skia to write directly to WriteableBitmap).
-Implementation responsible for creating staging textures, copying, Map reading, and converting them to BGRA32 in source format.
+Reads GPU textures back to the CPU, returning a compact pixel snapshot; The format is identified by `Format`
+(Implementations are usually converted to BGRA32, where native biplane resources can be directly returned to NV12/P010).
 
 **Returns**: CPU readback results (neutral `GpuTextureReadback`, dispose by the caller).
 

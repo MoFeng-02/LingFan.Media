@@ -129,6 +129,32 @@ public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource,
         }
     }
 
+    /// <summary>包装独立设备侧复制得到的纹理，并接管两个平面的纹理引用。</summary>
+    /// <param name="deviceLifetime">共享设备与队列租约。</param>
+    /// <param name="texture">独立主平面 MTLTexture 引用。</param>
+    /// <param name="uvTexture">独立色度平面 MTLTexture 引用；BGRA 为零。</param>
+    /// <param name="device">用于后续回读的 MTLDevice 引用，由共享租约保活。</param>
+    /// <param name="queue">用于后续回读的 MTLCommandQueue 引用，由共享租约保活。</param>
+    /// <param name="width">纹理宽度。</param>
+    /// <param name="height">纹理高度。</param>
+    /// <param name="format">纹理像素格式。</param>
+    private MetalIOSurfaceTextureResource(SharedResourceLifetime deviceLifetime, nint texture, nint uvTexture,
+        nint device, nint queue, int width, int height, PixelFormat format)
+    {
+        _deviceLifetime = deviceLifetime;
+        _deviceLifetime.Retain();
+        _deviceLeaseTaken = 1;
+        _texY = texture;
+        _texUv = uvTexture;
+        _device = device;
+        _queue = queue;
+        _standaloneTexture = texture;
+        _standaloneUvTexture = uvTexture;
+        Width = width;
+        Height = height;
+        Format = format;
+    }
+
     private static nint CreatePlane(nint cache, nint pixelBuffer, nuint pixelFormat, int w, int h, nuint plane)
     {
         // allocator 必须是默认分配器：CoreVideo 内部用该分配器创建映射元数据，
@@ -142,14 +168,18 @@ public sealed partial class MetalIOSurfaceTextureResource : IGpuTextureResource,
     }
 
     /// <summary>
-    /// 拷贝本帧资源：经 CPU 回读产出副本（BGRA32）。设备侧 blit 待 Apple GPU 端点实装；回读失败自报不支持。
+    /// 优先使用 Metal blit 命令复制到独立纹理；设备不可用时回退 CPU 回读。
     /// </summary>
+    /// <param name="copy">独立副本资源；失败时为 null。</param>
+    /// <returns>成功创建独立副本时返回 true，否则返回 false。</returns>
     public bool TryCopy(out IFrameResource? copy)
     {
         copy = null;
         if (_disposed) return false;
         try
         {
+            if (TryCopyOnDevice(out copy) && copy is not null)
+                return true;
             var rb = ReadbackToCpu();
             copy = new SoftwareFrameResource(rb.Width, rb.Height, PixelFormat.BGRA32, rb.Data, rb.Stride, rb);
             return true;
