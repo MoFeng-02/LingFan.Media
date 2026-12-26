@@ -19,6 +19,16 @@ internal static class ClockTuning
     /// <summary>是否启用软同步（一阶低通逼近）。默认 false = 直接硬赋值。</summary>
     internal static readonly bool SmoothSync = ParseBool("LINGFAN_CLOCK_SMOOTH");
 
+    /// <summary>非 1 倍速时是否默认启用软同步。默认 true。</summary>
+    /// <remarks>倍速下音频帧经时间拉伸展开，批内逐帧提交位置不再是等差阶梯，硬跳会直接表现为位置抖动；
+    /// 1 倍速保持硬跳语义不变。设 <c>LINGFAN_CLOCK_SMOOTH_SPEED=0</c> 关闭。</remarks>
+    internal static readonly bool SmoothSyncAtOtherSpeeds = ParseBool("LINGFAN_CLOCK_SMOOTH_SPEED", true);
+
+    /// <summary>倍率变化后继续走软同步的时间窗（毫秒）。默认 600。</summary>
+    /// <remarks>切速瞬间主时钟目标会因排队尾巴与在途延迟口径变化而与本地推算错开一段，
+    /// 窗口内按软同步逐步追平，避免这一段在回到 1 倍速的那一帧被整段释放。设 <c>0</c> 关闭。</remarks>
+    internal static readonly double RateChangeGraceMs = ParseDouble("LINGFAN_CLOCK_RATE_GRACE_MS", 600.0, 0.0, 10000.0);
+
     /// <summary>
     /// 是否启用高精度系统定时器（<c>timeBeginPeriod(1)</c>）。默认 true。
     /// <para>设为 <c>0</c> 关闭：<see cref="System.Threading.Thread.Sleep(int)"/> 退回默认 15.6ms 分辨率，
