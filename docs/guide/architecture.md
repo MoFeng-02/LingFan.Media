@@ -32,7 +32,7 @@ shortened names and follows the folders under `src/`.
 | Backends | `Backends.FFmpeg`, `Backends.MediaFoundation`, `Backends.VLCNative`, `Backends.MediaCodec`, `Backends.Apple`, `Backends.OpenHarmony` | Demuxers and video/audio/subtitle decoders behind the shared contracts, including each platform's hardware-decode path. |
 | Renderers | `Renderers.Shared`, `Renderers.D3D11`, `Renderers.Vulkan`, `Renderers.OpenGL`, `Renderers.OpenGLES`, `Renderers.Metal` | GPU video renderers: sample or upload frames onto the GPU, own an API device/context, attach to a render target and present or export GPU surfaces. Every factory call creates a new renderer instance. |
 | Presenters | `Presenters.Shared`, `Presenters.D3D11`, `Presenters.Vulkan`, `Presenters.OpenGL`, `Presenters.Metal` | Host-side `IGpuPresenter` implementations that bind a renderer to a native window or layer target supplied by the host. Each presenter creates and owns its own renderer through `IVideoRendererFactory.Create()`. |
-| Outputs | `Outputs.Shared`, `Outputs.Wasapi`, `Outputs.OpenAL`, `Outputs.Alsa`, `Outputs.OpenSles`, `Outputs.AAudio`, `Outputs.OHAudio`, `Outputs.AppleAudioUnit`, `Outputs.CoreAudio`, `Outputs.AvAudioEngine` | Audio output factories and device engines: PCM submission, buffering, device position and volume. `AppleAudioUnit` is the shared low-level engine behind `CoreAudio` and `AvAudioEngine`; `Alsa` is a fail-fast stub. Supported backends per platform are listed in [Platform Support](/guide/platforms). |
+| Outputs | `Outputs.Shared`, `Outputs.Wasapi`, `Outputs.OpenAL`, `Outputs.OpenSles`, `Outputs.AAudio`, `Outputs.OHAudio`, `Outputs.AppleAudioUnit`, `Outputs.CoreAudio`, `Outputs.AvAudioEngine` | Audio output factories and device engines: PCM submission, buffering, device position and volume. `AppleAudioUnit` is the shared low-level engine behind `CoreAudio` and `AvAudioEngine`. Supported backends per platform are listed in [Platform Support](/guide/platforms). |
 | GPUShare | `GPUShare.D3D11`, `GPUShare.Vulkan`, `GPUShare.EGL`, `GPUShare.Android`, `GPUShare.Apple` | Low-level GPU interop primitives: shared device/context handles, GPU frame resources, surface export/import, format conversion and device selection. No renderer or pipeline dependency. |
 | Apple | `Apple.Shared` | Shared Apple native primitives: CoreFoundation/CoreMedia/CoreVideo/AVFoundation/VideoToolbox/AudioToolbox bindings, Objective-C runtime helpers and safe handles used by the Apple backend, `GPUShare.Apple`, the Metal renderer and Apple audio outputs. |
 | Platforms | `Platforms`, `Platforms.Windows`, `Platforms.Linux`, `Platforms.MacOS`, `Platforms.IOS`, `Platforms.Android`, `Platforms.OpenHarmony` | Runtime OS detection (`PlatformDetector`, including OpenHarmony probing) and per-OS `IPlatformServices` implementations plus platform-native interop helpers. Capability flags on `IPlatformServices` describe wired backend and interop paths, not whether a particular session enables them. |
@@ -104,9 +104,8 @@ flowchart TD
   their matching renderer package; handle discovery and window ownership belong
   to the host.
 - Audio output packages reference `Abstractions`, `Composition` and the shared
-  support they need (`Outputs.Shared`, `AppleAudioUnit`, `Interop`); the `Alsa`
-  stub references only `Abstractions` and `Composition`. Apple audio packages do
-  not reference the Apple backend.
+  support they need (`Outputs.Shared`, `AppleAudioUnit`, `Interop`). Apple audio
+  packages do not reference the Apple backend.
 - Per-OS platform packages reference `Abstractions` only (Linux also references
   DI abstractions for `AddVaApi()`); the `Platforms` detection package has no
   project references. Platform services do not reference backends or renderers;
