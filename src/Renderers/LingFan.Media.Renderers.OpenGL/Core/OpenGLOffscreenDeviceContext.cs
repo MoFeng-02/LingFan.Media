@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using LingFan.Media.Abstractions;
 using LingFan.Media.Renderers.OpenGL.Context;
+using LingFan.Media.Renderers.Shared;
 using Microsoft.Extensions.Logging;
 
 namespace LingFan.Media.Renderers.OpenGL;
@@ -24,6 +25,7 @@ namespace LingFan.Media.Renderers.OpenGL;
 /// </remarks>
 public sealed unsafe class OpenGLOffscreenDeviceContext : IGpuDeviceContext, IDisposable
 {
+    private readonly SharedResourceLifetime _lifetime;
     private readonly ILogger? _logger;
     private readonly object _lock = new();
     // GL 访问串行锁：共享组所有者 HGLRC 可能被多线程并发 MakeCurrent（解码线程 import / 渲染线程 dispose），
@@ -32,13 +34,16 @@ public sealed unsafe class OpenGLOffscreenDeviceContext : IGpuDeviceContext, IDi
     private readonly object _glAccessLock = new();
     private IGlContext? _offscreen;
     private GpuDeviceCapabilities _capabilities = new("Unknown", 0, 0, 16384, false, false, -1);
-    private bool _disposed;
+    private int _disposeRequested;
 
     /// <summary>初始化 <see cref="OpenGLOffscreenDeviceContext"/> 的新实例。</summary>
     public OpenGLOffscreenDeviceContext(ILogger? logger = null)
     {
         _logger = logger;
+        _lifetime = new SharedResourceLifetime(ReleaseContext);
     }
+
+    internal SharedResourceLifetime Lifetime => _lifetime;
 
     /// <inheritdoc/>
     GPUApiType IGpuDeviceContext.ApiType => GPUApiType.OpenGL;
@@ -72,9 +77,11 @@ public sealed unsafe class OpenGLOffscreenDeviceContext : IGpuDeviceContext, IDi
     public void EnsureCreated()
     {
         if (_offscreen is not null) return;
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposeRequested) != 0, this);
         lock (_lock)
         {
             if (_offscreen is not null) return;
+            ObjectDisposedException.ThrowIf(_disposeRequested != 0, this);
 
             IGlContext ctx = OperatingSystem.IsWindows()
                 ? WglContext.CreateOffscreen(_logger)
@@ -152,8 +159,13 @@ public sealed unsafe class OpenGLOffscreenDeviceContext : IGpuDeviceContext, IDi
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        if (Interlocked.Exchange(ref _disposeRequested, 1) == 0)
+            _lifetime.Release();
+    }
+
+    private void ReleaseContext()
+    {
+        // 由 SharedResourceLifetime.Release 在 SyncRoot 内且仅调用一次；此处不再重入加锁。
         _offscreen?.Dispose();
         _offscreen = null;
     }

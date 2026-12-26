@@ -19,6 +19,8 @@ namespace LingFan.Media.Renderers.Vulkan;
 /// </remarks>
 public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureResource, IShareableFrameResource
 {
+    private readonly SharedResourceLifetime _deviceLifetime;
+    private readonly SharedResourceLifetime? _operationsLifetime;
     private readonly Device _device;
     private readonly Image _image;
     private readonly DeviceMemory _memory;
@@ -30,6 +32,7 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     // 导入期寿命钉扎所有者（可空）：计数归零、Vulkan 资源销毁后释放，源缓冲方可回池。
     private readonly IDisposable? _lifetimeOwner;
     private int _refCount = 1;
+    private int _deviceLeaseTaken;
     private Action? _onLastRelease;
     private bool _disposed;
 
@@ -37,13 +40,16 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     public GPUApiType ApiType => GPUApiType.Vulkan;
 
     /// <summary>
-    /// 拷贝本帧资源：经回读桥产出 CPU 副本（BGRA32）。设备侧 vkCmdCopyImage blit 待 Linux/GPU 端点实装；
-    /// 无回读桥时自报不支持。
+    /// 拷贝本帧资源：经回读桥产出 CPU 副本（BGRA32）；无回读桥时自报不支持。
     /// </summary>
+    /// <param name="copy">独立副本资源；失败时为 null。</param>
+    /// <returns>成功创建独立副本时返回 true，否则返回 false。</returns>
     public bool TryCopy(out IFrameResource? copy)
     {
         copy = null;
-        if (_disposed || _readback is null) return false;
+        if (_disposed) return false;
+        _operationsLifetime?.Execute(static () => true);
+        if (_readback is null) return false;
         try
         {
             var rb = _readback(this);
@@ -98,6 +104,7 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     /// <summary>
     /// 初始化 <see cref="VulkanImageResource"/> 的新实例。
     /// </summary>
+    /// <param name="deviceLifetime">共享设备租约，图像存活期间保持设备有效。</param>
     /// <param name="device">Vulkan 逻辑设备（共享，不由本类释放；销毁时经 <c>VulkanNative</c> 调用）。</param>
     /// <param name="image">VkImage 句柄。</param>
     /// <param name="memory">VkDeviceMemory 句柄。</param>
@@ -108,8 +115,14 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
     /// <param name="currentLayout">初始图像布局（交付时）；后续布局转换经 <see cref="UpdateCurrentLayout"/> 更新。</param>
     /// <param name="readback">GPU->CPU 回读委托（由创建本资源的生产者注入，如 Android AHB 路径）；缺省 null。</param>
     /// <param name="lifetimeOwner">导入源寿命钉扎所有者（可空，所有权转移给本实例；计数归零释放时一并 Dispose）。</param>
-    public VulkanImageResource(Device device, Image image, DeviceMemory memory, int width, int height, PixelFormat format, int subresourceIndex = 0, ImageLayout currentLayout = ImageLayout.TransferSrcOptimal, Func<VulkanImageResource, GpuTextureReadback>? readback = null, IDisposable? lifetimeOwner = null)
+    /// <param name="operationsLifetime">复制与回读所需的生产者操作资源租约。</param>
+    internal VulkanImageResource(SharedResourceLifetime deviceLifetime, Device device, Image image, DeviceMemory memory, int width, int height, PixelFormat format, int subresourceIndex = 0, ImageLayout currentLayout = ImageLayout.TransferSrcOptimal, Func<VulkanImageResource, GpuTextureReadback>? readback = null, IDisposable? lifetimeOwner = null, SharedResourceLifetime? operationsLifetime = null)
     {
+        _deviceLifetime = deviceLifetime;
+        _deviceLifetime.Retain();
+        _deviceLeaseTaken = 1;
+        _operationsLifetime = operationsLifetime;
+        _operationsLifetime?.Retain();
         _device = device;
         _image = image;
         _memory = memory;
@@ -193,6 +206,9 @@ public sealed unsafe class VulkanImageResource : IFrameResource, IGpuTextureReso
         if (_memory.Handle != 0)
             VulkanNative.FreeMemory(_device, _memory, null);
 
+        _operationsLifetime?.Release();
+        if (Interlocked.Exchange(ref _deviceLeaseTaken, 0) != 0)
+            _deviceLifetime.Release();
         _lifetimeOwner?.Dispose();
         _onLastRelease?.Invoke();
     }

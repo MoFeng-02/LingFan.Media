@@ -304,6 +304,9 @@ internal sealed unsafe partial class VulkanRenderer
         { VulkanNative.DestroySwapchainKHR(_device, _swapchain, null); _swapchain = default; }
         _swapchainImages = [];
 
+        _frameProducer?.Dispose();
+        _frameProducer = null;
+
         if (_surface.Handle != 0)
         { VulkanNative.DestroySurfaceKHR(_instance, _surface, null); _surface = default; }
 

@@ -16,6 +16,7 @@ public sealed unsafe partial class VulkanRendererFactory
         if (_externalDevice.Handle == 0 || _externalInstance.Handle == 0) return false;
 
         VulkanNative.InitBootstrap();
+        _deviceLifetime ??= new SharedResourceLifetime(ReleaseOwnedDevice);
         VulkanNative.InitInstance(_externalInstance);
         VulkanNative.InitDevice(_externalDevice, samplerYcbcrFeatureEnabled: true);
         VulkanNative.GetDeviceQueue(_externalDevice, _externalQueueFamilyIndex, 0, out Queue extQueue);

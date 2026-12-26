@@ -46,50 +46,53 @@ public sealed partial class MetalIOSurfaceTextureResource
     /// <summary>blit 源纹理到共享存储中转纹理并同步等待后拷贝到托管数组（诊断路径，允许同步等待 GPU）。</summary>
     private unsafe void BlitToCpuBuffer(nint srcTex, int w, int h, int bpp, byte[] dst)
     {
-        nint pool = AppleRuntime.objc_autoreleasePoolPush();
-        nint staging = nint.Zero, cb = nint.Zero;
-        try
+        lock (_deviceLifetime.SyncRoot)
         {
-            nint desc = AppleRuntime.objc_msgSendTexture2DDescriptor(AppleRuntime.Class("MTLTextureDescriptor"),
-                AppleRuntime.Sel("texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
-                bpp == 1 ? MetalConstants.R8Unorm : bpp == 2 ? MetalConstants.RG8Unorm : MetalConstants.BGRA8Unorm,
-                (nuint)w, (nuint)h, (byte)0);
-            AppleRuntime.objc_msgSend(desc, AppleRuntime.Sel("setStorageMode:"), MetalConstants.ResourceStorageModeShared);
-            staging = AppleRuntime.objc_msgSend(_device, AppleRuntime.Sel("newTextureWithDescriptor:"), desc);
-            if (staging == nint.Zero)
-                throw new InvalidOperationException("回读中转纹理创建失败。");
-
-            cb = AppleRuntime.objc_msgSend(_queue, AppleRuntime.Sel("commandBuffer"));
-            if (cb == nint.Zero)
-                throw new InvalidOperationException("回读命令缓冲创建失败。");
-            nint blit = AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("blitCommandEncoder"));
-            // copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:
-            // 结构参数（MTLOrigin/MTLSize 各 24 字节）按值传递。
-            var origin = new AppleRuntime.MTLOrigin { X = 0, Y = 0, Z = 0 };
-            var size = new AppleRuntime.MTLSize { Width = (nuint)w, Height = (nuint)h, Depth = 1 };
-            AppleRuntime.objc_msgSendBlitCopy(blit, AppleRuntime.Sel(
-                "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:"),
-                srcTex, (nuint)0, (nuint)0, origin, size, staging, (nuint)0, (nuint)0, origin);
-            AppleRuntime.objc_msgSend(blit, AppleRuntime.Sel("endEncoding"));
-            AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("commit"));
-            AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("waitUntilCompleted")); // 诊断回读：同步等待属明确口径（非热路径）
-
-            fixed (byte* p = dst)
+            nint pool = AppleRuntime.objc_autoreleasePoolPush();
+            nint staging = nint.Zero, cb = nint.Zero;
+            try
             {
-                var region = new AppleRuntime.MTLRegion
+                nint desc = AppleRuntime.objc_msgSendTexture2DDescriptor(AppleRuntime.Class("MTLTextureDescriptor"),
+                    AppleRuntime.Sel("texture2DDescriptorWithPixelFormat:width:height:mipmapped:"),
+                    bpp == 1 ? MetalConstants.R8Unorm : bpp == 2 ? MetalConstants.RG8Unorm : MetalConstants.BGRA8Unorm,
+                    (nuint)w, (nuint)h, (byte)0);
+                AppleRuntime.objc_msgSend(desc, AppleRuntime.Sel("setStorageMode:"), MetalConstants.ResourceStorageModeShared);
+                staging = AppleRuntime.objc_msgSend(_device, AppleRuntime.Sel("newTextureWithDescriptor:"), desc);
+                if (staging == nint.Zero)
+                    throw new InvalidOperationException("回读中转纹理创建失败。");
+
+                cb = AppleRuntime.objc_msgSend(_queue, AppleRuntime.Sel("commandBuffer"));
+                if (cb == nint.Zero)
+                    throw new InvalidOperationException("回读命令缓冲创建失败。");
+                nint blit = AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("blitCommandEncoder"));
+                // copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:
+                // 结构参数（MTLOrigin/MTLSize 各 24 字节）按值传递。
+                var origin = new AppleRuntime.MTLOrigin { X = 0, Y = 0, Z = 0 };
+                var size = new AppleRuntime.MTLSize { Width = (nuint)w, Height = (nuint)h, Depth = 1 };
+                AppleRuntime.objc_msgSendBlitCopy(blit, AppleRuntime.Sel(
+                    "copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:"),
+                    srcTex, (nuint)0, (nuint)0, origin, size, staging, (nuint)0, (nuint)0, origin);
+                AppleRuntime.objc_msgSend(blit, AppleRuntime.Sel("endEncoding"));
+                AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("commit"));
+                AppleRuntime.objc_msgSend(cb, AppleRuntime.Sel("waitUntilCompleted")); // 诊断回读：同步等待属明确口径（非热路径）
+
+                fixed (byte* p = dst)
                 {
-                    X = 0, Y = 0, Z = 0,
-                    Width = (nuint)w, Height = (nuint)h, Depth = 1,
-                };
-                AppleRuntime.objc_msgSendGetBytes(staging, AppleRuntime.Sel("getBytes:bytesPerRow:fromRegion:mipmapLevel:"),
-                    (nint)p, (nuint)(w * bpp), region, (nuint)0);
+                    var region = new AppleRuntime.MTLRegion
+                    {
+                        X = 0, Y = 0, Z = 0,
+                        Width = (nuint)w, Height = (nuint)h, Depth = 1,
+                    };
+                    AppleRuntime.objc_msgSendGetBytes(staging, AppleRuntime.Sel("getBytes:bytesPerRow:fromRegion:mipmapLevel:"),
+                        (nint)p, (nuint)(w * bpp), region, (nuint)0);
+                }
             }
-        }
-        finally
-        {
-            // cb 返回 autoreleased 对象（由本方法池回收）；staging 由 newTextureWithDescriptor 返回 +1，须手工释放。
-            if (staging != nint.Zero) AppleRuntime.objc_release(staging);
-            AppleRuntime.objc_autoreleasePoolPop(pool);
+            finally
+            {
+                // cb 返回 autoreleased 对象（由本方法池回收）；staging 由 newTextureWithDescriptor 返回 +1，须手工释放。
+                if (staging != nint.Zero) AppleRuntime.objc_release(staging);
+                AppleRuntime.objc_autoreleasePoolPop(pool);
+            }
         }
     }
 

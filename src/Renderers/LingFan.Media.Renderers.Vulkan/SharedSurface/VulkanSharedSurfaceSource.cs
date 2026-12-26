@@ -43,6 +43,7 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
     private const ulong WriteWaitTimeoutNs = 16_000_000;
 
     private readonly VulkanRendererFactory _factory;
+    private readonly SharedResourceLifetime _deviceLifetime;
     private readonly Device _device;
     private readonly PhysicalDevice _physicalDevice;
     private readonly Queue _queue;
@@ -160,6 +161,8 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
         bool disableSemaphoreSync = false)
     {
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        _deviceLifetime = factory.DeviceLifetime;
+        _deviceLifetime.Retain();
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _handleKindOverride = handleKindOverride;
         if (slotCountOverride < 0 || slotCountOverride > MaxSharedSlots)
@@ -281,53 +284,56 @@ internal sealed unsafe partial class VulkanSharedSurfaceSource : ISharedGpuSurfa
     /// <inheritdoc/>
     public void Dispose()
     {
-        if (_disposed)
-            return;
-        _disposed = true;
-        _stallTimer?.Dispose();
-        _stallTimer = null;
-
-        if (_device.Handle != 0)
-            VulkanNative.DeviceWaitIdle(_device);
-
-        _pipeline?.Dispose();
-        _pipeline = null;
-        _ycbcrConverter?.Dispose();
-        _ycbcrConverter = null;
-        _rgbaConverter?.Dispose();
-        _rgbaConverter = null;
-
-        ReleaseSharedSurface();
-
-        // AHB 直采样导入退役环清空（上方 DeviceWaitIdle 已保证 Skia 采样全部执行完毕）。
-        while (_ahbDirectRetire.Count > 0)
+        lock (_deviceLifetime.SyncRoot)
         {
-            (Image oldImage, DeviceMemory oldMemory) = _ahbDirectRetire.Dequeue();
-            VulkanNative.DestroyImage(_device, oldImage, null);
-            VulkanNative.FreeMemory(_device, oldMemory, null);
-        }
+            if (_disposed) return;
+            _disposed = true;
+            _stallTimer?.Dispose();
+            _stallTimer = null;
 
-        if (_frameFence.Handle != 0)
-        {
-            VulkanNative.DestroyFence(_device, _frameFence, null);
-            _frameFence = default;
+            if (_device.Handle != 0)
+                VulkanNative.DeviceWaitIdle(_device);
+
+            _pipeline?.Dispose();
+            _pipeline = null;
+            _ycbcrConverter?.Dispose();
+            _ycbcrConverter = null;
+            _rgbaConverter?.Dispose();
+            _rgbaConverter = null;
+
+            ReleaseSharedSurface();
+
+            // AHB 直采样导入退役环清空（上方 DeviceWaitIdle 已保证 Skia 采样全部执行完毕）。
+            while (_ahbDirectRetire.Count > 0)
+            {
+                (Image oldImage, DeviceMemory oldMemory) = _ahbDirectRetire.Dequeue();
+                VulkanNative.DestroyImage(_device, oldImage, null);
+                VulkanNative.FreeMemory(_device, oldMemory, null);
+            }
+
+            if (_frameFence.Handle != 0)
+            {
+                VulkanNative.DestroyFence(_device, _frameFence, null);
+                _frameFence = default;
+            }
+            if (_commandPool.Handle != 0)
+            {
+                VulkanNative.DestroyCommandPool(_device, _commandPool, null);
+                _commandPool = default;
+            }
+            if (_consumerWaitSem.Handle != 0)
+            {
+                VulkanNative.DestroySemaphore(_device, _consumerWaitSem, null);
+                _consumerWaitSem = default;
+            }
+            if (_consumerSignalSem.Handle != 0)
+            {
+                VulkanNative.DestroySemaphore(_device, _consumerSignalSem, null);
+                _consumerSignalSem = default;
+            }
+            _consumerWaitHandle = IntPtr.Zero;
+            _consumerSignalHandle = IntPtr.Zero;
         }
-        if (_commandPool.Handle != 0)
-        {
-            VulkanNative.DestroyCommandPool(_device, _commandPool, null);
-            _commandPool = default;
-        }
-        if (_consumerWaitSem.Handle != 0)
-        {
-            VulkanNative.DestroySemaphore(_device, _consumerWaitSem, null);
-            _consumerWaitSem = default;
-        }
-        if (_consumerSignalSem.Handle != 0)
-        {
-            VulkanNative.DestroySemaphore(_device, _consumerSignalSem, null);
-            _consumerSignalSem = default;
-        }
-        _consumerWaitHandle = IntPtr.Zero;
-        _consumerSignalHandle = IntPtr.Zero;
+        _deviceLifetime.Release();
     }
 }

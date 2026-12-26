@@ -71,5 +71,21 @@ public sealed unsafe class VulkanImportCompletionTests
     }
 
     private static VulkanGpuFrameProducer CreateProducer(VulkanGpuFrameProducer.QueueSubmitDelegate submit)
-        => new(default, default, new Queue(1), 0, null, new object(), submit, static () => true);
+        => new(default, default, new Queue(1), 0, null, new object(), submit, static () => true, null);
+
+    [Fact]
+    public void ProducerDispose_WithOutstandingFrameLease_DefersOperationCleanup()
+    {
+        var producer = new VulkanGpuFrameProducer(default, default, new Queue(1), 0, null, new object(),
+            static (_, _, _, _) => Result.Success, static () => true,
+            new LingFan.Media.Renderers.Shared.SharedResourceLifetime(static () => { }));
+        var frame = producer.CreateResourceForLifetimeTest();
+        frame.TryRetain().Should().BeTrue();
+        frame.Dispose();
+        producer.Dispose();
+
+        producer.OperationResourcesDisposedForTest.Should().BeFalse();
+        frame.Release().Should().BeTrue();
+        producer.OperationResourcesDisposedForTest.Should().BeTrue();
+    }
 }

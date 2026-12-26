@@ -54,6 +54,7 @@ public sealed partial class OpenGLRenderer : IVideoRenderer
     {
         _logger = logger;
         _deviceContext = deviceContext;
+        _deviceContext?.Lifetime.Retain();
     }
 
     /// <inheritdoc />
@@ -212,6 +213,7 @@ public sealed partial class OpenGLRenderer : IVideoRenderer
     /// <inheritdoc />
     public void Detach()
     {
+        _deviceContext?.Lifetime.Execute(static () => true);
         lock (_gate)
         {
             if (_disposed || !_attached) return;

@@ -97,7 +97,9 @@ public sealed partial class OpenGLGpuFrameProducer
         // 上下文就绪/绑定在 try 内：这两步自身抛异常（驱动异常/上下文创建失败）时句柄尚未被消费，
         // 由 catch 统一关闭——放在 try 外会让该罕见路径泄漏句柄。
         lock (_glContext.GlAccessLock)
+        lock (_glContext.Lifetime.SyncRoot)
         {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         ID3D11Device1? device1 = null;
         ID3D11Texture2D? d3dTex = null;
         bool currentHeld = false;
@@ -123,6 +125,7 @@ public sealed partial class OpenGLGpuFrameProducer
             }
 
             EnsureBridgeDevice();
+            ObjectDisposedException.ThrowIf(_disposed, this);
 
             // GPU 一致性守卫：WGL_NV_DX_interop2 强关联打开它的 GL 上下文所在 GPU；
             // 桥接 D3D11 设备与 GL 上下文不同卡时 wglDXRegisterObjectNV 会访问违例。
@@ -179,6 +182,7 @@ public sealed partial class OpenGLGpuFrameProducer
         lock (_lock)
         {
             if (_bridgeDevice is not null) return;
+            ObjectDisposedException.ThrowIf(_disposed, this);
 
             // 调用方（TryImportWin32D3D11）已在导入全程持有 GL 上下文 current（MakeCurrent 于 try 入口，
             // ReleaseCurrent 于 finally），此处不重复 MakeCurrent/ReleaseCurrent——否则会提前解绑上下文，

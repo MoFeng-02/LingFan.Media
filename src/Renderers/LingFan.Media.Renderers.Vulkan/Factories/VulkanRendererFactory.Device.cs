@@ -23,6 +23,7 @@ public sealed unsafe partial class VulkanRendererFactory
             if (TryAdoptExternalDevice()) return;
 
             VulkanNative.InitBootstrap();
+            _deviceLifetime ??= new SharedResourceLifetime(ReleaseOwnedDevice);
 
             // 全部使用局部变量——仅在全部成功后才赋值给字段，确保失败时可安全清理
             Instance instance = default;

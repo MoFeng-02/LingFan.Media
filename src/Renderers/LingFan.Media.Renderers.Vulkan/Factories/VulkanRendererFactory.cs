@@ -30,6 +30,7 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
     private readonly ILogger<VulkanRendererFactory> _logger;
     private readonly object _deviceLock = new();
     private readonly object _queueLock = new();
+    private SharedResourceLifetime? _deviceLifetime;
 
     // 共享 Vulkan 资源（Singleton，由本工厂管理生命周期）
     private Instance _instance;
@@ -151,6 +152,7 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
         _externalDevice = new Device(device);
         _externalQueueFamilyIndex = graphicsQueueFamilyIndex;
     }
+    internal SharedResourceLifetime DeviceLifetime => _deviceLifetime!;
     internal object SharedQueueLock => _queueLock;
     internal Queue SharedQueue => _queue;
     internal uint SharedQueueFamilyIndex => _queueFamilyIndex;
@@ -177,16 +179,21 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
     /// 创建零拷贝帧生产者（<see cref="IGpuFrameProducer"/>），供解码后端经中立桥把原生解码输出导入为 Vulkan 纹理。
     /// </summary>
     /// <remarks>
-    /// 确保共享 GPU 设备已创建（延迟、线程安全）；返回单例生产者（持有本工厂的 VkDevice / VkPhysicalDevice）。
+    /// 每次调用创建独立生产者，持有共享设备租约；调用方负责释放其转换与回读资源。
     /// 解码后端仅依赖 <see cref="IGpuFrameProducer"/> 抽象，不感知 Vulkan 绑定细节（依赖倒置严守）。
     /// </remarks>
     public VulkanGpuFrameProducer CreateFrameProducer()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         EnsureDeviceCreated();
-        return new VulkanGpuFrameProducer(
-            _device, _physicalDevice, _queue, _queueFamilyIndex,
-            _loggerFactory.CreateLogger<VulkanGpuFrameProducer>(), _queueLock);
+        lock (_deviceLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return new VulkanGpuFrameProducer(
+                _device, _physicalDevice, _queue, _queueFamilyIndex,
+                _loggerFactory.CreateLogger<VulkanGpuFrameProducer>(), _queueLock,
+                VulkanNative.QueueSubmit, static () => true, _deviceLifetime!);
+        }
     }
 
     // 队列族查找 / 物理设备身份 / 设备名读取统一走 GPUShare.Vulkan 的 VulkanDeviceSelector（选卡与身份查询唯一实现）。
@@ -201,18 +208,32 @@ public sealed unsafe partial class VulkanRendererFactory : IVideoRendererFactory
     /// </remarks>
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-
-        if (_device.Handle != 0)
+        lock (_deviceLock)
         {
-            // 先 DeviceWaitIdle 确保 GPU 完成所有工作再释放
-            VulkanNative.DeviceWaitIdle(_device);
-            VulkanNative.DestroyDevice(_device, null);
+            if (_disposed) return;
+            _disposed = true;
+            _deviceLifetime?.Release();
         }
-        if (_instance.Handle != 0)
-            VulkanNative.DestroyInstance(_instance, null);
 
         _logger.LogDebug("Vulkan 设备已释放");
+    }
+
+    private void ReleaseOwnedDevice()
+    {
+        lock (_deviceLock)
+        {
+            if (_externalDevice.Handle != 0) return;
+            if (_device.Handle != 0)
+            {
+                VulkanNative.DeviceWaitIdle(_device);
+                VulkanNative.DestroyDevice(_device, null);
+                _device = default;
+            }
+            if (_instance.Handle != 0)
+            {
+                VulkanNative.DestroyInstance(_instance, null);
+                _instance = default;
+            }
+        }
     }
 }

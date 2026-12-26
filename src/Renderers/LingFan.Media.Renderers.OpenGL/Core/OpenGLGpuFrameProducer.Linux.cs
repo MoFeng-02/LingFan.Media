@@ -17,7 +17,9 @@ public sealed partial class OpenGLGpuFrameProducer
         // 整个 EGL 段须在同一锁内串行（同 WGL 路径：共享组所有者上下文不能并发 current 于两线程）。
         // 上下文就绪/绑定在 try 内：这两步自身抛异常时 fd 尚未被消费，由 catch 统一关闭防泄漏。
         lock (_glContext.GlAccessLock)
+        lock (_glContext.Lifetime.SyncRoot)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             nint eglImageY = nint.Zero, eglImageUV = nint.Zero;
             uint texY = 0, texUV = 0;
             int fd = source.Handle == IntPtr.Zero ? -1 : (int)source.Handle;
