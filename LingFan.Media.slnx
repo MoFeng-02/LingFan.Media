@@ -115,6 +115,7 @@
     <Project Path="Test/LingFan.Media.GPUShare.Android.Tests/LingFan.Media.GPUShare.Android.Tests.csproj" />
     <Project Path="Test/LingFan.Media.GPUShare.Vulkan.Tests/LingFan.Media.GPUShare.Vulkan.Tests.csproj" />
     <Project Path="Test/LingFan.Media.GPUShare.D3D11.Tests/LingFan.Media.GPUShare.D3D11.Tests.csproj" />
+    <Project Path="Test/LingFan.Media.Outputs.AvAudioEngine.Tests/LingFan.Media.Outputs.AvAudioEngine.Tests.csproj" />
     <Project Path="Test/LingFan.Media.Outputs.OHAudio.Tests/LingFan.Media.Outputs.OHAudio.Tests.csproj" />
     <Project Path="Test/LingFan.Media.Outputs.Shared.Tests/LingFan.Media.Outputs.Shared.Tests.csproj" />
     <Project Path="Test/LingFan.Media.Outputs.Wasapi.Tests/LingFan.Media.Outputs.Wasapi.Tests.csproj" />
