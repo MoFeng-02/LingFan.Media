@@ -32,7 +32,9 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
     private AVFrame* _inFrame;
     private AVFrame* _outFrame;
 
-    // 原始媒体时间游标：输出帧按此打标（Duration = 输出样本数/采样率 * Rate），
+    private static readonly int EAGAIN = FF.AVERROR(FF.EAGAIN);
+
+    // 原始媒体时间游标：输出帧按输入 PTS 锚定（Duration = 输出样本数/采样率 * Rate），
     // 使管线逐帧 SyncTo 仍按原始媒体进度推进，而输出按实时消耗拉伸样本 -> 提交节奏 = Rate。
     private TimeSpan _outMedia;
 
@@ -84,8 +86,8 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
     {
         if (Math.Abs(_rate - 1.0) < 1e-6 || !IsAvailable)
         {
-            // 透传：不 Dispose、不新建（与 IAudioEffect 禁用透传同语义），调用方持有返回帧。
-            _outMedia += frame.Duration;
+            // 直通帧的所有权已交给本方法，调用方持有返回帧。
+            _outMedia = frame.Timestamp + frame.Duration;
             return new[] { frame };
         }
 
@@ -125,7 +127,8 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
         var result = new List<AudioFrame>(1);
         if (_graph == null || Math.Abs(_rate - 1.0) < 1e-6) return result;
         // null 帧通知 EOF，冲刷 atempo 内部尾巴
-        FF.av_buffersrc_add_frame_flags(_src, null, 0);
+        int ret = FF.av_buffersrc_add_frame_flags(_src, null, 0);
+        if (ret < 0) throw new InvalidOperationException($"av_buffersrc_add_frame_flags 冲刷失败: {ret}");
         PullOutput(result);
         return result;
     }
@@ -151,7 +154,13 @@ public sealed unsafe class FFmpegAudioTimeStretch : IAudioTimeStretch
         while (true)
         {
             int ret = FF.av_buffersink_get_frame(_sink, _outFrame);
-            if (ret < 0) break; // EAGAIN/EOF：无更多输出
+            if (ret < 0)
+            {
+                // EAGAIN/EOF 是当前没有更多输出；其他负值是滤镜图故障，必须显式失败，
+                // 否则真实拉伸错误会被静默转成音频缺口。
+                if (ret == EAGAIN || ret == FF.AVERROR_EOF) break;
+                throw new InvalidOperationException($"av_buffersink_get_frame 失败: {ret}");
+            }
             int n = _outFrame->nb_samples;
             if (n > 0)
             {
