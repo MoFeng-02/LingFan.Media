@@ -168,6 +168,42 @@ public sealed class SynchronizerTests
         clock.Received(1).SyncTo(TimeSpan.FromMilliseconds(1990));
     }
 
+    /// <summary>倍速下输出延迟是设备在途的实时时长，折算成媒体时长须乘当前倍率。</summary>
+    [Fact]
+    public void OnAudioFrameSubmitted_AtOtherSpeed_ScalesLatencyByRate()
+    {
+        IMediaClock clock = Substitute.For<IMediaClock>();
+        clock.Position.Returns(TimeSpan.Zero);
+        clock.DropThreshold.Returns(TimeSpan.FromMilliseconds(200));
+        clock.Speed.Returns(0.75f);
+        var sync = new Synchronizer(clock, audioLatency: TimeSpan.FromMilliseconds(100));
+        var frame = new AudioFrame(new byte[16], 48000, 2, SampleFormat.S16,
+            TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(20), 960);
+
+        sync.OnAudioFrameSubmitted(frame);
+
+        // 结束时间 2.020s 减去 100ms x 0.75 = 75ms
+        clock.Received(1).SyncTo(TimeSpan.FromMilliseconds(1945));
+    }
+
+    /// <summary>倍率大于 1 时同样按倍率折算在途延迟。</summary>
+    [Fact]
+    public void OnAudioFrameSubmitted_AboveUnitySpeed_ScalesLatencyByRate()
+    {
+        IMediaClock clock = Substitute.For<IMediaClock>();
+        clock.Position.Returns(TimeSpan.Zero);
+        clock.DropThreshold.Returns(TimeSpan.FromMilliseconds(200));
+        clock.Speed.Returns(1.5f);
+        var sync = new Synchronizer(clock, audioLatency: TimeSpan.FromMilliseconds(100));
+        var frame = new AudioFrame(new byte[16], 48000, 2, SampleFormat.S16,
+            TimeSpan.FromSeconds(2), TimeSpan.FromMilliseconds(20), 960);
+
+        sync.OnAudioFrameSubmitted(frame);
+
+        // 结束时间 2.020s 减去 100ms x 1.5 = 150ms
+        clock.Received(1).SyncTo(TimeSpan.FromMilliseconds(1870));
+    }
+
     /// <summary>Seek 应把时钟定位到目标位置。</summary>
     [Fact]
     public void OnSeek_SeeksClock()

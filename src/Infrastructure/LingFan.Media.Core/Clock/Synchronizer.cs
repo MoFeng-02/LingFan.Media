@@ -109,6 +109,7 @@ public sealed class Synchronizer
     /// clock.Position = audioOutput.PlaybackPosition - audioOutput.Latency。
     /// <para>若已切到 <see cref="_masterClockProvider"/> 驱动（真实播放位置），本方法直接返回 ——
     /// 不由"已提交末端时间"在批内逐帧硬跳时钟，故无锯齿波。</para>
+    /// <para>输出延迟按当前倍率折算成媒体时间后才扣除，见 <see cref="ToMediaTime"/>。</para>
     /// </remarks>
     public void OnAudioFrameSubmitted(AudioFrame frame)
     {
@@ -117,7 +118,21 @@ public sealed class Synchronizer
             return;
 
         // 以音频帧的结束时间戳减去输出延迟，校准到"实际听到"的时间点
-        _clock.SyncTo(frame.Timestamp + frame.Duration - EffectiveLatency);
+        _clock.SyncTo(frame.Timestamp + frame.Duration - ToMediaTime(EffectiveLatency));
+    }
+
+    /// <summary>把设备在途的实时延迟折算成媒体时间：乘当前倍率。</summary>
+    /// <remarks>帧时间戳与帧时长都是媒体时间，而输出延迟是设备按实时播放的在途时长；
+    /// 倍速下同一段在途音频代表的媒体时长 = 实时时长 x 倍率，不折算会让主时钟在非 1 倍速时
+    /// 系统性偏离可闻位置，并在倍率回到 1 时表现为一次位置台阶。倍率为 0 或非法时不折算，按原速口径。</remarks>
+    /// <param name="realLatency">设备在途的实时延迟。</param>
+    private TimeSpan ToMediaTime(TimeSpan realLatency)
+    {
+        float rate = _clock.Speed;
+        if (!(rate > 0f) || !float.IsFinite(rate) || rate == 1.0f)
+            return realLatency;
+
+        return TimeSpan.FromTicks((long)(realLatency.Ticks * rate));
     }
 
     /// <summary>

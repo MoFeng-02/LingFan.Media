@@ -189,6 +189,113 @@ public sealed class MediaClockTests
         clock.Position.Should().BeGreaterThanOrEqualTo(before);
     }
 
+    /// <summary>1 倍速下 SyncTo 保持硬跳语义：位置直接落到主时钟位置。</summary>
+    [Fact]
+    public void SyncTo_AtUnitySpeed_AssignsMasterPosition()
+    {
+        var clock = new MediaClock();
+        clock.SeekTo(TimeSpan.FromSeconds(10));
+
+        clock.SyncTo(TimeSpan.FromSeconds(10.2));
+
+        clock.Position.Should().Be(TimeSpan.FromSeconds(10.2));
+    }
+
+    /// <summary>非 1 倍速下 SyncTo 走软同步：小偏差只按单次上限挪动，不再整段硬跳。</summary>
+    [Fact]
+    public void SyncTo_AtOtherSpeed_SlewsInsteadOfJumping()
+    {
+        var clock = new MediaClock();
+        clock.SeekTo(TimeSpan.FromSeconds(10));
+        clock.Speed = 0.75f;
+
+        clock.SyncTo(TimeSpan.FromSeconds(10.2));
+
+        TimeSpan moved = clock.Position - TimeSpan.FromSeconds(10);
+        moved.Should().BeGreaterThan(TimeSpan.Zero);
+        moved.Should().BeLessThanOrEqualTo(TimeSpan.FromMilliseconds(4));
+    }
+
+    /// <summary>非 1 倍速下反向偏差同样受单次上限约束，位置不会大幅回退。</summary>
+    [Fact]
+    public void SyncTo_AtOtherSpeed_LimitsBackwardStep()
+    {
+        var clock = new MediaClock();
+        clock.SeekTo(TimeSpan.FromSeconds(10));
+        clock.Speed = 0.75f;
+
+        clock.SyncTo(TimeSpan.FromSeconds(9.8));
+
+        TimeSpan moved = clock.Position - TimeSpan.FromSeconds(10);
+        moved.Should().BeLessThan(TimeSpan.Zero);
+        moved.Should().BeGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(-4));
+    }
+
+    /// <summary>非 1 倍速下反复同步同一主时钟位置时，位置逐步单调逼近主时钟且不越过它。</summary>
+    /// <remarks>偏差远大于单次上限时，每次同步只前进一小步，任何一次都不应直接落到主时钟位置。</remarks>
+    [Fact]
+    public void SyncTo_AtOtherSpeed_ConvergesMonotonically()
+    {
+        var clock = new MediaClock();
+        clock.SeekTo(TimeSpan.FromSeconds(10));
+        clock.Speed = 0.75f;
+        TimeSpan master = TimeSpan.FromSeconds(10.2);
+
+        TimeSpan previous = clock.Position;
+        for (int i = 0; i < 8; i++)
+        {
+            clock.SyncTo(master);
+
+            clock.Position.Should().BeGreaterThan(previous);
+            clock.Position.Should().BeLessThan(master);
+            previous = clock.Position;
+        }
+    }
+
+    /// <summary>偏差超过硬跳阈值时，非 1 倍速同样直接落到主时钟位置。</summary>
+    [Fact]
+    public void SyncTo_AtOtherSpeed_LargeDeviationStillSnaps()
+    {
+        var clock = new MediaClock();
+        clock.SeekTo(TimeSpan.FromSeconds(10));
+        clock.Speed = 0.75f;
+
+        clock.SyncTo(TimeSpan.FromSeconds(10.5));
+
+        clock.Position.Should().Be(TimeSpan.FromSeconds(10.5));
+    }
+
+    /// <summary>倍率刚变回 1 倍速时仍走软同步：切速瞬间的偏差按单次上限逐步追平，不整段释放。</summary>
+    [Fact]
+    public void SyncTo_RightAfterRateReturnsToUnity_SlewsInsteadOfJumping()
+    {
+        var clock = new MediaClock();
+        clock.SeekTo(TimeSpan.FromSeconds(10));
+        clock.Speed = 0.75f;
+        clock.Speed = 1.0f;
+
+        clock.SyncTo(TimeSpan.FromSeconds(10.2));
+
+        TimeSpan moved = clock.Position - TimeSpan.FromSeconds(10);
+        moved.Should().BeGreaterThan(TimeSpan.Zero);
+        moved.Should().BeLessThanOrEqualTo(TimeSpan.FromMilliseconds(4));
+    }
+
+    /// <summary>倍率变化的时间窗过后恢复硬跳语义，位置直接落到主时钟位置。</summary>
+    [Fact]
+    public void SyncTo_AfterRateChangeGraceElapsed_AssignsMasterPosition()
+    {
+        var clock = new MediaClock();
+        clock.SeekTo(TimeSpan.FromSeconds(10));
+        clock.Speed = 0.75f;
+        clock.Speed = 1.0f;
+        Thread.Sleep((int)ClockTuning.RateChangeGraceMs + 300);
+
+        clock.SyncTo(TimeSpan.FromSeconds(10.2));
+
+        clock.Position.Should().Be(TimeSpan.FromSeconds(10.2));
+    }
+
     /// <summary>同步源与阈值应可写可读（供管线按设备能力调整）。</summary>
     [Fact]
     public void ThresholdsAndSyncSource_AreWritable()
